@@ -3,9 +3,9 @@ import type { Email, Password } from "@quack/contracts/identity/user";
 import { Context, Effect, Layer, Option } from "effect";
 
 import { linkLifetime, LinkTokens } from "#/modules/link-tokens/index.ts";
-import { Transaction } from "#/modules/transaction/index.ts";
 import { Mailer, sendTemplate } from "#/modules/mail/index.ts";
 import { type ClientIp, makeAttemptLimiter, Sessions } from "#/modules/sessions/index.ts";
+import { Transaction } from "#/modules/transaction/index.ts";
 import { Users } from "#/modules/users/index.ts";
 
 export class PasswordResets extends Context.Service<
@@ -16,7 +16,7 @@ export class PasswordResets extends Context.Service<
     /** Sets the password and ends every Session of the User. Signs no one in. */
     confirm(token: string, password: Password): Effect.Effect<void, ExpiredLink>;
   }
->()("@quack/server/identity/PasswordResets") {
+>()("@quack/server/password-reset/PasswordResets") {
   static readonly layer = Layer.effect(
     PasswordResets,
     Effect.gen(function* () {

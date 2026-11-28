@@ -7,6 +7,7 @@ import { TestClock } from "effect/testing";
 import { IdentityModule, PendingEmailOfLinks } from "#/modules/identity/index.ts";
 import { LinkTokens } from "#/modules/link-tokens/index.ts";
 import { MailerMemory } from "#/modules/mail/index.ts";
+import { PasswordResetModule } from "#/modules/password-reset/index.ts";
 import { Sessions, SessionsModule } from "#/modules/sessions/index.ts";
 import { makeBrowser, TestDatabase } from "#/modules/testing/index.ts";
 import { TransactionPostgres } from "#/modules/transaction/index.ts";
@@ -18,12 +19,12 @@ const asTyped = (email: string) => email as Email;
 const wrongPassword = Redacted.make("not the password of anyone");
 
 /**
- * A fresh database and fresh counters, with the limits of `env` over those of an unset config. The identity
- * endpoints too, which the browser calls.
+ * A fresh database and fresh counters, with the limits of `env` over those of an unset config. The Password
+ * Reset and identity endpoints too, which the browser calls.
  */
 const withLimits = (env: Record<string, string> = {}) =>
   Effect.provide(
-    IdentityModule.pipe(
+    Layer.mergeAll(PasswordResetModule, IdentityModule).pipe(
       Layer.provideMerge(SessionsModule),
       Layer.provide(PendingEmailOfLinks),
       Layer.provideMerge(Sessions.layer),

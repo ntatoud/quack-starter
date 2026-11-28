@@ -22,6 +22,7 @@ import { TestClock } from "effect/testing";
 import { IdentityModule, PendingEmailOfLinks } from "#/modules/identity/index.ts";
 import { LinkTokens } from "#/modules/link-tokens/index.ts";
 import { MailerMemory } from "#/modules/mail/index.ts";
+import { PasswordResetModule } from "#/modules/password-reset/index.ts";
 import { sessionModelWalks } from "#/modules/sessions/session-model.ts";
 import { Sessions, SessionsModule } from "#/modules/sessions/index.ts";
 import {
@@ -53,9 +54,9 @@ const assertCookieCleared = (setCookie: ReadonlyArray<string>) => {
   assert.match(setCookie[0] ?? "", /^session=; .*Max-Age=0/);
 };
 
-// The identity endpoints too: a new password ends every Session.
+// The Password Reset and identity endpoints too: a new password ends every Session.
 const SessionsApi = (env: Record<string, string>) =>
-  IdentityModule.pipe(
+  Layer.mergeAll(PasswordResetModule, IdentityModule).pipe(
     Layer.provideMerge(SessionsModule),
     Layer.provide(PendingEmailOfLinks),
     Layer.provideMerge(Sessions.layer),

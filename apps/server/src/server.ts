@@ -15,6 +15,7 @@ import {
 } from "#/modules/ai-clients/index.ts";
 import { IdentityModule, PendingEmailOfLinks } from "#/modules/identity/index.ts";
 import { LinkTokens } from "#/modules/link-tokens/index.ts";
+import { PasswordResetModule } from "#/modules/password-reset/index.ts";
 import { Sessions, SessionsModule } from "#/modules/sessions/index.ts";
 import { SystemModule } from "#/modules/system/index.ts";
 import { TodosModule } from "#/modules/todos/index.ts";
@@ -26,6 +27,7 @@ const ApiHandlers = Layer.mergeAll(
   TodosModule,
   UsersModule,
   AiClientsModule,
+  PasswordResetModule,
   IdentityModule,
 ).pipe(
   Layer.provideMerge(SessionsModule),

@@ -20,7 +20,10 @@ export function ResetPasswordForm({
   token: string;
   onReset: () => void | Promise<void>;
 }) {
-  const confirmPasswordReset = useMutation(api.identity.confirmPasswordReset.mutationOptions());
+  const confirmPasswordReset = useMutation(
+    api.passwordReset.confirmPasswordReset.mutationOptions(),
+  );
+
   const [expired, setExpired] = useState(false);
 
   const form = useAppForm({
