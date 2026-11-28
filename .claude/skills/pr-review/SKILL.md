@@ -22,6 +22,7 @@ Done when SHA resolves and the diff is non-empty; stop with the reason otherwise
 ## 2. Gather the sources
 
 - **Spec**: the issue the PR names, in its title like `(#269)` or its body like `Closes #269` (`gh issue view <n> --comments`). No issue: the Spec axis is N/A.
+- **Lost cases**: every test case the diff deletes, from the lines it removes: `git diff origin/<base>...SHA | grep -A1 -E '^-\s*(it|it\.effect|it\.each|test)\('` (`-A1` for a name on the next line), with each case's file. A case moved, not deleted, appears again among the added lines; keep it on the list all the same, for the Risk axis to match. No case deleted: the list is empty.
 - **Standards**, at SHA: `AGENTS.md`, `GLOSSARY.md`, `CONTRIBUTING.md`, the `AGENTS.md` of each package the diff touches, and every ADR in `docs/adr/` whose subject the diff touches. Then [smells.md](smells.md), the baseline that applies when the repo is silent.
 
 ## 3. Run the four axes
@@ -31,7 +32,7 @@ Start four subagents together, each with a fresh context. Give each the PR numbe
 - **Correctness**: "Find every concrete input or state where the change gives a wrong result, crashes, loses or leaks data, opens a security hole, or races. Read the callers, the tests, and the code around each hunk. Name the input and the failure. Kind `bug`."
 - **Standards**: give it the list of standards files and the content of `smells.md`. "Find (a) every place the diff breaks a documented rule, quoting the rule and its file (kind `hard`); (b) every baseline smell in the diff (kind `judgement`). A documented rule overrides the baseline. Skip what lint, typecheck, and fallow enforce."
 - **Spec**: give it the issue. "Find (a) requirements implemented wrong (kind `wrong`); (b) requirements missing or partial (kind `missing`); (c) behaviour the issue didn't ask for (kind `creep`). Quote the issue's line in each."
-- **Risk**: give it the Grades, Categories and Score sections of [merge-risk](../merge-risk/SKILL.md), and the PR body's `## Merge risk` block. "Grade the PR at SHA with those sections alone, from the diff and files at SHA; post nothing. Find (a) every row, Door or Blast radius line of the block that your grade contradicts, or the block missing (kind `risk`); (b) every ⚠️ poor gap the author can close in this PR, such as a missing test, missing evidence, or an unflagged sensitive area (kind `risk`), its fix naming the mitigation. A gap only a human or production can close is no finding."
+- **Risk**: give it the Grades, Categories and Score sections of [merge-risk](../merge-risk/SKILL.md), and the PR body's `## Merge risk` block. "Grade the PR at SHA with those sections alone, from the diff and files at SHA; post nothing. Find (a) every row, Door or Blast radius line of the block that your grade contradicts, or the block missing (kind `risk`); (b) every ⚠️ poor gap the author can close in this PR, such as a missing test, missing evidence, or an unflagged sensitive area (kind `risk`), its fix naming the mitigation. A gap only a human or production can close is no finding." Give it the lost cases too: "Match every lost case to the case at SHA that checks the same behaviour, read in the test files at SHA. Each lost case with no match is a finding: kind `risk` when it guards a sensitive area of the merge-risk Impact row (auth, permissions, one User's data kept from another, tokens, secrets), kind `judgement` otherwise. Done when every lost case is matched or reported."
 
 ```text
 - kind: <bug | hard | judgement | wrong | missing | creep | risk>
@@ -56,8 +57,8 @@ When the prompt that sent you here says to publish, post one review and one stat
 
 **Review**: `gh api repos/{owner}/{repo}/pulls/<n>/reviews --input <file>`, with `{"commit_id": SHA, "event": "COMMENT", "body": ..., "comments": [...]}`.
 
-- The body opens with `🤖 Claude review: pass` or `🤖 Claude review: fail`, then one line per finding, numbered per axis (`BUG-1`, `STD-1`, `SPEC-1`, `RISK-1`), blocking kinds first.
-- Each finding on a line of the diff is a comment `{"path", "line", "side": "RIGHT", "body"}`: `**<ID> · <kind> · <title>**`, the problem, then `**Fix:** <fix>`. A finding outside the diff lives in the body alone.
+- ROUND is the round the prompt that sent you here gives, or 1. The body opens with `🤖 Claude review · round <ROUND>: pass` or `🤖 Claude review · round <ROUND>: fail`, then one line per finding, numbered per axis and prefixed by the round (`R<ROUND>-BUG-1`, `R<ROUND>-STD-1`, `R<ROUND>-SPEC-1`, `R<ROUND>-RISK-1`), blocking kinds first. A finding kept from an earlier round keeps its ID.
+- Each finding on a line of the diff is a comment `{"path", "line", "side": "RIGHT", "body"}` that opens with its ID: `**<ID> · <kind> · <title>**`, the problem, then `**Fix:** <fix>`. A finding outside the diff lives in the body alone.
 - Every blocking finding is posted. `judgement` and `creep` findings: the three that matter most, then a `+N more` line in the body.
 - Write the way the repo writes: plain sentences, no praise, no summary of the PR, no em dashes.
 

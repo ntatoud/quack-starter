@@ -20,7 +20,7 @@ The thread stays open after you end: Review runs send it their findings, and the
 
 ## When a review fails
 
-A Review run sends you the PR, the commit it reviewed, its review, and the round, out of 3. Settle every blocking finding (`bug`, `hard`, `wrong`, `missing`, `risk`), each one way or the other:
+A Review run sends you the PR, the commit it reviewed, its review, its round, how many of 3 allowed fails it is, and its Review thread. Settle every blocking finding (`bug`, `hard`, `wrong`, `missing`, `risk`), each one way or the other:
 
 1. `git fetch origin`. When `origin/BRANCH` has commits you lack, a human pushed them: `git pull --rebase` before anything else.
 2. Read the review and its comments: `gh api repos/ntatoud/quack-starter/pulls/<pr>/reviews/<review id>` and `.../reviews/<review id>/comments`.
@@ -28,14 +28,22 @@ A Review run sends you the PR, the commit it reviewed, its review, and the round
    - **fix** it, or
    - **contest** it, when the code proves it wrong: reply under its comment with the evidence, a `path:line`, a test, or the rule it misreads (`gh api repos/ntatoud/quack-starter/pulls/<pr>/comments/<comment id>/replies -f body=...`). A finding with no comment lives in the review's body: answer it in one PR comment, by its ID.
 
-   Fix a non-blocking finding when the fix is small, or leave it.
+   Fix a non-blocking finding when the fix is small, or leave it. Name a finding by its ID as the review writes it, round included: `R2-RISK-1`.
 
 4. Run the checks as in Build step 3.
 5. Commit the fixes (`fix: <finding IDs> (#ISSUE)`) and push.
 6. When you pushed, or a finding asks for a change to the PR body, bring the body up to date with the code: rewrite its Evidence, and replace its `## Merge risk` block with a new grade from [merge-risk](../../.claude/skills/merge-risk/SKILL.md) in body mode (`gh pr edit <pr> --repo ntatoud/quack-starter --body-file <file>`). The `<!-- factory:thread <id> -->` line stays last.
-7. Ask for the next round: `gh pr edit <pr> --repo ntatoud/quack-starter --add-label factory:review`. Add it too when you pushed nothing, having only contested findings or edited the body.
+7. Ask for the next round in the Review thread, with a fresh context: `t3_thread_send` to its id with `freshContext: true` and, as the message, the Review prompt of the `### Review` section of `factory/README.md` (`git show origin/main:factory/README.md`), its `PR=` set to <pr>. Ask too when you pushed nothing, having only contested findings or edited the body. With no Review thread named, add the label instead: `gh pr edit <pr> --repo ntatoud/quack-starter --add-label factory:review`.
 
 End with one line: the IDs you fixed and the IDs you contested.
+
+## When a review passes with findings
+
+The PR waits for a human, and its findings block nothing. Fix each one whose fix is small, and leave the rest: steps 1, 2, 4, 5 and 6 of [When a review fails](#when-a-review-fails). Ask for no round: the human reviews the commits you pushed. End with one line: the IDs you fixed and the IDs you left.
+
+## When a review hands off
+
+A human takes the PR from here, and finds it with every finding settled: steps 1 to 6 of [When a review fails](#when-a-review-fails), for every finding still open. Ask for no round. End with one line: the IDs you fixed and the IDs you contested.
 
 ## Hand off
 
