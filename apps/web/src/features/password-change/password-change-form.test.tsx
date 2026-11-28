@@ -32,7 +32,7 @@ const setup = async (answer?: () => Response) => {
   };
 };
 
-describe("Password settings", () => {
+describe("PasswordChangeForm", () => {
   it("changes the password as the contract spells it, then says the other devices are signed out", async () => {
     const settings = await setup();
 
