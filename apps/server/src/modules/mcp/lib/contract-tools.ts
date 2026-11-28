@@ -5,7 +5,8 @@ import { McpServer, Toolkit } from "effect/ai";
 import { HttpClient, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder, HttpApiClient, HttpApiMiddleware } from "effect/http-api";
 
-import { accessTo, McpCaller } from "#/modules/identity/index.ts";
+import { accessTo } from "#/modules/identity/index.ts";
+import { McpCaller } from "#/modules/sessions/index.ts";
 import {
   type DerivedTool,
   endpointsByTool,

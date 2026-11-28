@@ -13,11 +13,6 @@ import { Base64Url } from "effect/encoding";
 
 import { ServerConfig } from "#/config.ts";
 import { sha256Hex } from "#/modules/identity/application/sha256-hex.ts";
-import {
-  AttemptCounter,
-  AttemptLimiter,
-  type ClientIp,
-} from "#/modules/identity/domain/attempt-limiter.ts";
 import { AuthorizationCodeStore } from "#/modules/identity/domain/authorization-code-store.ts";
 import {
   accessTokenBytes,
@@ -29,6 +24,11 @@ import {
   type TokenTerms,
 } from "#/modules/identity/domain/grant.ts";
 import { GrantStore } from "#/modules/identity/domain/grant-store.ts";
+import {
+  type AttemptCounter,
+  type ClientIp,
+  makeAttemptLimiter,
+} from "#/modules/sessions/index.ts";
 import { rolePermissions, Users } from "#/modules/users/index.ts";
 
 const refused = (error: TokenRequestRefused["error"], error_description: string) =>
@@ -127,7 +127,7 @@ export class Grants extends Context.Service<
       const codes = yield* AuthorizationCodeStore;
       const grants = yield* GrantStore;
       const users = yield* Users;
-      const limiter = yield* AttemptLimiter;
+      const limiter = yield* makeAttemptLimiter;
       const random = yield* SecureRandom.SecureRandom;
       const digest = yield* Digest.Digest;
       const mcpResource = `${yield* ServerConfig.publicOrigin}${MCP_PATH}`;
@@ -297,7 +297,7 @@ export class Grants extends Context.Service<
 
       return Grants.of({
         exchange: Effect.fn("Grants.exchange")(function* (params, ip) {
-          const failures = AttemptCounter.tokenFailuresOfIp(ip);
+          const failures: AttemptCounter = { limit: "tokenFailuresPerIp", subject: ip };
           // Counted as a failure before it is tried, in one step with the refusal, so concurrent guesses do not
           // all get through; given back unless it fails as one.
           yield* limiter.take([failures]);

@@ -1,0 +1,233 @@
+import { NodeCrypto } from "@effect/platform-node";
+import {
+  type EmailAlreadyTaken,
+  InvalidCredentials,
+  type TooManyAttempts,
+  Unauthenticated,
+} from "@quack/contracts/identity/identity-errors";
+import {
+  type Email,
+  type Password,
+  type TimeZone,
+  type User,
+  UserId,
+} from "@quack/contracts/identity/user";
+import { executor } from "@quack/effect-kysely/kysely";
+import {
+  Context,
+  DateTime,
+  Duration,
+  Effect,
+  Layer,
+  Option,
+  Redacted,
+  Schema,
+  Struct,
+} from "effect";
+import { Digest, SecureRandom } from "effect/crypto";
+import { Base64Url } from "effect/encoding";
+import { SqlSchema } from "effect/sql";
+
+import { db } from "#/database/db.ts";
+import {
+  type AttemptCounter,
+  type ClientIp,
+  makeAttemptLimiter,
+} from "#/modules/sessions/lib/attempt-limits.ts";
+import { Users } from "#/modules/users/index.ts";
+
+const sessionLifetime = Duration.days(30);
+
+/** Under this, a request extends the Session; above it, the request writes nothing. */
+const sessionExtensionThreshold = Duration.days(15);
+
+const sessionTokenBytes = 32;
+
+/** The token lives only in the User's cookie: a leaked table opens no Session. */
+const SessionRow = Schema.Struct({
+  /** SHA-256 of the token, in hex. */
+  tokenHash: Schema.String,
+  userId: UserId,
+  expiresAt: Schema.DateTimeUtcFromDate,
+});
+
+const expiryFrom = (now: DateTime.Utc): DateTime.Utc => DateTime.addDuration(now, sessionLifetime);
+
+export interface OpenedSession {
+  readonly token: Redacted.Redacted<string>;
+  readonly expiresAt: DateTime.Utc;
+}
+
+export class Sessions extends Context.Service<
+  Sessions,
+  {
+    signUp(
+      email: Email,
+      password: Password,
+      timeZone: TimeZone,
+      ip: ClientIp,
+    ): Effect.Effect<
+      { readonly user: User; readonly session: OpenedSession },
+      EmailAlreadyTaken | TooManyAttempts
+    >;
+    signIn(
+      email: Email,
+      password: Password,
+      ip: ClientIp,
+    ): Effect.Effect<
+      { readonly user: User; readonly session: OpenedSession },
+      InvalidCredentials | TooManyAttempts
+    >;
+    signOut(token: Redacted.Redacted<string>): Effect.Effect<void>;
+    /** The User of the Session, while they may sign in, and its new expiry when the request extends it. */
+    authenticate(
+      token: Redacted.Redacted<string>,
+    ): Effect.Effect<
+      { readonly user: User; readonly extendedUntil: Option.Option<DateTime.Utc> },
+      Unauthenticated
+    >;
+    /** Ends every Session of the User, on every device. */
+    endAllOf(userId: UserId): Effect.Effect<void>;
+  }
+>()("@quack/server/sessions/Sessions") {
+  static readonly layer = Layer.effect(
+    Sessions,
+    Effect.gen(function* () {
+      const users = yield* Users;
+      const limiter = yield* makeAttemptLimiter;
+      const random = yield* SecureRandom.SecureRandom;
+      const digest = yield* Digest.Digest;
+      const execute = yield* executor;
+
+      const insert = SqlSchema.void({
+        Request: SessionRow,
+        execute: (session) => execute(db.insertInto("sessions").values(session)),
+      });
+
+      // An UPDATE: a Session removed meanwhile, by a sign-out, stays removed.
+      const extend = SqlSchema.void({
+        Request: SessionRow.mapFields(Struct.pick(["tokenHash", "expiresAt"])),
+        execute: ({ tokenHash, expiresAt }) =>
+          execute(db.updateTable("sessions").set({ expiresAt }).where("tokenHash", "=", tokenHash)),
+      });
+
+      const findByTokenHash = SqlSchema.findOneOption({
+        Request: Schema.String,
+        Result: SessionRow,
+        execute: (tokenHash) =>
+          execute(
+            db
+              .selectFrom("sessions")
+              .select(["tokenHash", "userId", "expiresAt"])
+              .where("tokenHash", "=", tokenHash),
+          ),
+      });
+
+      const remove = SqlSchema.void({
+        Request: Schema.String,
+        execute: (tokenHash) =>
+          execute(db.deleteFrom("sessions").where("tokenHash", "=", tokenHash)),
+      });
+
+      const removeAllOf = SqlSchema.void({
+        Request: UserId,
+        execute: (userId) => execute(db.deleteFrom("sessions").where("userId", "=", userId)),
+      });
+
+      const hashOf = (token: Redacted.Redacted<string>) =>
+        digest.digestHex(Digest.sha256, new TextEncoder().encode(Redacted.value(token)));
+
+      const openSession = Effect.fn("Sessions.openSession")(function* (user: User) {
+        const token = Redacted.make(Base64Url.encode(yield* random.randomBytes(sessionTokenBytes)));
+        const expiresAt = expiryFrom(yield* DateTime.now);
+
+        yield* insert({ tokenHash: yield* hashOf(token), userId: user.id, expiresAt }).pipe(
+          Effect.orDie,
+        );
+
+        return { token, expiresAt } satisfies OpenedSession;
+      });
+
+      const end = (tokenHash: string) => remove(tokenHash).pipe(Effect.orDie);
+
+      return Sessions.of({
+        signUp: Effect.fn("Sessions.signUp")(function* (email, password, timeZone, ip) {
+          // Counted before it is known to succeed: one that fails costs a hash, and tells whether a User has the email.
+          yield* limiter.take([{ limit: "signUpsPerIp", subject: ip }]);
+          const user = yield* users.register(email, password, timeZone);
+
+          return { user, session: yield* openSession(user) };
+        }),
+        signIn: Effect.fn("Sessions.signIn")(function* (email, password, ip) {
+          const failuresOfEmail: AttemptCounter = {
+            limit: "signInFailuresPerEmail",
+            subject: email,
+          };
+
+          const failuresOfIp: AttemptCounter = { limit: "signInFailuresPerIp", subject: ip };
+          // Before the lookup and the hash, so a refusal costs nothing and says nothing of the email.
+          // Counted as a failure up front: sign-ins arriving at once would all pass before the first one is counted.
+          yield* limiter.take([failuresOfEmail, failuresOfIp]);
+
+          const found = yield* users.signIn(email, password);
+
+          if (Option.isNone(found)) {
+            return yield* new InvalidCredentials();
+          }
+
+          // The address only gives this attempt back: signing into one's own account must not clear
+          // the failures on the emails of others.
+          yield* limiter.reset(failuresOfEmail);
+          yield* limiter.giveBack(failuresOfIp);
+          const user = found.value;
+
+          return { user, session: yield* openSession(user) };
+        }),
+        signOut: Effect.fn("Sessions.signOut")(function* (token) {
+          yield* end(yield* hashOf(token));
+        }),
+        authenticate: Effect.fn("Sessions.authenticate")(function* (token) {
+          const now = yield* DateTime.now;
+          const tokenHash = yield* hashOf(token);
+          const session = yield* findByTokenHash(tokenHash).pipe(Effect.orDie);
+
+          if (Option.isNone(session)) {
+            return yield* new Unauthenticated();
+          }
+
+          if (DateTime.isGreaterThanOrEqualTo(now, session.value.expiresAt)) {
+            // Nothing sweeps the table: a Session that has expired leaves it when it is read.
+            yield* end(tokenHash);
+
+            return yield* new Unauthenticated();
+          }
+
+          const user = yield* users.find({ id: session.value.userId });
+
+          if (Option.isNone(user)) {
+            // A User suspended or deleted after signing in loses their Session at their next request.
+            yield* end(tokenHash);
+
+            return yield* new Unauthenticated();
+          }
+
+          const extendedUntil = Duration.isLessThan(
+            DateTime.distance(now, session.value.expiresAt),
+            sessionExtensionThreshold,
+          )
+            ? Option.some(expiryFrom(now))
+            : Option.none();
+
+          if (Option.isSome(extendedUntil)) {
+            yield* extend({ tokenHash, expiresAt: extendedUntil.value }).pipe(Effect.orDie);
+          }
+
+          return { user: user.value, extendedUntil };
+        }),
+        endAllOf: Effect.fn("Sessions.endAllOf")((userId) =>
+          removeAllOf(userId).pipe(Effect.orDie),
+        ),
+      });
+    }),
+  ).pipe(Layer.provide([NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]));
+}

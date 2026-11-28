@@ -10,13 +10,13 @@ import { knownPassword as password } from "#/modules/testing/lib/users.ts";
 const paris = Schema.decodeSync(TimeZone)("Europe/Paris");
 
 /**
- * A browser on the identity endpoints: it keeps the cookies each answer sets, and sends them back. It signs up and
+ * A browser on the sessions and identity endpoints: it keeps the cookies each answer sets, and sends them back. It signs up and
  * signs in with `knownPassword` unless told otherwise.
  */
 export const makeBrowser = Effect.gen(function* () {
   const jar = yield* Ref.make(Cookies.empty);
 
-  const client = yield* HttpApiTest.groups(Api, ["identity"]).pipe(
+  const client = yield* HttpApiTest.groups(Api, ["sessions", "identity"]).pipe(
     Effect.provide(
       HttpApiMiddleware.layerClient(
         Authentication,
@@ -48,7 +48,7 @@ export const makeBrowser = Effect.gen(function* () {
   });
 
   const signUp = Effect.fn(function* (email: Email, timeZone: TimeZone = paris) {
-    const [user, response] = yield* client.identity.signUp({
+    const [user, response] = yield* client.sessions.signUp({
       payload: { email, password, timeZone },
       responseMode: "decoded-and-response",
     });
@@ -57,7 +57,7 @@ export const makeBrowser = Effect.gen(function* () {
   });
 
   const signIn = Effect.fn(function* (email: Email, withPassword: Password = password) {
-    const [user, response] = yield* client.identity.signIn({
+    const [user, response] = yield* client.sessions.signIn({
       payload: { email, password: withPassword },
       responseMode: "decoded-and-response",
     });
@@ -66,7 +66,7 @@ export const makeBrowser = Effect.gen(function* () {
   });
 
   const signOut = Effect.gen(function* () {
-    const response = yield* client.identity.signOut({ responseMode: "response-only" });
+    const response = yield* client.sessions.signOut({ responseMode: "response-only" });
 
     return { status: response.status, setCookie: yield* keepCookies(response) };
   });
@@ -77,10 +77,10 @@ export const makeBrowser = Effect.gen(function* () {
     signOut,
     session: Effect.map(Ref.get(jar), (cookies) => Cookies.getValue(cookies, "session")),
     // The User alone, as the other endpoints answer it: `pendingEmail` reads the rest.
-    me: Effect.map(client.identity.me(), ({ pendingEmail: _, ...user }) => new User(user)),
-    pendingEmail: Effect.map(client.identity.me(), (me) => me.pendingEmail),
+    me: Effect.map(client.sessions.me(), ({ pendingEmail: _, ...user }) => new User(user)),
+    pendingEmail: Effect.map(client.sessions.me(), (me) => me.pendingEmail),
     meResponse: Effect.gen(function* () {
-      const response = yield* client.identity.me({ responseMode: "response-only" });
+      const response = yield* client.sessions.me({ responseMode: "response-only" });
 
       return { status: response.status, setCookie: yield* keepCookies(response) };
     }),

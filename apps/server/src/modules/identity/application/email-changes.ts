@@ -10,10 +10,10 @@ import { Digest } from "effect/crypto";
 
 import { makeLinkMaker } from "#/modules/identity/application/link-maker.ts";
 import { sha256Hex } from "#/modules/identity/application/sha256-hex.ts";
-import { AttemptCounter, AttemptLimiter } from "#/modules/identity/domain/attempt-limiter.ts";
 import { emailChangeLifetime, isLinkExpired } from "#/modules/identity/domain/link-token.ts";
 import { LinkTokenStore } from "#/modules/identity/domain/link-token-store.ts";
 import { Mailer } from "#/modules/mail/index.ts";
+import { makeAttemptLimiter, PendingEmail } from "#/modules/sessions/index.ts";
 import { Transaction } from "#/modules/transaction/index.ts";
 import { Users } from "#/modules/users/index.ts";
 
@@ -30,8 +30,6 @@ export class EmailChanges extends Context.Service<
       password: Password,
     ): Effect.Effect<void, WrongPassword | EmailAlreadyTaken | TooManyAttempts>;
     cancel(userId: UserId): Effect.Effect<void>;
-    /** The email of the User's Email Change whose link still works. */
-    pendingEmail(userId: UserId): Effect.Effect<Option.Option<Email>>;
     /** Makes the new email the User's. Their Sessions stay. */
     confirm(token: string): Effect.Effect<void, ExpiredLink | EmailAlreadyTaken>;
   }
@@ -41,7 +39,7 @@ export class EmailChanges extends Context.Service<
     Effect.gen(function* () {
       const users = yield* Users;
       const links = yield* LinkTokenStore;
-      const limiter = yield* AttemptLimiter;
+      const limiter = yield* makeAttemptLimiter;
       const mailer = yield* Mailer;
       const transaction = yield* Transaction;
       const digest = yield* Digest.Digest;
@@ -50,7 +48,7 @@ export class EmailChanges extends Context.Service<
       return EmailChanges.of({
         request: Effect.fn("EmailChanges.request")(function* (userId, newEmail, password) {
           // Counted before the password is checked: it also bounds how many passwords a stolen Session can try.
-          yield* limiter.take([AttemptCounter.emailChangesOfUser(userId)]);
+          yield* limiter.take([{ limit: "emailChangesPerUser", subject: userId }]);
 
           // The Current User: found, since their Session was.
           const user = yield* Effect.orDie(
@@ -95,15 +93,6 @@ export class EmailChanges extends Context.Service<
         cancel: Effect.fn("EmailChanges.cancel")((userId) =>
           links.removeOf(userId, "email_change"),
         ),
-        pendingEmail: Effect.fn("EmailChanges.pendingEmail")(function* (userId) {
-          const link = yield* links.findOf(userId, "email_change");
-          const now = yield* DateTime.now;
-
-          return link.pipe(
-            Option.filter((found) => !isLinkExpired(found, now)),
-            Option.flatMapNullishOr((found) => found.newEmail),
-          );
-        }),
         confirm: Effect.fn("EmailChanges.confirm")(function* (token) {
           const tokenHash = yield* sha256Hex(digest, token);
 
@@ -140,3 +129,23 @@ export class EmailChanges extends Context.Service<
     }),
   );
 }
+
+/** The email of the User's Email Change whose link still works, for `me`. */
+export const PendingEmailOfLinks = Layer.effect(
+  PendingEmail,
+  Effect.gen(function* () {
+    const links = yield* LinkTokenStore;
+
+    return PendingEmail.of({
+      of: Effect.fn("PendingEmail.of")(function* (userId) {
+        const link = yield* links.findOf(userId, "email_change");
+        const now = yield* DateTime.now;
+
+        return link.pipe(
+          Option.filter((found) => !isLinkExpired(found, now)),
+          Option.flatMapNullishOr((found) => found.newEmail),
+        );
+      }),
+    });
+  }),
+);

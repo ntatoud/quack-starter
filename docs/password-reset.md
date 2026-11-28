@@ -43,7 +43,7 @@ flowchart TD
 - The limits count every request, whoever has the email, so a 429 tells nothing either: `PASSWORD_RESETS_PER_EMAIL` (5 an hour) and `PASSWORD_RESETS_PER_IP` (20 an hour), in `ServerConfig.attemptLimits`.
 - `sendLink` runs in a fiber of the server's scope (`Effect.forkIn`), not of the request: a User who gets the mail would otherwise get a slower answer. A failure is logged, the 202 already sent.
 - The token is `linkTokenBytes` random bytes in base64url; only its SHA-256 is stored. The link starts from `ServerConfig.publicOrigin`, never from the request.
-- The template is imported on the first mail, so the scripts that load the identity module (the seed) need no `.tsx` hook.
+- The template is imported on the first mail, so the scripts that load the identity module need no `.tsx` hook.
 
 ## Confirming
 

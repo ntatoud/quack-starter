@@ -9,18 +9,28 @@ import { HttpApiBuilder, HttpApiScalar } from "effect/http-api";
 import { ServerConfig } from "#/config.ts";
 import { McpEndpoint } from "#/modules/mcp/index.ts";
 import {
+  AiClientsModule,
   IdentityModule,
   OAuthMetadataRoutes,
-  AiClientsModule,
+  PendingEmailOfLinks,
   TokenEndpointHeaders,
 } from "#/modules/identity/index.ts";
+import { Sessions, SessionsModule } from "#/modules/sessions/index.ts";
 import { SystemModule } from "#/modules/system/index.ts";
 import { TodosModule } from "#/modules/todos/index.ts";
 import { Users, UsersModule } from "#/modules/users/index.ts";
 
 // One instance of the handlers serves both the HTTP API and the tools, which call it in process.
-const ApiHandlers = Layer.mergeAll(SystemModule, TodosModule, UsersModule, AiClientsModule).pipe(
-  Layer.provideMerge(IdentityModule),
+const ApiHandlers = Layer.mergeAll(
+  SystemModule,
+  TodosModule,
+  UsersModule,
+  AiClientsModule,
+  IdentityModule,
+).pipe(
+  Layer.provideMerge(SessionsModule),
+  Layer.provide(PendingEmailOfLinks),
+  Layer.provideMerge(Sessions.layer),
   Layer.provideMerge(Users.layer),
 );
 

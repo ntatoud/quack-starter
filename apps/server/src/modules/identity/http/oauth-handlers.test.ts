@@ -144,7 +144,7 @@ const withEnv = (env: Record<string, string>) =>
     HttpServer.layerServices,
   );
 
-// The tests of one layer share its AttemptLimiter, and would count each other's attempts.
+// The tests of one layer share the attempt counters its services build, and would count each other's attempts.
 const withConfig = (env: Record<string, string>) =>
   withEnv({ CLIENT_DOCUMENT_FETCHES_PER_USER: "10000", TOKEN_FAILURES_PER_IP: "10000", ...env });
 

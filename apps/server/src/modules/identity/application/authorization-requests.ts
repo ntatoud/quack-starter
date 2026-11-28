@@ -20,7 +20,6 @@ import {
   checkAuthorizationRequest,
   type ValidAuthorizationRequest,
 } from "#/modules/identity/domain/ai-client.ts";
-import { AttemptCounter, AttemptLimiter } from "#/modules/identity/domain/attempt-limiter.ts";
 import {
   authorizationCodeBytes,
   authorizationCodeLifetime,
@@ -28,6 +27,7 @@ import {
 import { AuthorizationCodeStore } from "#/modules/identity/domain/authorization-code-store.ts";
 import { grantableOf, grantLifetime, remembersConsent } from "#/modules/identity/domain/grant.ts";
 import { GrantStore } from "#/modules/identity/domain/grant-store.ts";
+import { makeAttemptLimiter } from "#/modules/sessions/index.ts";
 
 export class AuthorizationRequests extends Context.Service<
   AuthorizationRequests,
@@ -50,7 +50,7 @@ export class AuthorizationRequests extends Context.Service<
       const documents = yield* AiClientDocuments;
       const codes = yield* AuthorizationCodeStore;
       const grants = yield* GrantStore;
-      const limiter = yield* AttemptLimiter;
+      const limiter = yield* makeAttemptLimiter;
       const random = yield* SecureRandom.SecureRandom;
       const digest = yield* Digest.Digest;
       const issuer = yield* ServerConfig.publicOrigin;
@@ -116,7 +116,7 @@ export class AuthorizationRequests extends Context.Service<
         check: Effect.fn("AuthorizationRequests.check")(function* (params, userId) {
           const request = yield* validate(
             params,
-            limiter.take([AttemptCounter.clientDocumentFetchesOfUser(userId)]),
+            limiter.take([{ limit: "clientDocumentFetchesPerUser", subject: userId }]),
           );
 
           const grant = yield* activeGrantOf(userId, request.aiClientId);

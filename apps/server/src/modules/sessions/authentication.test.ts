@@ -16,11 +16,10 @@ import {
   HttpApiTest,
 } from "effect/http-api";
 
-import { IdentityModule, IdentityPostgres, McpCaller } from "#/modules/identity/index.ts";
-import { MailerMemory } from "#/modules/mail/index.ts";
+import { IdentityPostgres, PendingEmailOfLinks } from "#/modules/identity/index.ts";
+import { McpCaller, Sessions, SessionsModule } from "#/modules/sessions/index.ts";
 import { TestDatabase } from "#/modules/testing/index.ts";
 import { Users } from "#/modules/users/index.ts";
-import { TransactionPostgres } from "#/modules/transaction/index.ts";
 
 class ProbeApi extends HttpApi.make("probe").add(
   HttpApiGroup.make("probe")
@@ -46,9 +45,9 @@ const ProbeHandlers = HttpApiBuilder.group(ProbeApi, "probe", (handlers) =>
 );
 
 const sessionCookieOf = Effect.fn(function* (email: string) {
-  const identity = yield* HttpApiTest.groups(Api, ["identity"]);
+  const client = yield* HttpApiTest.groups(Api, ["sessions"]);
 
-  const [, response] = yield* identity.identity.signUp({
+  const [, response] = yield* client.sessions.signUp({
     payload: {
       email: Email.make(email),
       password: Redacted.make("correct horse battery staple"),
@@ -70,8 +69,10 @@ const probeAs = (cookie: string) =>
   );
 
 const TestLayer = ProbeHandlers.pipe(
-  Layer.provideMerge(IdentityModule),
-  Layer.provide([Users.layer, IdentityPostgres, TransactionPostgres, MailerMemory]),
+  Layer.provideMerge(SessionsModule),
+  Layer.provide(PendingEmailOfLinks),
+  Layer.provide(Sessions.layer),
+  Layer.provide([Users.layer, IdentityPostgres]),
   Layer.provideMerge(HttpServer.layerServices),
   Layer.provide(TestDatabase),
   Layer.provide(

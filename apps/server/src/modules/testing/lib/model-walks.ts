@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import type { AdjacencyMap } from "xstate/graph";
 
 export interface ModelStep<TSnapshot, TEvent> {
@@ -88,3 +89,18 @@ export const coveringWalks = <TSnapshot, TEvent>(
 
   return walks;
 };
+
+/** "ok" when the request succeeds, "refused" when it fails as a wrong password or a dead link does, the tag otherwise. */
+export const answerOf = <A, E extends { readonly _tag: string }, R>(
+  request: Effect.Effect<A, E, R>,
+) =>
+  request.pipe(
+    Effect.as("ok"),
+    Effect.catch((error) =>
+      Effect.succeed(
+        error._tag === "InvalidCredentials" || error._tag === "ExpiredLink"
+          ? "refused"
+          : error._tag,
+      ),
+    ),
+  );

@@ -326,6 +326,18 @@ describe("server routes", () => {
     expect((await me()).status).toBe(401);
   });
 
+  it("signs out a cookie that opens no Session: succeeds, and clears the cookie", async () => {
+    const responses = await Promise.all(
+      ["session=not-a-session-the-server-opened", "session="].map((cookie) =>
+        handler(
+          new Request("http://api.test/api/sign-out", { method: "POST", headers: { cookie } }),
+        ),
+      ),
+    );
+
+    expect(responses.map((response) => response.status)).toEqual([204, 204]);
+  });
+
   it("answers /api/me with 401 Unauthenticated when the request has no session cookie", async () => {
     const response = await get("/api/me");
 

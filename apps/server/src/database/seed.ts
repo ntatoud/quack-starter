@@ -2,7 +2,7 @@ import { Api } from "@quack/contracts/api";
 import { Authentication } from "@quack/contracts/identity/authentication";
 import { devAccounts, devPassword } from "@quack/contracts/identity/dev-accounts";
 import { Email, Role, TimeZone } from "@quack/contracts/identity/user";
-import { ConfigProvider, Effect, Layer, Option, Redacted, Schema } from "effect";
+import { Effect, Layer, Option, Redacted, Schema } from "effect";
 import { Cookies, HttpClientRequest, HttpServer } from "effect/http";
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api";
 import { SqlClient, SqlSchema } from "effect/sql";
@@ -10,10 +10,9 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import type { DatabaseSettings } from "#/config.ts";
 import { databaseAt, withoutPassword } from "#/database/database.ts";
 import { MIGRATIONS_TABLE } from "#/database/rollback.ts";
-import { IdentityModule, IdentityPostgres } from "#/modules/identity/index.ts";
-import { Mailer } from "#/modules/mail/index.ts";
+import { IdentityPostgres, PendingEmailOfLinks } from "#/modules/identity/index.ts";
+import { Sessions, SessionsModule } from "#/modules/sessions/index.ts";
 import { seedTodos, TodosModule } from "#/modules/todos/index.ts";
-import { TransactionPostgres } from "#/modules/transaction/index.ts";
 import { seedDevAccount, seedUsers, Users, UsersModule } from "#/modules/users/index.ts";
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1"]);
@@ -54,18 +53,13 @@ const truncateTables = Effect.gen(function* () {
   yield* sql`TRUNCATE ${sql.csv(tables.map(({ tablename }) => sql`${sql(tablename)}`))} RESTART IDENTITY CASCADE`;
 });
 
-// The Api the seed calls in process, as a browser would: it sends no mail, and no link it makes leaves the seed.
+// The Api the seed calls in process, as a browser would.
 const SeedApi = Layer.mergeAll(TodosModule, UsersModule).pipe(
-  Layer.provideMerge(IdentityModule),
+  Layer.provideMerge(SessionsModule),
+  Layer.provide(PendingEmailOfLinks),
+  Layer.provideMerge(Sessions.layer),
   Layer.provideMerge(Users.layer),
-  Layer.provide([
-    TransactionPostgres,
-    Layer.succeed(Mailer, Mailer.of({ send: () => Effect.void })),
-  ]),
   Layer.provideMerge(HttpServer.layerServices),
-  Layer.provide(
-    ConfigProvider.layer(ConfigProvider.fromUnknown({ PUBLIC_URL: "http://localhost" })),
-  ),
 );
 
 // As the clients of the testing module, which the seed, run outside tests, cannot import.
@@ -78,14 +72,14 @@ const password = Redacted.make(devPassword);
 
 const paris = Schema.decodeSync(TimeZone)("Europe/Paris");
 
-const makeVisitor = HttpApiTest.groups(Api, ["identity"]).pipe(
+const makeVisitor = HttpApiTest.groups(Api, ["sessions"]).pipe(
   Effect.provide(withCookie(undefined)),
 );
 
 const clientWithSession = (response: { readonly cookies: Cookies.Cookies }) => {
   const session = Cookies.getValue(response.cookies, "session");
 
-  return HttpApiTest.groups(Api, ["identity", "todos", "users"]).pipe(
+  return HttpApiTest.groups(Api, ["sessions", "todos", "users"]).pipe(
     Effect.provide(
       withCookie(Option.getOrUndefined(Option.map(session, (token) => `session=${token}`))),
     ),
@@ -96,7 +90,7 @@ const clientWithSession = (response: { readonly cookies: Cookies.Cookies }) => {
 const signUpDevAccount = Effect.fn("signUpDevAccount")(function* (role: Role) {
   const visitor = yield* makeVisitor;
 
-  const [user, response] = yield* visitor.identity.signUp({
+  const [user, response] = yield* visitor.sessions.signUp({
     payload: { email: Email.make(devAccounts[role]), password, timeZone: paris },
     responseMode: "decoded-and-response",
   });

@@ -1,4 +1,4 @@
-import type { Credentials } from "@quack/contracts/identity/identity-api";
+import type { Credentials } from "@quack/contracts/sessions/sessions-api";
 import type { User } from "@quack/contracts/identity/user";
 import { schemaFormOptions } from "@quack/form/schema-form-options";
 import { SubmitFailed } from "@quack/form/submit-failed";

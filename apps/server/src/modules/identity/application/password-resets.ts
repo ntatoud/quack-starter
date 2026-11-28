@@ -5,16 +5,11 @@ import { Digest } from "effect/crypto";
 
 import { makeLinkMaker } from "#/modules/identity/application/link-maker.ts";
 import { sha256Hex } from "#/modules/identity/application/sha256-hex.ts";
-import {
-  AttemptCounter,
-  AttemptLimiter,
-  type ClientIp,
-} from "#/modules/identity/domain/attempt-limiter.ts";
 import { isLinkExpired, passwordResetLifetime } from "#/modules/identity/domain/link-token.ts";
 import { LinkTokenStore } from "#/modules/identity/domain/link-token-store.ts";
-import { SessionStore } from "#/modules/identity/domain/session-store.ts";
 import { Transaction } from "#/modules/transaction/index.ts";
 import { Mailer } from "#/modules/mail/index.ts";
+import { type ClientIp, makeAttemptLimiter, Sessions } from "#/modules/sessions/index.ts";
 import { Users } from "#/modules/users/index.ts";
 
 export class PasswordResets extends Context.Service<
@@ -30,9 +25,9 @@ export class PasswordResets extends Context.Service<
     PasswordResets,
     Effect.gen(function* () {
       const users = yield* Users;
-      const sessions = yield* SessionStore;
+      const sessions = yield* Sessions;
       const links = yield* LinkTokenStore;
-      const limiter = yield* AttemptLimiter;
+      const limiter = yield* makeAttemptLimiter;
       const mailer = yield* Mailer;
       const transaction = yield* Transaction;
       const digest = yield* Digest.Digest;
@@ -72,8 +67,8 @@ export class PasswordResets extends Context.Service<
         request: Effect.fn("PasswordResets.request")(function* (email, ip) {
           // Counted whether a User has the email or not, so the refusal says nothing of it either.
           yield* limiter.take([
-            AttemptCounter.passwordResetsOfEmail(email),
-            AttemptCounter.passwordResetsOfIp(ip),
+            { limit: "passwordResetsPerEmail", subject: email },
+            { limit: "passwordResetsPerIp", subject: ip },
           ]);
 
           // In the background: the answer would otherwise take longer for a User who gets the mail, and its
@@ -104,7 +99,7 @@ export class PasswordResets extends Context.Service<
 
               yield* users.changePassword(user.value.id, password);
               // Whoever knew the old password, or holds a Session opened with it, is shut out.
-              yield* sessions.removeAllOf(user.value.id);
+              yield* sessions.endAllOf(user.value.id);
 
               return true;
             }),

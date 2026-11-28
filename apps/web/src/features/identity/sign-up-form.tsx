@@ -1,5 +1,5 @@
 import { EmailAlreadyTaken, TooManyAttempts } from "@quack/contracts/identity/identity-errors";
-import { Credentials } from "@quack/contracts/identity/identity-api";
+import { Credentials } from "@quack/contracts/sessions/sessions-api";
 import type { User } from "@quack/contracts/identity/user";
 import { useMutation } from "@tanstack/react-query";
 
@@ -17,7 +17,7 @@ const submitFailure = (cause: unknown) => {
 };
 
 export function SignUpForm({ onSignedUp }: { onSignedUp: (user: User) => void | Promise<void> }) {
-  const signUp = useMutation(api.identity.signUp.mutationOptions());
+  const signUp = useMutation(api.sessions.signUp.mutationOptions());
 
   return (
     <CredentialsForm

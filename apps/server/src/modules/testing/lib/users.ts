@@ -88,11 +88,11 @@ export const signedIn = <
   groups: Identifiers,
 ) =>
   Effect.gen(function* () {
-    const visitor = yield* HttpApiTest.groups(Api, ["identity"]).pipe(
+    const visitor = yield* HttpApiTest.groups(Api, ["sessions"]).pipe(
       Effect.provide(withCookie(undefined)),
     );
 
-    const [, response] = yield* visitor.identity.signIn({
+    const [, response] = yield* visitor.sessions.signIn({
       payload: { email: user.email, password: knownPassword },
       responseMode: "decoded-and-response",
     });

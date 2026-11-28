@@ -6,14 +6,15 @@ import { McpProtocol, McpServer, McpTest } from "effect/ai";
 import { HttpClient, HttpServer } from "effect/http";
 
 import {
+  AiClientsModule,
   IdentityModule,
   IdentityPostgres,
-  McpCaller,
-  AiClientsModule,
+  PendingEmailOfLinks,
 } from "#/modules/identity/index.ts";
 import { MailerMemory } from "#/modules/mail/index.ts";
 import { contractTools } from "#/modules/mcp/lib/contract-tools.ts";
 import { deriveTools } from "#/modules/mcp/lib/derive-tools.ts";
+import { McpCaller, Sessions, SessionsModule } from "#/modules/sessions/index.ts";
 import { SystemModule } from "#/modules/system/index.ts";
 import { aUser, TestDatabase } from "#/modules/testing/index.ts";
 import { TodosModule } from "#/modules/todos/index.ts";
@@ -26,8 +27,16 @@ const NoHttpClient = Layer.succeed(
   HttpClient.make(() => Effect.die("these tests fetch nothing")),
 );
 
-const ApiHandlers = Layer.mergeAll(SystemModule, TodosModule, UsersModule, AiClientsModule).pipe(
-  Layer.provideMerge(IdentityModule),
+const ApiHandlers = Layer.mergeAll(
+  SystemModule,
+  TodosModule,
+  UsersModule,
+  AiClientsModule,
+  IdentityModule,
+).pipe(
+  Layer.provideMerge(SessionsModule),
+  Layer.provide(PendingEmailOfLinks),
+  Layer.provideMerge(Sessions.layer),
   Layer.provideMerge([Users.layer, IdentityPostgres, TransactionPostgres]),
   Layer.provide([MailerMemory, NoHttpClient]),
   Layer.provideMerge(TestDatabase),
