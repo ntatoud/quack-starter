@@ -5,7 +5,6 @@ export {
   type PreferenceValues,
   type Preferences,
   PreferencesContext,
-  type StorageOf,
   usePreferences,
   useSidebarSide,
 } from "#/features/preferences/lib/preferences.ts";
