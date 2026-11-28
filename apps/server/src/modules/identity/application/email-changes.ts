@@ -5,13 +5,9 @@ import {
   WrongPassword,
 } from "@quack/contracts/identity/identity-errors";
 import type { Email, Password, UserId } from "@quack/contracts/identity/user";
-import { Context, DateTime, Effect, Layer, Option } from "effect";
-import { Digest } from "effect/crypto";
+import { Context, Effect, Layer, Option } from "effect";
 
-import { makeLinkMaker } from "#/modules/identity/application/link-maker.ts";
-import { sha256Hex } from "#/modules/identity/application/sha256-hex.ts";
-import { emailChangeLifetime, isLinkExpired } from "#/modules/identity/domain/link-token.ts";
-import { LinkTokenStore } from "#/modules/identity/domain/link-token-store.ts";
+import { linkLifetime, LinkTokens } from "#/modules/link-tokens/index.ts";
 import { Mailer } from "#/modules/mail/index.ts";
 import { makeAttemptLimiter, PendingEmail } from "#/modules/sessions/index.ts";
 import { Transaction } from "#/modules/transaction/index.ts";
@@ -38,12 +34,10 @@ export class EmailChanges extends Context.Service<
     EmailChanges,
     Effect.gen(function* () {
       const users = yield* Users;
-      const links = yield* LinkTokenStore;
+      const links = yield* LinkTokens;
       const limiter = yield* makeAttemptLimiter;
       const mailer = yield* Mailer;
       const transaction = yield* Transaction;
-      const digest = yield* Digest.Digest;
-      const makeLink = yield* makeLinkMaker;
 
       return EmailChanges.of({
         request: Effect.fn("EmailChanges.request")(function* (userId, newEmail, password) {
@@ -62,16 +56,7 @@ export class EmailChanges extends Context.Service<
           // The User's own email included: there would be nothing to change.
           if (yield* users.isEmailTaken(newEmail)) return yield* new EmailAlreadyTaken();
 
-          const { url, tokenHash } = yield* makeLink("/confirm-email");
-
-          // Replaces the earlier link of the User: asking again makes it useless.
-          yield* links.save({
-            tokenHash,
-            userId,
-            purpose: "email_change",
-            expiresAt: DateTime.addDuration(yield* DateTime.now, emailChangeLifetime),
-            newEmail,
-          });
+          const url = yield* links.issue(userId, "email_change", "/confirm-email", newEmail);
 
           // Loaded on the first mail, not with the module: the seed and other scripts that load it
           // never send one, and run without the `.tsx` hook of `@quack/emails/register`.
@@ -82,7 +67,7 @@ export class EmailChanges extends Context.Service<
             ]);
 
             return Promise.all([
-              emailChangeConfirmation({ url, lifetime: emailChangeLifetime }),
+              emailChangeConfirmation({ url, lifetime: linkLifetime.email_change }),
               emailChangeNotice({ newEmail }),
             ]);
           });
@@ -90,24 +75,15 @@ export class EmailChanges extends Context.Service<
           yield* mailer.send({ to: newEmail, ...confirmation });
           yield* mailer.send({ to: user.email, ...notice });
         }),
-        cancel: Effect.fn("EmailChanges.cancel")((userId) =>
-          links.removeOf(userId, "email_change"),
-        ),
+        cancel: Effect.fn("EmailChanges.cancel")((userId) => links.cancel(userId, "email_change")),
         confirm: Effect.fn("EmailChanges.confirm")(function* (token) {
-          const tokenHash = yield* sha256Hex(digest, token);
-
           // In one transaction, so the link is spent only with the email changed, or refused. A refused link stays
           // spent: it ends committed.
           const outcome = yield* transaction.run(
             Effect.gen(function* () {
-              const link = yield* links.take(tokenHash, "email_change");
+              const link = yield* links.redeem(token, "email_change");
 
-              if (
-                Option.isNone(link) ||
-                link.value.newEmail === null ||
-                isLinkExpired(link.value, yield* DateTime.now)
-              )
-                return "expired";
+              if (Option.isNone(link) || link.value.newEmail === null) return "expired";
 
               const user = yield* users.find({ id: link.value.userId });
 
@@ -134,17 +110,13 @@ export class EmailChanges extends Context.Service<
 export const PendingEmailOfLinks = Layer.effect(
   PendingEmail,
   Effect.gen(function* () {
-    const links = yield* LinkTokenStore;
+    const links = yield* LinkTokens;
 
     return PendingEmail.of({
       of: Effect.fn("PendingEmail.of")(function* (userId) {
-        const link = yield* links.findOf(userId, "email_change");
-        const now = yield* DateTime.now;
+        const link = yield* links.pending(userId, "email_change");
 
-        return link.pipe(
-          Option.filter((found) => !isLinkExpired(found, now)),
-          Option.flatMapNullishOr((found) => found.newEmail),
-        );
+        return Option.flatMapNullishOr(link, (found) => found.newEmail);
       }),
     });
   }),

@@ -11,6 +11,7 @@ import {
   IdentityPostgres,
   PendingEmailOfLinks,
 } from "#/modules/identity/index.ts";
+import { LinkTokens } from "#/modules/link-tokens/index.ts";
 import { MailerMemory } from "#/modules/mail/index.ts";
 import { contractTools } from "#/modules/mcp/lib/contract-tools.ts";
 import { deriveTools } from "#/modules/mcp/lib/derive-tools.ts";
@@ -37,7 +38,7 @@ const ApiHandlers = Layer.mergeAll(
   Layer.provideMerge(SessionsModule),
   Layer.provide(PendingEmailOfLinks),
   Layer.provideMerge(Sessions.layer),
-  Layer.provideMerge([Users.layer, IdentityPostgres, TransactionPostgres]),
+  Layer.provideMerge([Users.layer, IdentityPostgres, LinkTokens.layer, TransactionPostgres]),
   Layer.provide([MailerMemory, NoHttpClient]),
   Layer.provideMerge(TestDatabase),
   Layer.provide(

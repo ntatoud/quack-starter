@@ -16,7 +16,6 @@ import { AiClientDocumentsHttp } from "#/modules/identity/infrastructure/ai-clie
 import { AiClientHttpClient } from "#/modules/identity/infrastructure/ai-client-http-client.ts";
 import { AuthorizationCodeStorePostgres } from "#/modules/identity/infrastructure/authorization-code-store-postgres.ts";
 import { GrantStorePostgres } from "#/modules/identity/infrastructure/grant-store-postgres.ts";
-import { LinkTokenStorePostgres } from "#/modules/identity/infrastructure/link-token-store-postgres.ts";
 
 export {
   accessTo,
@@ -27,15 +26,11 @@ export {
   TokenEndpointHeaders,
 };
 
-export const IdentityPostgres = Layer.mergeAll(
-  AuthorizationCodeStorePostgres,
-  GrantStorePostgres,
-  LinkTokenStorePostgres,
-);
+export const IdentityPostgres = Layer.mergeAll(AuthorizationCodeStorePostgres, GrantStorePostgres);
 
 /**
  * The Password Reset and Email Change endpoints. Requires `Users`, `Sessions`, the `Authentication` middleware
- * (`SessionsModule`), and its storage.
+ * (`SessionsModule`), and `LinkTokens`.
  */
 export const IdentityModule = IdentityHandlers.pipe(
   Layer.provide([PasswordResets.layer, EmailChanges.layer]),

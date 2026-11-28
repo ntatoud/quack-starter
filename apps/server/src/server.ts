@@ -15,6 +15,7 @@ import {
   PendingEmailOfLinks,
   TokenEndpointHeaders,
 } from "#/modules/identity/index.ts";
+import { LinkTokens } from "#/modules/link-tokens/index.ts";
 import { Sessions, SessionsModule } from "#/modules/sessions/index.ts";
 import { SystemModule } from "#/modules/system/index.ts";
 import { TodosModule } from "#/modules/todos/index.ts";
@@ -30,6 +31,7 @@ const ApiHandlers = Layer.mergeAll(
 ).pipe(
   Layer.provideMerge(SessionsModule),
   Layer.provide(PendingEmailOfLinks),
+  Layer.provide(LinkTokens.layer),
   Layer.provideMerge(Sessions.layer),
   Layer.provideMerge(Users.layer),
 );

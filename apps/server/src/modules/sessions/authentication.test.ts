@@ -16,7 +16,8 @@ import {
   HttpApiTest,
 } from "effect/http-api";
 
-import { IdentityPostgres, PendingEmailOfLinks } from "#/modules/identity/index.ts";
+import { PendingEmailOfLinks } from "#/modules/identity/index.ts";
+import { LinkTokens } from "#/modules/link-tokens/index.ts";
 import { McpCaller, Sessions, SessionsModule } from "#/modules/sessions/index.ts";
 import { TestDatabase } from "#/modules/testing/index.ts";
 import { Users } from "#/modules/users/index.ts";
@@ -72,7 +73,7 @@ const TestLayer = ProbeHandlers.pipe(
   Layer.provideMerge(SessionsModule),
   Layer.provide(PendingEmailOfLinks),
   Layer.provide(Sessions.layer),
-  Layer.provide([Users.layer, IdentityPostgres]),
+  Layer.provide([Users.layer, LinkTokens.layer]),
   Layer.provideMerge(HttpServer.layerServices),
   Layer.provide(TestDatabase),
   Layer.provide(

@@ -1,12 +1,8 @@
 import { ExpiredLink, type TooManyAttempts } from "@quack/contracts/identity/identity-errors";
 import type { Email, Password } from "@quack/contracts/identity/user";
-import { Context, DateTime, Effect, Layer, Option } from "effect";
-import { Digest } from "effect/crypto";
+import { Context, Effect, Layer, Option } from "effect";
 
-import { makeLinkMaker } from "#/modules/identity/application/link-maker.ts";
-import { sha256Hex } from "#/modules/identity/application/sha256-hex.ts";
-import { isLinkExpired, passwordResetLifetime } from "#/modules/identity/domain/link-token.ts";
-import { LinkTokenStore } from "#/modules/identity/domain/link-token-store.ts";
+import { linkLifetime, LinkTokens } from "#/modules/link-tokens/index.ts";
 import { Transaction } from "#/modules/transaction/index.ts";
 import { Mailer } from "#/modules/mail/index.ts";
 import { type ClientIp, makeAttemptLimiter, Sessions } from "#/modules/sessions/index.ts";
@@ -26,12 +22,10 @@ export class PasswordResets extends Context.Service<
     Effect.gen(function* () {
       const users = yield* Users;
       const sessions = yield* Sessions;
-      const links = yield* LinkTokenStore;
+      const links = yield* LinkTokens;
       const limiter = yield* makeAttemptLimiter;
       const mailer = yield* Mailer;
       const transaction = yield* Transaction;
-      const digest = yield* Digest.Digest;
-      const makeLink = yield* makeLinkMaker;
       // The fibers live as long as the server, not the request that asked for the link.
       const scope = yield* Effect.scope;
 
@@ -41,23 +35,14 @@ export class PasswordResets extends Context.Service<
         if (Option.isNone(found)) return;
 
         const user = found.value;
-        const { url, tokenHash } = yield* makeLink("/reset-password");
-
-        // Replaces the earlier link of the User: asking again makes it useless.
-        yield* links.save({
-          tokenHash,
-          userId: user.id,
-          purpose: "password_reset",
-          expiresAt: DateTime.addDuration(yield* DateTime.now, passwordResetLifetime),
-          newEmail: null,
-        });
+        const url = yield* links.issue(user.id, "password_reset", "/reset-password");
 
         // Loaded on the first mail, not with the module: the seed and other scripts that load it
         // never send one, and run without the `.tsx` hook of `@quack/emails/register`.
         const mail = yield* Effect.promise(async () => {
           const { passwordReset } = await import("@quack/emails/templates/password-reset");
 
-          return passwordReset({ url, lifetime: passwordResetLifetime });
+          return passwordReset({ url, lifetime: linkLifetime.password_reset });
         });
 
         yield* mailer.send({ to: user.email, ...mail });
@@ -81,16 +66,13 @@ export class PasswordResets extends Context.Service<
           );
         }),
         confirm: Effect.fn("PasswordResets.confirm")(function* (token, password) {
-          const tokenHash = yield* sha256Hex(digest, token);
-
           // In one transaction: a failure halfway never spends the link with the old password kept, nor
           // changes the password with the old Sessions open. A refused link stays spent: it ends committed.
           const changed = yield* transaction.run(
             Effect.gen(function* () {
-              const link = yield* links.take(tokenHash, "password_reset");
+              const link = yield* links.redeem(token, "password_reset");
 
-              if (Option.isNone(link) || isLinkExpired(link.value, yield* DateTime.now))
-                return false;
+              if (Option.isNone(link)) return false;
 
               const user = yield* users.find({ id: link.value.userId });
 
