@@ -1,8 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Schema } from "effect";
 
-import { ResetPasswordPage } from "#/features/identity/reset-password-page.tsx";
-import { ResetPasswordSearch } from "#/features/identity/reset-password-search.ts";
+import { ResetPasswordPage, ResetPasswordSearch } from "#/features/identity/index.ts";
 import { pageTitle } from "#/features/layout/index.ts";
 
 export const Route = createFileRoute("/_guest/reset-password")({

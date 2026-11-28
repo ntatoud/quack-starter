@@ -1,8 +1,8 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 
-import { GuestCard } from "#/features/identity/guest-card.tsx";
-import { useSetCurrentUser } from "#/features/identity/current-user.ts";
-import { SignUpForm } from "#/features/identity/sign-up-form.tsx";
+import { GuestCard } from "#/features/identity/lib/guest-card.tsx";
+import { useSetCurrentUser } from "#/features/identity/lib/current-user.ts";
+import { SignUpForm } from "#/features/identity/lib/sign-up-form.tsx";
 
 export function SignUpPage() {
   const setCurrentUser = useSetCurrentUser();

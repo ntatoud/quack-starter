@@ -1,11 +1,11 @@
 import type { User } from "@quack/contracts/identity/user";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 
-import { GuestCard } from "#/features/identity/guest-card.tsx";
-import { useSetCurrentUser } from "#/features/identity/current-user.ts";
-import { DevQuickSignIn } from "#/features/identity/dev-quick-sign-in.tsx";
-import { redirectTarget } from "#/features/identity/redirect-target.ts";
-import { SignInForm } from "#/features/identity/sign-in-form.tsx";
+import { GuestCard } from "#/features/identity/lib/guest-card.tsx";
+import { useSetCurrentUser } from "#/features/identity/lib/current-user.ts";
+import { DevQuickSignIn } from "#/features/identity/lib/dev-quick-sign-in.tsx";
+import { redirectTarget } from "#/features/identity/lib/redirect-target.ts";
+import { SignInForm } from "#/features/identity/lib/sign-in-form.tsx";
 
 export function SignInPage() {
   const setCurrentUser = useSetCurrentUser();

@@ -14,8 +14,7 @@ import { toast } from "@quack/ui/components/toast";
 import { useMutation } from "@tanstack/react-query";
 import { Schema } from "effect";
 
-import { CurrentPasswordRow } from "#/features/identity/current-password-row.tsx";
-import { tooManyAttemptsMessage } from "#/features/identity/too-many-attempts-message.ts";
+import { CurrentPasswordRow, tooManyAttemptsMessage } from "#/features/identity/index.ts";
 import { api } from "#/lib/api.ts";
 
 const decodePayload = Schema.decodeSync(PasswordChangePayload);

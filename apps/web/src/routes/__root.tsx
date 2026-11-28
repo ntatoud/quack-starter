@@ -4,7 +4,7 @@ import { createRootRouteWithContext } from "@tanstack/react-router";
 import { usePreference } from "@ui-sdk/react/preferences";
 import type { ReactNode } from "react";
 
-import { currentUserQueryOptions } from "#/features/identity/current-user.ts";
+import { currentUserQueryOptions } from "#/features/identity/index.ts";
 import { NotFound, pageTitle, RootDocument } from "#/features/layout/index.ts";
 import { usePreferences } from "#/features/preferences/preferences.ts";
 import type { RouterContext } from "#/router.tsx";

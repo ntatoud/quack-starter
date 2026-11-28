@@ -1,8 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { Schema } from "effect";
 
-import { redirectTarget } from "#/features/identity/redirect-target.ts";
-import { SignInSearch } from "#/features/identity/sign-in-search.ts";
+import { redirectTarget, SignInSearch } from "#/features/identity/index.ts";
 import { GuestLayout } from "#/features/layout/index.ts";
 
 export const Route = createFileRoute("/_guest")({

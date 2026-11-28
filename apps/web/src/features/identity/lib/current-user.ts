@@ -5,7 +5,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { appendResponseHeader, getRequestHeader, getRequestIP } from "@tanstack/react-start/server";
 import { Schema } from "effect";
 
-import { fetchCurrentUser } from "#/features/identity/fetch-current-user.server.ts";
+import { fetchCurrentUser } from "#/features/identity/lib/fetch-current-user.server.ts";
 import { serverEnv } from "#/env/server.ts";
 
 const encodeUser = Schema.encodeSync(User);

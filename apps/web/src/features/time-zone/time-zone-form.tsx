@@ -12,7 +12,7 @@ import {
 import { useMutation } from "@tanstack/react-query";
 import { DateTime, Schema } from "effect";
 
-import { useUpdateCurrentUser } from "#/features/identity/current-user.ts";
+import { useUpdateCurrentUser } from "#/features/identity/index.ts";
 import { api } from "#/lib/api.ts";
 
 const decodeTimeZone = Schema.decodeSync(TimeZonePayload);

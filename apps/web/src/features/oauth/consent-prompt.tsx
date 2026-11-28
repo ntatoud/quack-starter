@@ -27,7 +27,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ChevronDownIcon, TriangleAlertIcon } from "lucide-react";
 
-import { tooManyAttemptsMessage } from "#/features/identity/too-many-attempts-message.ts";
+import { tooManyAttemptsMessage } from "#/features/identity/index.ts";
 import { authorizationCheckOptions } from "#/features/oauth/authorization-check.ts";
 import { consentMachine } from "#/features/oauth/consent-machine.ts";
 import { consentAsk, consentSentence } from "#/features/oauth/consent-sentence.ts";

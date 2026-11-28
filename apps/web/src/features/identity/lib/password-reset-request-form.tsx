@@ -8,7 +8,7 @@ import { useMutation } from "@tanstack/react-query";
 import { Schema } from "effect";
 import { useState } from "react";
 
-import { tooManyAttemptsMessage } from "#/features/identity/too-many-attempts-message.ts";
+import { tooManyAttemptsMessage } from "#/features/identity/lib/too-many-attempts-message.ts";
 import { api } from "#/lib/api.ts";
 
 const failureMessage = (cause: unknown) =>

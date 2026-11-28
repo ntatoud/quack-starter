@@ -2,7 +2,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronRightIcon } from "lucide-react";
 import { useEffect } from "react";
 
-import { SignOutButton } from "#/features/identity/sign-out-button.tsx";
+import { SignOutButton } from "#/features/identity/index.ts";
 import { sections } from "#/features/settings/settings-layout.tsx";
 
 /**

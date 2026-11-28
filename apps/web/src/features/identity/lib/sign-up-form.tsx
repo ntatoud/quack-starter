@@ -3,9 +3,9 @@ import { Credentials } from "@quack/contracts/sessions/sessions-api";
 import type { User } from "@quack/contracts/identity/user";
 import { useMutation } from "@tanstack/react-query";
 
-import { CredentialsForm } from "#/features/identity/credentials-form.tsx";
-import { tooManyAttemptsMessage } from "#/features/identity/too-many-attempts-message.ts";
-import { browserTimeZone } from "#/features/time-zone/browser-time-zone.ts";
+import { CredentialsForm } from "#/features/identity/lib/credentials-form.tsx";
+import { tooManyAttemptsMessage } from "#/features/identity/lib/too-many-attempts-message.ts";
+import { browserTimeZone } from "#/features/identity/lib/browser-time-zone.ts";
 import { api } from "#/lib/api.ts";
 
 const submitFailure = (cause: unknown) => {

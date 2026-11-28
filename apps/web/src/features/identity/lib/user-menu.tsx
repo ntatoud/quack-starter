@@ -17,14 +17,19 @@ import {
 import { Link } from "@tanstack/react-router";
 import { ChevronsUpDownIcon, LogOutIcon, SettingsIcon } from "lucide-react";
 
-import { signOutFailed, signOutLabel, useSignOut } from "#/features/identity/use-sign-out.ts";
-import { useSidebarSide } from "#/features/preferences/preferences.ts";
+import { signOutFailed, signOutLabel, useSignOut } from "#/features/identity/lib/use-sign-out.ts";
 import { fullName, UserAvatar } from "#/features/users/index.ts";
 
-export function UserMenu({ currentUser }: { currentUser: typeof User.Encoded }) {
+/** `sidebarSide` is the side of the sidebar it sits in: on a desktop, it opens away from it. */
+export function UserMenu({
+  currentUser,
+  sidebarSide,
+}: {
+  currentUser: typeof User.Encoded;
+  sidebarSide: "left" | "right";
+}) {
   const { isMobile } = useSidebar();
   const signOut = useSignOut();
-  const sidebarSide = useSidebarSide();
 
   return (
     <SidebarMenu>

@@ -1,0 +1,482 @@
+import { brand } from "@quack/brand/brand";
+import { devAccounts, devPassword } from "@quack/contracts/identity/dev-accounts";
+import { describe, expect, it } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
+
+import {
+  type ApiHandler,
+  type RenderAppOptions,
+  renderApp,
+  testUser,
+} from "#/testing/render-app.tsx";
+
+const password = "correct horse battery";
+
+const ada = testUser({ id: "user-ada", email: "ada@example.com" });
+
+const endpoints = {
+  "/api/sign-in": "signIn",
+  "/api/sign-up": "signUp",
+  "/api/sign-out": "signOut",
+  "/api/password-reset": "requestReset",
+  "/api/password-reset/confirm": "confirmReset",
+  "/api/todos": "todos",
+} as const;
+
+type Endpoint = (typeof endpoints)[keyof typeof endpoints];
+
+const endpointOf = (request: Request): Endpoint | undefined =>
+  Object.entries(endpoints).find(([path]) => path === new URL(request.url).pathname)?.[1];
+
+/**
+ * The API of the visitors' pages: every sign-in and sign-up gives `user`, and the Current User has no todos. A test
+ * replaces how one endpoint answers in `overrides`, and reads what the pages sent with `sent`.
+ */
+const identityApi = (user = ada) => {
+  const requests: Array<{ readonly endpoint: Endpoint; readonly body: unknown }> = [];
+  const overrides: Partial<Record<Endpoint, ApiHandler>> = {};
+
+  const answer: Record<Endpoint, ApiHandler> = {
+    signIn: () => Response.json(user),
+    signUp: () => Response.json(user),
+    signOut: () => new Response(null, { status: 204 }),
+    requestReset: () => new Response(null, { status: 202 }),
+    confirmReset: () => new Response(null, { status: 204 }),
+    todos: () => Response.json([]),
+  };
+
+  const handler: ApiHandler = async (request) => {
+    const endpoint = endpointOf(request);
+
+    if (endpoint === undefined) return new Response(null, { status: 404 });
+
+    const body = request.method === "POST" ? await request.clone().text() : "";
+    requests.push({ endpoint, body: body === "" ? undefined : JSON.parse(body) });
+
+    return (overrides[endpoint] ?? answer[endpoint])(request);
+  };
+
+  const sent = (endpoint: Endpoint) =>
+    requests.flatMap((request) => (request.endpoint === endpoint ? [request.body] : []));
+
+  return { handler, overrides, sent };
+};
+
+type IdentityApi = ReturnType<typeof identityApi>;
+
+const visit = (url: string, api: IdentityApi, options: Omit<RenderAppOptions, "api"> = {}) =>
+  renderApp(url, { api: api.handler, currentUser: null, ...options });
+
+const failed: ApiHandler = () => new Response(null, { status: 500 });
+
+const said = () =>
+  page
+    .getByRole("status")
+    .elements()
+    .map((status) => status.textContent);
+
+const alerts = () =>
+  page
+    .getByRole("alert")
+    .elements()
+    .map((alert) => alert.textContent)
+    .filter((text) => text !== "");
+
+const heading = () => page.getByRole("heading", { level: 1 });
+const email = () => page.getByRole("textbox", { name: "Email" });
+
+describe("the sign-in page", () => {
+  const passwordField = () => page.getByLabelText("Password");
+  const signIn = () => page.getByRole("button", { name: "Sign in" });
+
+  it("is titled Sign in", async () => {
+    await visit("/sign-in", identityApi());
+
+    await expect.element(heading()).toHaveTextContent("Sign in");
+    await expect.poll(() => document.title).toBe(`Sign in | ${brand.pageTitleSuffix}`);
+  });
+
+  it("signs in with the email as the contract spells it and the password as typed, then leads to the app", async () => {
+    const api = identityApi();
+    const { router } = await visit("/sign-in", api);
+
+    await email().fill("  Ada@Example.COM ");
+    await passwordField().fill(`  ${password} `);
+    await userEvent.keyboard("{Enter}");
+
+    await expect.poll(() => router.state.location.pathname).toBe("/app");
+    expect(api.sent("signIn")).toEqual([{ email: "ada@example.com", password: `  ${password} ` }]);
+  });
+
+  it("leads back to the page of the app it was given, with its search and hash", async () => {
+    const { router } = await visit(
+      `/sign-in?${new URLSearchParams({ redirect: "/app/settings/preferences?from=mail#theme" })}`,
+      identityApi(),
+    );
+
+    await email().fill(ada.email);
+    await passwordField().fill(password);
+    await signIn().click();
+
+    await expect.poll(() => router.state.location.pathname).toBe("/app/settings/preferences");
+    expect(router.state.location.hash).toBe("theme");
+    expect(router.state.location.searchStr).toBe("?from=mail");
+  });
+
+  // The router of the app then drops the empty segment of `https://` and encodes the search: the page stays in the app.
+  it.each([
+    ["a path that names another site", "/https://evil.example", "/https:/evil.example", {}],
+    [
+      "a search that names another site",
+      "/app?next=https://evil.example",
+      "/app",
+      { next: "https://evil.example" },
+    ],
+    ["an encoded protocol-relative path", "/%2F%2Fevil.example", "/%2F%2Fevil.example", {}],
+  ])("keeps %s, which stays in the app", async (_what, redirect, pathname, search) => {
+    const { router } = await visit(`/sign-in?${new URLSearchParams({ redirect })}`, identityApi());
+
+    await email().fill(ada.email);
+    await passwordField().fill(password);
+    await signIn().click();
+
+    await expect.poll(() => router.state.location.pathname).toBe(pathname);
+    expect(router.state.location.search).toEqual(search);
+  });
+
+  it.each([
+    ["an absolute URL", "https://evil.example/todos"],
+    ["an absolute URL in another case", "HTTPS://evil.example"],
+    ["a URL with no slashes", "https:evil.example"],
+    ["a protocol-relative URL", "//evil.example/todos"],
+    ["a backslash the browser reads as a slash", "/\\evil.example"],
+    ["two backslashes", "\\\\evil.example"],
+    ["a tab the browser drops", "/\t/evil.example"],
+    ["a line break the browser drops", "/\n/evil.example"],
+    ["a leading space", " //evil.example"],
+    ["a dot segment that resolves to a protocol-relative URL", "/.//evil.example"],
+    ["a parent segment that resolves to one", "/todos/..//evil.example"],
+    ["an encoded dot segment that resolves to one", "/%2e//evil.example"],
+    ["a dot segment before a backslash", "/./\\evil.example"],
+    ["a dot segment before a tab the browser drops", "/.\t//evil.example"],
+    ["a script", "javascript:alert(1)"],
+    ["a data URL", "data:text/html,<script>alert(1)</script>"],
+    ["a relative path", "todos"],
+    ["a path relative to the current one", "../todos"],
+    ["a search alone", "?redirect=/todos"],
+  ])("leads to the app, not to %s it was given", async (_what, redirect) => {
+    const { router } = await visit(`/sign-in?${new URLSearchParams({ redirect })}`, identityApi());
+
+    await email().fill(ada.email);
+    await passwordField().fill(password);
+    await signIn().click();
+
+    await expect.poll(() => router.state.location.href).toBe("/app");
+  });
+
+  it("leads a Current User away, to the page it was given", async () => {
+    const { router } = await visit(
+      `/sign-in?${new URLSearchParams({ redirect: "/app/settings/preferences" })}`,
+      identityApi(),
+      { currentUser: ada },
+    );
+
+    await expect.poll(() => router.state.location.pathname).toBe("/app/settings/preferences");
+  });
+
+  it("says that the email or the password is wrong, and signs no one in", async () => {
+    const api = identityApi();
+    api.overrides.signIn = () => Response.json({ _tag: "InvalidCredentials" }, { status: 401 });
+    const { router } = await visit("/sign-in", api);
+
+    await email().fill(ada.email);
+    await passwordField().fill(password);
+    await signIn().click();
+
+    await expect.poll(said).toContain("Wrong email or password.");
+    expect(router.state.location.pathname).toBe("/sign-in");
+  });
+
+  it.each([
+    [30, "30 seconds"],
+    [1, "1 second"],
+    [60, "1 minute"],
+    [61, "2 minutes"],
+  ])("says to wait %i s as %s after too many attempts", async (retryAfter, wait) => {
+    const api = identityApi();
+    api.overrides.signIn = () =>
+      Response.json({ _tag: "TooManyAttempts", retryAfter }, { status: 429 });
+    await visit("/sign-in", api);
+
+    await email().fill(ada.email);
+    await passwordField().fill(password);
+    await signIn().click();
+
+    await expect.poll(said).toContain(`Too many attempts. Try again in ${wait}.`);
+  });
+
+  it("says that the sign-in failed when the API does not answer as the contract says", async () => {
+    const api = identityApi();
+    api.overrides.signIn = failed;
+    await visit("/sign-in", api);
+
+    await email().fill(ada.email);
+    await passwordField().fill(password);
+    await signIn().click();
+
+    await expect.poll(said).toContain("Could not sign in. Try again.");
+  });
+
+  it("links to sign up and to reset a forgotten password", async () => {
+    await visit("/sign-in", identityApi());
+
+    await expect
+      .element(page.getByRole("link", { name: "Sign up" }))
+      .toHaveAttribute("href", "/sign-up");
+    await expect
+      .element(page.getByRole("link", { name: "Forgot password?" }))
+      .toHaveAttribute("href", "/forgot-password");
+  });
+
+  it("signs in, in development, as the seeded account of a Role", async () => {
+    const api = identityApi(testUser({ email: devAccounts.admin, role: "admin" }));
+    const { router } = await visit("/sign-in", api);
+
+    await page.getByRole("button", { name: "As admin" }).click();
+
+    await expect.poll(() => router.state.location.pathname).toBe("/app");
+    expect(api.sent("signIn")).toEqual([{ email: devAccounts.admin, password: devPassword }]);
+  });
+
+  it("says, in development, when the seeded account is not in the database", async () => {
+    const api = identityApi();
+    api.overrides.signIn = () => Response.json({ _tag: "InvalidCredentials" }, { status: 401 });
+    const { router } = await visit("/sign-in", api);
+
+    await page.getByRole("button", { name: "As user" }).click();
+
+    await expect.poll(alerts).toEqual(["Could not sign in. Are the dev accounts in the database?"]);
+    expect(router.state.location.pathname).toBe("/sign-in");
+  });
+});
+
+describe("the sign-up page", () => {
+  const passwordField = () => page.getByLabelText("Password");
+  const signUp = () => page.getByRole("button", { name: "Sign up" });
+
+  it("reports an email and a password the contract refuses, and sends nothing", async () => {
+    const api = identityApi();
+    await visit("/sign-up", api);
+
+    await email().fill("ada");
+    await passwordField().fill("too short");
+    await signUp().click();
+
+    await expect.element(email()).toHaveFocus();
+    await expect
+      .element(email())
+      .toHaveAccessibleDescription("Enter an email address, like name@example.com");
+    await expect
+      .element(passwordField())
+      .toHaveAccessibleDescription("Password must be at least 12 characters");
+    expect(api.sent("signUp")).toEqual([]);
+  });
+
+  it("sends the email as the contract spells it, the password as typed, and the browser's time zone, then leads to the app", async () => {
+    const api = identityApi();
+    const { router } = await visit("/sign-up", api);
+
+    await email().fill("  Ada@Example.COM ");
+    await passwordField().fill(`  ${password} `);
+    await userEvent.keyboard("{Enter}");
+
+    await expect.poll(() => router.state.location.pathname).toBe("/app");
+    expect(api.sent("signUp")).toEqual([
+      {
+        email: "ada@example.com",
+        password: `  ${password} `,
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      },
+    ]);
+  });
+
+  it("says that the email is already taken, and signs no one up", async () => {
+    const api = identityApi();
+    api.overrides.signUp = () => Response.json({ _tag: "EmailAlreadyTaken" }, { status: 409 });
+    const { router } = await visit("/sign-up", api);
+
+    await email().fill(ada.email);
+    await passwordField().fill(password);
+    await userEvent.keyboard("{Enter}");
+
+    await expect.poll(said).toContain("A user already signed up with this email.");
+    await expect.element(email()).toHaveValue(ada.email);
+    expect(router.state.location.pathname).toBe("/sign-up");
+  });
+
+  it("says that the sign-up failed when the API does not answer as the contract says", async () => {
+    const api = identityApi();
+    api.overrides.signUp = failed;
+    await visit("/sign-up", api);
+
+    await email().fill(ada.email);
+    await passwordField().fill(password);
+    await userEvent.keyboard("{Enter}");
+
+    await expect.poll(said).toContain("Could not sign up. Try again.");
+  });
+});
+
+describe("the page to reset a forgotten password", () => {
+  const send = () => page.getByRole("button", { name: "Send the link" });
+
+  it("sends the email as the contract spells it, then says a link was sent if an account exists", async () => {
+    const api = identityApi();
+    await visit("/forgot-password", api);
+
+    await email().fill("  Ada@Example.COM ");
+    await userEvent.keyboard("{Enter}");
+
+    await expect
+      .poll(() => said().join(" "))
+      .toContain("If an account exists for ada@example.com, we sent it a link");
+    await expect.element(email()).not.toBeInTheDocument();
+    expect(api.sent("requestReset")).toEqual([{ email: "ada@example.com" }]);
+  });
+
+  it("reports an email the contract refuses, and sends nothing", async () => {
+    const api = identityApi();
+    await visit("/forgot-password", api);
+
+    await email().fill("ada");
+    await send().click();
+
+    await expect
+      .element(email())
+      .toHaveAccessibleDescription(
+        "The one you sign in with. Enter an email address, like name@example.com",
+      );
+    expect(api.sent("requestReset")).toEqual([]);
+  });
+
+  it("says how long to wait when too many links were asked for", async () => {
+    const api = identityApi();
+    api.overrides.requestReset = () =>
+      Response.json({ _tag: "TooManyAttempts", retryAfter: 120 }, { status: 429 });
+    await visit("/forgot-password", api);
+
+    await email().fill(ada.email);
+    await send().click();
+
+    await expect.poll(said).toContain("Too many attempts. Try again in 2 minutes.");
+    await expect.element(email()).toHaveValue(ada.email);
+  });
+
+  it("says that the link could not be sent when the API does not answer as the contract says", async () => {
+    const api = identityApi();
+    api.overrides.requestReset = failed;
+    await visit("/forgot-password", api);
+
+    await email().fill(ada.email);
+    await send().click();
+
+    await expect.poll(said).toContain("Could not send the link. Try again.");
+  });
+});
+
+describe("the page to choose a new password", () => {
+  const newPassword = () => page.getByLabelText("New password");
+  const submit = () => page.getByRole("button", { name: "Set the new password" });
+  const askAgain = () => page.getByRole("link", { name: "Ask for a new link" });
+
+  it("sends the token of the link and the password as typed, then leads to sign in", async () => {
+    const api = identityApi();
+    const { router } = await visit("/reset-password?token=token-from-the-mail", api);
+
+    await newPassword().fill(` ${password} `);
+    await userEvent.keyboard("{Enter}");
+
+    await expect.poll(() => router.state.location.pathname).toBe("/sign-in");
+    await expect.element(page.getByText("Password changed")).toBeVisible();
+    expect(api.sent("confirmReset")).toEqual([
+      { token: "token-from-the-mail", password: ` ${password} ` },
+    ]);
+  });
+
+  it("reports a password the contract refuses, and sends nothing", async () => {
+    const api = identityApi();
+    await visit("/reset-password?token=token-from-the-mail", api);
+
+    await newPassword().fill("too short");
+    await submit().click();
+
+    await expect
+      .element(newPassword())
+      .toHaveAccessibleDescription("Password must be at least 12 characters");
+    expect(api.sent("confirmReset")).toEqual([]);
+  });
+
+  it("says that a used or expired link is no longer valid, and links to ask for a new one", async () => {
+    const api = identityApi();
+    api.overrides.confirmReset = () => Response.json({ _tag: "ExpiredLink" }, { status: 410 });
+    await visit("/reset-password?token=token-from-the-mail", api);
+
+    await newPassword().fill(password);
+    await submit().click();
+
+    await expect
+      .element(page.getByText("This link has expired or was already used."))
+      .toBeVisible();
+    await expect.element(askAgain()).toHaveAttribute("href", "/forgot-password");
+    await expect.element(newPassword()).not.toBeInTheDocument();
+  });
+
+  it("says that a link with no token is no longer valid", async () => {
+    await visit("/reset-password", identityApi());
+
+    await expect.element(askAgain()).toHaveAttribute("href", "/forgot-password");
+    expect(newPassword().elements()).toEqual([]);
+  });
+
+  it("says that the password could not be set when the API does not answer as the contract says", async () => {
+    const api = identityApi();
+    api.overrides.confirmReset = failed;
+    const { router } = await visit("/reset-password?token=token-from-the-mail", api);
+
+    await newPassword().fill(password);
+    await submit().click();
+
+    await expect.poll(said).toContain("Could not set the password. Try again.");
+    expect(router.state.location.pathname).toBe("/reset-password");
+  });
+});
+
+describe("signing out", () => {
+  const signOutFromMenu = async () => {
+    await page.getByRole("button", { name: ada.email }).click();
+    await page.getByRole("menuitem", { name: "Sign out" }).click();
+  };
+
+  it("leads to the sign-in page, and drops what the app kept of the User", async () => {
+    const api = identityApi();
+    const { router, queryClient } = await visit("/app", api, { currentUser: ada });
+    await expect.element(page.getByRole("textbox", { name: "New todo" })).toBeVisible();
+
+    await signOutFromMenu();
+
+    await expect.poll(() => router.state.location.pathname).toBe("/sign-in");
+    expect(api.sent("signOut")).toHaveLength(1);
+    expect(queryClient.getQueryCache().findAll({ queryKey: ["todos"] })).toEqual([]);
+  });
+
+  it("says that the sign-out failed, in the menu, and stays", async () => {
+    const api = identityApi();
+    api.overrides.signOut = failed;
+    const { router } = await visit("/app", api, { currentUser: ada });
+
+    await signOutFromMenu();
+
+    await expect.poll(alerts).toContain("Could not sign out. Try again.");
+    expect(router.state.location.pathname).toBe("/app");
+  });
+});

@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 
-import { useSetCurrentUser } from "#/features/identity/current-user.ts";
+import { useSetCurrentUser } from "#/features/identity/lib/current-user.ts";
 import { api } from "#/lib/api.ts";
 
 export const useSignOut = () => {

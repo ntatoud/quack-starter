@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
-import { currentUserQueryOptions } from "#/features/identity/current-user.ts";
+import { currentUserQueryOptions } from "#/features/identity/index.ts";
 import { ProfileForm } from "#/features/profile/profile-form.tsx";
 
 const ada: typeof User.Encoded = {

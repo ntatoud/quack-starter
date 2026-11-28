@@ -1,8 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Schema } from "effect";
 
-import { SignInSearch } from "#/features/identity/sign-in-search.ts";
-import { SignInPage } from "#/features/identity/sign-in-page.tsx";
+import { SignInPage, SignInSearch } from "#/features/identity/index.ts";
 import { pageTitle } from "#/features/layout/index.ts";
 
 export const Route = createFileRoute("/_guest/sign-in")({
