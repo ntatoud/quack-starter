@@ -1,8 +1,8 @@
 import { useSearch } from "@tanstack/react-router";
 
 import { PageContent, PageHeader } from "#/features/layout/index.ts";
-import { UsersList } from "#/features/users/admin/users-list.tsx";
-import { useUsersTable } from "#/features/users/admin/users-table.ts";
+import { UsersList } from "#/features/users/lib/users-list.tsx";
+import { useUsersTable } from "#/features/users/lib/users-table.ts";
 
 export function UsersPage() {
   const table = useUsersTable(useSearch({ from: "/_authenticated/admin/users/" }));

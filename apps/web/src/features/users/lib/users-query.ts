@@ -3,7 +3,7 @@ import type { UserListQuery } from "@quack/contracts/users/users-api";
 import { keepPreviousData } from "@tanstack/react-query";
 import type { Types } from "effect";
 
-import type { UsersTable } from "#/features/users/admin/users-table.ts";
+import type { UsersTable } from "#/features/users/lib/users-table.ts";
 import { api } from "#/lib/api.ts";
 
 export const usersQueryOptions = ({ state, page, pageSize, sorting }: UsersTable) => {

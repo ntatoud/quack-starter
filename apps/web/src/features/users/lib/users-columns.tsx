@@ -9,9 +9,9 @@ import {
   RoleBadge,
   StatusBadge,
   TimeAgoCell,
-} from "#/features/users/admin/users-cells.tsx";
-import { labelOf } from "#/features/users/admin/users-filters.ts";
-import type { UsersSearch } from "#/features/users/admin/users-search.ts";
+} from "#/features/users/lib/users-cells.tsx";
+import { labelOf } from "#/features/users/lib/users-filters.ts";
+import type { UsersSearch } from "#/features/users/lib/users-search.ts";
 
 /** `now` is what a relative date counts from. */
 export const usersColumns = (now: Date): ReadonlyArray<DataTableColumnFor<User, UsersSearch>> => [

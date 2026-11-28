@@ -2,7 +2,7 @@ import type { UserId } from "@quack/contracts/identity/user";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 
-import { userQueryOptions } from "#/features/users/admin/users-query.ts";
+import { userQueryOptions } from "#/features/users/lib/users-query.ts";
 import { api } from "#/lib/api.ts";
 
 /** Deletes the User, then leads to the Users table. A User another Admin deleted first counts as deleted. */

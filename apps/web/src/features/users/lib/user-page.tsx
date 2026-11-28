@@ -3,9 +3,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useParams, useRouteContext } from "@tanstack/react-router";
 
 import { PageContent, PageHeader, usePageTitle } from "#/features/layout/index.ts";
-import { UserDetails } from "#/features/users/admin/user-details.tsx";
-import { userQueryOptions } from "#/features/users/admin/users-query.ts";
-import { userLabel } from "#/features/users/full-name.ts";
+import { UserDetails } from "#/features/users/lib/user-details.tsx";
+import { userQueryOptions } from "#/features/users/lib/users-query.ts";
+import { userLabel } from "#/features/users/lib/full-name.ts";
 
 export function UserPage() {
   const id = UserId.make(useParams({ from: "/_authenticated/admin/users/$id" }).id);

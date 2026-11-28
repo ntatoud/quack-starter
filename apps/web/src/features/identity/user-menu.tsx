@@ -19,8 +19,7 @@ import { ChevronsUpDownIcon, LogOutIcon, SettingsIcon } from "lucide-react";
 
 import { signOutFailed, signOutLabel, useSignOut } from "#/features/identity/use-sign-out.ts";
 import { useSidebarSide } from "#/features/preferences/preferences.ts";
-import { fullName } from "#/features/users/full-name.ts";
-import { UserAvatar } from "#/features/users/user-avatar.tsx";
+import { fullName, UserAvatar } from "#/features/users/index.ts";
 
 export function UserMenu({ currentUser }: { currentUser: typeof User.Encoded }) {
   const { isMobile } = useSidebar();

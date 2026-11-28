@@ -31,7 +31,7 @@ import { tooManyAttemptsMessage } from "#/features/identity/too-many-attempts-me
 import { authorizationCheckOptions } from "#/features/oauth/authorization-check.ts";
 import { consentMachine } from "#/features/oauth/consent-machine.ts";
 import { consentAsk, consentSentence } from "#/features/oauth/consent-sentence.ts";
-import { userLabel } from "#/features/users/full-name.ts";
+import { userLabel } from "#/features/users/index.ts";
 import { api } from "#/lib/api.ts";
 import { useFsm } from "#/lib/use-fsm.ts";
 
