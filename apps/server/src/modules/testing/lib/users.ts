@@ -80,6 +80,13 @@ const withCookie = (cookie: string | undefined) =>
     next(cookie === undefined ? request : HttpClientRequest.setHeader(request, "cookie", cookie)),
   );
 
+/** A client of the `groups` of the `Api`, with no Session. */
+export const aVisitor = <
+  const Identifiers extends ReadonlyArray<HttpApiGroup.Identifier<ApiGroups>>,
+>(
+  groups: Identifiers,
+) => HttpApiTest.groups(Api, groups).pipe(Effect.provide(withCookie(undefined)));
+
 /** A client of the `groups` of the `Api`, with the Session `user` opens by signing in with `knownPassword`. */
 export const signedIn = <
   const Identifiers extends ReadonlyArray<HttpApiGroup.Identifier<ApiGroups>>,
@@ -88,9 +95,7 @@ export const signedIn = <
   groups: Identifiers,
 ) =>
   Effect.gen(function* () {
-    const visitor = yield* HttpApiTest.groups(Api, ["sessions"]).pipe(
-      Effect.provide(withCookie(undefined)),
-    );
+    const visitor = yield* aVisitor(["sessions"]);
 
     const [, response] = yield* visitor.sessions.signIn({
       payload: { email: user.email, password: knownPassword },

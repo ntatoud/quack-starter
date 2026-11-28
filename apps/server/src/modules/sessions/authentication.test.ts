@@ -16,7 +16,7 @@ import {
   HttpApiTest,
 } from "effect/http-api";
 
-import { PendingEmailOfLinks } from "#/modules/identity/index.ts";
+import { PendingEmailOfLinks } from "#/modules/email-change/index.ts";
 import { LinkTokens } from "#/modules/link-tokens/index.ts";
 import { McpCaller, Sessions, SessionsModule } from "#/modules/sessions/index.ts";
 import { TestDatabase } from "#/modules/testing/index.ts";

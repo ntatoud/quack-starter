@@ -6,6 +6,7 @@ export { TestDatabase, testDatabaseUrl } from "#/modules/testing/lib/test-databa
 
 export {
   aUser,
+  aVisitor,
   knownPassword,
   passwordHashOf,
   setStatus,

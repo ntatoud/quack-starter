@@ -1,17 +1,14 @@
 import { NodeCrypto } from "@effect/platform-node";
 import { Layer } from "effect";
 
-import { EmailChanges, PendingEmailOfLinks } from "#/modules/identity/application/email-changes.ts";
 import { PasswordChanges } from "#/modules/identity/application/password-changes.ts";
 import { IdentityHandlers } from "#/modules/identity/http/identity-handlers.ts";
 
-export { PendingEmailOfLinks };
-
 /**
- * The Password Change and Email Change endpoints. Requires `Users`, `Sessions`, the
- * `Authentication` middleware (`SessionsModule`), and `LinkTokens`.
+ * The Password Change endpoint. Requires `Users`, `Sessions`, and the `Authentication` middleware
+ * (`SessionsModule`).
  */
 export const IdentityModule = IdentityHandlers.pipe(
-  Layer.provide([PasswordChanges.layer, EmailChanges.layer]),
+  Layer.provide(PasswordChanges.layer),
   Layer.provide([NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
 );

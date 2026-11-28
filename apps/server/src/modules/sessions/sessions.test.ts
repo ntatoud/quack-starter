@@ -19,7 +19,8 @@ import {
 import { HttpServer } from "effect/http";
 import { TestClock } from "effect/testing";
 
-import { IdentityModule, PendingEmailOfLinks } from "#/modules/identity/index.ts";
+import { PendingEmailOfLinks } from "#/modules/email-change/index.ts";
+import { IdentityModule } from "#/modules/identity/index.ts";
 import { LinkTokens } from "#/modules/link-tokens/index.ts";
 import { MailerMemory } from "#/modules/mail/index.ts";
 import { PasswordResetModule } from "#/modules/password-reset/index.ts";
@@ -35,7 +36,6 @@ import {
   storedSessionsOf,
   TestDatabase,
 } from "#/modules/testing/index.ts";
-import { TransactionPostgres } from "#/modules/transaction/index.ts";
 import { Users } from "#/modules/users/index.ts";
 
 const sessionLifetime = Duration.days(30);
@@ -61,7 +61,7 @@ const SessionsApi = (env: Record<string, string>) =>
     Layer.provide(PendingEmailOfLinks),
     Layer.provideMerge(Sessions.layer),
     // Visible, to add Users of every Status and to read the mails sent.
-    Layer.provideMerge([Users.layer, LinkTokens.layer, TransactionPostgres, MailerMemory]),
+    Layer.provideMerge([Users.layer, LinkTokens.layer, MailerMemory]),
     Layer.provideMerge(HttpServer.layerServices),
     Layer.provideMerge(TestDatabase),
     Layer.provide(

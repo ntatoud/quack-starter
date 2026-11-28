@@ -10,7 +10,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import type { DatabaseSettings } from "#/config.ts";
 import { databaseAt, withoutPassword } from "#/database/database.ts";
 import { MIGRATIONS_TABLE } from "#/database/rollback.ts";
-import { PendingEmailOfLinks } from "#/modules/identity/index.ts";
+import { PendingEmailOfLinks } from "#/modules/email-change/index.ts";
 import { LinkTokens } from "#/modules/link-tokens/index.ts";
 import { Sessions, SessionsModule } from "#/modules/sessions/index.ts";
 import { seedTodos, TodosModule } from "#/modules/todos/index.ts";

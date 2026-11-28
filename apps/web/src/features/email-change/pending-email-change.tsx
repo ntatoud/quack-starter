@@ -9,7 +9,7 @@ export function PendingEmailChange({ pendingEmail }: { pendingEmail: string }) {
   const queryClient = useQueryClient();
 
   const cancelEmailChange = useMutation({
-    ...api.identity.cancelEmailChange.mutationOptions(),
+    ...api.emailChange.cancelEmailChange.mutationOptions(),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: api.sessions.me.key() }),
   });
 

@@ -1,12 +1,12 @@
 import type { TooManyAttempts, WrongPassword } from "@quack/contracts/identity/identity-errors";
 import type { Password, UserId } from "@quack/contracts/identity/user";
 import { Context, Effect, Layer, type Redacted } from "effect";
+import { SqlClient } from "effect/sql";
+import { isSqlError } from "effect/sql/SqlError";
 
 import { ServerConfig } from "#/config.ts";
-import { proveCurrentPassword } from "#/modules/identity/application/current-password.ts";
 import { Mailer, sendTemplate } from "#/modules/mail/index.ts";
 import { type AttemptCounter, makeAttemptLimiter, Sessions } from "#/modules/sessions/index.ts";
-import { Transaction } from "#/modules/transaction/index.ts";
 import { Users } from "#/modules/users/index.ts";
 
 export class PasswordChanges extends Context.Service<
@@ -31,7 +31,7 @@ export class PasswordChanges extends Context.Service<
       const sessions = yield* Sessions;
       const limiter = yield* makeAttemptLimiter;
       const mailer = yield* Mailer;
-      const transaction = yield* Transaction;
+      const sql = yield* SqlClient.SqlClient;
       const publicOrigin = yield* ServerConfig.publicOrigin;
 
       return PasswordChanges.of({
@@ -46,17 +46,19 @@ export class PasswordChanges extends Context.Service<
             // cannot all pass before the first one is counted.
             yield* limiter.take([failures]);
 
-            const user = yield* proveCurrentPassword(users, userId, currentPassword);
+            const user = yield* users.proveCurrentPassword(userId, currentPassword);
             yield* limiter.reset(failures);
 
             // In one transaction: the old password never goes with the other Sessions left open.
-            yield* transaction.run(
-              Effect.gen(function* () {
-                yield* users.changePassword(userId, newPassword);
-                // Whoever holds a Session opened with the old password is shut out; the User's own device stays in.
-                yield* sessions.endOthersOf(userId, session);
-              }),
-            );
+            yield* sql
+              .withTransaction(
+                Effect.gen(function* () {
+                  yield* users.changePassword(userId, newPassword);
+                  // Whoever holds a Session opened with the old password is shut out; the User's own device stays in.
+                  yield* sessions.endOthersOf(userId, session);
+                }),
+              )
+              .pipe(Effect.catchIf(isSqlError, Effect.die));
 
             yield* sendTemplate(mailer, user.email, async () => {
               const { passwordChanged } = await import("@quack/emails/templates/password-changed");

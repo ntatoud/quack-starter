@@ -6,7 +6,8 @@ import { McpProtocol, McpServer, McpTest } from "effect/ai";
 import { HttpClient, HttpServer } from "effect/http";
 
 import { AiClientsModule } from "#/modules/ai-clients/index.ts";
-import { IdentityModule, PendingEmailOfLinks } from "#/modules/identity/index.ts";
+import { EmailChangeModule, PendingEmailOfLinks } from "#/modules/email-change/index.ts";
+import { IdentityModule } from "#/modules/identity/index.ts";
 import { LinkTokens } from "#/modules/link-tokens/index.ts";
 import { MailerMemory } from "#/modules/mail/index.ts";
 import { PasswordResetModule } from "#/modules/password-reset/index.ts";
@@ -16,7 +17,6 @@ import { McpCaller, Sessions, SessionsModule } from "#/modules/sessions/index.ts
 import { SystemModule } from "#/modules/system/index.ts";
 import { aUser, TestDatabase } from "#/modules/testing/index.ts";
 import { TodosModule } from "#/modules/todos/index.ts";
-import { TransactionPostgres } from "#/modules/transaction/index.ts";
 import { Users, UsersModule } from "#/modules/users/index.ts";
 
 // No tool fetches an AI Client's document.
@@ -32,11 +32,12 @@ const ApiHandlers = Layer.mergeAll(
   AiClientsModule,
   PasswordResetModule,
   IdentityModule,
+  EmailChangeModule,
 ).pipe(
   Layer.provideMerge(SessionsModule),
   Layer.provide(PendingEmailOfLinks),
   Layer.provideMerge(Sessions.layer),
-  Layer.provideMerge([Users.layer, LinkTokens.layer, TransactionPostgres]),
+  Layer.provideMerge([Users.layer, LinkTokens.layer]),
   Layer.provide([MailerMemory, NoHttpClient]),
   Layer.provideMerge(TestDatabase),
   Layer.provide(

@@ -1,6 +1,6 @@
 # Email Change
 
-How a signed-in User replaces their email: the new one takes effect once they open a link sent to it. The use case is `EmailChanges` (`apps/server/src/modules/identity/application/email-changes.ts`); the words are those of `GLOSSARY.md`.
+How a signed-in User replaces their email: the new one takes effect once they open a link sent to it. The use case is `EmailChanges`, in the `email-change` module (`apps/server/src/modules/email-change`), and its endpoints the `emailChange` group of the contract; the words are those of `GLOSSARY.md`.
 
 ## The flow
 
@@ -43,7 +43,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    C["POST /api/email-change/confirm"] --> T["begin a Transaction"]
+    C["POST /api/email-change/confirm"] --> T["begin a transaction"]
     T --> K["take the link by its SHA-256:<br/>removed as it is read"]
     K --> X{"Found, and<br/>not expired?"}
     X -- no --> G["commit: 410 ExpiredLink"]

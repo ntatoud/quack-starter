@@ -22,7 +22,7 @@ import { TestClock } from "effect/testing";
 
 import { grantModelWalks, isLive } from "#/modules/ai-clients/grant-model.ts";
 import { accessTo, AiClientsModule, Grants } from "#/modules/ai-clients/index.ts";
-import { PendingEmailOfLinks } from "#/modules/identity/index.ts";
+import { PendingEmailOfLinks } from "#/modules/email-change/index.ts";
 import { LinkTokens } from "#/modules/link-tokens/index.ts";
 import { MailerMemory } from "#/modules/mail/index.ts";
 import { Sessions, SessionsModule } from "#/modules/sessions/index.ts";
@@ -33,7 +33,6 @@ import {
   signedIn,
   TestDatabase,
 } from "#/modules/testing/index.ts";
-import { TransactionPostgres } from "#/modules/transaction/index.ts";
 import { Users } from "#/modules/users/index.ts";
 
 const publicOrigin = "https://quack.test";
@@ -178,7 +177,7 @@ const AiClientsApi = (env: Record<string, string>) =>
     Layer.provideMerge(SessionsModule),
     Layer.provide(PendingEmailOfLinks),
     Layer.provideMerge(Sessions.layer),
-    Layer.provideMerge([Users.layer, LinkTokens.layer, TransactionPostgres]),
+    Layer.provideMerge([Users.layer, LinkTokens.layer]),
     Layer.provide(MailerMemory),
     Layer.provideMerge(HttpServer.layerServices),
     Layer.provideMerge(TestDatabase),

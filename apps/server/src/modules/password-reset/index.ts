@@ -4,6 +4,6 @@ import { PasswordResetHandlers } from "#/modules/password-reset/lib/password-res
 import { PasswordResets } from "#/modules/password-reset/lib/password-resets.ts";
 
 /**
- * The Password Reset endpoints of the `Api`. Requires `Users`, `Sessions`, `LinkTokens`, `Mailer` and `Transaction`.
+ * The Password Reset endpoints of the `Api`. Requires `Users`, `Sessions`, `LinkTokens`, `Mailer` and the database.
  */
 export const PasswordResetModule = PasswordResetHandlers.pipe(Layer.provide(PasswordResets.layer));
