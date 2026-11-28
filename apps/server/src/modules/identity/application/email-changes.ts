@@ -2,11 +2,12 @@ import {
   EmailAlreadyTaken,
   ExpiredLink,
   type TooManyAttempts,
-  WrongPassword,
+  type WrongPassword,
 } from "@quack/contracts/identity/identity-errors";
 import type { Email, Password, UserId } from "@quack/contracts/identity/user";
 import { Context, Effect, Layer, Option } from "effect";
 
+import { proveCurrentPassword } from "#/modules/identity/application/current-password.ts";
 import { linkLifetime, LinkTokens } from "#/modules/link-tokens/index.ts";
 import { Mailer } from "#/modules/mail/index.ts";
 import { makeAttemptLimiter, PendingEmail } from "#/modules/sessions/index.ts";
@@ -44,14 +45,7 @@ export class EmailChanges extends Context.Service<
           // Counted before the password is checked: it also bounds how many passwords a stolen Session can try.
           yield* limiter.take([{ limit: "emailChangesPerUser", subject: userId }]);
 
-          // The Current User: found, since their Session was.
-          const user = yield* Effect.orDie(
-            Effect.flatMap(users.find({ id: userId }), (found) => Effect.fromOption(found)),
-          );
-
-          if (Option.isNone(yield* users.verifyPassword(user.email, password))) {
-            return yield* new WrongPassword();
-          }
+          const user = yield* proveCurrentPassword(users, userId, password);
 
           // The User's own email included: there would be nothing to change.
           if (yield* users.isEmailTaken(newEmail)) return yield* new EmailAlreadyTaken();

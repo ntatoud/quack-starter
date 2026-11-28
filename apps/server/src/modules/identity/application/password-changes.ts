@@ -1,8 +1,9 @@
-import { type TooManyAttempts, WrongPassword } from "@quack/contracts/identity/identity-errors";
+import type { TooManyAttempts, WrongPassword } from "@quack/contracts/identity/identity-errors";
 import type { Password, UserId } from "@quack/contracts/identity/user";
-import { Context, Effect, Layer, Option, type Redacted } from "effect";
+import { Context, Effect, Layer, type Redacted } from "effect";
 
 import { ServerConfig } from "#/config.ts";
+import { proveCurrentPassword } from "#/modules/identity/application/current-password.ts";
 import { Mailer } from "#/modules/mail/index.ts";
 import { type AttemptCounter, makeAttemptLimiter, Sessions } from "#/modules/sessions/index.ts";
 import { Transaction } from "#/modules/transaction/index.ts";
@@ -45,15 +46,7 @@ export class PasswordChanges extends Context.Service<
             // cannot all pass before the first one is counted.
             yield* limiter.take([failures]);
 
-            // The Current User: found, since their Session was.
-            const user = yield* Effect.orDie(
-              Effect.flatMap(users.find({ id: userId }), (found) => Effect.fromOption(found)),
-            );
-
-            if (Option.isNone(yield* users.verifyPassword(user.email, currentPassword))) {
-              return yield* new WrongPassword();
-            }
-
+            const user = yield* proveCurrentPassword(users, userId, currentPassword);
             yield* limiter.reset(failures);
 
             // In one transaction: the old password never goes with the other Sessions left open.
