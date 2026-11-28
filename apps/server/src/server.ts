@@ -10,11 +10,10 @@ import { ServerConfig } from "#/config.ts";
 import { McpEndpoint } from "#/modules/mcp/index.ts";
 import {
   AiClientsModule,
-  IdentityModule,
   OAuthMetadataRoutes,
-  PendingEmailOfLinks,
   TokenEndpointHeaders,
-} from "#/modules/identity/index.ts";
+} from "#/modules/ai-clients/index.ts";
+import { IdentityModule, PendingEmailOfLinks } from "#/modules/identity/index.ts";
 import { LinkTokens } from "#/modules/link-tokens/index.ts";
 import { Sessions, SessionsModule } from "#/modules/sessions/index.ts";
 import { SystemModule } from "#/modules/system/index.ts";

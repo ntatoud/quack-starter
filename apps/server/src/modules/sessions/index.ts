@@ -10,7 +10,7 @@ export {
   makeAttemptLimiter,
 } from "#/modules/sessions/lib/attempt-limits.ts";
 
-export { authorize, callAs } from "#/modules/sessions/lib/authorize.ts";
+export { authorize } from "#/modules/sessions/lib/authorize.ts";
 
 export { clientIp } from "#/modules/sessions/lib/client-ip.ts";
 

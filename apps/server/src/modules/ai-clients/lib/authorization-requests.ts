@@ -13,20 +13,20 @@ import { Digest, SecureRandom } from "effect/crypto";
 import { Base64Url } from "effect/encoding";
 
 import { ServerConfig } from "#/config.ts";
-import { sha256Hex } from "#/modules/identity/application/sha256-hex.ts";
+import { sha256Hex } from "#/modules/ai-clients/lib/sha256-hex.ts";
+import { makeAiClientDocuments } from "#/modules/ai-clients/lib/ai-client-documents.ts";
 import {
-  AiClientDocuments,
   aiClientUrlOf,
   checkAuthorizationRequest,
   type ValidAuthorizationRequest,
-} from "#/modules/identity/domain/ai-client.ts";
+} from "#/modules/ai-clients/lib/ai-client.ts";
 import {
   authorizationCodeBytes,
   authorizationCodeLifetime,
-} from "#/modules/identity/domain/authorization-code.ts";
-import { AuthorizationCodeStore } from "#/modules/identity/domain/authorization-code-store.ts";
-import { grantableOf, grantLifetime, remembersConsent } from "#/modules/identity/domain/grant.ts";
-import { GrantStore } from "#/modules/identity/domain/grant-store.ts";
+} from "#/modules/ai-clients/lib/authorization-code.ts";
+import { authorizationCodeQueries } from "#/modules/ai-clients/lib/authorization-code-queries.ts";
+import { grantableOf, grantLifetime, remembersConsent } from "#/modules/ai-clients/lib/grant.ts";
+import { grantQueries } from "#/modules/ai-clients/lib/grant-queries.ts";
 import { makeAttemptLimiter } from "#/modules/sessions/index.ts";
 
 export class AuthorizationRequests extends Context.Service<
@@ -43,13 +43,13 @@ export class AuthorizationRequests extends Context.Service<
     ): Effect.Effect<string, AuthorizationRequestRefused>;
     deny(params: AuthorizationRequestParams): Effect.Effect<string, AuthorizationRequestRefused>;
   }
->()("@quack/server/identity/AuthorizationRequests") {
+>()("@quack/server/ai-clients/AuthorizationRequests") {
   static readonly layer = Layer.effect(
     AuthorizationRequests,
     Effect.gen(function* () {
-      const documents = yield* AiClientDocuments;
-      const codes = yield* AuthorizationCodeStore;
-      const grants = yield* GrantStore;
+      const documents = yield* makeAiClientDocuments;
+      const codes = yield* authorizationCodeQueries;
+      const grants = yield* grantQueries;
       const limiter = yield* makeAttemptLimiter;
       const random = yield* SecureRandom.SecureRandom;
       const digest = yield* Digest.Digest;

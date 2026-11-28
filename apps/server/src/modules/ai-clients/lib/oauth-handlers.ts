@@ -4,10 +4,10 @@ import { AuthorizationRequest } from "@quack/contracts/oauth/authorization-reque
 import { Effect } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 
-import { AuthorizationRequests } from "#/modules/identity/application/authorization-requests.ts";
-import { Grants } from "#/modules/identity/application/grants.ts";
+import { AuthorizationRequests } from "#/modules/ai-clients/lib/authorization-requests.ts";
+import { Grants } from "#/modules/ai-clients/lib/grants.ts";
 import { clientIp } from "#/modules/sessions/index.ts";
-import { CsrfTokens } from "#/modules/identity/http/csrf-tokens.ts";
+import { CsrfTokens } from "#/modules/ai-clients/lib/csrf-tokens.ts";
 
 export const OAuthHandlers = HttpApiBuilder.group(
   Api,

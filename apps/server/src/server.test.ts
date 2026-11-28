@@ -4,13 +4,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { Email } from "@quack/contracts/identity/user";
 
-import { IdentityPostgres } from "#/modules/identity/index.ts";
 import { MailerMemory } from "#/modules/mail/index.ts";
 import { aUser, knownPassword, TestDatabase } from "#/modules/testing/index.ts";
 import { TransactionPostgres } from "#/modules/transaction/index.ts";
 import { Routes } from "#/server.ts";
 
-const Storage = Layer.mergeAll(IdentityPostgres, TransactionPostgres, MailerMemory).pipe(
+const Storage = Layer.mergeAll(TransactionPostgres, MailerMemory).pipe(
   Layer.provideMerge(TestDatabase),
 );
 

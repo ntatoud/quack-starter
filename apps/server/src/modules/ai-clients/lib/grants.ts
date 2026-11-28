@@ -3,7 +3,7 @@ import { GrantNotFound, PermissionNotGrantable } from "@quack/contracts/grants/g
 import { grantablePermissions } from "@quack/contracts/grants/grant";
 import type { GrantId } from "@quack/contracts/grants/grant";
 import { type TooManyAttempts, Unauthenticated } from "@quack/contracts/identity/identity-errors";
-import type { User, UserId } from "@quack/contracts/identity/user";
+import type { UserId } from "@quack/contracts/identity/user";
 import { TokenRequestRefused } from "@quack/contracts/oauth/oauth-errors";
 import type { TokenRequestParams, TokenResponse } from "@quack/contracts/oauth/token-request";
 import type { Permission } from "@quack/contracts/permission";
@@ -12,8 +12,8 @@ import { Digest, SecureRandom } from "effect/crypto";
 import { Base64Url } from "effect/encoding";
 
 import { ServerConfig } from "#/config.ts";
-import { sha256Hex } from "#/modules/identity/application/sha256-hex.ts";
-import { AuthorizationCodeStore } from "#/modules/identity/domain/authorization-code-store.ts";
+import { sha256Hex } from "#/modules/ai-clients/lib/sha256-hex.ts";
+import { authorizationCodeQueries } from "#/modules/ai-clients/lib/authorization-code-queries.ts";
 import {
   accessTokenBytes,
   accessTokenLifetime,
@@ -22,12 +22,13 @@ import {
   lastUseResolution,
   refreshTokenBytes,
   type TokenTerms,
-} from "#/modules/identity/domain/grant.ts";
-import { GrantStore } from "#/modules/identity/domain/grant-store.ts";
+} from "#/modules/ai-clients/lib/grant.ts";
+import { grantQueries } from "#/modules/ai-clients/lib/grant-queries.ts";
 import {
   type AttemptCounter,
   type ClientIp,
   makeAttemptLimiter,
+  type McpCaller,
 } from "#/modules/sessions/index.ts";
 import { rolePermissions, Users } from "#/modules/users/index.ts";
 
@@ -102,10 +103,7 @@ export class Grants extends Context.Service<
      */
     authenticate(
       token: Redacted.Redacted<string>,
-    ): Effect.Effect<
-      { readonly user: User; readonly permissions: ReadonlySet<Permission> },
-      Unauthenticated
-    >;
+    ): Effect.Effect<McpCaller["Service"], Unauthenticated>;
     /** The User's Grants that have not expired, last used first. */
     listOf(userId: UserId): Effect.Effect<ReadonlyArray<Grant>>;
     /**
@@ -120,12 +118,12 @@ export class Grants extends Context.Service<
     /** Only the User who gave it may. */
     revoke(userId: UserId, grantId: GrantId): Effect.Effect<void, GrantNotFound>;
   }
->()("@quack/server/identity/Grants") {
+>()("@quack/server/ai-clients/Grants") {
   static readonly layer = Layer.effect(
     Grants,
     Effect.gen(function* () {
-      const codes = yield* AuthorizationCodeStore;
-      const grants = yield* GrantStore;
+      const codes = yield* authorizationCodeQueries;
+      const grants = yield* grantQueries;
       const users = yield* Users;
       const limiter = yield* makeAttemptLimiter;
       const random = yield* SecureRandom.SecureRandom;

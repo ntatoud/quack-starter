@@ -6,7 +6,7 @@ import { type Headers, HttpRouter, HttpServerRequest, HttpServerResponse } from 
 import type { HttpApiEndpoint } from "effect/http-api";
 
 import { ServerConfig } from "#/config.ts";
-import { accessTo, Grants } from "#/modules/identity/index.ts";
+import { accessTo, Grants } from "#/modules/ai-clients/index.ts";
 import { McpCaller } from "#/modules/sessions/index.ts";
 import { contractTools } from "#/modules/mcp/lib/contract-tools.ts";
 import { deriveTools, endpointsByTool } from "#/modules/mcp/lib/derive-tools.ts";
