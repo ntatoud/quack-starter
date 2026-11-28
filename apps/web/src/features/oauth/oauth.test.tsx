@@ -280,6 +280,23 @@ describe("the authorization page", () => {
     expect(api.sent("deny")).toEqual([]);
   });
 
+  it("leaves for good once the answer went through: nothing is left to approve or deny", async () => {
+    const api = oauthApi();
+    await visit(api);
+
+    await approve().click();
+
+    await expect.poll(() => location.hash).toBe("#approved");
+    await expect
+      .element(page.getByRole("status").filter({ hasText: /\S/ }))
+      .toHaveTextContent("Going back to Claude…");
+    await expect.element(approve()).not.toBeInTheDocument();
+    await expect.element(deny()).not.toBeInTheDocument();
+    await expect.element(permission("todos:list")).not.toBeInTheDocument();
+    expect(api.sent("deny")).toEqual([]);
+    expect(api.sent("approve")).toHaveLength(1);
+  });
+
   it("says when a decision could not be sent, and lets the User try again, ticks included", async () => {
     const api = oauthApi(checked({ permissions: ["todos:list"] }));
     api.overrides.approve = failed;
