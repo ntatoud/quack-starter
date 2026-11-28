@@ -17,8 +17,8 @@ import { useMutation } from "@tanstack/react-query";
 import { Array as Arr } from "effect";
 import { Fragment } from "react";
 
-import { editGrantMachine, permissionsChange } from "#/features/grants/edit-grant-machine.ts";
-import { PermissionBadge } from "#/features/grants/permission-badge.tsx";
+import { editGrantMachine, permissionsChange } from "#/features/grants/lib/edit-grant-machine.ts";
+import { PermissionBadge } from "#/features/grants/lib/permission-badge.tsx";
 import { api } from "#/lib/api.ts";
 import { invalidating } from "#/lib/invalidate-queries.ts";
 import { listOf, listParts } from "#/lib/list-of.ts";

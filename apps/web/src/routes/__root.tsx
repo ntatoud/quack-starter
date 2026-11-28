@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 
 import { currentUserQueryOptions } from "#/features/identity/index.ts";
 import { NotFound, pageTitle, RootDocument } from "#/features/layout/index.ts";
-import { usePreferences } from "#/features/preferences/preferences.ts";
+import { usePreferences } from "#/features/preferences/index.ts";
 import type { RouterContext } from "#/router.tsx";
 
 export const Route = createRootRouteWithContext<RouterContext>()({

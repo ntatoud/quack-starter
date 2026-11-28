@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
-import { GrantsList } from "#/features/grants/grants-list.tsx";
+import { GrantsList } from "#/features/grants/lib/grants-list.tsx";
 
 const hour = 60 * 60 * 1000;
 const day = 24 * hour;

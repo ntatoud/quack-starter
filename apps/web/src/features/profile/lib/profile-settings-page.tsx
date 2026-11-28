@@ -1,7 +1,7 @@
 import { useRouteContext } from "@tanstack/react-router";
 
-import { ProfileForm } from "#/features/profile/profile-form.tsx";
-import { TimeZoneForm } from "#/features/time-zone/time-zone-form.tsx";
+import { ProfileForm } from "#/features/profile/lib/profile-form.tsx";
+import { TimeZoneForm } from "#/features/time-zone/index.ts";
 
 export function ProfileSettingsPage() {
   const { currentUser } = useRouteContext({ from: "/_authenticated/app/settings/profile" });

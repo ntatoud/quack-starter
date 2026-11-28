@@ -13,7 +13,7 @@ import { useMutation } from "@tanstack/react-query";
 import { Schema } from "effect";
 
 import { useUpdateCurrentUser } from "#/features/identity/index.ts";
-import { ProfileDraft, profileDraftOf } from "#/features/profile/profile-draft.ts";
+import { ProfileDraft, profileDraftOf } from "#/features/profile/lib/profile-draft.ts";
 import { teamOptions, UserAvatar } from "#/features/users/index.ts";
 import { api } from "#/lib/api.ts";
 

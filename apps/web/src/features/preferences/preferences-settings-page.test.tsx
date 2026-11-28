@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
-import type { PreferenceValues } from "#/features/preferences/preferences.ts";
-import { PreferencesSettingsPage } from "#/features/preferences/preferences-settings-page.tsx";
+import type { PreferenceValues } from "#/features/preferences/lib/preferences.ts";
+import { PreferencesSettingsPage } from "#/features/preferences/lib/preferences-settings-page.tsx";
 import { testProviders } from "#/testing/test-providers.tsx";
 
 const fetch = vi.fn<typeof globalThis.fetch>();

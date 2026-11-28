@@ -11,9 +11,9 @@ import { describe, expect, it } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
-import { SettingsHome } from "#/features/settings/settings-home.tsx";
-import { SettingsLayout } from "#/features/settings/settings-layout.tsx";
-import type { PreferenceValues } from "#/features/preferences/preferences.ts";
+import { SettingsHome } from "#/features/settings/lib/settings-home.tsx";
+import { SettingsLayout } from "#/features/settings/lib/settings-layout.tsx";
+import type { PreferenceValues } from "#/features/preferences/index.ts";
 import { testProviders } from "#/testing/test-providers.tsx";
 
 const setup = async (path: string, preferences: Partial<PreferenceValues> = {}, width = 1280) => {

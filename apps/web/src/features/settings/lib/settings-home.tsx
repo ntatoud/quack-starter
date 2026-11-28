@@ -3,7 +3,7 @@ import { ChevronRightIcon } from "lucide-react";
 import { useEffect } from "react";
 
 import { SignOutButton } from "#/features/identity/index.ts";
-import { sections } from "#/features/settings/settings-layout.tsx";
+import { sections } from "#/features/settings/lib/settings-layout.tsx";
 
 /**
  * The sections of the settings on a phone, where the tab bar leads, and a way to sign out, which a wider screen does

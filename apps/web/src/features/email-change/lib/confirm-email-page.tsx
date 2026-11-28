@@ -2,8 +2,8 @@ import { toast } from "@quack/ui/components/toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 
-import { ConfirmEmail } from "#/features/email-change/confirm-email.tsx";
-import { ExpiredEmailLink } from "#/features/email-change/expired-email-link.tsx";
+import { ConfirmEmail } from "#/features/email-change/lib/confirm-email.tsx";
+import { ExpiredEmailLink } from "#/features/email-change/lib/expired-email-link.tsx";
 import { currentUserQueryOptions, GuestCard } from "#/features/identity/index.ts";
 import { api } from "#/lib/api.ts";
 

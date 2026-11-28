@@ -2,17 +2,22 @@ import { schemaFormOptions } from "@quack/form/schema-form-options";
 import { SubmitFailed } from "@quack/form/submit-failed";
 import { useAppForm } from "@quack/form/use-app-form";
 import { useMutation } from "@tanstack/react-query";
+import { TodoTitle } from "@quack/contracts/todos/todo";
 import { Equal, Schema } from "effect";
 
-import { invalidateTodos } from "#/features/todos/invalidate-todos.ts";
-import { TodoDraft } from "#/features/todos/todo-draft.ts";
 import { api } from "#/lib/api.ts";
+import { invalidating } from "#/lib/invalidate-queries.ts";
+
+/** Trimmed first: surrounding whitespace is not a mistake to report. */
+const TodoDraft = Schema.Struct({
+  title: Schema.Trim.pipe(Schema.decodeTo(TodoTitle)),
+});
 
 const decodeTodoDraft = Schema.decodeSync(TodoDraft);
 const emptyTodoDraft: typeof TodoDraft.Encoded = { title: "" };
 
 export function TodosForm() {
-  const createTodo = useMutation(api.todos.create.mutationOptions(invalidateTodos));
+  const createTodo = useMutation(api.todos.create.mutationOptions(invalidating(api.todos.key())));
 
   const form = useAppForm({
     ...schemaFormOptions(TodoDraft, emptyTodoDraft),

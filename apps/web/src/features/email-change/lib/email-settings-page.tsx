@@ -3,8 +3,8 @@ import { matchQuery } from "@quack/ui-state/ui-state";
 import { useQuery } from "@tanstack/react-query";
 
 import { LoadFailed } from "#/components/load-failed.tsx";
-import { EmailChangeForm } from "#/features/email-change/email-change-form.tsx";
-import { PendingEmailChange } from "#/features/email-change/pending-email-change.tsx";
+import { EmailChangeForm } from "#/features/email-change/lib/email-change-form.tsx";
+import { PendingEmailChange } from "#/features/email-change/lib/pending-email-change.tsx";
 import { api } from "#/lib/api.ts";
 
 /** Loaded apart from the Current User of the route: only this page needs the pending email. */

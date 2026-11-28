@@ -16,8 +16,8 @@ import { useMutation } from "@tanstack/react-query";
 import { DateTime } from "effect";
 import { useState } from "react";
 
-import { EditGrantPermissions } from "#/features/grants/edit-grant-permissions.tsx";
-import { PermissionBadge } from "#/features/grants/permission-badge.tsx";
+import { EditGrantPermissions } from "#/features/grants/lib/edit-grant-permissions.tsx";
+import { PermissionBadge } from "#/features/grants/lib/permission-badge.tsx";
 import { api } from "#/lib/api.ts";
 import { invalidating } from "#/lib/invalidate-queries.ts";
 import { listOf } from "#/lib/list-of.ts";

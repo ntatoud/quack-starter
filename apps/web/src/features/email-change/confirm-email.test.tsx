@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
-import { ConfirmEmail } from "#/features/email-change/confirm-email.tsx";
+import { ConfirmEmail } from "#/features/email-change/lib/confirm-email.tsx";
 
 let respond: (request: Request) => Response | Promise<Response>;
 

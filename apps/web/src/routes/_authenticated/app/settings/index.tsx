@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { pageTitle } from "#/features/layout/index.ts";
-import { SettingsHome } from "#/features/settings/settings-home.tsx";
+import { SettingsHome } from "#/features/settings/index.ts";
 
 export const Route = createFileRoute("/_authenticated/app/settings/")({
   head: () => ({ meta: [{ title: pageTitle("Settings") }] }),

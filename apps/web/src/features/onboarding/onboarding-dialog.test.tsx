@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
-import { OnboardingDialog } from "#/features/onboarding/onboarding-dialog.tsx";
+import { OnboardingDialog } from "#/features/onboarding/lib/onboarding-dialog.tsx";
 
 const onboardedUser = {
   id: "1",

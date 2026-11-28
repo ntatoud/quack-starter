@@ -7,7 +7,7 @@ import {
   cookiePreferences,
   type Preferences,
   PreferencesContext,
-} from "#/features/preferences/preferences.ts";
+} from "#/features/preferences/index.ts";
 import { routeTree } from "#/routeTree.gen.ts";
 
 export interface RouterContext {

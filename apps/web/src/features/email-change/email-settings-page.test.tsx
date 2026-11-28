@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
-import { EmailSettingsPage } from "#/features/email-change/email-settings-page.tsx";
+import { EmailSettingsPage } from "#/features/email-change/lib/email-settings-page.tsx";
 
 const password = "correct horse battery staple";
 

@@ -4,13 +4,15 @@ import { Checkbox } from "@quack/ui/components/checkbox";
 import { useMutation } from "@tanstack/react-query";
 import { Trash2Icon } from "lucide-react";
 
-import { invalidateTodos } from "#/features/todos/invalidate-todos.ts";
-import { todoItemMachine } from "#/features/todos/todo-item-machine.ts";
+import { todoItemMachine } from "#/features/todos/lib/todo-item-machine.ts";
 import { api } from "#/lib/api.ts";
+import { invalidating } from "#/lib/invalidate-queries.ts";
 import { useFsm } from "#/lib/use-fsm.ts";
 
 export function TodoItem({ todo }: { todo: Todo }) {
   const [state, send] = useFsm(todoItemMachine);
+  const invalidateTodos = invalidating(api.todos.key());
+
   const completeTodo = useMutation(api.todos.complete.mutationOptions(invalidateTodos));
   const removeTodo = useMutation(api.todos.remove.mutationOptions(invalidateTodos));
 

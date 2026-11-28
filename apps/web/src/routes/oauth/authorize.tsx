@@ -4,9 +4,9 @@ import { signInLocation } from "#/features/identity/index.ts";
 import { pageTitle } from "#/features/layout/index.ts";
 import {
   authorizationParamsOf,
+  ConsentPage,
   rememberedConsentRedirect,
-} from "#/features/oauth/authorization-check.ts";
-import { ConsentPage } from "#/features/oauth/consent-page.tsx";
+} from "#/features/oauth/index.ts";
 
 // No `validateSearch`: the page reads the query as the AI Client wrote it (`searchStr`), since the router's
 // parser would read a `state` of digits as a number.

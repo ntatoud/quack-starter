@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   authorizationParamsOf,
   rememberedConsentRedirect,
-} from "#/features/oauth/authorization-check.ts";
+} from "#/features/oauth/lib/authorization-check.ts";
 
 const params = authorizationParamsOf(
   "?client_id=https%3A%2F%2Fclaude.ai%2Foauth%2Fclient.json&state=1e3&scope=todos%3Alist&other=x",

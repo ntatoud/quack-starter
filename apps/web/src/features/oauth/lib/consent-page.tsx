@@ -3,8 +3,8 @@ import { useMutation } from "@tanstack/react-query";
 import { useLocation, useRouteContext } from "@tanstack/react-router";
 
 import { useSetCurrentUser } from "#/features/identity/index.ts";
-import { authorizationParamsOf } from "#/features/oauth/authorization-check.ts";
-import { ConsentPrompt } from "#/features/oauth/consent-prompt.tsx";
+import { authorizationParamsOf } from "#/features/oauth/lib/authorization-check.ts";
+import { ConsentPrompt } from "#/features/oauth/lib/consent-prompt.tsx";
 import { api } from "#/lib/api.ts";
 
 export function ConsentPage() {

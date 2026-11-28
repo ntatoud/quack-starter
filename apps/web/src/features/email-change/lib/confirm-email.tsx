@@ -2,7 +2,7 @@ import { EmailAlreadyTaken, ExpiredLink } from "@quack/contracts/identity/identi
 import { Button } from "@quack/ui/components/button";
 import { useMutation } from "@tanstack/react-query";
 
-import { ExpiredEmailLink } from "#/features/email-change/expired-email-link.tsx";
+import { ExpiredEmailLink } from "#/features/email-change/lib/expired-email-link.tsx";
 import { api } from "#/lib/api.ts";
 
 /** Confirms an Email Change, signed in or not: the token is the proof. */

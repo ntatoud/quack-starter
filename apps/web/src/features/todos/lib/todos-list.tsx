@@ -13,7 +13,7 @@ import { Option } from "effect";
 import { ListTodoIcon } from "lucide-react";
 
 import { LoadFailed } from "#/components/load-failed.tsx";
-import { TodoItem } from "#/features/todos/todo-item.tsx";
+import { TodoItem } from "#/features/todos/lib/todo-item.tsx";
 import { api } from "#/lib/api.ts";
 
 export function TodosList() {

@@ -28,9 +28,9 @@ import { useState } from "react";
 import { ChevronDownIcon, TriangleAlertIcon } from "lucide-react";
 
 import { tooManyAttemptsMessage } from "#/features/identity/index.ts";
-import { authorizationCheckOptions } from "#/features/oauth/authorization-check.ts";
-import { consentMachine } from "#/features/oauth/consent-machine.ts";
-import { consentAsk, consentSentence } from "#/features/oauth/consent-sentence.ts";
+import { authorizationCheckOptions } from "#/features/oauth/lib/authorization-check.ts";
+import { consentMachine } from "#/features/oauth/lib/consent-machine.ts";
+import { consentAsk, consentSentence } from "#/features/oauth/lib/consent-sentence.ts";
 import { userLabel } from "#/features/users/index.ts";
 import { api } from "#/lib/api.ts";
 import { useFsm } from "#/lib/use-fsm.ts";

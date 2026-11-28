@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { PageContent, PageHeader } from "#/features/layout/index.ts";
-import { TodosForm } from "#/features/todos/todos-form.tsx";
-import { TodosList } from "#/features/todos/todos-list.tsx";
+import { TodosForm } from "#/features/todos/lib/todos-form.tsx";
+import { TodosList } from "#/features/todos/lib/todos-list.tsx";
 import { api } from "#/lib/api.ts";
 
 export function TodosPage() {

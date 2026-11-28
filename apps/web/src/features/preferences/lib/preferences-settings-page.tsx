@@ -8,7 +8,7 @@ import {
 import { usePreference } from "@ui-sdk/react/preferences";
 import type { ReactNode } from "react";
 
-import { usePreferences, useSidebarSide } from "#/features/preferences/preferences.ts";
+import { usePreferences, useSidebarSide } from "#/features/preferences/lib/preferences.ts";
 
 /** A choice applies and is kept as soon as it is made: no form, no button, no request. */
 export function PreferencesSettingsPage() {

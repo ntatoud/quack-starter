@@ -8,9 +8,9 @@ import { CircleAlertIcon } from "lucide-react";
 import { type ReactNode, useId } from "react";
 
 import { LoadFailed } from "#/components/load-failed.tsx";
-import { attentionOf } from "#/features/grants/grant-attention.ts";
-import { GrantEntry } from "#/features/grants/grant-entry.tsx";
-import { GrantsEmpty } from "#/features/grants/grants-empty.tsx";
+import { attentionOf } from "#/features/grants/lib/grant-attention.ts";
+import { GrantEntry } from "#/features/grants/lib/grant-entry.tsx";
+import { GrantsEmpty } from "#/features/grants/lib/grants-empty.tsx";
 import { api } from "#/lib/api.ts";
 
 /** The AI Clients that can act for the Current User: those that need a look first, each saying why. */
