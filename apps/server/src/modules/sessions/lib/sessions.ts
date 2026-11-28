@@ -88,6 +88,8 @@ export class Sessions extends Context.Service<
     >;
     /** Ends every Session of the User, on every device. */
     endAllOf(userId: UserId): Effect.Effect<void>;
+    /** Ends every Session of the User but the one of `kept`. */
+    endOthersOf(userId: UserId, kept: Redacted.Redacted<string>): Effect.Effect<void>;
   }
 >()("@quack/server/sessions/Sessions") {
   static readonly layer = Layer.effect(
@@ -132,6 +134,17 @@ export class Sessions extends Context.Service<
       const removeAllOf = SqlSchema.void({
         Request: UserId,
         execute: (userId) => execute(db.deleteFrom("sessions").where("userId", "=", userId)),
+      });
+
+      const removeOthersOf = SqlSchema.void({
+        Request: SessionRow.mapFields(Struct.pick(["userId", "tokenHash"])),
+        execute: ({ userId, tokenHash }) =>
+          execute(
+            db
+              .deleteFrom("sessions")
+              .where("userId", "=", userId)
+              .where("tokenHash", "<>", tokenHash),
+          ),
       });
 
       const hashOf = (token: Redacted.Redacted<string>) =>
@@ -227,6 +240,9 @@ export class Sessions extends Context.Service<
         endAllOf: Effect.fn("Sessions.endAllOf")((userId) =>
           removeAllOf(userId).pipe(Effect.orDie),
         ),
+        endOthersOf: Effect.fn("Sessions.endOthersOf")(function* (userId, kept) {
+          yield* removeOthersOf({ userId, tokenHash: yield* hashOf(kept) }).pipe(Effect.orDie);
+        }),
       });
     }),
   ).pipe(Layer.provide([NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]));

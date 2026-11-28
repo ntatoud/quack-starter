@@ -17,6 +17,7 @@ import {
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Schema } from "effect";
 
+import { CurrentPasswordRow } from "#/features/identity/current-password-row.tsx";
 import { tooManyAttemptsMessage } from "#/features/identity/too-many-attempts-message.ts";
 import { api } from "#/lib/api.ts";
 
@@ -88,17 +89,7 @@ export function EmailChangeForm({ currentEmail }: { currentEmail: string }) {
             )}
           </form.AppField>
           <form.AppField name="password">
-            {(field) => (
-              <field.Root>
-                <SettingsRowText>
-                  <field.Label>Current password</field.Label>
-                  <field.Description>To make sure it is you.</field.Description>
-                </SettingsRowText>
-                <SettingsRowControl>
-                  <field.Password autoComplete="current-password" />
-                </SettingsRowControl>
-              </field.Root>
-            )}
+            {(field) => <CurrentPasswordRow field={field} />}
           </form.AppField>
           <SettingsCardFooter>
             <form.SubmitButton>Send the link</form.SubmitButton>

@@ -4,14 +4,14 @@ import { getAdjacencyMap } from "xstate/graph";
 import { coveringWalks, takesEvent } from "#/modules/testing/index.ts";
 
 /** What the User got for the last event. */
-type Answer = "ok" | "refused" | "mailed" | "notMailed" | null;
+type Answer = "ok" | "refused" | "mailed" | "notMailed" | "Unauthenticated" | null;
 
 /** The last Password Reset link mailed to the User: none yet, one that still sets a password, or a spent one. */
 type Link = "none" | "live" | "dead";
 
 /**
  * One User in one browser (`docs/identity.md`, `docs/password-reset.md`): whether the browser's Session lets them
- * in, as an Admin suspends them and lets them back in, and as they reset their password. A model to walk against
+ * in, as an Admin suspends them and lets them back in, and as they reset or change their password. A model to walk against
  * the `Api`, not code the server runs.
  *
  * What it leaves out: one browser at a time, a Session's 30 days and its extension, forged links and unknown emails
@@ -23,7 +23,7 @@ const sessionModel = setup({
       readonly link: Link;
       /** The User holds a link a later one replaced: it sets nothing. */
       readonly holdsReplacedLink: boolean;
-      /** The User reset their password once at least: the former one signs no one in. */
+      /** The User reset or changed their password once at least: the former one signs no one in. */
       readonly hasFormerPassword: boolean;
       // What the last event got, not state. An FSM has no state input to carry it, so it is context, and the
       // walks' key leaves it out.
@@ -40,6 +40,8 @@ const sessionModel = setup({
       confirmReset: types<{}>(),
       /** With the link the last one replaced. */
       confirmReplacedLink: types<{}>(),
+      /** From the browser, proven with the current password. */
+      changePassword: types<{}>(),
       /** The link's hour passes, far within a Session's. */
       waitAnHour: types<{}>(),
     },
@@ -66,6 +68,7 @@ const sessionModel = setup({
               }
             : { target: "signedOut", context: { answer: "refused" } },
         confirmReplacedLink: { target: "signedOut", context: { answer: "refused" } },
+        changePassword: { target: "signedOut", context: { answer: "Unauthenticated" } },
         waitAnHour: { target: "signedOut", context: { link: "dead", answer: "ok" } },
       },
     },
@@ -89,6 +92,8 @@ const sessionModel = setup({
               }
             : { target: "signedIn", context: { answer: "refused" } },
         confirmReplacedLink: { target: "signedIn", context: { answer: "refused" } },
+        // Ends the other Sessions of the User, and keeps the browser's.
+        changePassword: { target: "signedIn", context: { hasFormerPassword: true, answer: "ok" } },
         waitAnHour: { target: "signedIn", context: { link: "dead", answer: "ok" } },
       },
     },
@@ -101,6 +106,7 @@ const sessionModel = setup({
         // Refused as a stranger's, and spent all the same.
         confirmReset: { target: "suspended", context: { link: "dead", answer: "refused" } },
         confirmReplacedLink: { target: "suspended", context: { answer: "refused" } },
+        changePassword: { target: "suspended", context: { answer: "Unauthenticated" } },
         waitAnHour: { target: "suspended", context: { link: "dead", answer: "ok" } },
       },
     },
@@ -147,6 +153,7 @@ export const sessionModelWalks = coveringWalks(
       { type: "requestReset" },
       { type: "confirmReset" },
       { type: "confirmReplacedLink" },
+      { type: "changePassword" },
       { type: "waitAnHour" },
     ],
     filterEvents: canSend,

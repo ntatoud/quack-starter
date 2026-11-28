@@ -618,6 +618,7 @@ const modelLimits = {
   SIGN_IN_FAILURES_PER_IP: "1000",
   PASSWORD_RESETS_PER_EMAIL: "1000",
   PASSWORD_RESETS_PER_IP: "1000",
+  PASSWORD_CHANGE_FAILURES_PER_USER: "1000",
 };
 
 it.effect(
@@ -632,6 +633,8 @@ it.effect(
 
         let passwords: ReadonlyArray<Password> = [password];
         let links: ReadonlyArray<string> = [];
+        // The mails sent to the User: the links, and the notices of a Password Change.
+        let mailCount = 0;
         const taken: Array<string> = [];
 
         const chooseWithLastLink = Effect.gen(function* () {
@@ -643,12 +646,23 @@ it.effect(
         // A request that mails nothing waits out the second `mailsTo` gives a mail to arrive.
         const requestLink = Effect.gen(function* () {
           yield* browser.requestPasswordReset(email);
-          const mailed = (yield* mailsTo(email, links.length + 1)).length > links.length;
+          const mailed = (yield* mailsTo(email, mailCount + 1)).length > mailCount;
 
-          if (mailed)
-            links = [...links, yield* mailedTokenOf(email, "/reset-password", links.length + 1)];
+          if (mailed) {
+            mailCount += 1;
+            links = [...links, yield* mailedTokenOf(email, "/reset-password", mailCount)];
+          }
 
           return mailed ? "mailed" : "notMailed";
+        });
+
+        const changePassword = Effect.gen(function* () {
+          const chosen = Redacted.make(`the password changed to after ${passwords.length}`);
+          yield* browser.changePassword(chosen, passwords.at(-1));
+          passwords = [...passwords, chosen];
+          // Its notice, so the next request for a link counts the mails past it.
+          mailCount += 1;
+          yield* mailsTo(email, mailCount);
         });
 
         const steps = {
@@ -659,6 +673,7 @@ it.effect(
           reactivate: () => answerOf(setStatus(user.id, "active")),
           requestReset: () => requestLink,
           confirmReset: () => answerOf(chooseWithLastLink),
+          changePassword: () => answerOf(changePassword),
           confirmReplacedLink: () =>
             answerOf(
               browser.confirmPasswordReset(

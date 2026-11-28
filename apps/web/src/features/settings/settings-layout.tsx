@@ -1,12 +1,13 @@
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@quack/ui/components/sidebar";
 import { Link, Outlet, useMatchRoute } from "@tanstack/react-router";
-import { BotIcon, MailIcon, SlidersHorizontalIcon, UserIcon } from "lucide-react";
+import { BotIcon, KeyRoundIcon, MailIcon, SlidersHorizontalIcon, UserIcon } from "lucide-react";
 
 import { PageContent, PageHeader } from "#/features/layout/index.ts";
 
 export const sections = [
   { to: "/app/settings/profile", label: "Profile", icon: UserIcon },
   { to: "/app/settings/email", label: "Email", icon: MailIcon },
+  { to: "/app/settings/password", label: "Password", icon: KeyRoundIcon },
   { to: "/app/settings/preferences", label: "Preferences", icon: SlidersHorizontalIcon },
   { to: "/app/settings/ai-clients", label: "AI Clients", icon: BotIcon },
 ] as const;

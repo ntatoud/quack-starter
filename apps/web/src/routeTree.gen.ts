@@ -31,6 +31,7 @@ import { Route as AuthenticatedAdminUsersIdRouteImport } from './routes/_authent
 import { Route as AuthenticatedAppSettingsIndexRouteImport } from './routes/_authenticated/app/settings/index'
 import { Route as AuthenticatedAppSettingsAiClientsRouteImport } from './routes/_authenticated/app/settings/ai-clients'
 import { Route as AuthenticatedAppSettingsEmailRouteImport } from './routes/_authenticated/app/settings/email'
+import { Route as AuthenticatedAppSettingsPasswordRouteImport } from './routes/_authenticated/app/settings/password'
 import { Route as AuthenticatedAppSettingsPreferencesRouteImport } from './routes/_authenticated/app/settings/preferences'
 import { Route as AuthenticatedAppSettingsProfileRouteImport } from './routes/_authenticated/app/settings/profile'
 
@@ -147,6 +148,12 @@ const AuthenticatedAppSettingsEmailRoute =
     path: '/email',
     getParentRoute: () => AuthenticatedAppSettingsRouteRoute,
   } as any)
+const AuthenticatedAppSettingsPasswordRoute =
+  AuthenticatedAppSettingsPasswordRouteImport.update({
+    id: '/password',
+    path: '/password',
+    getParentRoute: () => AuthenticatedAppSettingsRouteRoute,
+  } as any)
 const AuthenticatedAppSettingsPreferencesRoute =
   AuthenticatedAppSettingsPreferencesRouteImport.update({
     id: '/preferences',
@@ -178,6 +185,7 @@ export interface FileRoutesByFullPath {
   '/admin/users/$id': typeof AuthenticatedAdminUsersIdRoute
   '/app/settings/ai-clients': typeof AuthenticatedAppSettingsAiClientsRoute
   '/app/settings/email': typeof AuthenticatedAppSettingsEmailRoute
+  '/app/settings/password': typeof AuthenticatedAppSettingsPasswordRoute
   '/app/settings/preferences': typeof AuthenticatedAppSettingsPreferencesRoute
   '/app/settings/profile': typeof AuthenticatedAppSettingsProfileRoute
   '/admin/users/': typeof AuthenticatedAdminUsersIndexRoute
@@ -198,6 +206,7 @@ export interface FileRoutesByTo {
   '/admin/users/$id': typeof AuthenticatedAdminUsersIdRoute
   '/app/settings/ai-clients': typeof AuthenticatedAppSettingsAiClientsRoute
   '/app/settings/email': typeof AuthenticatedAppSettingsEmailRoute
+  '/app/settings/password': typeof AuthenticatedAppSettingsPasswordRoute
   '/app/settings/preferences': typeof AuthenticatedAppSettingsPreferencesRoute
   '/app/settings/profile': typeof AuthenticatedAppSettingsProfileRoute
   '/admin/users': typeof AuthenticatedAdminUsersIndexRoute
@@ -225,6 +234,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/users/$id': typeof AuthenticatedAdminUsersIdRoute
   '/_authenticated/app/settings/ai-clients': typeof AuthenticatedAppSettingsAiClientsRoute
   '/_authenticated/app/settings/email': typeof AuthenticatedAppSettingsEmailRoute
+  '/_authenticated/app/settings/password': typeof AuthenticatedAppSettingsPasswordRoute
   '/_authenticated/app/settings/preferences': typeof AuthenticatedAppSettingsPreferencesRoute
   '/_authenticated/app/settings/profile': typeof AuthenticatedAppSettingsProfileRoute
   '/_authenticated/admin/users/': typeof AuthenticatedAdminUsersIndexRoute
@@ -250,6 +260,7 @@ export interface FileRouteTypes {
     | '/admin/users/$id'
     | '/app/settings/ai-clients'
     | '/app/settings/email'
+    | '/app/settings/password'
     | '/app/settings/preferences'
     | '/app/settings/profile'
     | '/admin/users/'
@@ -270,6 +281,7 @@ export interface FileRouteTypes {
     | '/admin/users/$id'
     | '/app/settings/ai-clients'
     | '/app/settings/email'
+    | '/app/settings/password'
     | '/app/settings/preferences'
     | '/app/settings/profile'
     | '/admin/users'
@@ -296,6 +308,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/users/$id'
     | '/_authenticated/app/settings/ai-clients'
     | '/_authenticated/app/settings/email'
+    | '/_authenticated/app/settings/password'
     | '/_authenticated/app/settings/preferences'
     | '/_authenticated/app/settings/profile'
     | '/_authenticated/admin/users/'
@@ -468,6 +481,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppSettingsEmailRouteImport
       parentRoute: typeof AuthenticatedAppSettingsRouteRoute
     }
+    '/_authenticated/app/settings/password': {
+      id: '/_authenticated/app/settings/password'
+      path: '/password'
+      fullPath: '/app/settings/password'
+      preLoaderRoute: typeof AuthenticatedAppSettingsPasswordRouteImport
+      parentRoute: typeof AuthenticatedAppSettingsRouteRoute
+    }
     '/_authenticated/app/settings/preferences': {
       id: '/_authenticated/app/settings/preferences'
       path: '/preferences'
@@ -506,6 +526,7 @@ const AuthenticatedAdminRouteRouteWithChildren =
 interface AuthenticatedAppSettingsRouteRouteChildren {
   AuthenticatedAppSettingsAiClientsRoute: typeof AuthenticatedAppSettingsAiClientsRoute
   AuthenticatedAppSettingsEmailRoute: typeof AuthenticatedAppSettingsEmailRoute
+  AuthenticatedAppSettingsPasswordRoute: typeof AuthenticatedAppSettingsPasswordRoute
   AuthenticatedAppSettingsPreferencesRoute: typeof AuthenticatedAppSettingsPreferencesRoute
   AuthenticatedAppSettingsProfileRoute: typeof AuthenticatedAppSettingsProfileRoute
   AuthenticatedAppSettingsIndexRoute: typeof AuthenticatedAppSettingsIndexRoute
@@ -516,6 +537,8 @@ const AuthenticatedAppSettingsRouteRouteChildren: AuthenticatedAppSettingsRouteR
     AuthenticatedAppSettingsAiClientsRoute:
       AuthenticatedAppSettingsAiClientsRoute,
     AuthenticatedAppSettingsEmailRoute: AuthenticatedAppSettingsEmailRoute,
+    AuthenticatedAppSettingsPasswordRoute:
+      AuthenticatedAppSettingsPasswordRoute,
     AuthenticatedAppSettingsPreferencesRoute:
       AuthenticatedAppSettingsPreferencesRoute,
     AuthenticatedAppSettingsProfileRoute: AuthenticatedAppSettingsProfileRoute,

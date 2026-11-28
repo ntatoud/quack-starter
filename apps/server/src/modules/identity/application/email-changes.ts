@@ -2,13 +2,14 @@ import {
   EmailAlreadyTaken,
   ExpiredLink,
   type TooManyAttempts,
-  WrongPassword,
+  type WrongPassword,
 } from "@quack/contracts/identity/identity-errors";
 import type { Email, Password, UserId } from "@quack/contracts/identity/user";
 import { Context, Effect, Layer, Option } from "effect";
 
+import { proveCurrentPassword } from "#/modules/identity/application/current-password.ts";
 import { linkLifetime, LinkTokens } from "#/modules/link-tokens/index.ts";
-import { Mailer } from "#/modules/mail/index.ts";
+import { Mailer, sendTemplate } from "#/modules/mail/index.ts";
 import { makeAttemptLimiter, PendingEmail } from "#/modules/sessions/index.ts";
 import { Transaction } from "#/modules/transaction/index.ts";
 import { Users } from "#/modules/users/index.ts";
@@ -44,36 +45,26 @@ export class EmailChanges extends Context.Service<
           // Counted before the password is checked: it also bounds how many passwords a stolen Session can try.
           yield* limiter.take([{ limit: "emailChangesPerUser", subject: userId }]);
 
-          // The Current User: found, since their Session was.
-          const user = yield* Effect.orDie(
-            Effect.flatMap(users.find({ id: userId }), (found) => Effect.fromOption(found)),
-          );
-
-          if (Option.isNone(yield* users.verifyPassword(user.email, password))) {
-            return yield* new WrongPassword();
-          }
+          const user = yield* proveCurrentPassword(users, userId, password);
 
           // The User's own email included: there would be nothing to change.
           if (yield* users.isEmailTaken(newEmail)) return yield* new EmailAlreadyTaken();
 
           const url = yield* links.issue(userId, "email_change", "/confirm-email", newEmail);
 
-          // Loaded on the first mail, not with the module: the seed and other scripts that load it
-          // never send one, and run without the `.tsx` hook of `@quack/emails/register`.
-          const [confirmation, notice] = yield* Effect.promise(async () => {
-            const [{ emailChangeConfirmation }, { emailChangeNotice }] = await Promise.all([
-              import("@quack/emails/templates/email-change-confirmation"),
-              import("@quack/emails/templates/email-change-notice"),
-            ]);
+          yield* sendTemplate(mailer, newEmail, async () => {
+            const { emailChangeConfirmation } =
+              await import("@quack/emails/templates/email-change-confirmation");
 
-            return Promise.all([
-              emailChangeConfirmation({ url, lifetime: linkLifetime.email_change }),
-              emailChangeNotice({ newEmail }),
-            ]);
+            return emailChangeConfirmation({ url, lifetime: linkLifetime.email_change });
           });
 
-          yield* mailer.send({ to: newEmail, ...confirmation });
-          yield* mailer.send({ to: user.email, ...notice });
+          yield* sendTemplate(mailer, user.email, async () => {
+            const { emailChangeNotice } =
+              await import("@quack/emails/templates/email-change-notice");
+
+            return emailChangeNotice({ newEmail });
+          });
         }),
         cancel: Effect.fn("EmailChanges.cancel")((userId) => links.cancel(userId, "email_change")),
         confirm: Effect.fn("EmailChanges.confirm")(function* (token) {

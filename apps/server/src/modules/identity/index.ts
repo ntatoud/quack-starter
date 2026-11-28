@@ -4,6 +4,7 @@ import { Layer } from "effect";
 import { AuthorizationRequests } from "#/modules/identity/application/authorization-requests.ts";
 import { Grants } from "#/modules/identity/application/grants.ts";
 import { EmailChanges, PendingEmailOfLinks } from "#/modules/identity/application/email-changes.ts";
+import { PasswordChanges } from "#/modules/identity/application/password-changes.ts";
 import { PasswordResets } from "#/modules/identity/application/password-resets.ts";
 import { accessTo } from "#/modules/identity/http/access.ts";
 import { CsrfTokens } from "#/modules/identity/http/csrf-tokens.ts";
@@ -29,11 +30,11 @@ export {
 export const IdentityPostgres = Layer.mergeAll(AuthorizationCodeStorePostgres, GrantStorePostgres);
 
 /**
- * The Password Reset and Email Change endpoints. Requires `Users`, `Sessions`, the `Authentication` middleware
- * (`SessionsModule`), and `LinkTokens`.
+ * The Password Reset, Password Change and Email Change endpoints. Requires `Users`, `Sessions`, the
+ * `Authentication` middleware (`SessionsModule`), and `LinkTokens`.
  */
 export const IdentityModule = IdentityHandlers.pipe(
-  Layer.provide([PasswordResets.layer, EmailChanges.layer]),
+  Layer.provide([PasswordResets.layer, PasswordChanges.layer, EmailChanges.layer]),
   Layer.provide([NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
 );
 

@@ -22,11 +22,19 @@ The rules of sign-up, sign-in and Sessions (`modules/sessions`) and of the Users
 
 A link by email to choose a new password: `docs/password-reset.md`.
 
+## Password Change
+
+A signed-in User replaces their password from the settings, proving it with the current one (`PasswordChanges`, `modules/identity/application/password-changes.ts`; `POST /api/me/password`).
+
+- A wrong current password fails with `WrongPassword`. The failures are counted per User as a sign-in counts them per email: taken before the password is checked, and the counter reset by one that succeeds. A Session pins the User, so no counter per address: there is no other email to try from it.
+- The new password and the end of the User's other Sessions run in one `Transaction`. The Session that made the change stays, the one of its cookie: whoever held a Session opened with the old password is shut out.
+- It mails the `password-changed` notice to the User, with a link to `/forgot-password` in case it was not them.
+
 ## Attempt limits
 
 Slow down the guessing of passwords and of OAuth secrets (`makeAttemptLimiter`, `modules/sessions/lib/attempt-limits.ts`). `Sessions.signIn` and `Sessions.signUp` count with the client's address, which the handler reads in `X-Forwarded-For` (`clientIp`); there is no HTTP middleware for it. For the OAuth routes, see `docs/ai-clients.md`.
 
-- It counts the failed sign-ins per email and per address, the sign-ups per address, failed ones included, and the Password Resets asked per email and per address. The limits and windows are in `ServerConfig` (`attemptLimits`).
+- It counts the failed sign-ins per email and per address, the sign-ups per address, failed ones included, the Password Resets asked per email and per address, and the failed Password Changes per User. The limits and windows are in `ServerConfig` (`attemptLimits`).
 - Past a limit the request fails with `TooManyAttempts` (429) and its `retryAfter` in seconds, before the password is hashed, and the same whether a User has the email or not.
 - A window is fixed: it opens at the first attempt counted and starts again from zero when it ends, so nothing locks a User out for good.
 - A sign-in is counted as a failure before its password is checked, in one step with the refusal (`take`), so concurrent sign-ins do not all get through. One that succeeds resets the counter of its email and is taken off the counter of its address.

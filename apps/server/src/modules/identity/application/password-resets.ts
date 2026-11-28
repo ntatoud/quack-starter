@@ -4,7 +4,7 @@ import { Context, Effect, Layer, Option } from "effect";
 
 import { linkLifetime, LinkTokens } from "#/modules/link-tokens/index.ts";
 import { Transaction } from "#/modules/transaction/index.ts";
-import { Mailer } from "#/modules/mail/index.ts";
+import { Mailer, sendTemplate } from "#/modules/mail/index.ts";
 import { type ClientIp, makeAttemptLimiter, Sessions } from "#/modules/sessions/index.ts";
 import { Users } from "#/modules/users/index.ts";
 
@@ -37,15 +37,11 @@ export class PasswordResets extends Context.Service<
         const user = found.value;
         const url = yield* links.issue(user.id, "password_reset", "/reset-password");
 
-        // Loaded on the first mail, not with the module: the seed and other scripts that load it
-        // never send one, and run without the `.tsx` hook of `@quack/emails/register`.
-        const mail = yield* Effect.promise(async () => {
+        yield* sendTemplate(mailer, user.email, async () => {
           const { passwordReset } = await import("@quack/emails/templates/password-reset");
 
           return passwordReset({ url, lifetime: linkLifetime.password_reset });
         });
-
-        yield* mailer.send({ to: user.email, ...mail });
       });
 
       return PasswordResets.of({
