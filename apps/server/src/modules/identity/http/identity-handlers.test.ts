@@ -187,6 +187,29 @@ layer(withConfig({ SIGN_UPS_PER_IP: "1000", PASSWORD_RESETS_PER_IP: "1000" }))(
       }),
     );
 
+    it.effect("leaves one working link when the User asks twice at once", () =>
+      Effect.gen(function* () {
+        const browser = yield* makeBrowser;
+        yield* browser.signUp(asTyped("reset.asked.twice@example.com"));
+
+        yield* Effect.all(
+          [1, 2].map(() => browser.requestPasswordReset(asTyped("reset.asked.twice@example.com"))),
+          { concurrency: "unbounded" },
+        );
+
+        const tokens = (yield* mailsTo("reset.asked.twice@example.com", 2)).map(
+          (mail) => /\/reset-password\?token=([\w-]+)/.exec(mail.text)?.[1] ?? "",
+        );
+
+        const confirms = yield* Effect.forEach(tokens, (token) =>
+          Effect.exit(browser.confirmPasswordReset(token, newPassword)),
+        );
+
+        assert.lengthOf(tokens, 2);
+        assert.lengthOf(confirms.filter(Exit.isSuccess), 1);
+      }),
+    );
+
     it.effect("refuses a link after 1 hour, and takes it one second before", () =>
       Effect.gen(function* () {
         const browser = yield* makeBrowser;

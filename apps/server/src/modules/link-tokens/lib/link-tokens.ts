@@ -54,11 +54,13 @@ export class LinkTokens extends Context.Service<
      * The URL of a page of the web app, at `pathname`, with a fresh token. Replaces the User's link of the same
      * `purpose`: a User has one link of each at a time, and asking again makes the earlier one useless.
      */
+    issue(userId: UserId, purpose: "password_reset", pathname: string): Effect.Effect<string>;
+    /** `newEmail` is the email the link makes the User's. */
     issue(
       userId: UserId,
-      purpose: LinkPurpose,
+      purpose: "email_change",
       pathname: string,
-      newEmail?: Email,
+      newEmail: Email,
     ): Effect.Effect<string>;
     /**
      * Spends the link of the token, so it is used once, even by two requests at once. Finds only a link of
@@ -134,7 +136,12 @@ export class LinkTokens extends Context.Service<
       });
 
       return LinkTokens.of({
-        issue: Effect.fn("LinkTokens.issue")(function* (userId, purpose, pathname, newEmail) {
+        issue: Effect.fn("LinkTokens.issue")(function* (
+          userId: UserId,
+          purpose: LinkPurpose,
+          pathname: string,
+          newEmail?: Email,
+        ) {
           // Read when a link is made, not with the Layer: the seed, which makes none, runs without PUBLIC_URL.
           const publicOrigin = yield* Effect.orDie(ServerConfig.publicOrigin);
           const token = Base64Url.encode(yield* random.randomBytes(linkTokenBytes));
