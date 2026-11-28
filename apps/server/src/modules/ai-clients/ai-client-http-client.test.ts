@@ -45,6 +45,25 @@ const refusalOf = async (url: string, allowLoopback = false) => {
   return Exit.isFailure(exit) ? String(exit.cause) : "answered";
 };
 
+it("lets public addresses written in the URL through to the connection", async () => {
+  // No network in tests: the request may never end. A refused address fails at once, before any connection.
+  for (const address of ["160.79.104.10", "8.8.8.8", "[2606:4700::1111]"]) {
+    const exit = await HttpClient.get(`https://${address}/document`).pipe(
+      Effect.timeoutOption("200 millis"),
+      Effect.provide(
+        AiClientHttpClient.pipe(
+          Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({}))),
+        ),
+      ),
+      Effect.runPromiseExit,
+    );
+
+    expect(Exit.isFailure(exit) ? String(exit.cause) : "", address).not.toMatch(
+      /not a public address/,
+    );
+  }
+});
+
 it("refuses a host that resolves to this machine", async () => {
   expect(await refusalOf(`http://localhost:${port}/document`)).toMatch(/not a public address/);
 });

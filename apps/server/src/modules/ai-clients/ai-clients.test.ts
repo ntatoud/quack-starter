@@ -8,6 +8,7 @@ import {
   ConfigProvider,
   Context,
   DateTime,
+  Deferred,
   Duration,
   Effect,
   Fiber,
@@ -71,6 +72,9 @@ const anAiClient = (fields: DocumentFields = {}, headers: Record<string, string>
   return clientId;
 };
 
+/** Completed when a request reaches a URL that never answers, by URL. */
+const silentReached = new Map<string, Deferred.Deferred<void>>();
+
 const StubHttpClient = Layer.succeed(
   HttpClient.HttpClient,
   HttpClient.make((request) =>
@@ -78,9 +82,14 @@ const StubHttpClient = Layer.succeed(
       fetched.push(request);
       const answer = served.get(request.url);
 
-      return answer === undefined
+      const reached = silentReached.get(request.url);
+
+      if (answer !== undefined)
+        return Effect.succeed(HttpClientResponse.fromWeb(request, answer()));
+
+      return reached === undefined
         ? Effect.never
-        : Effect.succeed(HttpClientResponse.fromWeb(request, answer()));
+        : Effect.andThen(Deferred.succeed(reached, undefined), Effect.never);
     }),
   ),
 );
@@ -294,13 +303,13 @@ it.effect("refuses an AI Client whose server does not answer in time", () =>
   Effect.gen(function* () {
     const clientId = "https://silent.example.com/client.json";
 
+    const reached = yield* Deferred.make<void>();
+    silentReached.set(clientId, reached);
+
     const fiber = yield* Effect.forkChild(refusal(requestOf(clientId)));
 
     // The request reaches the AI Client's server after the Session is read from the database: time passes once it has.
-    while (fetchesOf(clientId) === 0) {
-      yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 1)));
-    }
-
+    yield* Deferred.await(reached);
     yield* TestClock.adjust("5 seconds");
 
     assert.strictEqual((yield* Fiber.join(fiber))?.error, "invalid_client");
@@ -1282,6 +1291,23 @@ it.effect("revoking a Grant cuts its AI Client off at once", () =>
     assert.isFalse(yield* opens(tokens.access_token));
     assert.strictEqual(yield* tokenRefusal(refreshing(tokens)), "invalid_grant");
   }).pipe(withApi()),
+);
+
+it.effect(
+  "revoking one Grant, or approving its AI Client again, leaves the User's other Grants be",
+  () =>
+    Effect.gen(function* () {
+      const revoked = yield* tokensOfANewAiClient();
+      const approvedAgain = yield* tokensOfANewAiClient();
+      const other = yield* tokensOfANewAiClient();
+
+      yield* revokeGrant((yield* grantListed(revoked.clientId))?.id ?? GrantId.make(""));
+      yield* approvedCode(requestOf(approvedAgain.clientId));
+
+      assert.isFalse(yield* opens(approvedAgain.access_token));
+      assert.isTrue(yield* opens(other.access_token));
+      assert.isTrue(yield* opens((yield* token(refreshing(other))).access_token));
+    }).pipe(withApi()),
 );
 
 it.effect("refuses to revoke a Grant of another User, and leaves it be", () =>
