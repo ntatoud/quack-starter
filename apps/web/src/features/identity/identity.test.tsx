@@ -123,6 +123,27 @@ describe("the sign-in page", () => {
     expect(router.state.location.searchStr).toBe("?from=mail");
   });
 
+  // The router of the app then drops the empty segment of `https://` and encodes the search: the page stays in the app.
+  it.each([
+    ["a path that names another site", "/https://evil.example", "/https:/evil.example", {}],
+    [
+      "a search that names another site",
+      "/app?next=https://evil.example",
+      "/app",
+      { next: "https://evil.example" },
+    ],
+    ["an encoded protocol-relative path", "/%2F%2Fevil.example", "/%2F%2Fevil.example", {}],
+  ])("keeps %s, which stays in the app", async (_what, redirect, pathname, search) => {
+    const { router } = await visit(`/sign-in?${new URLSearchParams({ redirect })}`, identityApi());
+
+    await email().fill(ada.email);
+    await passwordField().fill(password);
+    await signIn().click();
+
+    await expect.poll(() => router.state.location.pathname).toBe(pathname);
+    expect(router.state.location.search).toEqual(search);
+  });
+
   it.each([
     ["an absolute URL", "https://evil.example/todos"],
     ["an absolute URL in another case", "HTTPS://evil.example"],
