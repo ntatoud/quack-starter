@@ -34,7 +34,7 @@ export const fetchCurrentUser = async ({ apiUrl, cookie, clientIp }: FetchCurren
         ),
     });
 
-    return yield* client.identity.me();
+    return yield* client.sessions.me();
   }).pipe(
     Effect.catchTag("Unauthenticated", () => Effect.succeed(null)),
     Effect.provide(FetchHttpClient.layer),

@@ -1,6 +1,6 @@
 export { makeBrowser } from "#/modules/testing/lib/browser.ts";
 
-export { coveringWalks, takesEvent } from "#/modules/testing/lib/model-walks.ts";
+export { answerOf, coveringWalks, takesEvent } from "#/modules/testing/lib/model-walks.ts";
 
 export { TestDatabase, testDatabaseUrl } from "#/modules/testing/lib/test-database.ts";
 
@@ -11,3 +11,7 @@ export {
   setStatus,
   signedIn,
 } from "#/modules/testing/lib/users.ts";
+
+export { storedSessionsOf } from "#/modules/testing/lib/sessions.ts";
+
+export { mailedTokenOf, mailsTo } from "#/modules/testing/lib/mails.ts";

@@ -55,7 +55,7 @@ export function EmailChangeForm({ currentEmail }: { currentEmail: string }) {
         });
 
       formApi.reset();
-      await queryClient.invalidateQueries({ queryKey: api.identity.me.key() });
+      await queryClient.invalidateQueries({ queryKey: api.sessions.me.key() });
     },
   });
 

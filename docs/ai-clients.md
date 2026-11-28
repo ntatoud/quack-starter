@@ -35,7 +35,7 @@ The User may also change the Permissions of a Grant there, fewer or more, but ne
 
 ## Limits
 
-The `AttemptLimiter` of `docs/identity.md` guards two OAuth routes, with the limits in `ServerConfig.attemptLimits`:
+The attempt limits of `docs/identity.md` guard two OAuth routes, with the limits in `ServerConfig.attemptLimits`:
 
 - `authorize/check` counts, per User, the fetches of a document that miss the cache (`clientDocumentFetchesPerUser`, 30 in 15 minutes); past it, `TooManyAttempts` (429), which the consent page words.
 - `token` counts, per address, the requests refused with `invalid_grant` (`tokenFailuresPerIp`, 20 in 15 minutes), and never a success. Past it, 429 with `Retry-After` and an OAuth error, `{ "error": "invalid_request", "error_description": "Too many attempts, retry in N seconds" }`. A request is counted before it is tried, so concurrent guesses do not all get through, and given back when it succeeds or fails otherwise.

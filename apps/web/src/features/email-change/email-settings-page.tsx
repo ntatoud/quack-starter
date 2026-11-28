@@ -9,7 +9,7 @@ import { api } from "#/lib/api.ts";
 
 /** Loaded apart from the Current User of the route: only this page needs the pending email. */
 export function EmailSettingsPage() {
-  const me = useQuery(api.identity.me.queryOptions());
+  const me = useQuery(api.sessions.me.queryOptions());
 
   return matchQuery(me, {
     Pending: () => (

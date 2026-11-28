@@ -6,7 +6,7 @@ import { HttpApiBuilder } from "effect/http-api";
 
 import { AuthorizationRequests } from "#/modules/identity/application/authorization-requests.ts";
 import { Grants } from "#/modules/identity/application/grants.ts";
-import { clientIp } from "#/modules/identity/http/client-ip.ts";
+import { clientIp } from "#/modules/sessions/index.ts";
 import { CsrfTokens } from "#/modules/identity/http/csrf-tokens.ts";
 
 export const OAuthHandlers = HttpApiBuilder.group(

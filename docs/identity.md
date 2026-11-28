@@ -1,11 +1,11 @@
 # Identity
 
-The rules of `modules/identity` that its code does not show on its own. The durations and limits are in the code (`domain/session.ts`) and in `.env.example`.
+The rules of sign-up, sign-in and Sessions (`modules/sessions`) and of the Users (`modules/users`) that their code does not show on its own. The durations are in `modules/sessions/lib/sessions.ts`, the limits in `.env.example`.
 
 ## Sessions
 
-- The Session travels in the `session` cookie, `HttpOnly`. Every write of the cookie goes through `SessionCookie` (`http/session-cookie.ts`), so it is set and cleared with the same attributes. `COOKIE_SECURE` makes it `Secure`, true unless set.
-- A Session expires `sessionLifetime` after its last extension, with no other limit. The middleware extends it when a request finds it under `sessionExtensionThreshold`, and sets the cookie again. When it refuses a request, it clears the cookie.
+- The Session travels in the `session` cookie, `HttpOnly`. Every write of the cookie goes through `SessionCookie` (`modules/sessions/lib/session-cookie.ts`), so it is set and cleared with the same attributes. `COOKIE_SECURE` makes it `Secure`, true unless set.
+- A Session expires `sessionLifetime` after its last extension, with no other limit. The `Authentication` middleware extends it when a request finds it under `sessionExtensionThreshold`, and sets the cookie again. When it refuses a request, it clears the cookie.
 
 ## Sign-in
 
@@ -22,15 +22,15 @@ The rules of `modules/identity` that its code does not show on its own. The dura
 
 A link by email to choose a new password: `docs/password-reset.md`.
 
-## AttemptLimiter
+## Attempt limits
 
-Slows down the guessing of passwords and of OAuth secrets (port: `domain/attempt-limiter.ts`). The use cases `signIn` and `signUp` call it with the client's address, which the handler reads in `X-Forwarded-For` (`http/client-ip.ts`); there is no HTTP middleware for it. For the OAuth routes, see `docs/ai-clients.md`.
+Slow down the guessing of passwords and of OAuth secrets (`makeAttemptLimiter`, `modules/sessions/lib/attempt-limits.ts`). `Sessions.signIn` and `Sessions.signUp` count with the client's address, which the handler reads in `X-Forwarded-For` (`clientIp`); there is no HTTP middleware for it. For the OAuth routes, see `docs/ai-clients.md`.
 
 - It counts the failed sign-ins per email and per address, the sign-ups per address, failed ones included, and the Password Resets asked per email and per address. The limits and windows are in `ServerConfig` (`attemptLimits`).
-- Past a limit the use case fails with `TooManyAttempts` (429) and its `retryAfter` in seconds, before the password is hashed, and the same whether a User has the email or not.
+- Past a limit the request fails with `TooManyAttempts` (429) and its `retryAfter` in seconds, before the password is hashed, and the same whether a User has the email or not.
 - A window is fixed: it opens at the first attempt counted and starts again from zero when it ends, so nothing locks a User out for good.
 - A sign-in is counted as a failure before its password is checked, in one step with the refusal (`take`), so concurrent sign-ins do not all get through. One that succeeds resets the counter of its email and is taken off the counter of its address.
-- The adapter is a counter in memory rather than Effect's `RateLimiter`, which cannot reset a counter.
+- The counters live in memory, rather than in Effect's `RateLimiter`, which cannot reset a counter. Each service that counts builds its own, `Sessions` for sign-ins and sign-ups.
 
 ## Seed
 

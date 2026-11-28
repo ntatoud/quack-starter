@@ -24,8 +24,9 @@ import { HttpServer } from "effect/http";
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api";
 import { TestClock } from "effect/testing";
 
-import { IdentityModule, IdentityPostgres } from "#/modules/identity/index.ts";
+import { IdentityPostgres, PendingEmailOfLinks } from "#/modules/identity/index.ts";
 import { MailerMemory } from "#/modules/mail/index.ts";
+import { Sessions, SessionsModule } from "#/modules/sessions/index.ts";
 import {
   aUser,
   knownPassword,
@@ -39,7 +40,9 @@ import { Users, UsersModule } from "#/modules/users/index.ts";
 
 // The todos endpoints too: a Role gives Permissions on both.
 const UsersApi = Layer.mergeAll(UsersModule, TodosModule).pipe(
-  Layer.provideMerge(IdentityModule),
+  Layer.provideMerge(SessionsModule),
+  Layer.provide(PendingEmailOfLinks),
+  Layer.provideMerge(Sessions.layer),
   Layer.provideMerge([Users.layer, IdentityPostgres, TransactionPostgres]),
   Layer.provide(MailerMemory),
   Layer.provideMerge(HttpServer.layerServices),
@@ -158,14 +161,14 @@ const anAdmin = Effect.flatMap(aUser({ role: "admin" }), (admin) =>
 );
 
 const aSignedInUser = Effect.flatMap(aUser(), (user) =>
-  Effect.map(signedIn(user, ["users", "identity"]), (client) => ({ user, client })),
+  Effect.map(signedIn(user, ["users", "sessions"]), (client) => ({ user, client })),
 );
 
 type SignedInClient = Effect.Success<typeof aSignedInUser>["client"];
 
 /** The Current User, as the other endpoints answer it. */
 const currentUserOf = (client: SignedInClient) =>
-  Effect.map(client.identity.me(), ({ pendingEmail: _, ...user }) => new User(user));
+  Effect.map(client.sessions.me(), ({ pendingEmail: _, ...user }) => new User(user));
 
 const visitor = HttpApiTest.groups(Api, ["users"]).pipe(
   Effect.provide(
@@ -615,7 +618,7 @@ it.effect("updates the Profile of the Current User: me answers with it from then
     const updated = yield* client.users.updateProfile({ payload: aProfile("Ada") });
 
     assert.deepStrictEqual(updated, new User({ ...before, profile: aProfile("Ada") }));
-    assert.deepStrictEqual((yield* client.identity.me()).profile, aProfile("Ada"));
+    assert.deepStrictEqual((yield* client.sessions.me()).profile, aProfile("Ada"));
   }).pipe(Effect.provide(UsersApi)),
 );
 
@@ -627,7 +630,7 @@ it.effect("replaces the whole Profile at each update", () =>
 
     yield* client.users.updateProfile({ payload: augusta });
 
-    assert.deepStrictEqual((yield* client.identity.me()).profile, augusta);
+    assert.deepStrictEqual((yield* client.sessions.me()).profile, augusta);
   }).pipe(Effect.provide(UsersApi)),
 );
 
@@ -641,7 +644,7 @@ it.effect("updates the Profile and the time zone of the Current User only", () =
       payload: { timeZone: zone("Asia/Tokyo") },
     });
 
-    const other = yield* charles.identity.me();
+    const other = yield* charles.sessions.me();
     assert.isNull(other.profile);
     assert.strictEqual(DateTime.zoneToString(other.timeZone), "Europe/Paris");
   }).pipe(Effect.provide(UsersApi)),
@@ -656,7 +659,7 @@ it.effect("changes the time zone of the Current User: me answers with it from th
 
     assert.strictEqual(DateTime.zoneToString(updated.timeZone), "America/New_York");
     assert.deepStrictEqual(
-      DateTime.zoneToString((yield* client.identity.me()).timeZone),
+      DateTime.zoneToString((yield* client.sessions.me()).timeZone),
       "America/New_York",
     );
   }).pipe(Effect.provide(UsersApi)),
@@ -688,7 +691,7 @@ it.effect(
           }),
         }),
       );
-      assert.deepStrictEqual((yield* client.identity.me()).profile, onboarded.profile);
+      assert.deepStrictEqual((yield* client.sessions.me()).profile, onboarded.profile);
     }).pipe(Effect.provide(UsersApi)),
 );
 
@@ -772,7 +775,7 @@ it.effect.each([
     }).pipe(Effect.provide(UsersApi)),
 );
 
-const identityVisitor = HttpApiTest.groups(Api, ["identity"]).pipe(
+const sessionsVisitor = HttpApiTest.groups(Api, ["sessions"]).pipe(
   Effect.provide(
     HttpApiMiddleware.layerClient(Authentication, ({ next, request }) => next(request)),
   ),
@@ -780,8 +783,8 @@ const identityVisitor = HttpApiTest.groups(Api, ["identity"]).pipe(
 
 /** The User the credentials sign in, or the tag of the error that refused them. */
 const signInWith = (email: Email, password: typeof knownPassword) =>
-  Effect.flatMap(identityVisitor, (client) =>
-    client.identity.signIn({ payload: { email, password } }).pipe(
+  Effect.flatMap(sessionsVisitor, (client) =>
+    client.sessions.signIn({ payload: { email, password } }).pipe(
       Effect.map(({ id }) => id),
       Effect.catchTag("InvalidCredentials", (error) => Effect.succeed(error._tag)),
     ),
@@ -800,11 +803,11 @@ it.effect(
   "stores a password as argon2id at m=19456, t=2, p=1, salted for each User, with a 16 byte salt and a 32 byte tag",
   () =>
     Effect.gen(function* () {
-      const client = yield* identityVisitor;
+      const client = yield* sessionsVisitor;
       const emails = [Email.make("ada.hash@example.com"), Email.make("grace.hash@example.com")];
 
       for (const email of emails) {
-        yield* client.identity.signUp({
+        yield* client.sessions.signUp({
           payload: { email, password: knownPassword, timeZone: paris },
         });
       }

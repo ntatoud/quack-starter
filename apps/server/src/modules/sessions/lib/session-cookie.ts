@@ -4,7 +4,7 @@ import { HttpEffect, type HttpServerRequest, HttpServerResponse } from "effect/h
 import { HttpApiBuilder } from "effect/http-api";
 
 import { ServerConfig } from "#/config.ts";
-import type { OpenedSession } from "#/modules/identity/application/identity.ts";
+import type { OpenedSession } from "#/modules/sessions/lib/sessions.ts";
 
 /** @effect-expect-leaking HttpServerRequest */
 export class SessionCookie extends Context.Service<
@@ -13,7 +13,7 @@ export class SessionCookie extends Context.Service<
     set(session: OpenedSession): Effect.Effect<void, never, HttpServerRequest.HttpServerRequest>;
     readonly clear: Effect.Effect<void, never, HttpServerRequest.HttpServerRequest>;
   }
->()("@quack/server/identity/SessionCookie") {
+>()("@quack/server/sessions/SessionCookie") {
   static readonly layer = Layer.effect(
     SessionCookie,
     Effect.gen(function* () {

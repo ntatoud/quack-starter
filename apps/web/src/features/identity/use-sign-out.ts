@@ -9,7 +9,7 @@ export const useSignOut = () => {
   const navigate = useNavigate();
 
   return useMutation(
-    api.identity.signOut.mutationOptions({
+    api.sessions.signOut.mutationOptions({
       onSuccess: async () => {
         await setCurrentUser(null);
         await navigate({ to: "/sign-in" });

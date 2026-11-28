@@ -1,5 +1,5 @@
 import { devAccounts, devPassword } from "@quack/contracts/identity/dev-accounts";
-import { SignInPayload } from "@quack/contracts/identity/identity-api";
+import { SignInPayload } from "@quack/contracts/sessions/sessions-api";
 import type { Role, User } from "@quack/contracts/identity/user";
 import { Button } from "@quack/ui/components/button";
 import { useMutation } from "@tanstack/react-query";
@@ -15,7 +15,7 @@ export function DevQuickSignIn({
 }: {
   onSignedIn: (user: User) => void | Promise<void>;
 }) {
-  const signIn = useMutation(api.identity.signIn.mutationOptions());
+  const signIn = useMutation(api.sessions.signIn.mutationOptions());
 
   const signInAs = async (role: Role) => {
     const payload = decodeSignInPayload({ email: devAccounts[role], password: devPassword });

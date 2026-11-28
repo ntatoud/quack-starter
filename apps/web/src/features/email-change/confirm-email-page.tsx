@@ -28,7 +28,7 @@ export function ConfirmEmailPage() {
             // Refetched, not only invalidated: no component observes the Current User, so nothing else would.
             await Promise.all([
               queryClient.refetchQueries({ queryKey: currentUserQueryOptions.queryKey }),
-              queryClient.invalidateQueries({ queryKey: api.identity.me.key() }),
+              queryClient.invalidateQueries({ queryKey: api.sessions.me.key() }),
             ]);
             await router.invalidate();
             // A device with no Session is led to sign in first, and the toast waits for no page.

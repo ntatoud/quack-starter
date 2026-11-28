@@ -1,16 +1,16 @@
 import { Authentication } from "@quack/contracts/identity/authentication";
 import { Effect, Layer, Option } from "effect";
 
-import { Identity } from "#/modules/identity/application/identity.ts";
-import { callAs } from "#/modules/identity/http/authorize.ts";
-import { McpCaller } from "#/modules/identity/http/mcp-caller.ts";
-import { SessionCookie } from "#/modules/identity/http/session-cookie.ts";
+import { callAs } from "#/modules/sessions/lib/authorize.ts";
+import { McpCaller } from "#/modules/sessions/lib/mcp-caller.ts";
+import { SessionCookie } from "#/modules/sessions/lib/session-cookie.ts";
+import { Sessions } from "#/modules/sessions/lib/sessions.ts";
 import { rolePermissions } from "#/modules/users/index.ts";
 
 export const AuthenticationMiddleware = Layer.effect(
   Authentication,
   Effect.gen(function* () {
-    const identity = yield* Identity;
+    const sessions = yield* Sessions;
     const cookie = yield* SessionCookie;
 
     return Authentication.of({
@@ -23,7 +23,7 @@ export const AuthenticationMiddleware = Layer.effect(
           return yield* callAs(httpEffect, endpoint, mcpCaller.value);
         }
 
-        const { user, extendedUntil } = yield* identity
+        const { user, extendedUntil } = yield* sessions
           .authenticate(credential)
           .pipe(Effect.tapError(() => cookie.clear));
 

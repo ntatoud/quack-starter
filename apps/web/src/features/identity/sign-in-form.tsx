@@ -1,5 +1,5 @@
 import { InvalidCredentials, TooManyAttempts } from "@quack/contracts/identity/identity-errors";
-import { SignInPayload } from "@quack/contracts/identity/identity-api";
+import { SignInPayload } from "@quack/contracts/sessions/sessions-api";
 import type { User } from "@quack/contracts/identity/user";
 import { useMutation } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -17,7 +17,7 @@ const submitFailure = (cause: unknown) => {
 };
 
 export function SignInForm({ onSignedIn }: { onSignedIn: (user: User) => void | Promise<void> }) {
-  const signIn = useMutation(api.identity.signIn.mutationOptions());
+  const signIn = useMutation(api.sessions.signIn.mutationOptions());
 
   return (
     <CredentialsForm

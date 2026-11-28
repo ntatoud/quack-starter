@@ -14,7 +14,7 @@ export function ConsentPage() {
 
   // The route sends a visitor to sign in, and back here once they have.
   const signOut = useMutation(
-    api.identity.signOut.mutationOptions({ onSuccess: () => setCurrentUser(null) }),
+    api.sessions.signOut.mutationOptions({ onSuccess: () => setCurrentUser(null) }),
   );
 
   return (
