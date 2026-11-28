@@ -19,7 +19,8 @@ import {
 import { HttpServer } from "effect/http";
 import { TestClock } from "effect/testing";
 
-import { IdentityModule, PendingEmailOfLinks } from "#/modules/identity/index.ts";
+import { PendingEmailOfLinks } from "#/modules/email-change/index.ts";
+import { IdentityModule } from "#/modules/identity/index.ts";
 import { LinkTokens } from "#/modules/link-tokens/index.ts";
 import { MailerMemory } from "#/modules/mail/index.ts";
 import { PasswordResetModule } from "#/modules/password-reset/index.ts";

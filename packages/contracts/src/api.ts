@@ -1,5 +1,6 @@
 import { HttpApi, OpenApi } from "effect/http-api";
 
+import { EmailChangeApi } from "#/email-change/email-change-api.ts";
 import { GrantsApi } from "#/grants/grants-api.ts";
 import { IdentityApi } from "#/identity/identity-api.ts";
 import { OAuthApi } from "#/oauth/oauth-api.ts";
@@ -19,6 +20,7 @@ export class Api extends HttpApi.make("quack")
   .add(SessionsApi)
   .add(PasswordResetApi)
   .add(IdentityApi)
+  .add(EmailChangeApi)
   .add(TodosApi)
   .add(UsersApi)
   .add(OAuthApi)

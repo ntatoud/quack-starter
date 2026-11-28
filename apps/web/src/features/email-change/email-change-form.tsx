@@ -3,7 +3,7 @@ import {
   TooManyAttempts,
   WrongPassword,
 } from "@quack/contracts/identity/identity-errors";
-import { EmailChangeRequestPayload } from "@quack/contracts/identity/identity-api";
+import { EmailChangeRequestPayload } from "@quack/contracts/email-change/email-change-api";
 import { FieldRefused } from "@quack/form/field-refused";
 import { schemaFormOptions } from "@quack/form/schema-form-options";
 import { SubmitFailed } from "@quack/form/submit-failed";
@@ -44,7 +44,7 @@ const failure = (cause: unknown) => {
 /** Asks for an Email Change: the new email takes effect once the link mailed to it is opened. */
 export function EmailChangeForm({ currentEmail }: { currentEmail: string }) {
   const queryClient = useQueryClient();
-  const requestEmailChange = useMutation(api.identity.requestEmailChange.mutationOptions());
+  const requestEmailChange = useMutation(api.emailChange.requestEmailChange.mutationOptions());
 
   const form = useAppForm({
     ...schemaFormOptions(EmailChangeRequestPayload, { newEmail: "", password: "" }),

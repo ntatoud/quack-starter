@@ -14,7 +14,7 @@ export function ConfirmEmail({
   onConfirmed: () => void | Promise<void>;
 }) {
   const confirmEmailChange = useMutation({
-    ...api.identity.confirmEmailChange.mutationOptions(),
+    ...api.emailChange.confirmEmailChange.mutationOptions(),
     onSuccess: () => onConfirmed(),
   });
 

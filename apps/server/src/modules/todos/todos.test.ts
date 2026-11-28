@@ -4,7 +4,7 @@ import { TodoNotFound } from "@quack/contracts/todos/todo-errors";
 import { ConfigProvider, Effect, Layer } from "effect";
 import { HttpServer } from "effect/http";
 
-import { PendingEmailOfLinks } from "#/modules/identity/index.ts";
+import { PendingEmailOfLinks } from "#/modules/email-change/index.ts";
 import { LinkTokens } from "#/modules/link-tokens/index.ts";
 import { MailerMemory } from "#/modules/mail/index.ts";
 import { Sessions, SessionsModule } from "#/modules/sessions/index.ts";

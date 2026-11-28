@@ -13,7 +13,8 @@ import {
   OAuthMetadataRoutes,
   TokenEndpointHeaders,
 } from "#/modules/ai-clients/index.ts";
-import { IdentityModule, PendingEmailOfLinks } from "#/modules/identity/index.ts";
+import { EmailChangeModule, PendingEmailOfLinks } from "#/modules/email-change/index.ts";
+import { IdentityModule } from "#/modules/identity/index.ts";
 import { LinkTokens } from "#/modules/link-tokens/index.ts";
 import { PasswordResetModule } from "#/modules/password-reset/index.ts";
 import { Sessions, SessionsModule } from "#/modules/sessions/index.ts";
@@ -29,6 +30,7 @@ const ApiHandlers = Layer.mergeAll(
   AiClientsModule,
   PasswordResetModule,
   IdentityModule,
+  EmailChangeModule,
 ).pipe(
   Layer.provideMerge(SessionsModule),
   Layer.provide(PendingEmailOfLinks),

@@ -3,7 +3,6 @@ import type { Password, UserId } from "@quack/contracts/identity/user";
 import { Context, Effect, Layer, type Redacted } from "effect";
 
 import { ServerConfig } from "#/config.ts";
-import { proveCurrentPassword } from "#/modules/identity/application/current-password.ts";
 import { Mailer, sendTemplate } from "#/modules/mail/index.ts";
 import { type AttemptCounter, makeAttemptLimiter, Sessions } from "#/modules/sessions/index.ts";
 import { Transaction } from "#/modules/transaction/index.ts";
@@ -46,7 +45,7 @@ export class PasswordChanges extends Context.Service<
             // cannot all pass before the first one is counted.
             yield* limiter.take([failures]);
 
-            const user = yield* proveCurrentPassword(users, userId, currentPassword);
+            const user = yield* users.proveCurrentPassword(userId, currentPassword);
             yield* limiter.reset(failures);
 
             // In one transaction: the old password never goes with the other Sessions left open.

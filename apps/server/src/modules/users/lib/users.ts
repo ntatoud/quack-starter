@@ -1,4 +1,8 @@
-import { EmailAlreadyTaken, Unauthenticated } from "@quack/contracts/identity/identity-errors";
+import {
+  EmailAlreadyTaken,
+  Unauthenticated,
+  WrongPassword,
+} from "@quack/contracts/identity/identity-errors";
 import { Profile } from "@quack/contracts/identity/profile";
 import {
   type Email,
@@ -66,6 +70,8 @@ export class Users extends Context.Service<
      * tell that no User has it.
      */
     verifyPassword(email: Email, password: Password): Effect.Effect<Option.Option<User>>;
+    /** The signed-in User, once their current password proves that whoever holds the Session is them. */
+    proveCurrentPassword(id: UserId, password: Password): Effect.Effect<User, WrongPassword>;
     /** As `verifyPassword`, and records the sign-in of the User it finds. */
     signIn(email: Email, password: Password): Effect.Effect<Option.Option<User>>;
     /** A User no longer `active` is found no more. */
@@ -156,6 +162,18 @@ export class Users extends Context.Service<
           return user;
         }),
         verifyPassword,
+        proveCurrentPassword: Effect.fn("Users.proveCurrentPassword")(function* (id, password) {
+          // Found, since their Session was.
+          const user = yield* Effect.orDie(
+            Effect.flatMap(queries.findById(id), (found) => Effect.fromOption(found)),
+          );
+
+          if (Option.isNone(yield* verifyPassword(user.email, password))) {
+            return yield* new WrongPassword();
+          }
+
+          return user;
+        }),
         signIn: Effect.fn("Users.signIn")(function* (email, password) {
           const found = yield* verifyPassword(email, password);
 

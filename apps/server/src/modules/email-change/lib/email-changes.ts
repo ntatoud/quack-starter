@@ -7,7 +7,6 @@ import {
 import type { Email, Password, UserId } from "@quack/contracts/identity/user";
 import { Context, Effect, Layer, Option } from "effect";
 
-import { proveCurrentPassword } from "#/modules/identity/application/current-password.ts";
 import { linkLifetime, LinkTokens } from "#/modules/link-tokens/index.ts";
 import { Mailer, sendTemplate } from "#/modules/mail/index.ts";
 import { makeAttemptLimiter, PendingEmail } from "#/modules/sessions/index.ts";
@@ -30,7 +29,7 @@ export class EmailChanges extends Context.Service<
     /** Makes the new email the User's. Their Sessions stay. */
     confirm(token: string): Effect.Effect<void, ExpiredLink | EmailAlreadyTaken>;
   }
->()("@quack/server/identity/EmailChanges") {
+>()("@quack/server/email-change/EmailChanges") {
   static readonly layer = Layer.effect(
     EmailChanges,
     Effect.gen(function* () {
@@ -45,7 +44,7 @@ export class EmailChanges extends Context.Service<
           // Counted before the password is checked: it also bounds how many passwords a stolen Session can try.
           yield* limiter.take([{ limit: "emailChangesPerUser", subject: userId }]);
 
-          const user = yield* proveCurrentPassword(users, userId, password);
+          const user = yield* users.proveCurrentPassword(userId, password);
 
           // The User's own email included: there would be nothing to change.
           if (yield* users.isEmailTaken(newEmail)) return yield* new EmailAlreadyTaken();
