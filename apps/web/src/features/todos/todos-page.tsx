@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { PageContent } from "#/features/layout/page-content.tsx";
-import { PageHeader } from "#/features/layout/page-header.tsx";
+import { PageContent, PageHeader } from "#/features/layout/index.ts";
 import { TodosForm } from "#/features/todos/todos-form.tsx";
 import { TodosList } from "#/features/todos/todos-list.tsx";
 import { api } from "#/lib/api.ts";

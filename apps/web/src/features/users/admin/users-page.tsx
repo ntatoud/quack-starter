@@ -1,7 +1,6 @@
 import { useSearch } from "@tanstack/react-router";
 
-import { PageContent } from "#/features/layout/page-content.tsx";
-import { PageHeader } from "#/features/layout/page-header.tsx";
+import { PageContent, PageHeader } from "#/features/layout/index.ts";
 import { UsersList } from "#/features/users/admin/users-list.tsx";
 import { useUsersTable } from "#/features/users/admin/users-table.ts";
 

@@ -1,12 +1,17 @@
 import type { User } from "@quack/contracts/identity/user";
-import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
+import { createMemoryHistory, HeadContent, RouterProvider } from "@tanstack/react-router";
 import { vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
+import type { ReactNode } from "react";
 import { render } from "vitest-browser-react";
 
 import { currentUserQueryOptions } from "#/features/identity/current-user.ts";
-import { RootBody } from "#/features/layout/root-document.tsx";
-import { createPreferences } from "#/features/preferences/preferences.ts";
+import { RootBody } from "#/features/layout/index.ts";
+import {
+  createPreferences,
+  type PreferenceValues,
+  usePreferences,
+} from "#/features/preferences/preferences.ts";
 import { getRouter } from "#/router.tsx";
 import { routeTree } from "#/routeTree.gen.ts";
 
@@ -24,7 +29,17 @@ const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
 vi.stubGlobal("fetch", fetch);
 
 // The test runs in a page of its own, where the app's `<html>` would render inside a `<div>`: the app renders its body.
-Object.assign(routeTree.options, { shellComponent: RootBody });
+Object.assign(routeTree.options, { shellComponent: Body });
+
+function Body({ children }: { children: ReactNode }) {
+  return (
+    <RootBody preferences={Object.values(usePreferences())}>
+      {/* React puts the title of the page, which the routes' `head` names, in the `<head>` of the test's page. */}
+      <HeadContent />
+      {children}
+    </RootBody>
+  );
+}
 
 export const testUser = (overrides: Partial<typeof User.Encoded> = {}): typeof User.Encoded => ({
   id: "user-1",
@@ -46,6 +61,8 @@ export interface RenderAppOptions {
   /** The Current User, `null` for a visitor: a signed-in User by default. */
   readonly currentUser?: typeof User.Encoded | null;
   readonly viewport?: keyof typeof viewports;
+  /** The Preferences of the device, their defaults otherwise. */
+  readonly preferences?: Partial<PreferenceValues>;
 }
 
 /**
@@ -54,16 +71,27 @@ export interface RenderAppOptions {
  */
 export const renderApp = async (
   url: string,
-  { api, currentUser = testUser(), viewport = "desktop" }: RenderAppOptions,
+  {
+    api,
+    currentUser = testUser(),
+    viewport = "desktop",
+    preferences: values = {},
+  }: RenderAppOptions,
 ) => {
   handle = api;
   fetch.mockClear();
   const [width, height] = viewports[viewport];
   await page.viewport(width, height);
 
+  const preferences = createPreferences();
+
+  if (values.colorScheme !== undefined) preferences.colorScheme.set(values.colorScheme);
+
+  if (values.sidebarSide !== undefined) preferences.sidebarSide.set(values.sidebarSide);
+
   const router = getRouter({
     history: createMemoryHistory({ initialEntries: [url] }),
-    preferences: createPreferences(),
+    preferences,
   });
 
   const { queryClient } = router.options.context;
@@ -74,5 +102,5 @@ export const renderApp = async (
   await router.load();
   await render(<RouterProvider router={router} />);
 
-  return { router, queryClient, fetch };
+  return { router, queryClient, fetch, preferences };
 };

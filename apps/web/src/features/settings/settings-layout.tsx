@@ -2,8 +2,7 @@ import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@quack/ui/compo
 import { Link, Outlet, useMatchRoute } from "@tanstack/react-router";
 import { BotIcon, MailIcon, SlidersHorizontalIcon, UserIcon } from "lucide-react";
 
-import { PageContent } from "#/features/layout/page-content.tsx";
-import { PageHeader } from "#/features/layout/page-header.tsx";
+import { PageContent, PageHeader } from "#/features/layout/index.ts";
 
 export const sections = [
   { to: "/app/settings/profile", label: "Profile", icon: UserIcon },

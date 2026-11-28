@@ -1,10 +1,12 @@
+import { Button } from "@quack/ui/components/button";
 import { SidebarTrigger } from "@quack/ui/components/sidebar";
-import type { LinkProps } from "@tanstack/react-router";
+import { useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
+import { ArrowLeftIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { BackButton } from "#/components/back-button.tsx";
-import { AppBreadcrumb, type Crumb } from "#/features/layout/app-breadcrumb.tsx";
-import { useMobileHeader } from "#/features/layout/sidebar-layout.tsx";
+import { AppBreadcrumb, type Crumb } from "#/features/layout/lib/breadcrumb.tsx";
+import { useMobileHeader } from "#/features/layout/lib/sidebar-layout.tsx";
+import type { LinkTarget } from "#/features/layout/lib/sidebar-link.tsx";
 
 /**
  * The top bar of a page: a Back button when `back` is set, the breadcrumb, then `children`, such as a count, next to
@@ -18,7 +20,7 @@ export function PageHeader({
 }: {
   title: string;
   trail?: ReadonlyArray<Crumb>;
-  back?: boolean | { readonly fallback: LinkProps["to"] };
+  back?: boolean | { readonly fallback: LinkTarget };
   children?: ReactNode;
 }) {
   const mobileHeader = useMobileHeader();
@@ -27,15 +29,31 @@ export function PageHeader({
     <header className="sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-b bg-background px-4 md:px-6">
       {/* Pulled out by their padding, so the icon, not the button, lines up with what the page shows. */}
       {mobileHeader === null && <SidebarTrigger className="-ml-1.5 md:hidden" />}
-      {back === true && <BackButton className="md:-ml-1.5" />}
-      {back !== false && back !== true && (
-        <BackButton fallback={back.fallback} className="md:-ml-1.5" />
-      )}
+      {back !== false && <BackButton fallback={back === true ? "/app" : back.fallback} />}
       <AppBreadcrumb title={title} trail={trail} />
       {children}
       {mobileHeader?.actions && (
         <div className="ml-auto flex items-center gap-1 md:hidden">{mobileHeader.actions}</div>
       )}
     </header>
+  );
+}
+
+/** Back to the page before, or to `fallback` when the app was opened on this one. */
+function BackButton({ fallback }: { fallback: LinkTarget }) {
+  const router = useRouter();
+  const navigate = useNavigate();
+  const canGoBack = useCanGoBack();
+
+  return (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      aria-label="Back"
+      className="md:-ml-1.5"
+      onClick={() => (canGoBack ? router.history.back() : void navigate({ to: fallback }))}
+    >
+      <ArrowLeftIcon aria-hidden />
+    </Button>
   );
 }

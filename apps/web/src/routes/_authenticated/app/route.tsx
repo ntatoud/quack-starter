@@ -1,5 +1,56 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { ListTodoIcon, SettingsIcon, ShieldIcon } from "lucide-react";
 
-import { AppLayout } from "#/features/layout/app-layout.tsx";
+import { ButtonLink } from "#/components/button-link.tsx";
+import { isAdmin } from "#/features/identity/is-admin.ts";
+import {
+  SidebarLayout,
+  SidebarLink,
+  SidebarSection,
+  Tab,
+  TabBar,
+} from "#/features/layout/index.ts";
 
 export const Route = createFileRoute("/_authenticated/app")({ component: AppLayout });
+
+function AppLayout() {
+  const admin = isAdmin(Route.useRouteContext().currentUser);
+
+  return (
+    <SidebarLayout
+      home="/app"
+      nav={
+        <>
+          <SidebarSection>
+            <SidebarLink to="/app" icon={<ListTodoIcon />} label="Todos" />
+          </SidebarSection>
+          {admin && (
+            <SidebarSection className="mt-auto">
+              <SidebarLink to="/admin" icon={<ShieldIcon />} label="Administration" />
+            </SidebarSection>
+          )}
+        </>
+      }
+      tabBar={
+        <TabBar>
+          <Tab to="/app" exact icon={<ListTodoIcon />} label="Todos" />
+          <Tab to="/app/settings" icon={<SettingsIcon />} label="Settings" />
+        </TabBar>
+      }
+      // On a phone, an Admin reaches the administration from the top right of the page, out of the tabs of the app.
+      headerActions={
+        admin && (
+          <ButtonLink
+            to="/admin"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Administration"
+            className="-mr-1.5"
+          >
+            <ShieldIcon aria-hidden />
+          </ButtonLink>
+        )
+      }
+    />
+  );
+}

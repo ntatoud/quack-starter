@@ -2,9 +2,7 @@ import { UserId } from "@quack/contracts/identity/user";
 import { useQuery } from "@tanstack/react-query";
 import { useParams, useRouteContext } from "@tanstack/react-router";
 
-import { PageContent } from "#/features/layout/page-content.tsx";
-import { PageHeader } from "#/features/layout/page-header.tsx";
-import { usePageTitle } from "#/features/layout/use-page-title.ts";
+import { PageContent, PageHeader, usePageTitle } from "#/features/layout/index.ts";
 import { UserDetails } from "#/features/users/admin/user-details.tsx";
 import { userQueryOptions } from "#/features/users/admin/users-query.ts";
 import { userLabel } from "#/features/users/full-name.ts";

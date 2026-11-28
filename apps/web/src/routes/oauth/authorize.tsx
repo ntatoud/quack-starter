@@ -1,7 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 
 import { signInLocation } from "#/features/identity/redirect-target.ts";
-import { pageTitle } from "#/features/layout/page-title.ts";
+import { pageTitle } from "#/features/layout/index.ts";
 import {
   authorizationParamsOf,
   rememberedConsentRedirect,

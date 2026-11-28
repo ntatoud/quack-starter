@@ -1,6 +1,12 @@
+import { brand } from "@quack/brand/brand";
 import { useEffect } from "react";
 
-import { pageTitle } from "#/features/layout/page-title.ts";
+/** The title of a page, from its most specific segment, then the name of the app. A blank segment is dropped. */
+export const pageTitle = (...segments: ReadonlyArray<string>) =>
+  [
+    ...segments.map((segment) => segment.trim()).filter((segment) => segment !== ""),
+    brand.pageTitleSuffix,
+  ].join(" | ");
 
 /**
  * Titles the page with what only its data tells, such as the name of a User, once it is loaded: `title`, then the
