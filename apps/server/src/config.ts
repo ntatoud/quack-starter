@@ -31,6 +31,12 @@ export const ServerConfig = {
     passwordResetsPerIp: attemptLimit("PASSWORD_RESETS_PER_IP", 20, Duration.hours(1)),
     // Each one mails both the current email and the new one.
     emailChangesPerUser: attemptLimit("EMAIL_CHANGES_PER_USER", 5, Duration.hours(1)),
+    // A Session pins the User, so one counter: there is no other email to try from it.
+    passwordChangeFailuresPerUser: attemptLimit(
+      "PASSWORD_CHANGE_FAILURES_PER_USER",
+      5,
+      Duration.minutes(15),
+    ),
     clientDocumentFetchesPerUser: attemptLimit(
       "CLIENT_DOCUMENT_FETCHES_PER_USER",
       30,

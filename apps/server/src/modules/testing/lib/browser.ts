@@ -95,6 +95,8 @@ export const makeBrowser = Effect.gen(function* () {
       ),
     confirmPasswordReset: (token: string, newPassword: Password) =>
       client.identity.confirmPasswordReset({ payload: { token, password: newPassword } }),
+    changePassword: (newPassword: Password, currentPassword: Password = password) =>
+      client.identity.changePassword({ payload: { currentPassword, newPassword } }),
     requestEmailChange: (newEmail: Email, withPassword: Password = password) =>
       client.identity.requestEmailChange({ payload: { newEmail, password: withPassword } }),
     cancelEmailChange: client.identity.cancelEmailChange(),

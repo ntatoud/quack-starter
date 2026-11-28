@@ -21,6 +21,12 @@ export const PasswordResetConfirmPayload = Schema.Struct({
 /** The current password proves that whoever holds the Session is the User. */
 export const EmailChangeRequestPayload = Schema.Struct({ newEmail: Email, password: Password });
 
+/** The current password proves that whoever holds the Session is the User. */
+export const PasswordChangePayload = Schema.Struct({
+  currentPassword: Password,
+  newPassword: Password,
+});
+
 export const EmailChangeConfirmPayload = Schema.Struct({ token: Schema.NonEmptyString });
 
 export class IdentityApi extends HttpApiGroup.make("identity").add(
@@ -56,6 +62,16 @@ export class IdentityApi extends HttpApiGroup.make("identity").add(
     error: [
       WrongPassword.pipe(HttpApiSchema.status(400)),
       EmailAlreadyTaken.pipe(HttpApiSchema.status(409)),
+      TooManyAttempts.pipe(HttpApiSchema.status(429)),
+    ],
+  })
+    .annotate(RequiredPermission, "none")
+    .middleware(Authentication),
+  /** Sets the new password and ends the User's other Sessions: the one that made the change stays. */
+  HttpApiEndpoint.post("changePassword", "/me/password", {
+    payload: PasswordChangePayload,
+    error: [
+      WrongPassword.pipe(HttpApiSchema.status(400)),
       TooManyAttempts.pipe(HttpApiSchema.status(429)),
     ],
   })
