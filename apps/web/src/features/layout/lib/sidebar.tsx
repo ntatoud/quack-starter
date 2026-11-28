@@ -1,7 +1,7 @@
 import { brand } from "@quack/brand/brand";
 import { Logo } from "@quack/brand/logo";
 import {
-  Sidebar,
+  Sidebar as SidebarPanel,
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
@@ -15,23 +15,17 @@ import {
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
-import { UserMenu } from "#/features/identity/user-menu.tsx";
-import type { LinkTarget } from "#/features/layout/sidebar-link.tsx";
-import { SidebarContentWithMenu } from "#/features/layout/sidebar-context-menu.tsx";
-import type { SidebarProps } from "#/features/layout/sidebar-layout.tsx";
-import { useSidebarSide } from "#/features/preferences/preferences.ts";
+import { useSidebarFrame } from "#/features/layout/lib/sidebar-frame.tsx";
+import type { LinkTarget } from "#/features/layout/lib/sidebar-link.tsx";
+import { SidebarContentWithMenu } from "#/features/layout/lib/sidebar-menu.tsx";
 
-export function SidebarFrame({
-  currentUser,
-  home,
-  children,
-}: SidebarProps & { home: LinkTarget; children: ReactNode }) {
+export function Sidebar({ home, children }: { home: LinkTarget; children: ReactNode }) {
   const { state, isMobile, setOpenMobile } = useSidebar();
+  const { side, footer } = useSidebarFrame();
   const collapsed = state === "collapsed" && !isMobile;
-  const side = useSidebarSide();
 
   return (
-    <Sidebar side={side} collapsible="icon">
+    <SidebarPanel side={side} collapsible="icon">
       <SidebarHeader className="flex-row items-center gap-2 overflow-hidden">
         <SidebarTrigger className="size-8 shrink-0" />
         <Link
@@ -45,11 +39,9 @@ export function SidebarFrame({
         </Link>
       </SidebarHeader>
       <SidebarContentWithMenu>{children}</SidebarContentWithMenu>
-      <SidebarFooter>
-        <UserMenu currentUser={currentUser} />
-      </SidebarFooter>
+      <SidebarFooter>{footer}</SidebarFooter>
       <SidebarRail />
-    </Sidebar>
+    </SidebarPanel>
   );
 }
 

@@ -3,12 +3,12 @@ import { SidebarContent } from "@quack/ui/components/sidebar";
 import { PanelLeftIcon, PanelRightIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
-import { usePreferences, useSidebarSide } from "#/features/preferences/preferences.ts";
+import { useSidebarFrame } from "#/features/layout/lib/sidebar-frame.tsx";
 
-/** The content of the sidebar, whose empty space opens a menu of the Preferences of the sidebar. */
+/** The content of the sidebar, whose empty space opens a menu to move the sidebar to the other side. */
 export function SidebarContentWithMenu({ children }: { children: ReactNode }) {
-  const { sidebarSide } = usePreferences();
-  const isRightSidebar = useSidebarSide() === "right";
+  const { side, onSideChange } = useSidebarFrame();
+  const isRightSidebar = side === "right";
   const [controller] = useState(() => createMenuController<unknown, string>());
 
   return (
@@ -25,7 +25,7 @@ export function SidebarContentWithMenu({ children }: { children: ReactNode }) {
         {children}
       </SidebarContent>
       <MenuContent align="start" alignOffset={4} side="right">
-        <MenuItem onSelect={() => sidebarSide.set(isRightSidebar ? "left" : "right")}>
+        <MenuItem onSelect={() => onSideChange(isRightSidebar ? "left" : "right")}>
           {isRightSidebar ? <PanelLeftIcon /> : <PanelRightIcon />}
           {isRightSidebar ? "Move left" : "Move right"}
         </MenuItem>

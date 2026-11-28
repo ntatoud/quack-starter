@@ -1,11 +1,12 @@
 import { iconHref } from "@quack/brand/icon";
 import appCss from "@quack/ui/globals.css?url";
 import { createRootRouteWithContext } from "@tanstack/react-router";
+import { usePreference } from "@ui-sdk/react/preferences";
+import type { ReactNode } from "react";
 
 import { currentUserQueryOptions } from "#/features/identity/current-user.ts";
-import { pageTitle } from "#/features/layout/page-title.ts";
-import { NotFound } from "#/features/layout/not-found.tsx";
-import { RootDocument } from "#/features/layout/root-document.tsx";
+import { NotFound, pageTitle, RootDocument } from "#/features/layout/index.ts";
+import { usePreferences } from "#/features/preferences/preferences.ts";
 import type { RouterContext } from "#/router.tsx";
 
 export const Route = createRootRouteWithContext<RouterContext>()({
@@ -27,5 +28,18 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     ],
   }),
   notFoundComponent: NotFound,
-  shellComponent: RootDocument,
+  shellComponent: Document,
 });
+
+function Document({ children }: { children: ReactNode }) {
+  const preferences = usePreferences();
+
+  return (
+    <RootDocument
+      colorScheme={usePreference(preferences.colorScheme).value}
+      preferences={Object.values(preferences)}
+    >
+      {children}
+    </RootDocument>
+  );
+}

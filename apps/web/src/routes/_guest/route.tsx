@@ -3,7 +3,7 @@ import { Schema } from "effect";
 
 import { redirectTarget } from "#/features/identity/redirect-target.ts";
 import { SignInSearch } from "#/features/identity/sign-in-search.ts";
-import { GuestLayout } from "#/features/layout/guest-layout.tsx";
+import { GuestLayout } from "#/features/layout/index.ts";
 
 export const Route = createFileRoute("/_guest")({
   // A signed-in visitor has nothing to do on these pages. Also what leads away once a sign-in or a sign-up sets

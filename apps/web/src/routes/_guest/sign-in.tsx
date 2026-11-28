@@ -3,7 +3,7 @@ import { Schema } from "effect";
 
 import { SignInSearch } from "#/features/identity/sign-in-search.ts";
 import { SignInPage } from "#/features/identity/sign-in-page.tsx";
-import { pageTitle } from "#/features/layout/page-title.ts";
+import { pageTitle } from "#/features/layout/index.ts";
 
 export const Route = createFileRoute("/_guest/sign-in")({
   validateSearch: Schema.toStandardSchemaV1(SignInSearch),
