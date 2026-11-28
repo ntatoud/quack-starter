@@ -11,13 +11,6 @@ import {
 import { Email, Password } from "#/identity/user.ts";
 import { RequiredPermission } from "#/permission.ts";
 
-export const PasswordResetRequestPayload = Schema.Struct({ email: Email });
-
-export const PasswordResetConfirmPayload = Schema.Struct({
-  token: Schema.NonEmptyString,
-  password: Password,
-});
-
 /** The current password proves that whoever holds the Session is the User. */
 export const EmailChangeRequestPayload = Schema.Struct({ newEmail: Email, password: Password });
 
@@ -30,17 +23,6 @@ export const PasswordChangePayload = Schema.Struct({
 export const EmailChangeConfirmPayload = Schema.Struct({ token: Schema.NonEmptyString });
 
 export class IdentityApi extends HttpApiGroup.make("identity").add(
-  /** Accepted whether a User has the email or not, so the answer says nothing of it. */
-  HttpApiEndpoint.post("requestPasswordReset", "/password-reset", {
-    payload: PasswordResetRequestPayload,
-    success: HttpApiSchema.Accepted,
-    error: TooManyAttempts.pipe(HttpApiSchema.status(429)),
-  }),
-  /** Sets the new password and ends every Session of the User, without signing them in. */
-  HttpApiEndpoint.post("confirmPasswordReset", "/password-reset/confirm", {
-    payload: PasswordResetConfirmPayload,
-    error: ExpiredLink.pipe(HttpApiSchema.status(410)),
-  }),
   /**
    * Makes the new email the User's, and keeps their Sessions. Needs no Session: the token, mailed to the new email,
    * is the proof.

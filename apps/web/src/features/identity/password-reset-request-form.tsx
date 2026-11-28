@@ -1,5 +1,5 @@
 import { TooManyAttempts } from "@quack/contracts/identity/identity-errors";
-import { PasswordResetRequestPayload } from "@quack/contracts/identity/identity-api";
+import { PasswordResetRequestPayload } from "@quack/contracts/password-reset/password-reset-api";
 import type { Email } from "@quack/contracts/identity/user";
 import { schemaFormOptions } from "@quack/form/schema-form-options";
 import { SubmitFailed } from "@quack/form/submit-failed";
@@ -18,7 +18,10 @@ const failureMessage = (cause: unknown) =>
 
 /** What it says once sent is the same whether a User has the email or not. */
 export function PasswordResetRequestForm() {
-  const requestPasswordReset = useMutation(api.identity.requestPasswordReset.mutationOptions());
+  const requestPasswordReset = useMutation(
+    api.passwordReset.requestPasswordReset.mutationOptions(),
+  );
+
   const [sentTo, setSentTo] = useState<Email | null>(null);
 
   const form = useAppForm({

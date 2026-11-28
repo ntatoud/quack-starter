@@ -10,13 +10,13 @@ import { knownPassword as password } from "#/modules/testing/lib/users.ts";
 const paris = Schema.decodeSync(TimeZone)("Europe/Paris");
 
 /**
- * A browser on the sessions and identity endpoints: it keeps the cookies each answer sets, and sends them back. It signs up and
+ * A browser on the sessions, password reset and identity endpoints: it keeps the cookies each answer sets, and sends them back. It signs up and
  * signs in with `knownPassword` unless told otherwise.
  */
 export const makeBrowser = Effect.gen(function* () {
   const jar = yield* Ref.make(Cookies.empty);
 
-  const client = yield* HttpApiTest.groups(Api, ["sessions", "identity"]).pipe(
+  const client = yield* HttpApiTest.groups(Api, ["sessions", "passwordReset", "identity"]).pipe(
     Effect.provide(
       HttpApiMiddleware.layerClient(
         Authentication,
@@ -87,14 +87,14 @@ export const makeBrowser = Effect.gen(function* () {
     setCookie: (name: string, value: string) => Ref.update(jar, Cookies.setUnsafe(name, value)),
     requestPasswordReset: (email: Email) =>
       Effect.map(
-        client.identity.requestPasswordReset({
+        client.passwordReset.requestPasswordReset({
           payload: { email },
           responseMode: "decoded-and-response",
         }),
         ([, response]) => response.status,
       ),
     confirmPasswordReset: (token: string, newPassword: Password) =>
-      client.identity.confirmPasswordReset({ payload: { token, password: newPassword } }),
+      client.passwordReset.confirmPasswordReset({ payload: { token, password: newPassword } }),
     changePassword: (newPassword: Password, currentPassword: Password = password) =>
       client.identity.changePassword({ payload: { currentPassword, newPassword } }),
     requestEmailChange: (newEmail: Email, withPassword: Password = password) =>
