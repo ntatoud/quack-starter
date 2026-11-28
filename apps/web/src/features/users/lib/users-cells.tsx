@@ -3,9 +3,9 @@ import { Badge } from "@quack/ui/components/badge";
 import { cn } from "cn";
 import { DateTime } from "effect";
 
-import { labelOf } from "#/features/users/admin/users-filters.ts";
-import { fullName } from "#/features/users/full-name.ts";
-import { UserAvatar } from "#/features/users/user-avatar.tsx";
+import { labelOf } from "#/features/users/lib/users-filters.ts";
+import { fullName } from "#/features/users/lib/full-name.ts";
+import { UserAvatar } from "#/features/users/lib/user-avatar.tsx";
 import { timeAgo } from "#/lib/time-ago.ts";
 
 export function NameCell({ user }: { user: User }) {

@@ -1,7 +1,7 @@
 import { booleanFilter, selectFilter } from "@quack/ui/data-table";
 
-import type { UsersSearch } from "#/features/users/admin/users-search.ts";
-import { teamOptions } from "#/features/identity/team-options.ts";
+import type { UsersSearch } from "#/features/users/lib/users-search.ts";
+import { teamOptions } from "#/features/users/lib/team-options.ts";
 
 export type UsersFilterKey = "status" | "role" | "team";
 

@@ -14,8 +14,7 @@ import { Schema } from "effect";
 
 import { useUpdateCurrentUser } from "#/features/identity/current-user.ts";
 import { ProfileDraft, profileDraftOf } from "#/features/profile/profile-draft.ts";
-import { teamOptions } from "#/features/identity/team-options.ts";
-import { UserAvatar } from "#/features/users/user-avatar.tsx";
+import { teamOptions, UserAvatar } from "#/features/users/index.ts";
 import { api } from "#/lib/api.ts";
 
 const decodeProfileDraft = Schema.decodeSync(ProfileDraft);

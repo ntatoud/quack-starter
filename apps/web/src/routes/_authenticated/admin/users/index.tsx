@@ -1,8 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Schema } from "effect";
 
-import { UsersPage } from "#/features/users/admin/users-page.tsx";
-import { UsersSearch } from "#/features/users/admin/users-search.ts";
+import { UsersPage, UsersSearch } from "#/features/users/index.ts";
 import { pageTitle } from "#/features/layout/index.ts";
 
 export const Route = createFileRoute("/_authenticated/admin/users/")({

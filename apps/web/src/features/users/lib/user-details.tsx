@@ -25,10 +25,9 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
 import { ButtonLink } from "#/components/button-link.tsx";
-import { invalidateUsers } from "#/features/users/admin/invalidate-users.ts";
-import { useDeleteUser } from "#/features/users/admin/use-delete-user.ts";
-import { type Confirmed, userActionsMachine } from "#/features/users/admin/user-actions-machine.ts";
-import { userQueryOptions } from "#/features/users/admin/users-query.ts";
+import { useDeleteUser } from "#/features/users/lib/use-delete-user.ts";
+import { type Confirmed, userActionsMachine } from "#/features/users/lib/user-actions-machine.ts";
+import { userQueryOptions } from "#/features/users/lib/users-query.ts";
 import {
   CountryCell,
   DateCell,
@@ -36,11 +35,12 @@ import {
   RoleBadge,
   StatusBadge,
   TimeAgoCell,
-} from "#/features/users/admin/users-cells.tsx";
-import { labelOf } from "#/features/users/admin/users-filters.ts";
-import { userLabel } from "#/features/users/full-name.ts";
-import { UserAvatar } from "#/features/users/user-avatar.tsx";
+} from "#/features/users/lib/users-cells.tsx";
+import { labelOf } from "#/features/users/lib/users-filters.ts";
+import { userLabel } from "#/features/users/lib/full-name.ts";
+import { UserAvatar } from "#/features/users/lib/user-avatar.tsx";
 import { api } from "#/lib/api.ts";
+import { invalidating } from "#/lib/invalidate-queries.ts";
 import { useFsm } from "#/lib/use-fsm.ts";
 
 /** `canChange` is false on the Admin's own page: they cannot change their own access. */
@@ -163,7 +163,7 @@ function UserOverview({ user, now, canChange }: { user: User; now: Date; canChan
 
 function UserActions({ user }: { user: User }) {
   const [state, send] = useFsm(userActionsMachine);
-  const change = useMutation(api.users.update.mutationOptions(invalidateUsers));
+  const change = useMutation(api.users.update.mutationOptions(invalidating(api.users.key())));
   const remove = useDeleteUser(user.id);
   const busy = state.value === "changing" || state.value === "confirming";
 
