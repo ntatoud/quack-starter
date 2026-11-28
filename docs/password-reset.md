@@ -85,9 +85,9 @@ stateDiagram-v2
 | `token_hash`  | SHA-256 of the token, primary key                                 |
 | `user_id`     | the User, `ON DELETE CASCADE`                                     |
 | `purpose`     | `password_reset`; the table is meant for every link sent by email |
-| `expires_at`  | asked + `passwordResetLifetime` (1 hour)                          |
+| `expires_at`  | asked + `linkLifetime.password_reset` (1 hour)                    |
 
-The constraint `UNIQUE (user_id, purpose)` keeps one link of each purpose per User: `save` is an upsert on it, so two requests at once still leave one link. Nothing sweeps expired links.
+The table belongs to `modules/link-tokens`, which Password Reset asks through `LinkTokens`: `issue` makes the link, `redeem` spends it. The constraint `UNIQUE (user_id, purpose)` keeps one link of each purpose per User: `issue` is an upsert on it, so two requests at once still leave one link. `redeem` deletes the link as it finds it, so two confirms at once spend it once. Nothing sweeps expired links.
 
 ## The web app
 

@@ -61,13 +61,13 @@ flowchart TD
 
 ## A link
 
-| `link_tokens` |                                          |
-| ------------- | ---------------------------------------- |
-| `purpose`     | `email_change`                           |
-| `new_email`   | the email the link makes the User's      |
-| `expires_at`  | asked + `emailChangeLifetime` (24 hours) |
+| `link_tokens` |                                                |
+| ------------- | ---------------------------------------------- |
+| `purpose`     | `email_change`                                 |
+| `new_email`   | the email the link makes the User's            |
+| `expires_at`  | asked + `linkLifetime.email_change` (24 hours) |
 
-The rest is that of a Password Reset (`docs/password-reset.md`): one link of each purpose per User, by `UNIQUE (user_id, purpose)`.
+The rest is that of a Password Reset (`docs/password-reset.md`): one link of each purpose per User, by `UNIQUE (user_id, purpose)`, through `LinkTokens` (`modules/link-tokens`). `pending` gives the link `me` answers with, `cancel` removes it.
 
 ## The web app
 

@@ -1,10 +1,11 @@
 import { assert, describe, effect, layer } from "@effect/vitest";
 import type { Email } from "@quack/contracts/identity/user";
-import { ConfigProvider, Duration, Effect, Layer, Redacted } from "effect";
+import { ConfigProvider, Duration, Effect, Exit, Layer, Redacted } from "effect";
 import { HttpServer } from "effect/http";
 import { TestClock } from "effect/testing";
 
-import { IdentityModule, IdentityPostgres, PendingEmailOfLinks } from "#/modules/identity/index.ts";
+import { IdentityModule, PendingEmailOfLinks } from "#/modules/identity/index.ts";
+import { LinkTokens } from "#/modules/link-tokens/index.ts";
 import { emailChangeModelWalks } from "#/modules/identity/testing/email-change-model.ts";
 import { MailerMemory } from "#/modules/mail/index.ts";
 import { Sessions, SessionsModule } from "#/modules/sessions/index.ts";
@@ -31,7 +32,7 @@ const withConfig = (env: Record<string, string>) =>
     Layer.provide(PendingEmailOfLinks),
     Layer.provideMerge(Sessions.layer),
     // Visible, to add Users of every Status and to read the mails sent.
-    Layer.provideMerge([Users.layer, IdentityPostgres, TransactionPostgres, MailerMemory]),
+    Layer.provideMerge([Users.layer, LinkTokens.layer, TransactionPostgres, MailerMemory]),
     Layer.provideMerge(HttpServer.layerServices),
     Layer.provideMerge(TestDatabase),
     Layer.provide(
@@ -165,6 +166,24 @@ layer(withConfig({ SIGN_UPS_PER_IP: "1000", PASSWORD_RESETS_PER_IP: "1000" }))(
 
         assert.strictEqual(again._tag, "ExpiredLink");
         yield* browser.signIn(asTyped("reset.once@example.com"), newPassword);
+      }),
+    );
+
+    it.effect("uses a link once, even by two confirms at once", () =>
+      Effect.gen(function* () {
+        const browser = yield* makeBrowser;
+        yield* browser.signUp(asTyped("reset.race@example.com"));
+        yield* browser.requestPasswordReset(asTyped("reset.race@example.com"));
+        const token = yield* resetTokenOf("reset.race@example.com");
+
+        const confirms = yield* Effect.all(
+          [newPassword, password].map((chosen) =>
+            Effect.exit(browser.confirmPasswordReset(token, chosen)),
+          ),
+          { concurrency: "unbounded" },
+        );
+
+        assert.lengthOf(confirms.filter(Exit.isSuccess), 1);
       }),
     );
 

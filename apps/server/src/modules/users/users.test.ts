@@ -24,7 +24,8 @@ import { HttpServer } from "effect/http";
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api";
 import { TestClock } from "effect/testing";
 
-import { IdentityPostgres, PendingEmailOfLinks } from "#/modules/identity/index.ts";
+import { PendingEmailOfLinks } from "#/modules/identity/index.ts";
+import { LinkTokens } from "#/modules/link-tokens/index.ts";
 import { MailerMemory } from "#/modules/mail/index.ts";
 import { Sessions, SessionsModule } from "#/modules/sessions/index.ts";
 import {
@@ -43,7 +44,7 @@ const UsersApi = Layer.mergeAll(UsersModule, TodosModule).pipe(
   Layer.provideMerge(SessionsModule),
   Layer.provide(PendingEmailOfLinks),
   Layer.provideMerge(Sessions.layer),
-  Layer.provideMerge([Users.layer, IdentityPostgres, TransactionPostgres]),
+  Layer.provideMerge([Users.layer, LinkTokens.layer, TransactionPostgres]),
   Layer.provide(MailerMemory),
   Layer.provideMerge(HttpServer.layerServices),
   Layer.provideMerge(TestDatabase),

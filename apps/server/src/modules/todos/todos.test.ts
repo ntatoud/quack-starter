@@ -4,7 +4,8 @@ import { TodoNotFound } from "@quack/contracts/todos/todo-errors";
 import { ConfigProvider, Effect, Layer } from "effect";
 import { HttpServer } from "effect/http";
 
-import { IdentityPostgres, PendingEmailOfLinks } from "#/modules/identity/index.ts";
+import { PendingEmailOfLinks } from "#/modules/identity/index.ts";
+import { LinkTokens } from "#/modules/link-tokens/index.ts";
 import { MailerMemory } from "#/modules/mail/index.ts";
 import { Sessions, SessionsModule } from "#/modules/sessions/index.ts";
 import { aUser, signedIn, TestDatabase } from "#/modules/testing/index.ts";
@@ -16,7 +17,7 @@ const TodosApi = TodosModule.pipe(
   Layer.provideMerge(SessionsModule),
   Layer.provide(PendingEmailOfLinks),
   Layer.provideMerge(Sessions.layer),
-  Layer.provideMerge([Users.layer, IdentityPostgres, TransactionPostgres]),
+  Layer.provideMerge([Users.layer, LinkTokens.layer, TransactionPostgres]),
   Layer.provide(MailerMemory),
   Layer.provideMerge(HttpServer.layerServices),
   Layer.provideMerge(TestDatabase),

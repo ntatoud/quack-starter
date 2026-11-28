@@ -10,7 +10,8 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import type { DatabaseSettings } from "#/config.ts";
 import { databaseAt, withoutPassword } from "#/database/database.ts";
 import { MIGRATIONS_TABLE } from "#/database/rollback.ts";
-import { IdentityPostgres, PendingEmailOfLinks } from "#/modules/identity/index.ts";
+import { PendingEmailOfLinks } from "#/modules/identity/index.ts";
+import { LinkTokens } from "#/modules/link-tokens/index.ts";
 import { Sessions, SessionsModule } from "#/modules/sessions/index.ts";
 import { seedTodos, TodosModule } from "#/modules/todos/index.ts";
 import { seedDevAccount, seedUsers, Users, UsersModule } from "#/modules/users/index.ts";
@@ -57,6 +58,7 @@ const truncateTables = Effect.gen(function* () {
 const SeedApi = Layer.mergeAll(TodosModule, UsersModule).pipe(
   Layer.provideMerge(SessionsModule),
   Layer.provide(PendingEmailOfLinks),
+  Layer.provide(LinkTokens.layer),
   Layer.provideMerge(Sessions.layer),
   Layer.provideMerge(Users.layer),
   Layer.provideMerge(HttpServer.layerServices),
@@ -124,5 +126,5 @@ export const seedDatabase = Effect.fn("seedDatabase")(function* (config: Databas
     return yield* new NotLocalDatabase({ url: withoutPassword(url) });
   }
 
-  yield* reset.pipe(Effect.provide(IdentityPostgres.pipe(Layer.provideMerge(databaseAt(config)))));
+  yield* reset.pipe(Effect.provide(databaseAt(config)));
 });
