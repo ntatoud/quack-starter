@@ -8,19 +8,13 @@ const ada = testUser({ id: "user-ada", email: "ada@quack.dev" });
 
 const clientId = "https://claude.ai/oauth/client.json";
 
-const query = new URLSearchParams({
-  client_id: clientId,
-  state: "00123",
-  scope: "todos:list todos:write todos:delete",
-}).toString();
-
-const url = `/oauth/authorize?${query}`;
-
 const params = {
   client_id: clientId,
   state: "00123",
   scope: "todos:list todos:write todos:delete",
 };
+
+const url = `/oauth/authorize?${new URLSearchParams(params)}`;
 
 const checked = (fields: Partial<typeof AuthorizationRequest.Encoded> = {}) => ({
   aiClient: { id: clientId, host: "claude.ai", name: "Claude" },

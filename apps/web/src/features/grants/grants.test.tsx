@@ -352,6 +352,11 @@ describe("editing the Permissions of a Grant", () => {
     await page.getByRole("checkbox", { name: "todos:write" }).click();
     await page.getByRole("button", { name: "Review" }).click();
     await userEvent.keyboard("{Escape}");
+
+    // Read at once: the dialog stays in the page while it fades out, and should still show the step it closed on.
+    const leaving = document.querySelector('[role="dialog"]');
+    expect(leaving?.textContent).toContain("Confirm");
+    expect(leaving?.querySelector('[role="checkbox"]')).toBeNull();
     await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
 
     await editButton("My Agent").click();
