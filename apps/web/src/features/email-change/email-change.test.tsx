@@ -1,0 +1,222 @@
+import { describe, expect, it } from "vite-plus/test";
+import { page } from "vite-plus/test/browser";
+
+import { type ApiHandler, renderApp, testUser } from "#/testing/render-app.tsx";
+
+const password = "correct horse battery staple";
+
+const ada = testUser({ id: "user-ada", email: "ada@example.com" });
+
+type Endpoint = "me" | "request" | "cancel" | "confirm";
+
+const endpointOf = (request: Request): Endpoint | undefined => {
+  const { pathname } = new URL(request.url);
+
+  if (pathname === "/api/me") return "me";
+
+  if (pathname === "/api/me/email-change")
+    return request.method === "DELETE" ? "cancel" : "request";
+
+  if (pathname === "/api/email-change/confirm") return "confirm";
+
+  return undefined;
+};
+
+/**
+ * The API of the Email Change, which keeps the pending email as the server does. A test replaces how one endpoint
+ * answers in `overrides`, and reads what the pages sent with `sent`.
+ */
+const emailChangeApi = () => {
+  let pendingEmail: string | null = null;
+  const requests: Array<{ readonly endpoint: Endpoint; readonly body: unknown }> = [];
+  const overrides: Partial<Record<Endpoint, ApiHandler>> = {};
+
+  const answer: Record<Endpoint, ApiHandler> = {
+    me: () => Response.json({ ...ada, pendingEmail }),
+    request: async (request) => {
+      pendingEmail = ((await request.clone().json()) as { newEmail: string }).newEmail;
+
+      return new Response(null, { status: 202 });
+    },
+    cancel: () => {
+      pendingEmail = null;
+
+      return new Response(null, { status: 204 });
+    },
+    confirm: () => new Response(null, { status: 204 }),
+  };
+
+  const handler: ApiHandler = async (request) => {
+    const endpoint = endpointOf(request);
+
+    if (endpoint === undefined) return new Response(null, { status: 404 });
+
+    const text = request.method === "POST" ? await request.clone().text() : "";
+    requests.push({ endpoint, body: text === "" ? undefined : JSON.parse(text) });
+
+    return (overrides[endpoint] ?? answer[endpoint])(request);
+  };
+
+  const sent = (endpoint: Endpoint) =>
+    requests.flatMap((request) => (request.endpoint === endpoint ? [request.body] : []));
+
+  return { handler, overrides, sent };
+};
+
+describe("the email settings page", () => {
+  const newEmail = () => page.getByRole("textbox", { name: "New email" });
+  const currentPassword = () => page.getByLabelText("Current password");
+  const send = () => page.getByRole("button", { name: "Send the link" });
+  const cancel = () => page.getByRole("button", { name: "Cancel the change" });
+
+  const open = async (api = emailChangeApi()) => {
+    await renderApp("/app/settings/email", { api: api.handler, currentUser: ada });
+
+    return api;
+  };
+
+  const ask = async (email: string) => {
+    await newEmail().fill(email);
+    await currentPassword().fill(password);
+    await send().click();
+  };
+
+  it("shows the current email, and no pending change", async () => {
+    await open();
+
+    await expect.element(page.getByRole("main").getByText("ada@example.com")).toBeInTheDocument();
+    await expect.element(cancel()).not.toBeInTheDocument();
+  });
+
+  it("asks for the change as the contract spells it, then says where the link went", async () => {
+    const api = await open();
+
+    await ask("  New.Ada@Example.COM ");
+
+    await expect
+      .element(page.getByRole("status").filter({ hasText: "Check your inbox" }))
+      .toMatchTextContent("Check your inbox at new.ada@example.com");
+    await expect.element(newEmail()).toHaveValue("");
+    await expect.element(currentPassword()).toHaveValue("");
+    expect(api.sent("request")).toEqual([{ newEmail: "new.ada@example.com", password }]);
+  });
+
+  it("cancels the pending change", async () => {
+    const api = await open();
+    await ask("new.ada@example.com");
+
+    await cancel().click();
+
+    await expect.element(cancel()).not.toBeInTheDocument();
+    expect(api.sent("cancel")).toHaveLength(1);
+  });
+
+  it("marks the current password invalid when it is wrong, and focuses it", async () => {
+    const api = emailChangeApi();
+    api.overrides.request = () => Response.json({ _tag: "WrongPassword" }, { status: 400 });
+    await open(api);
+
+    await ask("new.ada@example.com");
+
+    await expect.element(currentPassword()).toHaveAttribute("aria-invalid", "true");
+    await expect.element(currentPassword()).toHaveFocus();
+    await expect
+      .element(currentPassword())
+      .toHaveAccessibleDescription("To make sure it is you. This is not your current password.");
+    await expect.element(newEmail()).not.toHaveAttribute("aria-invalid", "true");
+    await expect.element(cancel()).not.toBeInTheDocument();
+  });
+
+  it("marks the new email invalid when an account has it, and focuses it", async () => {
+    const api = emailChangeApi();
+    api.overrides.request = () => Response.json({ _tag: "EmailAlreadyTaken" }, { status: 409 });
+    await open(api);
+
+    await ask("grace@example.com");
+
+    await expect.element(newEmail()).toHaveAttribute("aria-invalid", "true");
+    await expect.element(newEmail()).toHaveFocus();
+    await expect
+      .element(newEmail())
+      .toHaveAccessibleDescription(
+        "We send it a link: your email changes once you open it. This email cannot be yours: an account has it.",
+      );
+  });
+
+  it("says how long to wait when too many changes were asked for", async () => {
+    const api = emailChangeApi();
+    api.overrides.request = () =>
+      Response.json({ _tag: "TooManyAttempts", retryAfter: 120 }, { status: 429 });
+    await open(api);
+
+    await ask("new.ada@example.com");
+
+    await expect
+      .element(page.getByText("Too many attempts. Try again in 2 minutes.").first())
+      .toBeVisible();
+    await expect.element(currentPassword()).not.toHaveAttribute("aria-invalid", "true");
+    await expect.element(cancel()).not.toBeInTheDocument();
+  });
+});
+
+describe("the confirm email page", () => {
+  const confirm = () => page.getByRole("button", { name: "Confirm this email" });
+
+  const open = async (api = emailChangeApi(), search = "?token=token-from-the-mail") => {
+    const { router } = await renderApp(`/confirm-email${search}`, {
+      api: api.handler,
+      currentUser: ada,
+    });
+
+    return { api, router };
+  };
+
+  it("sends the token of the link, then leads to the email settings", async () => {
+    const { api, router } = await open();
+
+    await confirm().click();
+
+    await expect.poll(() => router.state.location.pathname).toBe("/app/settings/email");
+    expect(api.sent("confirm")).toEqual([{ token: "token-from-the-mail" }]);
+  });
+
+  it("says the link has expired, and leads to ask for a new one", async () => {
+    const api = emailChangeApi();
+    api.overrides.confirm = () => Response.json({ _tag: "ExpiredLink" }, { status: 410 });
+    const { router } = await open(api);
+
+    await confirm().click();
+
+    await expect
+      .element(page.getByRole("status").filter({ hasText: "This link has expired" }))
+      .toMatchTextContent("This link has expired or was already used");
+    await expect
+      .element(page.getByRole("link", { name: "Ask for a new link" }))
+      .toHaveAttribute("href", "/app/settings/email");
+    expect(router.state.location.pathname).toBe("/confirm-email");
+  });
+
+  it("says another account took the email meanwhile", async () => {
+    const api = emailChangeApi();
+    api.overrides.confirm = () => Response.json({ _tag: "EmailAlreadyTaken" }, { status: 409 });
+    const { router } = await open(api);
+
+    await confirm().click();
+
+    await expect
+      .element(page.getByRole("alert").filter({ hasText: "Another account" }))
+      .toMatchTextContent("Another account has taken this email since you asked for it.");
+    expect(router.state.location.pathname).toBe("/confirm-email");
+  });
+
+  it("says the link has expired when it carries no token", async () => {
+    const api = emailChangeApi();
+    await open(api, "");
+
+    await expect
+      .element(page.getByRole("status").filter({ hasText: "This link has expired" }))
+      .toMatchTextContent("This link has expired or was already used");
+    await expect.element(confirm()).not.toBeInTheDocument();
+    expect(api.sent("confirm")).toEqual([]);
+  });
+});

@@ -1,29 +1,11 @@
 import type { User } from "@quack/contracts/identity/user";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import {
-  createMemoryHistory,
-  createRootRoute,
-  createRouter,
-  RouterProvider,
-} from "@tanstack/react-router";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
-import { render } from "vitest-browser-react";
 
 import { currentUserQueryOptions } from "#/features/identity/index.ts";
-import { ProfileForm } from "#/features/profile/lib/profile-form.tsx";
+import { type ApiHandler, renderApp, testUser } from "#/testing/render-app.tsx";
 
-const ada: typeof User.Encoded = {
-  id: "user-1",
-  email: "ada@quack.dev",
-  role: "user",
-  status: "active",
-  createdAt: "2026-01-01T00:00:00.000Z",
-  lastSignInAt: null,
-  onboardedAt: null,
-  timeZone: "Europe/Paris",
-  profile: null,
-};
+type EncodedUser = typeof User.Encoded;
 
 const adaProfile = {
   firstName: "Ada",
@@ -34,46 +16,45 @@ const adaProfile = {
   country: "GB",
 } satisfies (typeof User.Encoded)["profile"];
 
-// The API client keeps the `fetch` it first saw, so one stub serves every test and each test sets its response.
-let respond: (request: Request) => Response | Promise<Response>;
+const ada = testUser({ id: "user-ada", email: "ada@quack.dev" });
+const adaWithProfile = { ...ada, profile: adaProfile };
 
-const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
-  respond(new Request(input, init)),
-);
+/** The Profile of the Current User, kept in memory: a test replaces how it answers in `overrides`. */
+const profileApi = (user: EncodedUser) => {
+  const requests: Array<{ readonly method: string; readonly url: URL; readonly body: unknown }> =
+    [];
 
-vi.stubGlobal("fetch", fetch);
+  const overrides: Partial<Record<"update", ApiHandler>> = {};
 
-const echo = async (request: Request) => Response.json({ ...ada, profile: await request.json() });
+  const handler: ApiHandler = async (request) => {
+    const url = new URL(request.url);
+    requests.push({ method: request.method, url, body: await request.clone().json() });
 
-const setup = async (currentUser: typeof User.Encoded, response: typeof respond) => {
-  respond = response;
-  const queryClient = new QueryClient();
-  queryClient.setQueryData(currentUserQueryOptions.queryKey, currentUser);
+    if (overrides.update !== undefined) return overrides.update(request);
 
-  const rootRoute = createRootRoute({
-    component: () => <ProfileForm currentUser={currentUser} />,
-  });
+    return Response.json({ ...user, profile: await request.json() });
+  };
 
-  const router = createRouter({
-    routeTree: rootRoute,
-    history: createMemoryHistory({ initialEntries: ["/"] }),
-  });
+  const sent = () => requests.filter((request) => request.url.pathname === "/api/me/profile");
 
-  await render(
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
-  );
+  return { handler, overrides, sent };
+};
+
+const open = async (user: EncodedUser) => {
+  const api = profileApi(user);
+  const app = await renderApp("/app/settings/profile", { api: api.handler, currentUser: user });
 
   return {
-    queryClient,
+    ...app,
+    api,
     firstName: page.getByRole("textbox", { name: "First name" }),
     lastName: page.getByRole("textbox", { name: "Last name" }),
     jobTitle: page.getByRole("textbox", { name: "Job title" }),
     team: page.getByRole("combobox", { name: "Team" }),
     country: page.getByRole("combobox", { name: "Country" }),
     avatarUrl: page.getByRole("textbox", { name: "Avatar" }),
-    save: page.getByRole("button", { name: "Save" }),
+    // The page holds the form of the time zone after this one.
+    save: page.getByRole("button", { name: "Save" }).first(),
   };
 };
 
@@ -83,13 +64,9 @@ const said = () =>
     .elements()
     .map((status) => status.textContent);
 
-afterEach(() => {
-  fetch.mockClear();
-});
-
-describe("ProfileForm", () => {
+describe("the Profile settings page", () => {
   it("starts from the Profile of the Current User", async () => {
-    const form = await setup({ ...ada, profile: adaProfile }, echo);
+    const form = await open(adaWithProfile);
 
     await expect.element(form.firstName).toHaveValue("Ada");
     await expect.element(form.lastName).toHaveValue("Lovelace");
@@ -102,7 +79,7 @@ describe("ProfileForm", () => {
   });
 
   it("asks for the name only when there is no Profile yet, and sends nothing", async () => {
-    const form = await setup(ada, echo);
+    const form = await open(ada);
 
     await form.save.click();
 
@@ -112,21 +89,11 @@ describe("ProfileForm", () => {
     await expect.element(form.team).not.toHaveAttribute("aria-invalid", "true");
     await expect.element(form.country).toBeValid();
     await expect.element(form.jobTitle).toBeValid();
-    expect(fetch).not.toHaveBeenCalled();
+    expect(form.api.sent()).toEqual([]);
   });
 
   it("sends the Profile trimmed, and makes it the Current User's", async () => {
-    const requests: Array<{ method: string; url: string; body: unknown }> = [];
-
-    const form = await setup(ada, async (request) => {
-      requests.push({
-        method: request.method,
-        url: request.url,
-        body: await request.clone().json(),
-      });
-
-      return echo(request);
-    });
+    const form = await open(ada);
 
     await form.firstName.fill("  Ada ");
     await form.lastName.fill("Lovelace");
@@ -137,12 +104,8 @@ describe("ProfileForm", () => {
     await form.save.click();
 
     await expect.poll(said).toContain("Profile saved");
-    expect(requests).toEqual([
-      {
-        method: "PUT",
-        url: `${location.origin}/api/me/profile`,
-        body: { ...adaProfile, jobTitle: "" },
-      },
+    expect(form.api.sent().map(({ method, body }) => ({ method, body }))).toEqual([
+      { method: "PUT", body: { ...adaProfile, jobTitle: "" } },
     ]);
     expect(form.queryClient.getQueryData(currentUserQueryOptions.queryKey)).toEqual({
       ...ada,
@@ -151,13 +114,7 @@ describe("ProfileForm", () => {
   });
 
   it("sends no team and no country once they are emptied", async () => {
-    const bodies: Array<unknown> = [];
-
-    const form = await setup({ ...ada, profile: adaProfile }, async (request) => {
-      bodies.push(await request.clone().json());
-
-      return echo(request);
-    });
+    const form = await open(adaWithProfile);
 
     await form.team.click();
     await page.getByRole("option", { name: "No team" }).click();
@@ -165,11 +122,13 @@ describe("ProfileForm", () => {
     await form.save.click();
 
     await expect.poll(said).toContain("Profile saved");
-    expect(bodies).toEqual([{ ...adaProfile, team: null, country: null }]);
+    expect(form.api.sent().map(({ body }) => body)).toEqual([
+      { ...adaProfile, team: null, country: null },
+    ]);
   });
 
   it("stops saying the Profile is saved at the next edit", async () => {
-    const form = await setup({ ...ada, profile: adaProfile }, echo);
+    const form = await open(adaWithProfile);
     await form.save.click();
     await expect.poll(said).toContain("Profile saved");
 
@@ -179,10 +138,8 @@ describe("ProfileForm", () => {
   });
 
   it("keeps what was typed when the request fails, and says so", async () => {
-    const form = await setup(
-      { ...ada, profile: adaProfile },
-      () => new Response(null, { status: 500 }),
-    );
+    const form = await open(adaWithProfile);
+    form.api.overrides.update = () => new Response(null, { status: 500 });
 
     await form.firstName.fill("Augusta");
     await form.save.click();
