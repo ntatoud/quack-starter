@@ -4,7 +4,7 @@ import { Context, Effect, Layer, type Redacted } from "effect";
 
 import { ServerConfig } from "#/config.ts";
 import { proveCurrentPassword } from "#/modules/identity/application/current-password.ts";
-import { Mailer } from "#/modules/mail/index.ts";
+import { Mailer, sendTemplate } from "#/modules/mail/index.ts";
 import { type AttemptCounter, makeAttemptLimiter, Sessions } from "#/modules/sessions/index.ts";
 import { Transaction } from "#/modules/transaction/index.ts";
 import { Users } from "#/modules/users/index.ts";
@@ -58,19 +58,11 @@ export class PasswordChanges extends Context.Service<
               }),
             );
 
-            // Loaded on the first mail, not with the module: the seed and other scripts that load it
-            // never send one, and run without the `.tsx` hook of `@quack/emails/register`.
-            // The password has changed by now: a notice that cannot be rendered is logged, not answered as a failure.
-            yield* Effect.promise(async () => {
+            yield* sendTemplate(mailer, user.email, async () => {
               const { passwordChanged } = await import("@quack/emails/templates/password-changed");
 
               return passwordChanged({ resetUrl: new URL("/forgot-password", publicOrigin).href });
-            }).pipe(
-              Effect.flatMap((mail) => mailer.send({ to: user.email, ...mail })),
-              Effect.catchCause((cause) =>
-                Effect.logError("The password-changed notice could not be sent", cause),
-              ),
-            );
+            });
           },
         ),
       });

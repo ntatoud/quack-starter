@@ -9,7 +9,7 @@ import { Context, Effect, Layer, Option } from "effect";
 
 import { proveCurrentPassword } from "#/modules/identity/application/current-password.ts";
 import { linkLifetime, LinkTokens } from "#/modules/link-tokens/index.ts";
-import { Mailer } from "#/modules/mail/index.ts";
+import { Mailer, sendTemplate } from "#/modules/mail/index.ts";
 import { makeAttemptLimiter, PendingEmail } from "#/modules/sessions/index.ts";
 import { Transaction } from "#/modules/transaction/index.ts";
 import { Users } from "#/modules/users/index.ts";
@@ -52,22 +52,19 @@ export class EmailChanges extends Context.Service<
 
           const url = yield* links.issue(userId, "email_change", "/confirm-email", newEmail);
 
-          // Loaded on the first mail, not with the module: the seed and other scripts that load it
-          // never send one, and run without the `.tsx` hook of `@quack/emails/register`.
-          const [confirmation, notice] = yield* Effect.promise(async () => {
-            const [{ emailChangeConfirmation }, { emailChangeNotice }] = await Promise.all([
-              import("@quack/emails/templates/email-change-confirmation"),
-              import("@quack/emails/templates/email-change-notice"),
-            ]);
+          yield* sendTemplate(mailer, newEmail, async () => {
+            const { emailChangeConfirmation } =
+              await import("@quack/emails/templates/email-change-confirmation");
 
-            return Promise.all([
-              emailChangeConfirmation({ url, lifetime: linkLifetime.email_change }),
-              emailChangeNotice({ newEmail }),
-            ]);
+            return emailChangeConfirmation({ url, lifetime: linkLifetime.email_change });
           });
 
-          yield* mailer.send({ to: newEmail, ...confirmation });
-          yield* mailer.send({ to: user.email, ...notice });
+          yield* sendTemplate(mailer, user.email, async () => {
+            const { emailChangeNotice } =
+              await import("@quack/emails/templates/email-change-notice");
+
+            return emailChangeNotice({ newEmail });
+          });
         }),
         cancel: Effect.fn("EmailChanges.cancel")((userId) => links.cancel(userId, "email_change")),
         confirm: Effect.fn("EmailChanges.confirm")(function* (token) {
