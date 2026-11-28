@@ -11,15 +11,16 @@ The thread stays open after you end: Review runs send it their findings, and the
 1. Link the issue to this thread (`link_issue` with URL). Run `pnpm install` when `node_modules` is missing.
 2. Follow [implement-issue](../../.claude/skills/implement-issue/SKILL.md).
 3. Run the checks: `pnpm check`, `pnpm typecheck`, `pnpm test` (Docker must run), `pnpm fallow`, from the repo root. Done when all four pass. Give yourself at most 3 rounds of fixes after the first full run, then hand off.
-4. Push BRANCH and open the PR against `main`, ready for review:
+4. Lower the merge risk: grade the branch as [merge-risk](../../.claude/skills/merge-risk/SKILL.md) says, and close every ⚠️ poor gap you can close here, such as a missing test, missing evidence, or an unflagged sensitive area. Done when every ⚠️ gap left is one only a human or production can close.
+5. Push BRANCH and open the PR against `main`, ready for review:
    - title `<type>(<scope>): <summary> (#ISSUE)`;
    - body written as [open-pr](../../.claude/skills/open-pr/SKILL.md) says, with `Closes #ISSUE`, and as its last line `<!-- factory:thread <id> -->`, where `<id>` is this thread's id (`currentThreadId` in the answer of `t3_thread_list`). A Review run finds this thread by that line.
 
-   Opening the PR starts a Review run. Leave `factory:building` on the issue, and end with the PR's URL.
+6. Ask for its first Review: `gh pr edit <pr> --repo ntatoud/quack-starter --add-label factory:review`. Only this label starts a Review. Leave `factory:building` on the issue, and end with the PR's URL.
 
 ## When a review fails
 
-A Review run sends you the PR, the commit it reviewed, its review, and the round, out of 3. Settle every blocking finding (`bug`, `hard`, `wrong`, `missing`), each one way or the other:
+A Review run sends you the PR, the commit it reviewed, its review, and the round, out of 3. Settle every blocking finding (`bug`, `hard`, `wrong`, `missing`, `risk`), each one way or the other:
 
 1. `git fetch origin`. When `origin/BRANCH` has commits you lack, a human pushed them: `git pull --rebase` before anything else.
 2. Read the review and its comments: `gh api repos/ntatoud/quack-starter/pulls/<pr>/reviews/<review id>` and `.../reviews/<review id>/comments`.
@@ -31,7 +32,8 @@ A Review run sends you the PR, the commit it reviewed, its review, and the round
 
 4. Run the checks as in Build step 3.
 5. Commit the fixes (`fix: <finding IDs> (#ISSUE)`) and push.
-6. Ask for the next round: `gh pr edit <pr> --repo ntatoud/quack-starter --add-label factory:review`. Add it after contesting every finding too, with nothing pushed.
+6. When you pushed, bring the PR body up to date with the code: rewrite its Evidence, and replace its `## Merge risk` block with a new grade from [merge-risk](../../.claude/skills/merge-risk/SKILL.md) in body mode (`gh pr edit <pr> --repo ntatoud/quack-starter --body-file <file>`). The `<!-- factory:thread <id> -->` line stays last.
+7. Ask for the next round: `gh pr edit <pr> --repo ntatoud/quack-starter --add-label factory:review`. Add it after contesting every finding too, with nothing pushed.
 
 End with one line: the IDs you fixed and the IDs you contested.
 
