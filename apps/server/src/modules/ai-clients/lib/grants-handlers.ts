@@ -4,10 +4,10 @@ import { CurrentUser } from "@quack/contracts/identity/authentication";
 import { Effect } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 
-import type { Grant as StoredGrant } from "#/modules/identity/domain/grant.ts";
+import type { Grant as StoredGrant } from "#/modules/ai-clients/lib/grant.ts";
 
-import { Grants } from "#/modules/identity/application/grants.ts";
-import { isLoopback } from "#/modules/identity/domain/redirect-uri.ts";
+import { Grants } from "#/modules/ai-clients/lib/grants.ts";
+import { isLoopback } from "#/modules/ai-clients/lib/redirect-uri.ts";
 
 const grantOf = (grant: StoredGrant) =>
   new Grant({

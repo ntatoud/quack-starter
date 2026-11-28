@@ -3,7 +3,7 @@ import { Permission } from "@quack/contracts/permission";
 import { grantablePermissions } from "@quack/contracts/grants/grant";
 import { type DateTime, Duration, Option } from "effect";
 
-import { redirectUriMatches } from "#/modules/identity/domain/redirect-uri.ts";
+import { redirectUriMatches } from "#/modules/ai-clients/lib/redirect-uri.ts";
 
 /**
  * The Permissions `names` give a Grant, once each in the order of `grantablePermissions`. None when they name nothing,

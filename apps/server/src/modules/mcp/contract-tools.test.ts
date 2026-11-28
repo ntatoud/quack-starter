@@ -5,12 +5,8 @@ import { ConfigProvider, Effect, Layer } from "effect";
 import { McpProtocol, McpServer, McpTest } from "effect/ai";
 import { HttpClient, HttpServer } from "effect/http";
 
-import {
-  AiClientsModule,
-  IdentityModule,
-  IdentityPostgres,
-  PendingEmailOfLinks,
-} from "#/modules/identity/index.ts";
+import { AiClientsModule } from "#/modules/ai-clients/index.ts";
+import { IdentityModule, PendingEmailOfLinks } from "#/modules/identity/index.ts";
 import { LinkTokens } from "#/modules/link-tokens/index.ts";
 import { MailerMemory } from "#/modules/mail/index.ts";
 import { contractTools } from "#/modules/mcp/lib/contract-tools.ts";
@@ -38,7 +34,7 @@ const ApiHandlers = Layer.mergeAll(
   Layer.provideMerge(SessionsModule),
   Layer.provide(PendingEmailOfLinks),
   Layer.provideMerge(Sessions.layer),
-  Layer.provideMerge([Users.layer, IdentityPostgres, LinkTokens.layer, TransactionPostgres]),
+  Layer.provideMerge([Users.layer, LinkTokens.layer, TransactionPostgres]),
   Layer.provide([MailerMemory, NoHttpClient]),
   Layer.provideMerge(TestDatabase),
   Layer.provide(

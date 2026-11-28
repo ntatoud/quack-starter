@@ -60,7 +60,7 @@ loopback.addSubnet("127.0.0.0", 8, "ipv4");
 
 loopback.addAddress("::1", "ipv6");
 
-export const reachable = (allowLoopback: boolean) => (address: string) => {
+const reachable = (allowLoopback: boolean) => (address: string) => {
   const family = familyOf(address);
 
   return (

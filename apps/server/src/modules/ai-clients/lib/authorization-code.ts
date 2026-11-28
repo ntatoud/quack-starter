@@ -1,7 +1,7 @@
 import type { UserId } from "@quack/contracts/identity/user";
 import { type DateTime, Duration } from "effect";
 
-import type { GrantTerms } from "#/modules/identity/domain/grant.ts";
+import type { GrantTerms } from "#/modules/ai-clients/lib/grant.ts";
 
 /** Long enough for an AI Client to exchange it, short enough that a leaked one is likely spent (RFC 6749 s4.1.2). */
 export const authorizationCodeLifetime = Duration.minutes(1);

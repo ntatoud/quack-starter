@@ -15,3 +15,5 @@ export {
 export { storedSessionsOf } from "#/modules/testing/lib/sessions.ts";
 
 export { mailedTokenOf, mailsTo } from "#/modules/testing/lib/mails.ts";
+
+export { setGrantsExpiry } from "#/modules/testing/lib/grants.ts";

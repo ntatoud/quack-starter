@@ -17,7 +17,7 @@ const holdsOldTradedToken = {
  * server runs.
  *
  * What it leaves out: one AI Client and one User at a time, every request asking for the same Permissions, no
- * step-up, no two refreshes at once (the store's compare-and-set decides those), no access token outliving its
+ * step-up, no two refreshes at once (a compare-and-set decides those: `ai-clients.test.ts` races two), no access token outliving its
  * hour, and time passing only as the Grant's 30 days.
  */
 const grantModel = setup({

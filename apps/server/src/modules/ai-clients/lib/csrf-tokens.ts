@@ -17,7 +17,7 @@ export class CsrfTokens extends Context.Service<
       received: string,
     ): Effect.Effect<void, InvalidCsrfToken, HttpServerRequest.HttpServerRequest>;
   }
->()("@quack/server/identity/CsrfTokens") {
+>()("@quack/server/ai-clients/CsrfTokens") {
   static readonly layer = Layer.effect(
     CsrfTokens,
     Effect.gen(function* () {

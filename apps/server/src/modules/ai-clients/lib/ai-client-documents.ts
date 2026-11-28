@@ -1,10 +1,7 @@
-import { Cache, Clock, Duration, Effect, Exit, Layer, Option, Schema, Stream } from "effect";
+import { Cache, Clock, Duration, Effect, Exit, Option, Schema, Stream } from "effect";
 import { HttpClient, HttpClientRequest, type HttpClientResponse } from "effect/http";
 
-import {
-  AiClientDocuments,
-  AiClientDocumentUnavailable,
-} from "#/modules/identity/domain/ai-client.ts";
+import { AiClientDocumentUnavailable } from "#/modules/ai-clients/lib/ai-client.ts";
 
 // A document is a few fields: anything larger is not one, and must not hold the server.
 const maxBytes = 5 * 1024;
@@ -81,54 +78,53 @@ const bodyOf = (response: HttpClientResponse.HttpClientResponse) =>
 /**
  * Fetches documents through the `HttpClient` it is given, which must follow no redirect and refuse
  * the addresses of Quack's own network (`AiClientHttpClient`). Only successes are cached, as long as
- * the document's server says.
+ * the document's server says. Answers with the JSON as fetched: what it holds is checked by
+ * `checkAuthorizationRequest`.
  */
-export const AiClientDocumentsHttp = Layer.effect(
-  AiClientDocuments,
-  Effect.gen(function* () {
-    const client = yield* HttpClient.HttpClient;
+export const makeAiClientDocuments = Effect.gen(function* () {
+  const client = yield* HttpClient.HttpClient;
 
-    const fetchDocument = Effect.fnUntraced(
-      function* (url: string) {
-        const response = yield* client
-          .execute(HttpClientRequest.get(url).pipe(HttpClientRequest.acceptJson))
-          .pipe(Effect.mapError(() => unavailable("the request failed")));
+  const fetchDocument = Effect.fnUntraced(
+    function* (url: string) {
+      const response = yield* client
+        .execute(HttpClientRequest.get(url).pipe(HttpClientRequest.acceptJson))
+        .pipe(Effect.mapError(() => unavailable("the request failed")));
 
-        if (response.status !== 200) {
-          return yield* unavailable(`it answered ${response.status}`);
-        }
+      if (response.status !== 200) {
+        return yield* unavailable(`it answered ${response.status}`);
+      }
 
-        if (Number(response.headers["content-length"] ?? 0) > maxBytes) {
-          return yield* unavailable(`it is larger than ${maxBytes} bytes`);
-        }
+      if (Number(response.headers["content-length"] ?? 0) > maxBytes) {
+        return yield* unavailable(`it is larger than ${maxBytes} bytes`);
+      }
 
-        const body = new TextDecoder().decode(yield* bodyOf(response));
+      const body = new TextDecoder().decode(yield* bodyOf(response));
 
-        const document = yield* Effect.try({
-          try: (): Schema.Json => JSON.parse(body),
-          catch: () => unavailable("it is not JSON"),
-        });
+      const document = yield* Effect.try({
+        try: (): Schema.Json => JSON.parse(body),
+        catch: () => unavailable("it is not JSON"),
+      });
 
-        return { document, freshness: freshnessOf(response, yield* Clock.currentTimeMillis) };
-      },
-      Effect.timeoutOrElse({
-        duration: fetchTimeout,
-        orElse: () => Effect.fail(unavailable("it did not answer in time")),
-      }),
-    );
+      return { document, freshness: freshnessOf(response, yield* Clock.currentTimeMillis) };
+    },
+    Effect.timeoutOrElse({
+      duration: fetchTimeout,
+      orElse: () => Effect.fail(unavailable("it did not answer in time")),
+    }),
+  );
 
-    const cache = yield* Cache.makeWith(fetchDocument, {
-      capacity: cachedDocuments,
-      timeToLive: (exit) => (Exit.isSuccess(exit) ? exit.value.freshness : Duration.zero),
-    });
+  const cache = yield* Cache.makeWith(fetchDocument, {
+    capacity: cachedDocuments,
+    timeToLive: (exit) => (Exit.isSuccess(exit) ? exit.value.freshness : Duration.zero),
+  });
 
-    return AiClientDocuments.of({
-      fetch: (url) => Effect.map(Cache.get(cache, url.href), ({ document }) => document),
-      cached: (url) =>
-        Effect.map(
-          Cache.getSuccess(cache, url.href),
-          Option.map(({ document }) => document),
-        ),
-    });
-  }),
-);
+  return {
+    fetch: (url: URL) => Effect.map(Cache.get(cache, url.href), ({ document }) => document),
+    /** The document while it is still fresh from an earlier fetch, without fetching it. */
+    cached: (url: URL) =>
+      Effect.map(
+        Cache.getSuccess(cache, url.href),
+        Option.map(({ document }) => document),
+      ),
+  };
+});

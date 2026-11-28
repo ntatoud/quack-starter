@@ -4,10 +4,10 @@ import {
   type AuthorizationErrorCode,
   AuthorizationRequestRefused,
 } from "@quack/contracts/oauth/oauth-errors";
-import { Context, Effect, Option, Schema } from "effect";
+import { Effect, Option, Schema } from "effect";
 
-import { type GrantTerms, grantableOf } from "#/modules/identity/domain/grant.ts";
-import { isLoopback, redirectUriMatches } from "#/modules/identity/domain/redirect-uri.ts";
+import { type GrantTerms, grantableOf } from "#/modules/ai-clients/lib/grant.ts";
+import { isLoopback, redirectUriMatches } from "#/modules/ai-clients/lib/redirect-uri.ts";
 
 /** The document an AI Client is known by, served at its `client_id` (Client ID Metadata Document). */
 const AiClientDocument = Schema.Struct({
@@ -21,16 +21,6 @@ export class AiClientDocumentUnavailable extends Schema.TaggedError<
   AiClientDocumentUnavailable,
   { readonly brand: unique symbol }
 >()("AiClientDocumentUnavailable", { reason: Schema.String }) {}
-
-/** Answers with the JSON as fetched: what it holds is checked by `checkAuthorizationRequest`. */
-export class AiClientDocuments extends Context.Service<
-  AiClientDocuments,
-  {
-    fetch(url: URL): Effect.Effect<Schema.Json, AiClientDocumentUnavailable>;
-    /** The document while it is still fresh from an earlier fetch, without fetching it. */
-    cached(url: URL): Effect.Effect<Option.Option<Schema.Json>>;
-  }
->()("@quack/server/identity/AiClientDocuments") {}
 
 const refused = (error: AuthorizationErrorCode, description: string, redirectUri?: string) =>
   redirectUri === undefined

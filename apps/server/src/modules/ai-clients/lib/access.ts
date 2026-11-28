@@ -2,7 +2,7 @@ import type { Permission } from "@quack/contracts/permission";
 import { Effect, Option } from "effect";
 import type { HttpApiEndpoint } from "effect/http-api";
 
-import { stepUpScope } from "#/modules/identity/domain/grant.ts";
+import { stepUpScope } from "#/modules/ai-clients/lib/grant.ts";
 import { authorize } from "#/modules/sessions/index.ts";
 
 /** What a Grant's caller may do with an endpoint: call it, ask their User for `scope` first, or nothing. */
