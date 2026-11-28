@@ -1,4 +1,5 @@
 import { assert, it } from "@effect/vitest";
+import { Api } from "@quack/contracts/api";
 import { GrantId } from "@quack/contracts/grants/grant";
 import type { AuthorizationRequestParams } from "@quack/contracts/oauth/authorization-request";
 import type { AuthorizationErrorCode } from "@quack/contracts/oauth/oauth-errors";
@@ -20,7 +21,7 @@ import { HttpClient, type HttpClientRequest, HttpClientResponse, HttpServer } fr
 import { TestClock } from "effect/testing";
 
 import { grantModelWalks, isLive } from "#/modules/ai-clients/grant-model.ts";
-import { AiClientsModule, Grants } from "#/modules/ai-clients/index.ts";
+import { accessTo, AiClientsModule, Grants } from "#/modules/ai-clients/index.ts";
 import { PendingEmailOfLinks } from "#/modules/identity/index.ts";
 import { LinkTokens } from "#/modules/link-tokens/index.ts";
 import { MailerMemory } from "#/modules/mail/index.ts";
@@ -1332,6 +1333,68 @@ it.effect(
       assert.isFalse(yield* opens(approvedAgain.access_token));
       assert.isTrue(yield* opens(other.access_token));
       assert.isTrue(yield* opens((yield* token(refreshing(other))).access_token));
+    }).pipe(withApi()),
+);
+
+it.effect(
+  "a token's next call of a tool steps up, asking for the Permission it lacks and those it holds, in order",
+  () =>
+    Effect.gen(function* () {
+      assert.deepStrictEqual(
+        yield* accessTo(Api.groups.todos.endpoints.create, new Set(["todos:delete", "todos:list"])),
+        { _tag: "StepUp", scope: ["todos:list", "todos:write", "todos:delete"] },
+      );
+      assert.deepStrictEqual(
+        yield* accessTo(Api.groups.todos.endpoints.create, new Set(["todos:write"])),
+        { _tag: "Allowed" },
+      );
+    }),
+);
+
+it.effect("a call no Grant may make is refused, not stepped up: asking again would loop", () =>
+  Effect.gen(function* () {
+    assert.deepStrictEqual(
+      yield* accessTo(Api.groups.users.endpoints.list, new Set(["todos:list"])),
+      { _tag: "Refused" },
+    );
+  }),
+);
+
+it.effect("a refresh racing the revocation of its Grant leaves no token that opens", () =>
+  Effect.gen(function* () {
+    const tokens = yield* tokensOfANewAiClient();
+    const id = (yield* grantListed(tokens.clientId))?.id ?? GrantId.make("");
+    let refreshed: string | undefined;
+
+    yield* Effect.all(
+      [
+        revokeGrant(id),
+        answerOf(refreshing(tokens), ({ access_token }) => {
+          refreshed = access_token;
+        }),
+      ],
+      { concurrency: "unbounded" },
+    );
+
+    assert.isUndefined(yield* grantListed(tokens.clientId));
+    assert.isFalse(yield* opens(tokens.access_token));
+    assert.isFalse(refreshed !== undefined && (yield* opens(refreshed)));
+  }).pipe(withApi()),
+);
+
+it.effect(
+  "an expired code and an unknown one are refused alike, and an expired one stays spent",
+  () =>
+    Effect.gen(function* () {
+      const exchange = yield* approvedCode(requestOf(anAiClient()));
+      yield* TestClock.adjust("61 seconds");
+
+      assert.strictEqual(yield* tokenRefusal(exchange), "invalid_grant");
+      assert.strictEqual(
+        yield* tokenRefusal({ ...exchange, code: "not-a-code-of-quack" }),
+        "invalid_grant",
+      );
+      assert.strictEqual(yield* tokenRefusal(exchange), "invalid_grant");
     }).pipe(withApi()),
 );
 

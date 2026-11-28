@@ -1,7 +1,7 @@
 import { UserId } from "@quack/contracts/identity/user";
 import { Permission } from "@quack/contracts/permission";
-import { type DateTime, Effect, Option, Schema, Struct } from "effect";
 import { executor } from "@quack/effect-kysely/kysely";
+import { type DateTime, Effect, Option, Schema, Struct } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { db, isStorableId } from "#/database/db.ts";

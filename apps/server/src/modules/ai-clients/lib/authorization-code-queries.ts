@@ -1,7 +1,7 @@
 import { UserId } from "@quack/contracts/identity/user";
 import { Permission } from "@quack/contracts/permission";
-import { Effect, Schema } from "effect";
 import { executor } from "@quack/effect-kysely/kysely";
+import { Effect, Schema } from "effect";
 import { SqlSchema } from "effect/sql";
 
 import { db } from "#/database/db.ts";
