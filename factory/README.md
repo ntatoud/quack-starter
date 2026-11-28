@@ -7,8 +7,8 @@ The agents that turn an issue labelled `factory:ready` into a reviewed PR. Each 
 | Task      | Trigger                                                                                     | Follows                                    | Thread                                                         |
 | --------- | ------------------------------------------------------------------------------------------- | ------------------------------------------ | -------------------------------------------------------------- |
 | Dispatch  | an issue labelled `factory:ready`, `factory:done` or `factory:needs-human`; an issue closed | [`tasks/dispatch.md`](tasks/dispatch.md)   | `🤖 🏗️ Implement queue`, one for every run                     |
-| Implement | Dispatch launches it; a failed Review messages it again                                     | [`tasks/implement.md`](tasks/implement.md) | `🤖 🏗️ <issue title>`, one per issue, in a worktree of its own |
-| Review    | `factory:review` added to a PR, by the Implement thread or a human                          | [`tasks/review.md`](tasks/review.md)       | `🤖 🔍 <PR title>`, one per run                                |
+| Implement | Dispatch launches it; a Review with findings messages it again                              | [`tasks/implement.md`](tasks/implement.md) | `🤖 🏗️ <issue title>`, one per issue, in a worktree of its own |
+| Review    | `factory:review` added to a PR; later rounds, the Implement thread                          | [`tasks/review.md`](tasks/review.md)       | `🤖 🔍 <PR title>`, one per PR, a fresh context per round      |
 
 The skills the runs follow live in `.claude/skills/`: `implement-issue`, `test-first`, `open-pr` and `merge-risk` for Implement, `pr-review` for Review.
 
@@ -16,8 +16,8 @@ The skills the runs follow live in `.claude/skills/`: `implement-issue`, `test-f
 
 1. Dispatch claims the oldest unblocked `factory:ready` issue while fewer than 2 carry `factory:building`, and launches its Implement thread.
 2. The Implement thread builds the issue, lowers its merge risk, opens a PR, and adds `factory:review` to it: only that label starts a Review, so other PRs get none unless a human adds it.
-3. A failed Review sends its findings to the Implement thread, which fixes or contests each one, regrades the PR's Merge risk block when it pushed, then adds `factory:review` again: the next Review reads the answers, drops the findings disproved, and keeps the rest.
-4. A Review that passes moves the issue to `factory:done`: the PR waits for a human, and its slot goes to the next issue. The third failed Review hands it to a human instead: `factory:needs-human` on the issue, and a comment on the PR with what is still open. Both labels wake Dispatch.
+3. A failed Review sends its findings to the Implement thread, which fixes or contests each one, regrades the PR's Merge risk block when it pushed, then starts the next round in the Review thread, with a fresh context: the next Review reads the answers, drops the findings disproved, resolves their threads on the PR, and keeps the rest.
+4. A Review that passes moves the issue to `factory:done`: the PR waits for a human, and its slot goes to the next issue. The third failed Review hands it to a human instead: `factory:needs-human` on the issue, and a comment on the PR with what is still open. Both labels wake Dispatch. Either way, the Review sends its findings left to the Implement thread, which fixes them for the human and asks for no further round.
 5. Merging the PR closes the issue, which wakes Dispatch for the issues it unblocked.
 
 ## Labels
@@ -48,7 +48,7 @@ You are a run of the software factory's Dispatch task on ntatoud/quack-starter. 
 
 ### Review
 
-One task, **`🤖 🔍 review (factory:review label)`**: GitHub event `pull_request`; filters `body.action` = `labeled`, `body.label.name` = `factory:review`, `body.pull_request.state` = `open`, `body.pull_request.head.repo.full_name` = `ntatoud/quack-starter`. Each run opens a thread of its own, and coalesces on `{{body.pull_request.number}}-{{body.pull_request.head.sha}}` over 120 seconds.
+One task, **`🤖 🔍 review (factory:review label)`**: GitHub event `pull_request`; filters `body.action` = `labeled`, `body.label.name` = `factory:review`, `body.pull_request.state` = `open`, `body.pull_request.head.repo.full_name` = `ntatoud/quack-starter`. The label opens a thread of its own, and later rounds run in it: the Implement thread sends this prompt there with a fresh context. Each run coalesces on `{{body.pull_request.number}}-{{body.pull_request.head.sha}}` over 120 seconds.
 
 ```text
 You are a run of the software factory's Review task on ntatoud/quack-starter. PR={{body.pull_request.number}}. Run `git fetch origin main`, then read `git show origin/main:factory/tasks/review.md` and follow it. Read every file it points to the same way, from origin/main.
