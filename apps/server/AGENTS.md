@@ -7,7 +7,7 @@ Effect HTTP API, one folder per bounded context in `src/modules/`. Before changi
 To add a context, copy `modules/todos`:
 
 1. Add its schemas and `*-api.ts` to `packages/contracts`, and its group to `api.ts`.
-2. Write `lib/<name>.ts`: one service, a `Context.Service` whose Layer reads `executor` once and holds the module's queries. No repository: the queries are the module's own.
+2. Write `lib/<name>.ts`: one service, a `Context.Service` whose Layer reads `executor` once and holds the module's queries. No repository: the queries are the module's own. A module of several services, such as `modules/ai-clients`, writes its queries as an Effect (`grantQueries`) that each service's Layer runs: they hold no state, so nothing drifts between them.
 3. Write `lib/<name>-handlers.ts`: each handler reads `CurrentUser` and passes it to the service.
 4. Export from `index.ts`, the module's surface, its Layer (`TodosModule`, which requires the database) and what other modules call. Nothing imports a module's `lib/` but its own files (`quack/module-boundaries`).
 5. Test it through the `Api` in `<name>.test.ts`, beside `index.ts`.

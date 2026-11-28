@@ -780,6 +780,18 @@ it.effect("refuses the code of an AI Client on this machine at another port", ()
   }).pipe(withApi()),
 );
 
+it.effect("exchanging one code leaves the other codes of the User", () =>
+  Effect.gen(function* () {
+    const clientId = anAiClient();
+    const first = yield* approvedCode(requestOf(clientId));
+    const second = yield* approvedCode(requestOf(clientId));
+
+    yield* token(second);
+
+    assert.strictEqual((yield* token(first)).token_type, "Bearer");
+  }).pipe(withApi()),
+);
+
 it.effect("exchanges a code once", () =>
   Effect.gen(function* () {
     const exchange = yield* approvedCode(requestOf(anAiClient()));
@@ -1256,6 +1268,19 @@ it.effect("lists the Grants last used first, then those never used", () =>
       (yield* listGrants).map(({ aiClient }) => aiClient.id),
       [first.clientId, second.clientId, never.clientId],
     );
+  }).pipe(withApi()),
+);
+
+it.effect("approving the AI Client again keeps when its Grant was last used", () =>
+  Effect.gen(function* () {
+    const tokens = yield* tokensOfANewAiClient();
+    const used = yield* DateTime.now;
+    yield* opens(tokens.access_token);
+    yield* TestClock.adjust("1 minute");
+
+    yield* approvedCode(requestOf(tokens.clientId));
+
+    assert.deepStrictEqual((yield* grantListed(tokens.clientId))?.lastUsedAt, used);
   }).pipe(withApi()),
 );
 
