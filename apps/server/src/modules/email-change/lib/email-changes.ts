@@ -6,11 +6,12 @@ import {
 } from "@quack/contracts/identity/identity-errors";
 import type { Email, Password, UserId } from "@quack/contracts/identity/user";
 import { Context, Effect, Layer, Option } from "effect";
+import { SqlClient } from "effect/sql";
+import { isSqlError } from "effect/sql/SqlError";
 
 import { linkLifetime, LinkTokens } from "#/modules/link-tokens/index.ts";
 import { Mailer, sendTemplate } from "#/modules/mail/index.ts";
 import { makeAttemptLimiter, PendingEmail } from "#/modules/sessions/index.ts";
-import { Transaction } from "#/modules/transaction/index.ts";
 import { Users } from "#/modules/users/index.ts";
 
 export class EmailChanges extends Context.Service<
@@ -37,7 +38,7 @@ export class EmailChanges extends Context.Service<
       const links = yield* LinkTokens;
       const limiter = yield* makeAttemptLimiter;
       const mailer = yield* Mailer;
-      const transaction = yield* Transaction;
+      const sql = yield* SqlClient.SqlClient;
 
       return EmailChanges.of({
         request: Effect.fn("EmailChanges.request")(function* (userId, newEmail, password) {
@@ -69,23 +70,25 @@ export class EmailChanges extends Context.Service<
         confirm: Effect.fn("EmailChanges.confirm")(function* (token) {
           // In one transaction, so the link is spent only with the email changed, or refused. A refused link stays
           // spent: it ends committed.
-          const outcome = yield* transaction.run(
-            Effect.gen(function* () {
-              const link = yield* links.redeem(token, "email_change");
+          const outcome = yield* sql
+            .withTransaction(
+              Effect.gen(function* () {
+                const link = yield* links.redeem(token, "email_change");
 
-              if (Option.isNone(link) || link.value.newEmail === null) return "expired";
+                if (Option.isNone(link) || link.value.newEmail === null) return "expired";
 
-              const user = yield* users.find({ id: link.value.userId });
+                const user = yield* users.find({ id: link.value.userId });
 
-              // A User suspended since they asked is refused as a stranger would be.
-              if (Option.isNone(user)) return "expired";
+                // A User suspended since they asked is refused as a stranger would be.
+                if (Option.isNone(user)) return "expired";
 
-              return yield* users.changeEmail(user.value.id, link.value.newEmail).pipe(
-                Effect.as("changed" as const),
-                Effect.catchTag("EmailAlreadyTaken", () => Effect.succeed("taken" as const)),
-              );
-            }),
-          );
+                return yield* users.changeEmail(user.value.id, link.value.newEmail).pipe(
+                  Effect.as("changed" as const),
+                  Effect.catchTag("EmailAlreadyTaken", () => Effect.succeed("taken" as const)),
+                );
+              }),
+            )
+            .pipe(Effect.catchIf(isSqlError, Effect.die));
 
           if (outcome === "expired") return yield* new ExpiredLink();
 

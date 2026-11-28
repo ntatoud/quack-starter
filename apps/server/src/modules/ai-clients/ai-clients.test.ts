@@ -33,7 +33,6 @@ import {
   signedIn,
   TestDatabase,
 } from "#/modules/testing/index.ts";
-import { TransactionPostgres } from "#/modules/transaction/index.ts";
 import { Users } from "#/modules/users/index.ts";
 
 const publicOrigin = "https://quack.test";
@@ -178,7 +177,7 @@ const AiClientsApi = (env: Record<string, string>) =>
     Layer.provideMerge(SessionsModule),
     Layer.provide(PendingEmailOfLinks),
     Layer.provideMerge(Sessions.layer),
-    Layer.provideMerge([Users.layer, LinkTokens.layer, TransactionPostgres]),
+    Layer.provideMerge([Users.layer, LinkTokens.layer]),
     Layer.provide(MailerMemory),
     Layer.provideMerge(HttpServer.layerServices),
     Layer.provideMerge(TestDatabase),

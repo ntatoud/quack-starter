@@ -36,7 +36,6 @@ import {
   TestDatabase,
 } from "#/modules/testing/index.ts";
 import { TodosModule } from "#/modules/todos/index.ts";
-import { TransactionPostgres } from "#/modules/transaction/index.ts";
 import { Users, UsersModule } from "#/modules/users/index.ts";
 
 // The todos endpoints too: a Role gives Permissions on both.
@@ -44,7 +43,7 @@ const UsersApi = Layer.mergeAll(UsersModule, TodosModule).pipe(
   Layer.provideMerge(SessionsModule),
   Layer.provide(PendingEmailOfLinks),
   Layer.provideMerge(Sessions.layer),
-  Layer.provideMerge([Users.layer, LinkTokens.layer, TransactionPostgres]),
+  Layer.provideMerge([Users.layer, LinkTokens.layer]),
   Layer.provide(MailerMemory),
   Layer.provideMerge(HttpServer.layerServices),
   Layer.provideMerge(TestDatabase),

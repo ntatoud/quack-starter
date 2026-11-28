@@ -51,7 +51,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    C["POST /api/password-reset/confirm"] --> T["begin a Transaction"]
+    C["POST /api/password-reset/confirm"] --> T["begin a transaction"]
     T --> K["take the link by its SHA-256:<br/>removed as it is read"]
     K --> X{"Found, and<br/>not expired?"}
     X -- no --> G["commit: 410 ExpiredLink"]
@@ -62,7 +62,7 @@ flowchart TD
     Q --> Z["commit: success, no Session opened"]
 ```
 
-- The steps run in one `Transaction` (`modules/transaction`, `sql.withTransaction` on Postgres): a failure halfway keeps the link and the old password and Sessions, never a mix. A refused link commits too, so it stays spent.
+- The steps run in one transaction (`sql.withTransaction`): a failure halfway keeps the link and the old password and Sessions, never a mix. A refused link commits too, so it stays spent.
 - `take` is one `DELETE ... RETURNING`, whose row lock holds a second confirm of the same link until the first ends: one wins.
 - Every Session ends, an intruder's included. The User signs in with the new password.
 - A User suspended since they asked is refused as a stranger.

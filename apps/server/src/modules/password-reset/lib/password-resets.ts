@@ -1,11 +1,12 @@
 import { ExpiredLink, type TooManyAttempts } from "@quack/contracts/identity/identity-errors";
 import type { Email, Password } from "@quack/contracts/identity/user";
 import { Context, Effect, Layer, Option } from "effect";
+import { SqlClient } from "effect/sql";
+import { isSqlError } from "effect/sql/SqlError";
 
 import { linkLifetime, LinkTokens } from "#/modules/link-tokens/index.ts";
 import { Mailer, sendTemplate } from "#/modules/mail/index.ts";
 import { type ClientIp, makeAttemptLimiter, Sessions } from "#/modules/sessions/index.ts";
-import { Transaction } from "#/modules/transaction/index.ts";
 import { Users } from "#/modules/users/index.ts";
 
 export class PasswordResets extends Context.Service<
@@ -25,7 +26,7 @@ export class PasswordResets extends Context.Service<
       const links = yield* LinkTokens;
       const limiter = yield* makeAttemptLimiter;
       const mailer = yield* Mailer;
-      const transaction = yield* Transaction;
+      const sql = yield* SqlClient.SqlClient;
       // The fibers live as long as the server, not the request that asked for the link.
       const scope = yield* Effect.scope;
 
@@ -64,24 +65,26 @@ export class PasswordResets extends Context.Service<
         confirm: Effect.fn("PasswordResets.confirm")(function* (token, password) {
           // In one transaction: a failure halfway never spends the link with the old password kept, nor
           // changes the password with the old Sessions open. A refused link stays spent: it ends committed.
-          const changed = yield* transaction.run(
-            Effect.gen(function* () {
-              const link = yield* links.redeem(token, "password_reset");
+          const changed = yield* sql
+            .withTransaction(
+              Effect.gen(function* () {
+                const link = yield* links.redeem(token, "password_reset");
 
-              if (Option.isNone(link)) return false;
+                if (Option.isNone(link)) return false;
 
-              const user = yield* users.find({ id: link.value.userId });
+                const user = yield* users.find({ id: link.value.userId });
 
-              // A User suspended since they asked is refused as a stranger would be.
-              if (Option.isNone(user)) return false;
+                // A User suspended since they asked is refused as a stranger would be.
+                if (Option.isNone(user)) return false;
 
-              yield* users.changePassword(user.value.id, password);
-              // Whoever knew the old password, or holds a Session opened with it, is shut out.
-              yield* sessions.endAllOf(user.value.id);
+                yield* users.changePassword(user.value.id, password);
+                // Whoever knew the old password, or holds a Session opened with it, is shut out.
+                yield* sessions.endAllOf(user.value.id);
 
-              return true;
-            }),
-          );
+                return true;
+              }),
+            )
+            .pipe(Effect.catchIf(isSqlError, Effect.die));
 
           if (!changed) return yield* new ExpiredLink();
         }),

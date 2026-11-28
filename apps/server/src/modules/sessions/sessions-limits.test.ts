@@ -11,7 +11,6 @@ import { MailerMemory } from "#/modules/mail/index.ts";
 import { PasswordResetModule } from "#/modules/password-reset/index.ts";
 import { Sessions, SessionsModule } from "#/modules/sessions/index.ts";
 import { makeBrowser, TestDatabase } from "#/modules/testing/index.ts";
-import { TransactionPostgres } from "#/modules/transaction/index.ts";
 import { Users } from "#/modules/users/index.ts";
 
 /** The email as typed, not normalized: the server must normalize it. */
@@ -29,7 +28,7 @@ const withLimits = (env: Record<string, string> = {}) =>
       Layer.provideMerge(SessionsModule),
       Layer.provide(PendingEmailOfLinks),
       Layer.provideMerge(Sessions.layer),
-      Layer.provideMerge([Users.layer, LinkTokens.layer, TransactionPostgres, MailerMemory]),
+      Layer.provideMerge([Users.layer, LinkTokens.layer, MailerMemory]),
       Layer.provideMerge(HttpServer.layerServices),
       Layer.provideMerge(TestDatabase),
       Layer.provide(

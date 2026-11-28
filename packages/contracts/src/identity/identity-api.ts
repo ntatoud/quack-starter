@@ -2,8 +2,8 @@ import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 
 import { Authentication } from "#/identity/authentication.ts";
-import { ExpiredLink, TooManyAttempts, WrongPassword } from "#/identity/identity-errors.ts";
-import { Email, Password } from "#/identity/user.ts";
+import { TooManyAttempts, WrongPassword } from "#/identity/identity-errors.ts";
+import { Password } from "#/identity/user.ts";
 import { RequiredPermission } from "#/permission.ts";
 
 /** The current password proves that whoever holds the Session is the User. */

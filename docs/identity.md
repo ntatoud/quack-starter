@@ -27,7 +27,7 @@ A link by email to choose a new password: `docs/password-reset.md`.
 A signed-in User replaces their password from the settings, proving it with the current one (`PasswordChanges`, `modules/identity/application/password-changes.ts`; `POST /api/me/password`).
 
 - A wrong current password fails with `WrongPassword`. The failures are counted per User as a sign-in counts them per email: taken before the password is checked, and the counter reset by one that succeeds. A Session pins the User, so no counter per address: there is no other email to try from it.
-- The new password and the end of the User's other Sessions run in one `Transaction`. The Session that made the change stays, the one of its cookie: whoever held a Session opened with the old password is shut out.
+- The new password and the end of the User's other Sessions run in one transaction. The Session that made the change stays, the one of its cookie: whoever held a Session opened with the old password is shut out.
 - It mails the `password-changed` notice to the User, with a link to `/forgot-password` in case it was not them.
 
 ## Attempt limits

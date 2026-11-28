@@ -20,7 +20,6 @@ import {
   signedIn,
   TestDatabase,
 } from "#/modules/testing/index.ts";
-import { TransactionPostgres } from "#/modules/transaction/index.ts";
 import { Users } from "#/modules/users/index.ts";
 
 /** A fresh database and fresh counters, with the limits of `env` over those of an unset config. */
@@ -31,7 +30,7 @@ const withApi = (env: Record<string, string> = {}) =>
       Layer.provide(PendingEmailOfLinks),
       Layer.provideMerge(Sessions.layer),
       // Visible, to issue a link of a Password Reset and to read the mails sent.
-      Layer.provideMerge([Users.layer, LinkTokens.layer, TransactionPostgres, MailerMemory]),
+      Layer.provideMerge([Users.layer, LinkTokens.layer, MailerMemory]),
       Layer.provideMerge(HttpServer.layerServices),
       Layer.provideMerge(TestDatabase),
       // Visible too: `LinkTokens.issue` reads `PUBLIC_URL` as the test calls it.

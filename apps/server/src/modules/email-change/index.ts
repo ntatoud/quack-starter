@@ -8,6 +8,6 @@ export { PendingEmailOfLinks } from "#/modules/email-change/lib/email-changes.ts
 
 /**
  * The Email Change endpoints: request, confirm, cancel. Requires `Users`, the `Authentication` middleware
- * (`SessionsModule`), `LinkTokens`, `Mailer` and `Transaction`.
+ * (`SessionsModule`), `LinkTokens`, `Mailer` and the database.
  */
 export const EmailChangeModule = EmailChangeHandlers.pipe(Layer.provide(EmailChanges.layer));

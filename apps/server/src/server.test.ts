@@ -6,12 +6,9 @@ import { Email } from "@quack/contracts/identity/user";
 
 import { MailerMemory } from "#/modules/mail/index.ts";
 import { aUser, knownPassword, TestDatabase } from "#/modules/testing/index.ts";
-import { TransactionPostgres } from "#/modules/transaction/index.ts";
 import { Routes } from "#/server.ts";
 
-const Storage = Layer.mergeAll(TransactionPostgres, MailerMemory).pipe(
-  Layer.provideMerge(TestDatabase),
-);
+const Storage = MailerMemory.pipe(Layer.provideMerge(TestDatabase));
 
 // Another origin than the one of the requests below: the documents must not take theirs from `Host`.
 const Config = ConfigProvider.layer(

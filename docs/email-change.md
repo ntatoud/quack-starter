@@ -43,7 +43,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    C["POST /api/email-change/confirm"] --> T["begin a Transaction"]
+    C["POST /api/email-change/confirm"] --> T["begin a transaction"]
     T --> K["take the link by its SHA-256:<br/>removed as it is read"]
     K --> X{"Found, and<br/>not expired?"}
     X -- no --> G["commit: 410 ExpiredLink"]
