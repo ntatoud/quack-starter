@@ -17,7 +17,7 @@ import { useMutation } from "@tanstack/react-query";
 import { Schema } from "effect";
 import { useId } from "react";
 
-import { signOutFailed, signOutLabel, useSignOut } from "#/features/identity/use-sign-out.ts";
+import { signOutFailed, signOutLabel, useSignOut } from "#/features/identity/index.ts";
 import { api } from "#/lib/api.ts";
 
 const decodeOnboardingPayload = Schema.decodeSync(OnboardingPayload);

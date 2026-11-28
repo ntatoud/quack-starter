@@ -101,4 +101,4 @@ flowchart LR
     EX -- "Ask for a new link" --> FP
 ```
 
-Both pages are under `_guest`, whose `beforeLoad` sends a signed-in User to `/app`. `/reset-password` checks the token on submit only (`features/identity/reset-password-form.tsx`).
+Both pages are under `_guest`, whose `beforeLoad` sends a signed-in User to `/app`. `/reset-password` checks the token on submit only (`features/identity/lib/reset-password-form.tsx`).

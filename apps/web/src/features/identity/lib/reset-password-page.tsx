@@ -1,9 +1,9 @@
 import { toast } from "@quack/ui/components/toast";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 
-import { ExpiredResetLink } from "#/features/identity/expired-reset-link.tsx";
-import { GuestCard } from "#/features/identity/guest-card.tsx";
-import { ResetPasswordForm } from "#/features/identity/reset-password-form.tsx";
+import { ExpiredResetLink } from "#/features/identity/lib/expired-reset-link.tsx";
+import { GuestCard } from "#/features/identity/lib/guest-card.tsx";
+import { ResetPasswordForm } from "#/features/identity/lib/reset-password-form.tsx";
 
 export function ResetPasswordPage() {
   const navigate = useNavigate();

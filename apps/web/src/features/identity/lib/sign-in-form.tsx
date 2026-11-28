@@ -4,8 +4,8 @@ import type { User } from "@quack/contracts/identity/user";
 import { useMutation } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
-import { CredentialsForm } from "#/features/identity/credentials-form.tsx";
-import { tooManyAttemptsMessage } from "#/features/identity/too-many-attempts-message.ts";
+import { CredentialsForm } from "#/features/identity/lib/credentials-form.tsx";
+import { tooManyAttemptsMessage } from "#/features/identity/lib/too-many-attempts-message.ts";
 import { api } from "#/lib/api.ts";
 
 const submitFailure = (cause: unknown) => {

@@ -5,7 +5,7 @@ import { page } from "vite-plus/test/browser";
 import type { ReactNode } from "react";
 import { render } from "vitest-browser-react";
 
-import { currentUserQueryOptions } from "#/features/identity/current-user.ts";
+import { currentUserQueryOptions } from "#/features/identity/index.ts";
 import { RootBody } from "#/features/layout/index.ts";
 import {
   createPreferences,

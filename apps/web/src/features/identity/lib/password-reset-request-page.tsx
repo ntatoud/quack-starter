@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
-import { PasswordResetRequestForm } from "#/features/identity/password-reset-request-form.tsx";
-import { GuestCard } from "#/features/identity/guest-card.tsx";
+import { PasswordResetRequestForm } from "#/features/identity/lib/password-reset-request-form.tsx";
+import { GuestCard } from "#/features/identity/lib/guest-card.tsx";
 
 export function PasswordResetRequestPage() {
   return (

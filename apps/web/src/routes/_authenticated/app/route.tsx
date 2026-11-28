@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { ListTodoIcon, SettingsIcon, ShieldIcon } from "lucide-react";
 
 import { ButtonLink } from "#/components/button-link.tsx";
-import { isAdmin } from "#/features/identity/is-admin.ts";
+import { isAdmin } from "#/features/identity/index.ts";
 import {
   SidebarLayout,
   SidebarLink,

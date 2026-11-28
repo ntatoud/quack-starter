@@ -7,7 +7,7 @@ import { useMutation } from "@tanstack/react-query";
 import { Schema } from "effect";
 import { useState } from "react";
 
-import { ExpiredResetLink } from "#/features/identity/expired-reset-link.tsx";
+import { ExpiredResetLink } from "#/features/identity/lib/expired-reset-link.tsx";
 import { api } from "#/lib/api.ts";
 
 const NewPassword = Schema.Struct({ password: Password });

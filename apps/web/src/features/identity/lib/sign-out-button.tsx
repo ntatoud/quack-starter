@@ -1,7 +1,7 @@
 import { Button } from "@quack/ui/components/button";
 import { LogOutIcon } from "lucide-react";
 
-import { signOutFailed, signOutLabel, useSignOut } from "#/features/identity/use-sign-out.ts";
+import { signOutFailed, signOutLabel, useSignOut } from "#/features/identity/lib/use-sign-out.ts";
 
 export function SignOutButton({ className }: { className?: string }) {
   const signOut = useSignOut();

@@ -1,7 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { ArrowLeftIcon, BookOpenIcon, UsersIcon } from "lucide-react";
 
-import { isAdmin } from "#/features/identity/is-admin.ts";
+import { isAdmin } from "#/features/identity/index.ts";
 import {
   SidebarExternalLink,
   SidebarLayout,

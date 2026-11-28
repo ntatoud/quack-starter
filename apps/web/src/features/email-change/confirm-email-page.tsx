@@ -4,8 +4,7 @@ import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 
 import { ConfirmEmail } from "#/features/email-change/confirm-email.tsx";
 import { ExpiredEmailLink } from "#/features/email-change/expired-email-link.tsx";
-import { currentUserQueryOptions } from "#/features/identity/current-user.ts";
-import { GuestCard } from "#/features/identity/guest-card.tsx";
+import { currentUserQueryOptions, GuestCard } from "#/features/identity/index.ts";
 import { api } from "#/lib/api.ts";
 
 export function ConfirmEmailPage() {

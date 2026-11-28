@@ -1,8 +1,6 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 
-import { useSetCurrentUser } from "#/features/identity/current-user.ts";
-import { signInLocation } from "#/features/identity/redirect-target.ts";
-import { UserMenu } from "#/features/identity/user-menu.tsx";
+import { signInLocation, UserMenu, useSetCurrentUser } from "#/features/identity/index.ts";
 import { readSidebarOpen, SidebarFrame } from "#/features/layout/index.ts";
 import { OnboardingDialog } from "#/features/onboarding/onboarding-dialog.tsx";
 import { usePreferences, useSidebarSide } from "#/features/preferences/preferences.ts";
@@ -22,14 +20,15 @@ export const Route = createFileRoute("/_authenticated")({
 function Authenticated() {
   const { currentUser, sidebarOpen } = Route.useRouteContext();
   const setCurrentUser = useSetCurrentUser();
-  const { sidebarSide } = usePreferences();
+  const preferences = usePreferences();
+  const sidebarSide = useSidebarSide();
 
   return (
     <SidebarFrame
       defaultOpen={sidebarOpen}
-      side={useSidebarSide()}
-      onSideChange={(side) => sidebarSide.set(side)}
-      footer={<UserMenu currentUser={currentUser} />}
+      side={sidebarSide}
+      onSideChange={(side) => preferences.sidebarSide.set(side)}
+      footer={<UserMenu currentUser={currentUser} sidebarSide={sidebarSide} />}
     >
       <Outlet />
       {currentUser.onboardedAt === null && (

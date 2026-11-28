@@ -6,7 +6,7 @@ import { User } from "@quack/contracts/identity/user";
 import { Schema } from "effect";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 
-import { fetchCurrentUser } from "#/features/identity/fetch-current-user.server.ts";
+import { fetchCurrentUser } from "#/features/identity/lib/fetch-current-user.server.ts";
 
 let received: Array<{ readonly url: string | undefined; readonly headers: IncomingHttpHeaders }>;
 let answer: (response: ServerResponse) => void;

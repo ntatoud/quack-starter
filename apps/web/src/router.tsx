@@ -2,8 +2,7 @@ import { Unauthenticated } from "@quack/contracts/identity/identity-errors";
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRouter, type RouterHistory } from "@tanstack/react-router";
 
-import { setCurrentUserData } from "#/features/identity/current-user.ts";
-import { signInLocation } from "#/features/identity/redirect-target.ts";
+import { setCurrentUserData, signInLocation } from "#/features/identity/index.ts";
 import {
   cookiePreferences,
   type Preferences,

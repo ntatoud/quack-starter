@@ -2,7 +2,7 @@ import type { Role } from "@quack/contracts/identity/user";
 import { createMemoryHistory, createRouter } from "@tanstack/react-router";
 import { describe, expect, it } from "vite-plus/test";
 
-import { currentUserQueryOptions } from "#/features/identity/current-user.ts";
+import { currentUserQueryOptions } from "#/features/identity/index.ts";
 import { routeTree } from "#/routeTree.gen.ts";
 import { testProviders } from "#/testing/test-providers.tsx";
 
