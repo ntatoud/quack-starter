@@ -32,8 +32,8 @@ A Review run sends you the PR, the commit it reviewed, its review, and the round
 
 4. Run the checks as in Build step 3.
 5. Commit the fixes (`fix: <finding IDs> (#ISSUE)`) and push.
-6. When you pushed, bring the PR body up to date with the code: rewrite its Evidence, and replace its `## Merge risk` block with a new grade from [merge-risk](../../.claude/skills/merge-risk/SKILL.md) in body mode (`gh pr edit <pr> --repo ntatoud/quack-starter --body-file <file>`). The `<!-- factory:thread <id> -->` line stays last.
-7. Ask for the next round: `gh pr edit <pr> --repo ntatoud/quack-starter --add-label factory:review`. Add it after contesting every finding too, with nothing pushed.
+6. When you pushed, or a finding asks for a change to the PR body, bring the body up to date with the code: rewrite its Evidence, and replace its `## Merge risk` block with a new grade from [merge-risk](../../.claude/skills/merge-risk/SKILL.md) in body mode (`gh pr edit <pr> --repo ntatoud/quack-starter --body-file <file>`). The `<!-- factory:thread <id> -->` line stays last.
+7. Ask for the next round: `gh pr edit <pr> --repo ntatoud/quack-starter --add-label factory:review`. Add it too when you pushed nothing, having only contested findings or edited the body.
 
 End with one line: the IDs you fixed and the IDs you contested.
 
