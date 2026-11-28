@@ -1,61 +1,14 @@
 import { TooManyAttempts } from "@quack/contracts/identity/identity-errors";
-import type { Email, UserId } from "@quack/contracts/identity/user";
-import { Clock, Duration, Effect } from "effect";
+import { Clock, type Config, Duration, Effect } from "effect";
 
 import { ServerConfig } from "#/config.ts";
 
 export type ClientIp = string;
 
-export type AttemptLimit =
-  | "signInFailuresPerEmail"
-  | "signInFailuresPerIp"
-  | "signUpsPerIp"
-  | "passwordResetsPerEmail"
-  | "passwordResetsPerIp"
-  | "emailChangesPerUser"
-  | "clientDocumentFetchesPerUser"
-  | "tokenFailuresPerIp";
-
-export class AttemptCounter {
-  readonly limit: AttemptLimit;
+// Named by its caller, so a module adds a limit to `ServerConfig.attemptLimits` without touching this one.
+export interface AttemptCounter {
+  readonly limit: keyof Config.Success<typeof ServerConfig.attemptLimits>;
   readonly subject: string;
-
-  private constructor(limit: AttemptLimit, subject: string) {
-    this.limit = limit;
-    this.subject = subject;
-  }
-
-  static signInFailuresOfEmail(email: Email) {
-    return new AttemptCounter("signInFailuresPerEmail", email);
-  }
-
-  static signInFailuresOfIp(ip: ClientIp) {
-    return new AttemptCounter("signInFailuresPerIp", ip);
-  }
-
-  static signUpsOfIp(ip: ClientIp) {
-    return new AttemptCounter("signUpsPerIp", ip);
-  }
-
-  static passwordResetsOfEmail(email: Email) {
-    return new AttemptCounter("passwordResetsPerEmail", email);
-  }
-
-  static passwordResetsOfIp(ip: ClientIp) {
-    return new AttemptCounter("passwordResetsPerIp", ip);
-  }
-
-  static emailChangesOfUser(userId: UserId) {
-    return new AttemptCounter("emailChangesPerUser", userId);
-  }
-
-  static clientDocumentFetchesOfUser(userId: UserId) {
-    return new AttemptCounter("clientDocumentFetchesPerUser", userId);
-  }
-
-  static tokenFailuresOfIp(ip: ClientIp) {
-    return new AttemptCounter("tokenFailuresPerIp", ip);
-  }
 }
 
 interface AttemptWindow {

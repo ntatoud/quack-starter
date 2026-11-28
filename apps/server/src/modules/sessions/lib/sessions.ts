@@ -30,7 +30,7 @@ import { SqlSchema } from "effect/sql";
 
 import { db } from "#/database/db.ts";
 import {
-  AttemptCounter,
+  type AttemptCounter,
   type ClientIp,
   makeAttemptLimiter,
 } from "#/modules/sessions/lib/attempt-limits.ts";
@@ -153,14 +153,18 @@ export class Sessions extends Context.Service<
       return Sessions.of({
         signUp: Effect.fn("Sessions.signUp")(function* (email, password, timeZone, ip) {
           // Counted before it is known to succeed: one that fails costs a hash, and tells whether a User has the email.
-          yield* limiter.take([AttemptCounter.signUpsOfIp(ip)]);
+          yield* limiter.take([{ limit: "signUpsPerIp", subject: ip }]);
           const user = yield* users.register(email, password, timeZone);
 
           return { user, session: yield* openSession(user) };
         }),
         signIn: Effect.fn("Sessions.signIn")(function* (email, password, ip) {
-          const failuresOfEmail = AttemptCounter.signInFailuresOfEmail(email);
-          const failuresOfIp = AttemptCounter.signInFailuresOfIp(ip);
+          const failuresOfEmail: AttemptCounter = {
+            limit: "signInFailuresPerEmail",
+            subject: email,
+          };
+
+          const failuresOfIp: AttemptCounter = { limit: "signInFailuresPerIp", subject: ip };
           // Before the lookup and the hash, so a refusal costs nothing and says nothing of the email.
           // Counted as a failure up front: sign-ins arriving at once would all pass before the first one is counted.
           yield* limiter.take([failuresOfEmail, failuresOfIp]);

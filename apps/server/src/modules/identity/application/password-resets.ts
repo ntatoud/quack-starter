@@ -9,12 +9,7 @@ import { isLinkExpired, passwordResetLifetime } from "#/modules/identity/domain/
 import { LinkTokenStore } from "#/modules/identity/domain/link-token-store.ts";
 import { Transaction } from "#/modules/transaction/index.ts";
 import { Mailer } from "#/modules/mail/index.ts";
-import {
-  AttemptCounter,
-  type ClientIp,
-  makeAttemptLimiter,
-  Sessions,
-} from "#/modules/sessions/index.ts";
+import { type ClientIp, makeAttemptLimiter, Sessions } from "#/modules/sessions/index.ts";
 import { Users } from "#/modules/users/index.ts";
 
 export class PasswordResets extends Context.Service<
@@ -72,8 +67,8 @@ export class PasswordResets extends Context.Service<
         request: Effect.fn("PasswordResets.request")(function* (email, ip) {
           // Counted whether a User has the email or not, so the refusal says nothing of it either.
           yield* limiter.take([
-            AttemptCounter.passwordResetsOfEmail(email),
-            AttemptCounter.passwordResetsOfIp(ip),
+            { limit: "passwordResetsPerEmail", subject: email },
+            { limit: "passwordResetsPerIp", subject: ip },
           ]);
 
           // In the background: the answer would otherwise take longer for a User who gets the mail, and its

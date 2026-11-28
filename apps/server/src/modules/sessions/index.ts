@@ -5,7 +5,7 @@ import { SessionCookie } from "#/modules/sessions/lib/session-cookie.ts";
 import { SessionsHandlers } from "#/modules/sessions/lib/sessions-handlers.ts";
 
 export {
-  AttemptCounter,
+  type AttemptCounter,
   type ClientIp,
   makeAttemptLimiter,
 } from "#/modules/sessions/lib/attempt-limits.ts";

@@ -27,7 +27,7 @@ import {
 import { AuthorizationCodeStore } from "#/modules/identity/domain/authorization-code-store.ts";
 import { grantableOf, grantLifetime, remembersConsent } from "#/modules/identity/domain/grant.ts";
 import { GrantStore } from "#/modules/identity/domain/grant-store.ts";
-import { AttemptCounter, makeAttemptLimiter } from "#/modules/sessions/index.ts";
+import { makeAttemptLimiter } from "#/modules/sessions/index.ts";
 
 export class AuthorizationRequests extends Context.Service<
   AuthorizationRequests,
@@ -116,7 +116,7 @@ export class AuthorizationRequests extends Context.Service<
         check: Effect.fn("AuthorizationRequests.check")(function* (params, userId) {
           const request = yield* validate(
             params,
-            limiter.take([AttemptCounter.clientDocumentFetchesOfUser(userId)]),
+            limiter.take([{ limit: "clientDocumentFetchesPerUser", subject: userId }]),
           );
 
           const grant = yield* activeGrantOf(userId, request.aiClientId);
