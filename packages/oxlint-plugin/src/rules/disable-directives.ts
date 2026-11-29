@@ -2,14 +2,14 @@ import { defineRule } from "vite-plus/lint/plugins";
 
 const DIRECTIVE = /^\s*(?:oxlint|eslint)-(disable|enable)(-next-line|-line)?(?=\s|$)(.*)$/su;
 
-type Options = ReadonlyArray<{ readonly never: string[] }>;
+type Options = readonly { readonly never: string[] }[];
 
 // oxlint takes a core rule with or without its `eslint/` prefix.
 const core = (rule: string) => rule.replace(/^eslint\//u, "");
 
 const complaintAbout = (
   [, verb, scope, rest]: RegExpExecArray,
-  never: ReadonlyArray<string>,
+  never: readonly string[],
 ): string | undefined => {
   if (verb === "enable" || scope === undefined) {
     return "Disable a rule on one line only, with `oxlint-disable-next-line <rule> -- <why>`: a block or a whole file hides what lands in it later.";

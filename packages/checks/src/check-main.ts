@@ -11,11 +11,13 @@ const STEPS = [
 ] as const;
 
 const failed = STEPS.flatMap(([name, command, args]) => {
-  console.log(`\n▶ ${name}`);
+  process.stdout.write(`\n▶ ${name}\n`);
 
   return spawnSync(command, args, { stdio: "inherit" }).status === 0 ? [] : [name];
 });
 
-console.log(failed.length === 0 ? "\nRESULT: PASS" : `\nRESULT: FAIL (${failed.join(", ")})`);
+process.stdout.write(
+  `${failed.length === 0 ? "\nRESULT: PASS" : `\nRESULT: FAIL (${failed.join(", ")})`}\n`,
+);
 
 process.exitCode = failed.length === 0 ? 0 : 1;

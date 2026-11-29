@@ -1,10 +1,12 @@
 import { execFileSync } from "node:child_process";
 import * as Fs from "node:fs";
-import * as Path from "node:path";
+import Path from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { type Json, parseJsonc, recordOf } from "#/jsonc.ts";
-import { above, BASELINE, type Counts, countsOf } from "#/lint-ratchet.ts";
+import { parseJsonc, recordOf } from "#/jsonc.ts";
+import type { Json } from "#/jsonc.ts";
+import { above, BASELINE, countsOf } from "#/lint-ratchet.ts";
+import type { Counts } from "#/lint-ratchet.ts";
 import { fallowLoosenings, lintLoosenings } from "#/loosenings.ts";
 import { addedSuppressions } from "#/suppressions.ts";
 
@@ -12,7 +14,7 @@ export const TRAILER = "Lint-approved-by";
 
 export interface Finding {
   readonly file: string;
-  readonly details: ReadonlyArray<string>;
+  readonly details: readonly string[];
   readonly approvedBy: string | undefined;
 }
 
@@ -36,7 +38,7 @@ const CHECK_SCRIPTS = [
   "fmt:check",
 ];
 
-const git = (root: string, ...args: ReadonlyArray<string>) =>
+const git = (root: string, ...args: readonly string[]) =>
   execFileSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 
 const atBase = (root: string, base: string, file: string) => {
@@ -107,7 +109,7 @@ const scriptsOf = (source: string | undefined) =>
  * or fallow config, an entry added to or grown in the lint baseline, an added suppression, a changed rule. Each is approved by a commit that changes its file and
  * carries the trailer `Lint-approved-by: <who, and where>`.
  */
-export const findings = async (root: string, against: string): Promise<ReadonlyArray<Finding>> => {
+export const findings = async (root: string, against: string): Promise<readonly Finding[]> => {
   const base = git(root, "merge-base", against, "HEAD").trim();
   const read = (file: string) => Fs.readFileSync(Path.join(root, file), "utf8");
 
@@ -176,9 +178,9 @@ export const findings = async (root: string, against: string): Promise<ReadonlyA
     .filter(([status, file]) => status !== "A" && file !== undefined && GUARDED.test(file))
     .map(([status, file = ""]) => [file, status === "D" ? "deleted" : "changed"] as const);
 
-  const byFile = new Map<string, Array<string>>();
+  const byFile = new Map<string, string[]>();
 
-  const add = (file: string, details: ReadonlyArray<string>) => {
+  const add = (file: string, details: readonly string[]) => {
     if (details.length > 0) byFile.set(file, [...(byFile.get(file) ?? []), ...details]);
   };
 

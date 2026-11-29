@@ -1,4 +1,4 @@
-export type Json = string | number | boolean | null | ReadonlyArray<Json> | JsonRecord;
+export type Json = string | number | boolean | null | readonly Json[] | JsonRecord;
 
 export interface JsonRecord {
   readonly [key: string]: Json;
@@ -6,6 +6,15 @@ export interface JsonRecord {
 
 export const isRecord = (value: Json | undefined): value is JsonRecord =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+
+// `Array.isArray` loses the JSON type of the items: it narrows to `any[]`.
+export function isArray(value: Json | undefined): value is readonly Json[] {
+  return Array.isArray(value);
+}
+
+export function isString(value: Json | undefined): value is string {
+  return typeof value === "string";
+}
 
 export const recordOf = (value: Json | undefined): JsonRecord => (isRecord(value) ? value : {});
 
@@ -40,5 +49,5 @@ export const parseJsonc = (text: string): Json => {
   }
 
   // JSON.parse gives JSON, whatever its declared type.
-  return JSON.parse(json.replace(/,(\s*[}\]])/gu, "$1")) as Json;
+  return JSON.parse(json.replaceAll(/,(\s*[}\]])/gu, "$1")) as Json;
 };

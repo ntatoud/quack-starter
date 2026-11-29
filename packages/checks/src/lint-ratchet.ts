@@ -3,7 +3,8 @@
  * A count may only go down, and the baseline goes down with it, so it never holds slack a new error could fill.
  */
 
-import { isRecord, type Json } from "#/jsonc.ts";
+import { isRecord } from "#/jsonc.ts";
+import type { Json } from "#/jsonc.ts";
 
 export const BASELINE = "lint-baseline.json";
 
@@ -22,7 +23,7 @@ const fileOf = (key: string) => key.slice(0, key.lastIndexOf(" "));
 const errors = (count: number) => `${count} ${count === 1 ? "error" : "errors"}`;
 
 /** Sorted by key, so the baseline file diffs line by line. */
-export const tally = (diagnostics: ReadonlyArray<Diagnostic>): Counts => {
+export const tally = (diagnostics: readonly Diagnostic[]): Counts => {
   const counts = new Map<string, number>();
 
   for (const { filename, code } of diagnostics) {
@@ -31,7 +32,7 @@ export const tally = (diagnostics: ReadonlyArray<Diagnostic>): Counts => {
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
 
-  return Object.fromEntries([...counts].toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+  return Object.fromEntries([...counts].toSorted(([a], [b]) => Number(a > b) - Number(a < b)));
 };
 
 /** The keys whose count in `counts` is above their count in `limit`, a key `limit` lacks counting 0. */
@@ -49,8 +50,8 @@ export const ratchet = ({
 }: {
   readonly baseline: Counts;
   readonly current: Counts;
-  readonly files?: ReadonlyArray<string> | undefined;
-}): ReadonlyArray<string> => {
+  readonly files?: readonly string[] | undefined;
+}): readonly string[] => {
   const linted = files === undefined ? undefined : new Set(files);
 
   const judged = Object.fromEntries(

@@ -1,4 +1,5 @@
-import { defineRule, type ESTree } from "vite-plus/lint/plugins";
+import { defineRule } from "vite-plus/lint/plugins";
+import type { ESTree } from "vite-plus/lint/plugins";
 
 type Comment = ESTree.Comment;
 
@@ -48,8 +49,8 @@ const contentOf = (comment: Comment) =>
     .filter((line) => line !== "" && line !== "*");
 
 /** Line comments on consecutive lines read as one. */
-const groupsOf = (comments: ReadonlyArray<Comment>, text: string) => {
-  const groups: Array<Array<Comment>> = [];
+const groupsOf = (comments: readonly Comment[], text: string) => {
+  const groups: Comment[][] = [];
 
   for (const comment of comments) {
     if (comment.type === "Shebang") continue;
@@ -71,7 +72,7 @@ const groupsOf = (comments: ReadonlyArray<Comment>, text: string) => {
 /** The code a comment is about: the rest of its own line when it trails code, the next line of code otherwise. */
 const describedCode = (text: string, start: number, end: number) => {
   const lineStart = text.lastIndexOf("\n", start - 1) + 1;
-  const before = text.slice(lineStart, start).replace(/[\s{]/gu, "");
+  const before = text.slice(lineStart, start).replaceAll(/[\s{]/gu, "");
 
   if (before !== "") return text.slice(lineStart, start);
 
@@ -79,7 +80,7 @@ const describedCode = (text: string, start: number, end: number) => {
 };
 
 /** Why a group of comment lines should go, if it should. */
-const complaintAbout = (prose: ReadonlyArray<string>, described: string) => {
+const complaintAbout = (prose: readonly string[], described: string) => {
   if (prose.some((line) => CODE.some((pattern) => pattern.test(line)))) {
     return "Commented-out code. Delete it: git keeps the history.";
   }
