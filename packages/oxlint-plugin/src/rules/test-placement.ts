@@ -2,7 +2,7 @@ import * as Path from "node:path/posix";
 
 import { defineRule } from "vite-plus/lint/plugins";
 
-const isTest = (path: string) => /\.test\.tsx?$/.test(path);
+const isTest = (path: string) => /\.test\.tsx?$/u.test(path);
 
 type Options = ReadonlyArray<{ readonly allow: string[] }>;
 

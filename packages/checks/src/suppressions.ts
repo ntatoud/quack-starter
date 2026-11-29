@@ -8,13 +8,13 @@ export interface Suppression {
 
 // A directive opens its comment; prose that names one is no directive.
 const SUPPRESSION =
-  /(?:\/\/|\/\*+|^\s*\*)\s*(?:(?:oxlint|eslint)-(?:disable|enable)|@ts-(?:ignore|nocheck|expect-error)\b|fallow-ignore|@expected-unused\b)/;
+  /(?:\/\/|\/\*+|^\s*\*)\s*(?:(?:oxlint|eslint)-(?:disable|enable)|@ts-(?:ignore|nocheck|expect-error)\b|fallow-ignore|@expected-unused\b)/u;
 
 // A type test expects a compile error on purpose; anywhere else `@ts-expect-error` hides one.
-const TYPE_TEST = /\.test\.tsx?$/;
+const TYPE_TEST = /\.test\.tsx?$/u;
 
 // Only code runs a directive; docs and skills quote them.
-const CODE = /\.[cm]?[jt]sx?$/;
+const CODE = /\.[cm]?[jt]sx?$/u;
 
 // The tests of the rules and of this guard write directives as the input they judge. Generated files and vendored
 // skills are rewritten whole by their tools, and lint ignores them.
@@ -28,7 +28,7 @@ const EXEMPT = [
 const exempt = (file: string, text: string) =>
   !CODE.test(file) ||
   EXEMPT.some((glob) => Path.matchesGlob(file, glob)) ||
-  (TYPE_TEST.test(file) && !text.replace(/@ts-expect-error\b/g, "").match(SUPPRESSION));
+  (TYPE_TEST.test(file) && !text.replace(/@ts-expect-error\b/gu, "").match(SUPPRESSION));
 
 /** The file a header names, from its `+++ new` line; none for a deleted file. */
 const fileOf = (header: ReadonlyArray<string>) => {
@@ -43,7 +43,7 @@ const addedLines = (hunks: ReadonlyArray<string>) => {
   let line = 0;
 
   for (const row of hunks) {
-    const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(row);
+    const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/u.exec(row);
 
     if (hunk !== null) line = Number(hunk[1]);
     else if (row.startsWith("+")) {
@@ -73,4 +73,4 @@ const suppressionsOfFile = (part: string): ReadonlyArray<Suppression> => {
  * added line may start with `++ ` too: only a file's header names it.
  */
 export const addedSuppressions = (diff: string): ReadonlyArray<Suppression> =>
-  diff.split(/^(?=diff )/m).flatMap(suppressionsOfFile);
+  diff.split(/^(?=diff )/mu).flatMap(suppressionsOfFile);

@@ -13,10 +13,10 @@ interface Location {
   readonly rest: string;
 }
 
-const srcOf = (path: string) => /^(.*\/src)\//.exec(path)?.[1];
+const srcOf = (path: string) => /^(.*\/src)\//u.exec(path)?.[1];
 
 const locate = (path: string): Location | undefined => {
-  const match = /^.*\/src\/(modules|features)\/([^/]+)\/(.+)$/.exec(path);
+  const match = /^.*\/src\/(modules|features)\/([^/]+)\/(.+)$/u.exec(path);
 
   if (match === null) return undefined;
   const [, area, module, rest] = match;
@@ -37,7 +37,7 @@ const resolve = (specifier: string, filename: string, src: string): string | und
 
 /** Only the testing module reaches into another module's lib/, to make state no interface can make. */
 const isAllowed = (from: Location | undefined, to: Location) => {
-  if (/^index(\.tsx?)?$/.test(to.rest)) return true;
+  if (/^index(\.tsx?)?$/u.test(to.rest)) return true;
   const sameArea = from?.area === to.area;
 
   if (sameArea && from.module === to.module) return true;

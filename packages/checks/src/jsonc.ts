@@ -18,7 +18,7 @@ export const parseJsonc = (text: string): Json => {
     const char = text[index];
 
     if (char === '"') {
-      const end = /"(?:[^"\\]|\\.)*"/y;
+      const end = /"(?:[^"\\]|\\.)*"/uy;
 
       end.lastIndex = index;
       const string = end.exec(text)?.[0] ?? text.slice(index);
@@ -40,5 +40,5 @@ export const parseJsonc = (text: string): Json => {
   }
 
   // JSON.parse gives JSON, whatever its declared type.
-  return JSON.parse(json.replace(/,(\s*[}\]])/g, "$1")) as Json;
+  return JSON.parse(json.replace(/,(\s*[}\]])/gu, "$1")) as Json;
 };

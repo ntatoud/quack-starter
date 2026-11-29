@@ -19,7 +19,7 @@ export interface Finding {
 // Rules are code: a change to one can loosen it as surely as a change to its options. A new rule or file passes. The
 // hooks run the checks before a push.
 const GUARDED =
-  /^(?:packages\/(?:oxlint-plugin|checks)\/src\/(?!index\.ts$)(?!.*\.test\.ts$)|\.vite-hooks\/)/;
+  /^(?:packages\/(?:oxlint-plugin|checks)\/src\/(?!index\.ts$)(?!.*\.test\.ts$)|\.vite-hooks\/)/u;
 
 // The plugin's index registers its rules: adding one passes, a line gone may unregister one.
 const REGISTRY = "packages/oxlint-plugin/src/index.ts";

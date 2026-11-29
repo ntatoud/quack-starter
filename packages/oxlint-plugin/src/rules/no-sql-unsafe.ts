@@ -11,7 +11,7 @@ const raw = ["raw", "lit"];
 
 // The Kysely of Effect runs the text Kysely compiled, whose values are all bound parameters.
 const mayRunUnsafe = (filename: string) =>
-  /\/src\/database\/migrations\//.test(filename) ||
+  /\/src\/database\/migrations\//u.test(filename) ||
   filename.endsWith("/packages/effect-kysely/src/kysely.ts");
 
 export default defineRule({
