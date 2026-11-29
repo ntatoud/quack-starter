@@ -24,11 +24,20 @@ const LEVELS = new Map([
   ["2", 2],
 ]);
 
+/** A level as the config spells it, a name or a number; a list or an object names no level. */
+function levelName(level: Json | undefined): string {
+  if (isRecord(level) || isArray(level)) {
+    return "";
+  }
+
+  return String(level);
+}
+
 /** A rule's setting: its level, 0 to 2, and the options after it. */
 const settingOf = (value: Json | undefined) => {
-  const [level, ...options] = Array.isArray(value) ? value : [value];
+  const [level, ...options] = isArray(value) ? value : [value];
 
-  return { level: LEVELS.get(String(level)) ?? 0, options };
+  return { level: LEVELS.get(levelName(level)) ?? 0, options };
 };
 
 /**
@@ -76,12 +85,14 @@ const optionsChange = (path: string, before: readonly Json[], after: readonly Js
     ? undefined
     : widenings(path, before, after).join("; ") || `${path}: its options changed`;
 
-const ruleChange = (
-  path: string,
-  base: Json | undefined,
-  head: Json | undefined,
-  newLoosens = true,
-): string | undefined => {
+interface RuleChange {
+  readonly base?: Json | undefined;
+  readonly head?: Json | undefined;
+  readonly newLoosens?: boolean;
+  readonly path: string;
+}
+
+const ruleChange = ({ path, base, head, newLoosens = true }: RuleChange): string | undefined => {
   if (base === undefined) return added(path, head, newLoosens);
 
   const before = settingOf(base);
@@ -100,17 +111,18 @@ const ruleChange = (
     : undefined;
 };
 
-const ruleChanges = (
-  path: string,
-  base: Json | undefined,
-  head: Json | undefined,
-  newLoosens = true,
-) => {
+const ruleChanges = ({ path, base, head, newLoosens = true }: RuleChange) => {
   const before = recordOf(base);
   const after = recordOf(head);
 
   return [...new Set([...Object.keys(before), ...Object.keys(after)])].flatMap(
-    (name) => ruleChange(`${path}.${name}`, before[name], after[name], newLoosens) ?? [],
+    (name) =>
+      ruleChange({
+        base: before[name],
+        head: after[name],
+        newLoosens,
+        path: `${path}.${name}`,
+      }) ?? [],
   );
 };
 
@@ -131,12 +143,14 @@ const overridesOf = (value: Json | undefined) => {
 
   return new Map(
     arrayOf(value).map((override) => {
-      const files = JSON.stringify(recordOf(override)["files"]);
+      const record = recordOf(override);
+      const { files: globs } = record;
+      const files = JSON.stringify(globs);
       const occurrence = seen.get(files) ?? 0;
 
       seen.set(files, occurrence + 1);
 
-      return [occurrence === 0 ? files : `${files}#${occurrence + 1}`, recordOf(override)] as const;
+      return [occurrence === 0 ? files : `${files}#${occurrence + 1}`, record] as const;
     }),
   );
 };
@@ -148,18 +162,22 @@ const overrideChanges = (base: Json | undefined, head: Json | undefined, baseRul
   const changed = [...after].flatMap(([files, override]) => {
     const path = `lint.overrides[files=${files}]`;
     const counterpart = before.get(files);
-    const rules = recordOf(override["rules"]);
-    const priorRules = recordOf(counterpart?.["rules"]);
+    const { rules: overrideRules } = override;
+    const { rules: counterpartRules } = recordOf(counterpart);
+    const rules = recordOf(overrideRules);
+    const priorRules = recordOf(counterpartRules);
 
     const ruleLoosenings = Object.keys(rules).flatMap((name) => {
       const prior = priorRules[name] ?? baseRules[name];
 
-      return ruleChange(`${path}.rules.${name}`, prior, rules[name]) ?? [];
+      return ruleChange({ base: prior, head: rules[name], path: `${path}.rules.${name}` }) ?? [];
     });
 
     const removed = Object.keys(priorRules)
       .filter((name) => !(name in rules))
-      .flatMap((name) => ruleChange(`${path}.rules.${name}`, priorRules[name], undefined) ?? []);
+      .flatMap(
+        (name) => ruleChange({ base: priorRules[name], path: `${path}.rules.${name}` }) ?? [],
+      );
 
     const rest = widenings(
       path,
@@ -172,8 +190,9 @@ const overrideChanges = (base: Json | undefined, head: Json | undefined, baseRul
 
   const dropped = [...before]
     .filter(([files]) => !after.has(files))
-    .flatMap(([files, override]) =>
-      ruleChanges(`lint.overrides[files=${files}].rules`, override["rules"], {}).length > 0
+    .flatMap(([files, { rules }]) =>
+      ruleChanges({ base: rules, head: {}, path: `lint.overrides[files=${files}].rules` }).length >
+      0
         ? [`lint.overrides[files=${files}]: removed, with the rules it turned on`]
         : [],
     );
@@ -183,6 +202,31 @@ const overrideChanges = (base: Json | undefined, head: Json | undefined, baseRul
 
 const HANDLED = new Set(["rules", "categories", "options", "overrides", "plugins", "jsPlugins"]);
 
+/** The `denyWarnings` and `reportUnusedDisableDirectives` options, then the others. */
+function optionLoosenings(base: Json | undefined, head: Json | undefined): readonly string[] {
+  const { denyWarnings, reportUnusedDisableDirectives, ...restOptions } = recordOf(head);
+
+  const {
+    denyWarnings: priorDenyWarnings,
+    reportUnusedDisableDirectives: priorReport,
+    ...priorRestOptions
+  } = recordOf(base);
+
+  return [
+    ...(priorDenyWarnings === true && denyWarnings !== true
+      ? [`lint.options.denyWarnings: ${JSON.stringify(denyWarnings)}, so warnings pass`]
+      : []),
+    ...[
+      ruleChange({
+        base: priorReport,
+        head: reportUnusedDisableDirectives,
+        path: "lint.options.reportUnusedDisableDirectives",
+      }),
+    ].filter((change) => change !== undefined),
+    ...widenings("lint.options", priorRestOptions, restOptions),
+  ];
+}
+
 /** The `lint` block of vite.config.ts. */
 export const lintLoosenings = (
   base: Json | undefined,
@@ -190,34 +234,29 @@ export const lintLoosenings = (
 ): readonly string[] => {
   const before = recordOf(base);
   const after = recordOf(head);
-  const options = recordOf(after["options"]);
-  const priorOptions = recordOf(before["options"]);
-
-  const { denyWarnings, reportUnusedDisableDirectives, ...restOptions } = options;
+  const { options, rules, categories, plugins, jsPlugins, overrides } = after;
 
   const {
-    denyWarnings: priorDenyWarnings,
-    reportUnusedDisableDirectives: priorReport,
-    ...priorRestOptions
-  } = priorOptions;
+    options: priorOptions,
+    rules: priorRules,
+    categories: priorCategories,
+    plugins: priorPlugins,
+    jsPlugins: priorJsPlugins,
+    overrides: priorOverrides,
+  } = before;
 
   return [
-    ...ruleChanges("lint.rules", before["rules"], after["rules"]),
-    ...ruleChanges("lint.categories", before["categories"], after["categories"], false),
-    ...(priorDenyWarnings === true && denyWarnings !== true
-      ? [`lint.options.denyWarnings: ${JSON.stringify(denyWarnings)}, so warnings pass`]
-      : []),
-    ...[
-      ruleChange(
-        "lint.options.reportUnusedDisableDirectives",
-        priorReport,
-        reportUnusedDisableDirectives,
-      ),
-    ].filter((change) => change !== undefined),
-    ...widenings("lint.options", priorRestOptions, restOptions),
-    ...removals("lint.plugins", before["plugins"], after["plugins"]),
-    ...removals("lint.jsPlugins", before["jsPlugins"], after["jsPlugins"]),
-    ...overrideChanges(before["overrides"], after["overrides"], recordOf(before["rules"])),
+    ...ruleChanges({ base: priorRules, head: rules, path: "lint.rules" }),
+    ...ruleChanges({
+      base: priorCategories,
+      head: categories,
+      newLoosens: false,
+      path: "lint.categories",
+    }),
+    ...optionLoosenings(priorOptions, options),
+    ...removals("lint.plugins", priorPlugins, plugins),
+    ...removals("lint.jsPlugins", priorJsPlugins, jsPlugins),
+    ...overrideChanges(priorOverrides, overrides, recordOf(priorRules)),
     ...widenings("lint", without(before, HANDLED), without(after, HANDLED)),
   ];
 };
@@ -231,7 +270,7 @@ export const fallowLoosenings = (
   const { rules, ...rest } = recordOf(head);
 
   return [
-    ...ruleChanges("fallow.rules", priorRules, rules),
+    ...ruleChanges({ base: priorRules, head: rules, path: "fallow.rules" }),
     ...widenings("fallow", priorRest, rest),
   ];
 };

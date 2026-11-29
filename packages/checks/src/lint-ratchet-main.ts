@@ -35,9 +35,11 @@ const report = lint.stdout.slice(lint.stdout.indexOf("{"));
 
 const diagnostics = (() => {
   try {
-    return recordOf(parseJsonc(report))["diagnostics"];
+    const { diagnostics: parsed } = recordOf(parseJsonc(report));
+
+    return parsed;
   } catch {
-    return undefined;
+    return null;
   }
 })();
 
@@ -70,7 +72,7 @@ const baseline =
   countsOf(parseJsonc(Fs.readFileSync(baselinePath, "utf8"))) ??
   fail(`${BASELINE} is not an object of counts above 0.`);
 
-const failures = ratchet({ baseline, current, files: files.length > 0 ? files : undefined });
+const failures = ratchet({ baseline, current, ...(files.length > 0 && { files }) });
 
 for (const failure of failures) process.stderr.write(`${failure}\n`);
 

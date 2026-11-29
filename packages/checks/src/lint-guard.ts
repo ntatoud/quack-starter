@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
 import * as Fs from "node:fs";
 import Path from "node:path";
-import { pathToFileURL } from "node:url";
 
 import { parseJsonc, recordOf } from "#/jsonc.ts";
 import type { Json } from "#/jsonc.ts";
@@ -45,7 +45,7 @@ const atBase = (root: string, base: string, file: string) => {
   try {
     return git(root, "show", `${base}:${file}`);
   } catch {
-    return undefined;
+    return null;
   }
 };
 
@@ -55,8 +55,8 @@ interface LintConfig {
 }
 
 /** The `lint` and `staged` blocks of a vite.config.ts, imported as the linter would import it. */
-const lintConfigOf = async (root: string, source: string | undefined): Promise<LintConfig> => {
-  if (source === undefined) return { lint: {}, staged: {} };
+const lintConfigOf = (root: string, source: string | null): LintConfig => {
+  if (source === null) return { lint: {}, staged: {} };
 
   // Inside the repo, so the config's imports resolve from its node_modules; Node strips no types under node_modules.
   const folder = Fs.mkdtempSync(Path.join(root, ".lint-guard-"));
@@ -66,7 +66,7 @@ const lintConfigOf = async (root: string, source: string | undefined): Promise<L
     Fs.writeFileSync(file, source);
 
     // A vite.config.ts exports its config as default; the guard reads only its plain data.
-    const config = (await import(pathToFileURL(file).href)) as {
+    const config = createRequire(import.meta.url)(file) as {
       default?: { lint?: Json; staged?: Json };
     };
 
@@ -80,7 +80,7 @@ const lintConfigOf = async (root: string, source: string | undefined): Promise<L
  * The Lint-approved-by value of the newest commit since the base that changes the file, so a later change asks again.
  * Merges approve nothing, and a change not yet committed is not approved.
  */
-const approvalOf = (root: string, base: string, file: string) => {
+const approvalOf = (root: string, base: string, file: string): string | undefined => {
   if (git(root, "status", "--porcelain", "--", file).trim() !== "") return undefined;
 
   const value = git(
@@ -98,23 +98,31 @@ const approvalOf = (root: string, base: string, file: string) => {
 };
 
 // A baseline that is no object of counts is the ratchet's to refuse; the guard judges it as empty.
-const baselineOf = (source: string | undefined): Counts =>
-  (source === undefined ? undefined : countsOf(parseJsonc(source))) ?? {};
+const baselineOf = (source: string | null): Counts => {
+  if (source === null) {
+    return {};
+  }
 
-const scriptsOf = (source: string | undefined) =>
-  recordOf(recordOf(source === undefined ? {} : parseJsonc(source))["scripts"]);
+  return countsOf(parseJsonc(source)) ?? {};
+};
+
+const scriptsOf = (source: string | null) => {
+  const { scripts } = recordOf(source === null ? {} : parseJsonc(source));
+
+  return recordOf(scripts);
+};
 
 /**
  * What the working tree changes since its merge base with `against` and needs a human's approval for: a looser lint
  * or fallow config, an entry added to or grown in the lint baseline, an added suppression, a changed rule. Each is approved by a commit that changes its file and
  * carries the trailer `Lint-approved-by: <who, and where>`.
  */
-export const findings = async (root: string, against: string): Promise<readonly Finding[]> => {
+export const findings = (root: string, against: string): readonly Finding[] => {
   const base = git(root, "merge-base", against, "HEAD").trim();
   const read = (file: string) => Fs.readFileSync(Path.join(root, file), "utf8");
 
-  const priorConfig = await lintConfigOf(root, atBase(root, base, "vite.config.ts"));
-  const config = await lintConfigOf(root, read("vite.config.ts"));
+  const priorConfig = lintConfigOf(root, atBase(root, base, "vite.config.ts"));
+  const config = lintConfigOf(root, read("vite.config.ts"));
 
   const lint = [
     ...lintLoosenings(priorConfig.lint, config.lint),
@@ -154,14 +162,14 @@ export const findings = async (root: string, against: string): Promise<readonly 
   // An entry added or grown lets more errors pass: a lowered or removed one tightens. A deleted baseline fails the
   // ratchet itself.
   const baselineGrowth = above(
-    baselineOf(Fs.existsSync(Path.join(root, BASELINE)) ? read(BASELINE) : undefined),
+    baselineOf(Fs.existsSync(Path.join(root, BASELINE)) ? read(BASELINE) : null),
     priorBaseline,
   ).map(([key, count]) => `${key}: ${priorBaseline[key] ?? 0} → ${count}`);
 
   const fallowBase = atBase(root, base, ".fallowrc.jsonc");
 
   const fallow = fallowLoosenings(
-    fallowBase === undefined ? {} : parseJsonc(fallowBase),
+    fallowBase === null ? {} : parseJsonc(fallowBase),
     parseJsonc(read(".fallowrc.jsonc")),
   );
 

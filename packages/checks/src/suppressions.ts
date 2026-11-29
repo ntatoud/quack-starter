@@ -73,4 +73,4 @@ const suppressionsOfFile = (part: string): readonly Suppression[] => {
  * added line may start with `++ ` too: only a file's header names it.
  */
 export const addedSuppressions = (diff: string): readonly Suppression[] =>
-  diff.split(/^(?=diff )/mu).flatMap(suppressionsOfFile);
+  diff.split(/^(?=diff )/mu).flatMap((part) => suppressionsOfFile(part));

@@ -53,17 +53,18 @@ const groupsOf = (comments: readonly Comment[], text: string) => {
   const groups: Comment[][] = [];
 
   for (const comment of comments) {
-    if (comment.type === "Shebang") continue;
-    const last = groups.at(-1)?.at(-1);
+    if (comment.type !== "Shebang") {
+      const last = groups.at(-1)?.at(-1);
 
-    const adjacent =
-      last !== undefined &&
-      last.type === "Line" &&
-      comment.type === "Line" &&
-      /^[^\S\n]*\n[^\S\n]*$/u.test(text.slice(last.end, comment.start));
+      const adjacent =
+        last !== undefined &&
+        last.type === "Line" &&
+        comment.type === "Line" &&
+        /^[^\S\n]*\n[^\S\n]*$/u.test(text.slice(last.end, comment.start));
 
-    if (adjacent) groups.at(-1)?.push(comment);
-    else groups.push([comment]);
+      if (adjacent) groups.at(-1)?.push(comment);
+      else groups.push([comment]);
+    }
   }
 
   return groups;
@@ -101,8 +102,17 @@ const complaintAbout = (prose: readonly string[], described: string) => {
     return "The comment restates the code next to it. Delete it, or say why the code is the way it is.";
   }
 
-  return undefined;
+  return null;
 };
+
+/** Why the lines of a comment group, with the code they describe, should go, if they should. */
+function messageOf(lines: readonly string[], described: string): string | null {
+  const prose = lines.filter((line) => !line.startsWith("@"));
+
+  if (prose.length === 0 || DIRECTIVE.test(lines[0] ?? "")) return null;
+
+  return complaintAbout(prose, described);
+}
 
 export default defineRule({
   meta: {
@@ -115,25 +125,28 @@ export default defineRule({
   create: (context) => ({
     Program: () => {
       const { sourceCode } = context;
-      const text = sourceCode.text;
+      const { text } = sourceCode;
 
       for (const group of groupsOf(sourceCode.getAllComments(), text)) {
-        const first = group[0];
+        const [first] = group;
         const last = group.at(-1);
+        const lines: string[] = [];
 
-        if (first === undefined || last === undefined) continue;
-        const lines = group.flatMap(contentOf);
-        const prose = lines.filter((line) => !line.startsWith("@"));
+        for (const comment of group) lines.push(...contentOf(comment));
 
-        if (prose.length === 0 || DIRECTIVE.test(lines[0] ?? "")) continue;
+        if (first !== undefined && last !== undefined) {
+          const message = messageOf(lines, describedCode(text, first.start, last.end));
 
-        const message = complaintAbout(prose, describedCode(text, first.start, last.end));
-
-        if (message === undefined) continue;
-        context.report({
-          loc: { start: sourceCode.getLoc(first).start, end: sourceCode.getLoc(last).end },
-          message,
-        });
+          if (message !== null) {
+            context.report({
+              loc: {
+                start: sourceCode.getLoc(first).start,
+                end: sourceCode.getLoc(last).end,
+              },
+              message,
+            });
+          }
+        }
       }
     },
   }),

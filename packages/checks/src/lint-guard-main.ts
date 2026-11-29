@@ -5,7 +5,7 @@ import { findings, TRAILER } from "#/lint-guard.ts";
 
 const { values } = parseArgs({ options: { base: { type: "string", default: "origin/main" } } });
 const root = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
-const found = await findings(root, values.base);
+const found = findings(root, values.base);
 const refused = found.filter((finding) => finding.approvedBy === undefined);
 
 for (const { file, details, approvedBy } of found) {
