@@ -29,6 +29,7 @@
     "@shadcn/lint": "0.2.5",
     "@types/node": "catalog:",
     "fallow": "3.49.0",
+    "oxlint-tsgolint": "7.0.2007",
     "portless": "0.18.1",
     "tsrs": "catalog:",
     "typescript": "catalog:",

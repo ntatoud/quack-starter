@@ -25,7 +25,20 @@ export default defineConfig({
   },
   lint: {
     ignorePatterns: GENERATED,
-    plugins: ["eslint", "oxc", "react", "unicorn", "typescript"],
+    // No `react-perf`: the React Compiler memoizes what its rules ask to memoize by hand.
+    plugins: [
+      "eslint",
+      "oxc",
+      "react",
+      "unicorn",
+      "typescript",
+      "import",
+      "jsdoc",
+      "promise",
+      "node",
+      "jsx-a11y",
+      "vitest",
+    ],
     jsPlugins: ["@shadcn/lint", "@quack/oxlint-plugin", ...(antiSlop.jsPlugins ?? [])],
     settings: {
       shadcn: {
@@ -35,11 +48,15 @@ export default defineConfig({
       },
     },
     // A warning that nothing fails is never fixed: any warning fails the run, and so does a stale `oxlint-disable`.
-    options: { denyWarnings: true, reportUnusedDisableDirectives: "error" },
+    options: { denyWarnings: true, reportUnusedDisableDirectives: "error", typeAware: true },
     categories: {
       correctness: "error",
       suspicious: "error",
+      pedantic: "error",
       perf: "error",
+      style: "error",
+      restriction: "error",
+      nursery: "error",
     },
     rules: {
       ...antiSlop.rules,
@@ -97,6 +114,118 @@ export default defineConfig({
       ],
       // Effect discriminates on `_tag`.
       "eslint/no-underscore-dangle": "off",
+      "typescript/no-explicit-any": "error",
+      "typescript/no-non-null-assertion": "error",
+      "typescript/no-unsafe-argument": "error",
+      "typescript/no-unsafe-assignment": "error",
+      "typescript/no-unsafe-call": "error",
+      "typescript/no-unsafe-member-access": "error",
+      "typescript/no-unsafe-return": "error",
+      "typescript/switch-exhaustiveness-check": "error",
+      "typescript/strict-boolean-expressions": "error",
+      "typescript/no-unnecessary-condition": "error",
+      // Effect's values are immutable, but their interfaces declare `pipe` as a method and carry internals the rule
+      // reads as mutable; React's events and nodes, and the `it` of `@effect/vitest`, come as their library makes
+      // them; `Uint8Array` has no readonly form.
+      "typescript/prefer-readonly-parameter-types": [
+        "error",
+        {
+          treatMethodsAsReadonly: true,
+          allow: [
+            { from: "lib", name: ["Uint8Array"] },
+            { from: "package", package: "@effect/vitest", name: ["Methods", "MethodsNonLive"] },
+            {
+              from: "package",
+              package: "effect",
+              name: [
+                "Constraint",
+                "DateTime",
+                "Duration",
+                "Effect",
+                "Exit",
+                "HttpClientRequest",
+                "HttpClientResponse",
+                "HttpServerRequest",
+                "HttpServerResponse",
+                "Layer",
+                "Option",
+                "SqlError",
+                "Stream",
+                "Utc",
+                "Zoned",
+              ],
+            },
+            {
+              from: "package",
+              package: "react",
+              name: [
+                "ChangeEvent",
+                "ClipboardEvent",
+                "DragEvent",
+                "KeyboardEvent",
+                "MouseEvent",
+                "ReactNode",
+              ],
+            },
+            { from: "package", package: "vitest", name: ["TestProject"] },
+          ],
+        },
+      ],
+      // With "always", `sort-vars` sorts a scope's one `const` by name, so a declarator could use one declared after it.
+      "eslint/one-var": ["error", "never"],
+      // Agrees with `react/function-component-definition`.
+      "eslint/func-style": ["error", "declaration"],
+      // Effect's API is capitalized namespace functions: `Schema.Struct`, `Context.Service`.
+      "eslint/new-cap": ["error", { properties: false }],
+      // Agrees with `import/consistent-type-specifier-style`.
+      "eslint/no-duplicate-imports": ["error", { allowSeparateTypeImports: true }],
+      "react/jsx-filename-extension": ["error", { extensions: [".tsx"] }],
+      // `@effect/vitest` exports `it`, with `it.effect`, and no `test`.
+      "vitest/consistent-test-it": ["error", { fn: "it", withinDescribe: "it" }],
+      "vitest/no-standalone-expect": [
+        "error",
+        { additionalTestBlockFunctions: ["it.effect", "it.effect.each", "it.live", "it.prop"] },
+      ],
+      "vitest/max-nested-describe": ["error", { max: 0 }],
+      "vitest/no-hooks": ["error", { allow: [] }],
+      // It flags every top-level statement, which a program entry or a script needs: on in tests only, below.
+      "vitest/require-hook": "off",
+      // Contradict `import/no-default-export`.
+      "import/no-named-export": "off",
+      "import/prefer-default-export": "off",
+      // One export statement per file leaves no place for the JSDoc of each exported function.
+      "import/group-exports": "off",
+      // A function that returns a Promise fails `typescript/promise-function-async` unless it is `async`, and a
+      // `.then` chain fails `promise/prefer-await-to-then`.
+      "oxc/no-async-await": "off",
+      // Copying an object with one field changed is `{ ...object, field }`, which it bans, or `Object.assign`, which
+      // `prefer-object-spread` bans. It guards against engines older than the ES target.
+      "oxc/no-rest-spread-properties": "off",
+      // `prefer-optional-chain` asks for what it bans. It guards against engines older than the ES target.
+      "oxc/no-optional-chaining": "off",
+      // TypeScript checks both. `no-redeclare` also fires on a value and a type sharing a name, Effect's `Schema` idiom.
+      "eslint/no-undef": "off",
+      "eslint/no-redeclare": "off",
+      // It orders import declarations by the first name each imports, where this repo groups them by source, and it
+      // cannot fix that order.
+      "eslint/sort-imports": "off",
+      // Fires on Effect's `Schema.TaggedError<Self>()(...)` class factory.
+      "unicorn/throw-new-error": "off",
+      // Postgres and JSON need `null`, which stays apart from no value; code that means "nothing here" uses
+      // `undefined` or `Option`.
+      "unicorn/no-null": "off",
+      // Contradict `vitest/prefer-strict-boolean-matchers`, whose matcher fails on a value that is only truthy.
+      "vitest/prefer-to-be-falsy": "off",
+      "vitest/prefer-to-be-truthy": "off",
+      // Contradicts `vitest/prefer-importing-vitest-globals`, and `@effect/vitest` must be imported.
+      "vitest/no-importing-vitest-globals": "off",
+      // Contradicts the `describe` ban, `vitest/max-nested-describe` at 0.
+      "vitest/require-top-level-describe": "off",
+      // A component of `@quack/ui` takes `className`, which composes its classes with the caller's.
+      "react/forbid-component-props": "off",
+      // Types live in TypeScript, and the name of a parameter says what it is.
+      "jsdoc/require-param": "off",
+      "jsdoc/require-returns": "off",
     },
     overrides: [
       {
@@ -108,7 +237,14 @@ export default defineConfig({
           "eslint/no-await-in-loop": "off",
           // A test sizes the box it renders into with the numbers it asserts on.
           "shadcn/no-inline-styles": "off",
+          // A test registers what it runs inside a hook or a test, never at the top level.
+          "vitest/require-hook": "error",
         },
+      },
+      {
+        // ui-sdk components pass their props through to the parts they compose.
+        files: ["packages/ui/**"],
+        rules: { "react/jsx-props-no-spreading": "off" },
       },
       {
         files: ["packages/contracts/src/**"],
