@@ -35,7 +35,8 @@ function levelName(level: Json | undefined): string {
 
 /** A rule's setting: its level, 0 to 2, and the options after it. */
 const settingOf = (value: Json | undefined) => {
-  const [level, ...options] = isArray(value) ? value : [value];
+  // An absent setting reads as `null`, which names no level as `undefined` does, so the options stay JSON.
+  const [level, ...options] = isArray(value) ? value : [value ?? null];
 
   return { level: LEVELS.get(levelName(level)) ?? 0, options };
 };
