@@ -33,7 +33,7 @@ const togglesOf = (
         group === undefined ? column.title : `${group} · ${column.title}`,
       );
 
-    if (column.title === undefined || column.id === undefined) return [];
+    if (column.title === undefined) return [];
 
     return [
       {

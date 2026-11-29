@@ -81,12 +81,10 @@ export function useDataTable<
 
   const filters: Filters = given ?? ({} as Filters);
   const isKey = (key: string): key is Key => Object.hasOwn(filters, key);
-  const keys = Object.keys(filters).filter(isKey);
+  const keys = Object.keys(filters).filter((key): key is Key => isKey(key));
   const filterOf = (key: Key) => filters[key] as AnyDataTableFilter;
 
-  const [history] = React.useState<DataTableHistory>(() => ({
-    current: null,
-  }));
+  const history = React.useMemo<DataTableHistory>(() => ({ current: null }), []);
 
   const searchRef = React.useRef<HTMLInputElement | null>(null);
   const [addFilterButton, setAddFilterButton] = React.useState<HTMLButtonElement | null>(null);
@@ -103,6 +101,8 @@ export function useDataTable<
     history,
     ...(defaultPageSize !== undefined && { defaultPageSize }),
   });
+
+  const { filter: setFilter } = state;
 
   const added = useAddedFilters(
     (key: Key) => isKey(key) && !isFilterEmpty(filterOf(key), store.state[key]),
@@ -172,7 +172,7 @@ export function useDataTable<
           onRemove: () => {
             added.remove(key);
             moveFocus();
-            state.filter(key, undefined);
+            setFilter(key);
           },
         };
       }),
@@ -181,8 +181,8 @@ export function useDataTable<
   return {
     ...state,
     /** Sets the value of a filter of the table; a field of the state with no filter is not one. */
-    filter: <FilterKey extends Key>(key: FilterKey, value: DataTableFilterUpdate<S[FilterKey]>) =>
-      state.filter(key, value),
+    filter: <FilterKey extends Key>(key: FilterKey, value?: DataTableFilterUpdate<S[FilterKey]>) =>
+      setFilter(key, value),
     /** Shows and opens a filter, or focuses the search: what the Filter item of a column header asks for. */
     openFilter: (target: Key | "search") => {
       setRevealRequests((requests) => requests + 1);

@@ -603,6 +603,19 @@ const viewport = async (width: number) => {
 
 const toolbar = () => slot("data-table-toolbar");
 
+// A visually hidden live region is a pixel wide, a pixel outside: it shows nothing.
+function shownBoxes(): DOMRect[] {
+  const boxes: DOMRect[] = [];
+
+  for (const element of toolbar().querySelectorAll(":not(.sr-only)")) {
+    const box = element.getBoundingClientRect();
+
+    if (box.width > 0) boxes.push(box);
+  }
+
+  return boxes;
+}
+
 describe("the DataTableToolbar layout", () => {
   it.each([{ direction: "ltr" as const }, { direction: "rtl" as const }])(
     "holds its content in a narrow page with a large font, $direction",
@@ -622,11 +635,7 @@ describe("the DataTableToolbar layout", () => {
       const frame = toolbar().getBoundingClientRect();
       expect(toolbar().scrollWidth).toBeLessThanOrEqual(toolbar().clientWidth);
 
-      for (const element of toolbar().querySelectorAll("*")) {
-        const box = element.getBoundingClientRect();
-
-        // A visually hidden live region is a pixel wide, a pixel outside: it shows nothing.
-        if (box.width === 0 || element.classList.contains("sr-only")) continue;
+      for (const box of shownBoxes()) {
         expect(box.left).toBeGreaterThanOrEqual(frame.left - 0.5);
         expect(box.right).toBeLessThanOrEqual(frame.right + 0.5);
       }

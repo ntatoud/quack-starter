@@ -1,9 +1,6 @@
-import { Cache, Clock, Duration, Effect, Exit, Option, Stream } from "effect";
-import type { Schema } from "effect";
+import { Cache, Clock, Duration, Effect, Exit, Option, Schema, Stream } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import type { HttpClientResponse } from "effect/http";
-
-import { AiClientDocumentUnavailable } from "#/modules/ai-clients/lib/ai-client.ts";
 
 // A document is a few fields: anything larger is not one, and must not hold the server.
 const maxBytes = 5 * 1024;
@@ -13,7 +10,11 @@ const fetchTimeout = Duration.seconds(5);
 const longestFreshness = Duration.days(1);
 const cachedDocuments = 1000;
 
-const unavailable = (reason: string) => new AiClientDocumentUnavailable({ reason });
+const AiClientDocumentUnavailable = Schema.TaggedStruct("AiClientDocumentUnavailable", {
+  reason: Schema.String,
+});
+
+const unavailable = (reason: string) => AiClientDocumentUnavailable.make({ reason });
 
 const secondsIn = (directives: readonly string[], name: string) => {
   const directive = directives.find((candidate) => candidate.startsWith(`${name}=`));
@@ -27,8 +28,8 @@ const secondsUntilExpires = (
   headers: HttpClientResponse.HttpClientResponse["headers"],
   nowMillis: number,
 ) => {
-  const expires = Date.parse(headers["expires"] ?? "");
-  const date = Date.parse(headers["date"] ?? "");
+  const expires = Date.parse(headers.expires ?? "");
+  const date = Date.parse(headers.date ?? "");
 
   return Number.isNaN(expires) ? 0 : (expires - (Number.isNaN(date) ? nowMillis : date)) / 1000;
 };
@@ -54,7 +55,7 @@ const freshnessOf = (response: HttpClientResponse.HttpClientResponse, nowMillis:
     secondsIn(directives, "max-age") ??
     secondsUntilExpires(headers, nowMillis);
 
-  const remaining = lifetime - (Number(headers["age"]) || 0);
+  const remaining = lifetime - (Number(headers.age) || 0);
 
   return remaining > 0
     ? Duration.min(Duration.seconds(remaining), longestFreshness)
@@ -93,19 +94,18 @@ export const makeAiClientDocuments = Effect.gen(function* () {
         .pipe(Effect.mapError(() => unavailable("the request failed")));
 
       if (response.status !== 200) {
-        return yield* unavailable(`it answered ${response.status}`);
+        return yield* Effect.fail(unavailable(`it answered ${response.status}`));
       }
 
       if (Number(response.headers["content-length"] ?? 0) > maxBytes) {
-        return yield* unavailable(`it is larger than ${maxBytes} bytes`);
+        return yield* Effect.fail(unavailable(`it is larger than ${maxBytes} bytes`));
       }
 
       const body = new TextDecoder().decode(yield* bodyOf(response));
 
-      const document = yield* Effect.try({
-        try: (): Schema.Json => JSON.parse(body),
-        catch: () => unavailable("it is not JSON"),
-      });
+      const document = yield* Schema.decodeEffect(Schema.fromJsonString(Schema.Json))(body).pipe(
+        Effect.mapError(() => unavailable("it is not JSON")),
+      );
 
       return { document, freshness: freshnessOf(response, yield* Clock.currentTimeMillis) };
     },

@@ -284,11 +284,13 @@ export const JobTitle = Schema.Trimmed.check(
   Schema.isMaxLength(100, { message: "Job title must be at most 100 characters" }),
 );
 
-export class Profile extends Schema.Class<Profile, { readonly brand: unique symbol }>("Profile")({
+export const Profile = Schema.Struct({
   firstName: PersonName,
   lastName: PersonName,
   avatarUrl: Schema.NullOr(Schema.String),
   jobTitle: JobTitle,
   team: Schema.NullOr(Team),
   country: Schema.NullOr(CountryCode),
-}) {}
+});
+
+export type Profile = typeof Profile.Type;

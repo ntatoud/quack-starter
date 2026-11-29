@@ -32,7 +32,7 @@ const TokenRequestThrottled = TooManyAttempts.pipe(
       headers: { "retry-after": Schema.Int },
     },
     {
-      decode: ({ headers }) => new TooManyAttempts({ retryAfter: headers["retry-after"] }),
+      decode: ({ headers }) => TooManyAttempts.make({ retryAfter: headers["retry-after"] }),
       encode: ({ retryAfter }) => ({
         body: {
           error: "invalid_request" as const,

@@ -16,15 +16,10 @@ const AiClientDocument = Schema.Struct({
   token_endpoint_auth_method: Schema.optionalKey(Schema.String),
 });
 
-export class AiClientDocumentUnavailable extends Schema.TaggedError<
-  AiClientDocumentUnavailable,
-  { readonly brand: unique symbol }
->()("AiClientDocumentUnavailable", { reason: Schema.String }) {}
-
 const refused = (error: AuthorizationErrorCode, description: string, redirectUri?: string) =>
   redirectUri === undefined
-    ? new AuthorizationRequestRefused({ error, error_description: description })
-    : new AuthorizationRequestRefused({
+    ? AuthorizationRequestRefused.make({ error, error_description: description })
+    : AuthorizationRequestRefused.make({
         error,
         error_description: description,
         redirect_uri: redirectUri,
@@ -104,47 +99,59 @@ export interface ValidAuthorizationRequest extends GrantTerms {
 
 export const checkAuthorizationRequest = Effect.fn(function* (
   params: AuthorizationRequestParams,
-  clientId: URL,
-  fetched: Schema.Json,
-  server: AuthorizationServer,
+  {
+    clientId,
+    fetched,
+    server,
+  }: { clientId: URL; fetched: Schema.Json; server: AuthorizationServer },
 ) {
   const document = Schema.decodeUnknownOption(AiClientDocument)(fetched);
 
   if (Option.isNone(document)) {
-    return yield* refused(
-      "invalid_client",
-      "The AI Client's document must have a client_name and redirect_uris",
+    return yield* Effect.fail(
+      refused(
+        "invalid_client",
+        "The AI Client's document must have a client_name and redirect_uris",
+      ),
     );
   }
 
   const { client_id, client_name, redirect_uris, token_endpoint_auth_method } = document.value;
 
   if (client_id !== params.client_id) {
-    return yield* refused("invalid_client", "The AI Client's document is not at its client_id");
+    return yield* Effect.fail(
+      refused("invalid_client", "The AI Client's document is not at its client_id"),
+    );
   }
 
   if (
     token_endpoint_auth_method !== undefined &&
     sharedSecretMethods.has(token_endpoint_auth_method)
   ) {
-    return yield* refused("invalid_client", "An AI Client must not authenticate with a secret");
+    return yield* Effect.fail(
+      refused("invalid_client", "An AI Client must not authenticate with a secret"),
+    );
   }
 
   const redirectUri = params.redirect_uri;
 
   if (redirectUri === undefined)
-    return yield* refused("invalid_request", "redirect_uri is missing");
+    return yield* Effect.fail(refused("invalid_request", "redirect_uri is missing"));
 
   if (
     !isRedirectable(redirectUri) ||
     !redirect_uris.some((listed) => redirectUriMatches(listed, redirectUri))
   ) {
-    return yield* refused("invalid_request", "redirect_uri is not one of the AI Client's");
+    return yield* Effect.fail(
+      refused("invalid_request", "redirect_uri is not one of the AI Client's"),
+    );
   }
 
   // Past this point, the redirect URI is the AI Client's: an error may go back to it.
   if (params.response_type !== "code") {
-    return yield* refused("unsupported_response_type", "response_type must be code", redirectUri);
+    return yield* Effect.fail(
+      refused("unsupported_response_type", "response_type must be code", redirectUri),
+    );
   }
 
   const codeChallenge = params.code_challenge;
@@ -154,22 +161,28 @@ export const checkAuthorizationRequest = Effect.fn(function* (
     codeChallenge === undefined ||
     !s256Challenge.test(codeChallenge)
   ) {
-    return yield* refused("invalid_request", "An S256 code_challenge is required", redirectUri);
+    return yield* Effect.fail(
+      refused("invalid_request", "An S256 code_challenge is required", redirectUri),
+    );
   }
 
-  const resource = params.resource;
+  const { resource } = params;
 
   if (resource !== server.mcpResource) {
-    return yield* refused("invalid_target", `resource must be ${server.mcpResource}`, redirectUri);
+    return yield* Effect.fail(
+      refused("invalid_target", `resource must be ${server.mcpResource}`, redirectUri),
+    );
   }
 
   const permissions = grantableOf((params.scope ?? "").split(" ").filter((name) => name !== ""));
 
   if (Option.isNone(permissions)) {
-    return yield* refused(
-      "invalid_scope",
-      `scope must name some of: ${grantablePermissions.join(" ")}`,
-      redirectUri,
+    return yield* Effect.fail(
+      refused(
+        "invalid_scope",
+        `scope must name some of: ${grantablePermissions.join(" ")}`,
+        redirectUri,
+      ),
     );
   }
 

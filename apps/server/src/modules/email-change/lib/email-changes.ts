@@ -27,7 +27,7 @@ export class EmailChanges extends Context.Service<
     readonly confirm: (token: string) => Effect.Effect<void, ExpiredLink | EmailAlreadyTaken>;
   }
 >()("@quack/server/email-change/EmailChanges") {
-  static readonly layer = Layer.effect(
+  public static readonly layer = Layer.effect(
     EmailChanges,
     Effect.gen(function* () {
       const users = yield* Users;
@@ -44,7 +44,8 @@ export class EmailChanges extends Context.Service<
           const user = yield* users.proveCurrentPassword(userId, password);
 
           // The User's own email included: there would be nothing to change.
-          if (yield* users.isEmailTaken(newEmail)) return yield* new EmailAlreadyTaken();
+          if (yield* users.isEmailTaken(newEmail))
+            return yield* Effect.fail(EmailAlreadyTaken.make({}));
 
           const url = yield* links.issue(
             userId,
@@ -59,7 +60,7 @@ export class EmailChanges extends Context.Service<
             return emailChangeConfirmation({ url, lifetime: linkLifetime.email_change });
           });
 
-          yield* sendTemplate(mailer, user.email, async () => {
+          return yield* sendTemplate(mailer, user.email, async () => {
             const { emailChangeNotice } =
               await import("@quack/emails/templates/email-change-notice");
 
@@ -90,9 +91,11 @@ export class EmailChanges extends Context.Service<
             )
             .pipe(Effect.catchIf(isSqlError, Effect.die));
 
-          if (outcome === "expired") return yield* new ExpiredLink();
+          if (outcome === "expired") return yield* Effect.fail(ExpiredLink.make({}));
 
-          if (outcome === "taken") return yield* new EmailAlreadyTaken();
+          if (outcome === "taken") return yield* Effect.fail(EmailAlreadyTaken.make({}));
+
+          return yield* Effect.void;
         }),
       });
     }),

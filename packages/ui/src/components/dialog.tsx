@@ -2,13 +2,11 @@
 
 import * as React from "react";
 import {
-  Dialog,
   DialogBackdrop as DialogBackdropPrimitive,
   DialogClose,
   DialogContent as DialogContentPrimitive,
   DialogDescription as DialogDescriptionPrimitive,
   DialogTitle as DialogTitlePrimitive,
-  DialogTrigger,
 } from "@ui-sdk/react/dialog";
 import { cn } from "cn";
 
@@ -109,13 +107,6 @@ function DialogDescription({
   );
 }
 
-export {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-};
+export { DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle };
+
+export { Dialog, DialogClose, DialogTrigger } from "@ui-sdk/react/dialog";

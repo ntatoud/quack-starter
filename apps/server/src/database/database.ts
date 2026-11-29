@@ -9,16 +9,12 @@ import { DatabaseConfig } from "#/config.ts";
 import type { DatabaseSettings } from "#/config.ts";
 import { migrationsDirectory } from "#/database/migration-files.ts";
 
-export class DatabaseUnreachable extends Schema.TaggedError<
-  DatabaseUnreachable,
-  { readonly brand: unique symbol }
->()("DatabaseUnreachable", { url: Schema.String, cause: Schema.Defect() }) {
-  override get message() {
-    const reason = this.cause instanceof Error ? this.cause.message : "no reason given";
+const DatabaseUnreachable = Schema.TaggedStruct("DatabaseUnreachable", {
+  url: Schema.String,
+  cause: Schema.Defect(),
+});
 
-    return `The server cannot connect to Postgres at ${this.url}: ${reason}`;
-  }
-}
+export type DatabaseUnreachable = typeof DatabaseUnreachable.Type;
 
 export const withoutPassword = (url: string): string => {
   const parsed = URL.parse(url);
@@ -39,7 +35,7 @@ const refusesConnection = (error: SqlError) =>
 
 const unreachable = (url: Redacted.Redacted, cause: SqlError) =>
   refusesConnection(cause)
-    ? new DatabaseUnreachable({ url: withoutPassword(Redacted.value(url)), cause })
+    ? DatabaseUnreachable.make({ url: withoutPassword(Redacted.value(url)), cause })
     : cause;
 
 const connectionTo = ({ url, maxConnections }: DatabaseSettings) => ({
@@ -55,6 +51,12 @@ const connectionTo = ({ url, maxConnections }: DatabaseSettings) => ({
 const connection = Effect.map(DatabaseConfig, connectionTo);
 
 const Migrations = PgMigrator.layer({ loader: PgMigrator.fromFileSystem(migrationsDirectory) });
+
+export function databaseUnreachableMessage(error: DatabaseUnreachable): string {
+  const reason = error.cause instanceof Error ? error.cause.message : "no reason given";
+
+  return `The server cannot connect to Postgres at ${error.url}: ${reason}`;
+}
 
 export const databaseAt = (config: DatabaseSettings) => {
   const { url, client } = connectionTo(config);

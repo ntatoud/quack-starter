@@ -2,7 +2,7 @@ import { Api } from "@quack/contracts/api";
 import { Authentication } from "@quack/contracts/identity/authentication";
 import { Email, User, UserId } from "@quack/contracts/identity/user";
 import type { Password, UserStatus } from "@quack/contracts/identity/user";
-import { DateTime, Effect, Option, Redacted } from "effect";
+import { DateTime, Effect, Option, Redacted, Struct } from "effect";
 import { Cookies, HttpClientRequest } from "effect/http";
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api";
 import type { HttpApi, HttpApiGroup } from "effect/http-api";
@@ -14,7 +14,7 @@ import { userQueries } from "#/modules/users/lib/user-queries.ts";
 export const knownPassword: Password = Redacted.make("correct horse battery staple");
 
 // Argon2 takes tens of milliseconds by design: once for each test worker is enough.
-let knownPasswordHash: string | undefined;
+let knownPasswordHash: string | null = null;
 
 const hashOfKnownPassword = Effect.gen(function* () {
   knownPasswordHash ??= yield* hashPassword(knownPassword);
@@ -28,13 +28,13 @@ const hashOfKnownPassword = Effect.gen(function* () {
  * one no endpoint would write, such as one of another argon2id implementation.
  */
 export const aUser = Effect.fn("aUser")(function* (
-  fields: Partial<ConstructorParameters<typeof User>[0]> = {},
+  fields: Partial<User> = {},
   passwordHash?: string,
 ) {
   const { create } = yield* userQueries;
   const id = fields.id ?? UserId.make(crypto.randomUUID());
 
-  const user = new User({
+  const user = User.make({
     id,
     email: Email.make(`${id}@example.com`),
     role: "user",
@@ -57,7 +57,7 @@ export const setStatus = Effect.fn("setStatus")(function* (id: UserId, status: U
   const { findById, update } = yield* userQueries;
   const user = yield* Effect.flatMap(findById(id), Effect.fromOption).pipe(Effect.orDie);
 
-  yield* update(new User({ ...user, status }));
+  yield* update(User.make(Struct.assign(user, { status })));
 });
 
 /** The password hash stored for the User of `email`: no endpoint answers it. */
@@ -70,7 +70,7 @@ export const passwordHashOf = Effect.fn("passwordHashOf")(function* (email: Emai
 
 export type ApiGroups = typeof Api extends HttpApi.HttpApi<string, infer Groups> ? Groups : never;
 
-const withCookie = (cookie: string | undefined) =>
+const withCookie = (cookie?: string) =>
   HttpApiMiddleware.layerClient(Authentication, ({ next, request }) =>
     next(cookie === undefined ? request : HttpClientRequest.setHeader(request, "cookie", cookie)),
   );
@@ -78,7 +78,7 @@ const withCookie = (cookie: string | undefined) =>
 /** A client of the `groups` of the `Api`, with no Session. */
 export const aVisitor = <const Identifiers extends readonly HttpApiGroup.Identifier<ApiGroups>[]>(
   groups: Identifiers,
-) => HttpApiTest.groups(Api, groups).pipe(Effect.provide(withCookie(undefined)));
+) => HttpApiTest.groups(Api, groups).pipe(Effect.provide(withCookie()));
 
 /** A client of the `groups` of the `Api`, with the Session `user` opens by signing in with `knownPassword`. */
 export const signedIn = <const Identifiers extends readonly HttpApiGroup.Identifier<ApiGroups>[]>(

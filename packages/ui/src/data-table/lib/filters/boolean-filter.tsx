@@ -36,7 +36,7 @@ export const booleanFilter = ({
             {labels.false}
           </MenuRadioItem>
         </MenuRadioGroup>
-        {value !== undefined && <ClearOptionsItem onClear={() => onValueChange(undefined)} />}
+        {value !== undefined && <ClearOptionsItem onClear={() => onValueChange()} />}
       </MenuContent>
     </Menu>
   ),

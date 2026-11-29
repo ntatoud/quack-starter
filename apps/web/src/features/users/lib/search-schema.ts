@@ -7,7 +7,7 @@ const maxPageSize = 100;
 // validation drops. The state then takes its default, in the one form it has.
 const orUndefined = <S extends Schema.Top>(schema: S) =>
   Schema.optional(
-    Schema.UndefinedOr(schema).pipe(Schema.catchDecoding(() => Effect.succeedSome(undefined))),
+    Schema.UndefinedOr(schema).pipe(Schema.catchDecoding(() => Effect.asSome(Effect.undefined))),
   );
 
 // The router parses `?q=42` as a number: it is the search "42". A search of blanks is no search, as the toolbar

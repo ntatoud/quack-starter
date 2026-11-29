@@ -63,7 +63,8 @@ describe("the Sidebar on a wide screen", () => {
 
       const screen = await renderSidebar({ collapsible: "icon" });
 
-      const sidebar = () => screen.container.querySelector("[data-slot=sidebar][data-state]");
+      const sidebar = () =>
+        screen.container.querySelector<HTMLElement>("[data-slot=sidebar][data-state]");
 
       await expect
         .element(page.getByRole("button", { name: "Toggle Sidebar" }))
@@ -71,10 +72,10 @@ describe("the Sidebar on a wide screen", () => {
       expect(sidebar()).toHaveAttribute("data-state", "expanded");
 
       await userEvent.keyboard(`{${mod}>}b{/${mod}}`);
-      await expect.poll(() => sidebar()?.getAttribute("data-state")).toBe("collapsed");
+      await expect.poll(() => sidebar()?.dataset.state).toBe("collapsed");
 
       await userEvent.keyboard(`{${mod}>}b{/${mod}}`);
-      await expect.poll(() => sidebar()?.getAttribute("data-state")).toBe("expanded");
+      await expect.poll(() => sidebar()?.dataset.state).toBe("expanded");
     },
   );
 });

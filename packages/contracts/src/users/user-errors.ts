@@ -2,27 +2,23 @@ import { Schema } from "effect";
 
 import { UserId } from "#/identity/user.ts";
 
-export class UserNotFound extends Schema.TaggedError<
-  UserNotFound,
-  { readonly brand: unique symbol }
->()("UserNotFound", {
+export const UserNotFound = Schema.TaggedStruct("UserNotFound", {
   id: UserId,
-}) {}
+});
+
+export type UserNotFound = typeof UserNotFound.Type;
 
 /** An Admin cannot suspend themself, nor change their own Role: they would lose the access to undo it. */
-export class CannotChangeOwnAccess extends Schema.TaggedError<
-  CannotChangeOwnAccess,
-  { readonly brand: unique symbol }
->()("CannotChangeOwnAccess", {}) {}
+export const CannotChangeOwnAccess = Schema.TaggedStruct("CannotChangeOwnAccess", {});
+
+export type CannotChangeOwnAccess = typeof CannotChangeOwnAccess.Type;
 
 /** An Admin cannot delete themself: the last Admin could leave none. */
-export class CannotDeleteSelf extends Schema.TaggedError<
-  CannotDeleteSelf,
-  { readonly brand: unique symbol }
->()("CannotDeleteSelf", {}) {}
+export const CannotDeleteSelf = Schema.TaggedStruct("CannotDeleteSelf", {});
+
+export type CannotDeleteSelf = typeof CannotDeleteSelf.Type;
 
 /** An invited User has not chosen a password yet: they cannot sign in, so their status has nothing to change. */
-export class UserInvited extends Schema.TaggedError<
-  UserInvited,
-  { readonly brand: unique symbol }
->()("UserInvited", { id: UserId }) {}
+export const UserInvited = Schema.TaggedStruct("UserInvited", { id: UserId });
+
+export type UserInvited = typeof UserInvited.Type;

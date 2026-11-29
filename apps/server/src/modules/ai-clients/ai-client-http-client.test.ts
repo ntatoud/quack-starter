@@ -19,18 +19,21 @@ const local = Http.createServer((request, response) => {
 let port = 0;
 
 beforeAll(async () => {
-  await new Promise<void>((resolve) => {
-    local.listen(0, "127.0.0.1", resolve);
+  const { promise, resolve } = Promise.withResolvers<null>();
+  local.listen(0, "127.0.0.1", () => {
+    resolve(null);
   });
-  port = (local.address() as AddressInfo).port;
+  await promise;
+  ({ port } = local.address() as AddressInfo);
 });
 
-afterAll(
-  () =>
-    new Promise<void>((resolve) => {
-      local.close(() => resolve());
-    }),
-);
+afterAll(async () => {
+  const { promise, resolve } = Promise.withResolvers<null>();
+  local.close(() => {
+    resolve(null);
+  });
+  await promise;
+});
 
 const get = (url: string, allowLoopback: boolean) =>
   HttpClient.get(url).pipe(
@@ -65,9 +68,7 @@ it("lets public addresses written in the URL through to the connection", async (
       Effect.runPromiseExit,
     );
 
-    expect(Exit.isFailure(exit) ? String(exit.cause) : "", address).not.toMatch(
-      /not a public address/u,
-    );
+    expect(Exit.isFailure(exit) ? String(exit.cause) : "").not.toMatch(/not a public address/u);
   }
 });
 
@@ -94,7 +95,7 @@ it("refuses private, loopback, and special-use addresses written in the URL, wit
   ];
 
   for (const address of addresses) {
-    await expect(refusalOf(`https://${address}/document`), address).resolves.toMatch(
+    await expect(refusalOf(`https://${address}/document`)).resolves.toMatch(
       /not a public address/u,
     );
   }

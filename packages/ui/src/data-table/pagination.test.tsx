@@ -181,15 +181,15 @@ describe("the DataTablePagination", () => {
       })
       .sort((a, b) => a.top - b.top);
 
-    let lines = 0;
+    const lineStarts: number[] = [];
     let bottom = -Infinity;
 
     for (const box of boxes) {
-      if (box.top >= bottom) lines++;
+      if (box.top >= bottom) lineStarts.push(box.top);
       bottom = Math.max(bottom, box.bottom);
     }
 
-    expect(lines).toBeLessThanOrEqual(2);
+    expect(lineStarts.length).toBeLessThanOrEqual(2);
     // On a line of its own, the page list sits at the end.
     const nav = page.getByRole("navigation", { name: "Pages" }).element();
     expect(
@@ -257,7 +257,7 @@ describe("the DataTablePagination page size", () => {
           pageSize: 10,
           setPageSize,
           goToPage: vi.fn<() => void>(),
-          pageLink: () => undefined,
+          pageLink: vi.fn<() => undefined>(),
         }}
         pages={5}
         pageSizes={[10, 25, 50]}
@@ -278,7 +278,7 @@ describe("the DataTablePagination page size", () => {
           page: 1,
           pageSize: 10,
           goToPage: vi.fn<() => void>(),
-          pageLink: () => undefined,
+          pageLink: vi.fn<() => undefined>(),
         }}
         pages={2}
         aria-label="Pages"

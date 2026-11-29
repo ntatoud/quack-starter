@@ -22,7 +22,7 @@ export const OAuthHandlers = HttpApiBuilder.group(
         const user = yield* CurrentUser;
         const prompt = yield* requests.check(payload, user.id);
 
-        return new AuthorizationRequest({ ...prompt, csrfToken: yield* csrf.ofSession });
+        return AuthorizationRequest.make({ ...prompt, csrfToken: yield* csrf.ofSession });
       }),
       approveAuthorization: Effect.fn(function* ({
         payload: { csrfToken, permissions, ...params },

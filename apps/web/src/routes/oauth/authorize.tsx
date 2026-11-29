@@ -1,4 +1,5 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
+import { Option } from "effect";
 
 import { signInLocation } from "#/features/identity/index.ts";
 import { pageTitle } from "#/features/layout/index.ts";
@@ -7,12 +8,13 @@ import {
   ConsentPage,
   rememberedConsentRedirect,
 } from "#/features/oauth/index.ts";
+import { redirectNow } from "#/lib/redirect-now.ts";
 
 // No `validateSearch`: the page reads the query as the AI Client wrote it (`searchStr`), since the router's
 // parser would read a `state` of digits as a number.
 export const Route = createFileRoute("/oauth/authorize")({
   beforeLoad: ({ context, location }) => {
-    if (context.currentUser === null) throw redirect(signInLocation(location.href));
+    if (context.currentUser === null) redirectNow(signInLocation(location.href));
 
     return { currentUser: context.currentUser };
   },
@@ -28,7 +30,7 @@ export const Route = createFileRoute("/oauth/authorize")({
     );
 
     // The redirect URI is another origin: the router leaves the app for it.
-    if (redirectTo !== undefined) throw redirect({ href: redirectTo });
+    if (Option.isSome(redirectTo)) redirectNow({ href: redirectTo.value });
   },
   head: () => ({ meta: [{ title: pageTitle("Approve an AI Client") }] }),
   component: ConsentPage,

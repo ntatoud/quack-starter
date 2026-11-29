@@ -1,14 +1,15 @@
-import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { createFileRoute, Outlet } from "@tanstack/react-router";
 
 import { signInLocation, UserMenu, useSetCurrentUser } from "#/features/identity/index.ts";
 import { readSidebarOpen, SidebarFrame } from "#/features/layout/index.ts";
 import { OnboardingDialog } from "#/features/onboarding/index.ts";
 import { usePreferences, useSidebarSide } from "#/features/preferences/index.ts";
+import { redirectNow } from "#/lib/redirect-now.ts";
 
 export const Route = createFileRoute("/_authenticated")({
   beforeLoad: ({ context, location }) => {
     if (context.currentUser === null) {
-      throw redirect(signInLocation(location.href));
+      redirectNow(signInLocation(location.href));
     }
 
     return { currentUser: context.currentUser, sidebarOpen: readSidebarOpen() };

@@ -26,14 +26,18 @@ export function CredentialsForm({
   passwordAction?: ReactNode;
   onDone: (user: User) => void | Promise<void>;
 }) {
+  async function submitted(payload: typeof Credentials.Type): Promise<User> {
+    try {
+      return await submit(payload);
+    } catch (error) {
+      throw new SubmitFailedError(failureMessage(error), { cause: error });
+    }
+  }
+
   const form = useAppForm({
     ...schemaFormOptions(schema, emptyCredentials),
     onSubmit: async ({ value }) => {
-      const user = await submit(Schema.decodeSync(schema)(value)).catch((cause: unknown) => {
-        throw new SubmitFailedError(failureMessage(cause), { cause });
-      });
-
-      await onDone(user);
+      await onDone(await submitted(Schema.decodeSync(schema)(value)));
     },
   });
 

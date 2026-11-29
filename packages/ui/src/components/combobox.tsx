@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import {
-  Combobox,
   ComboboxClear as ComboboxClearPrimitive,
   ComboboxContent as ComboboxContentPrimitive,
   ComboboxEmpty as ComboboxEmptyPrimitive,
@@ -133,4 +132,6 @@ function ComboboxEmpty({
   );
 }
 
-export { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList };
+export { ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList };
+
+export { Combobox } from "@ui-sdk/react/combobox";

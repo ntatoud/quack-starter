@@ -10,6 +10,8 @@ export {
   type DataTableHeaders,
 } from "#/data-table/lib/data-table.tsx";
 
+export type { RowLinkProps } from "#/data-table/lib/row-link.ts";
+
 export {
   type DataTableController,
   type DataTableFiltersOf,

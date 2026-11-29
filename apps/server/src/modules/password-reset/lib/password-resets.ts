@@ -20,7 +20,7 @@ export class PasswordResets extends Context.Service<
     readonly confirm: (token: string, password: Password) => Effect.Effect<void, ExpiredLink>;
   }
 >()("@quack/server/password-reset/PasswordResets") {
-  static readonly layer = Layer.effect(
+  public static readonly layer = Layer.effect(
     PasswordResets,
     Effect.gen(function* () {
       const users = yield* Users;
@@ -88,7 +88,9 @@ export class PasswordResets extends Context.Service<
             )
             .pipe(Effect.catchIf(isSqlError, Effect.die));
 
-          if (!changed) return yield* new ExpiredLink();
+          if (!changed) return yield* Effect.fail(ExpiredLink.make({}));
+
+          return yield* Effect.void;
         }),
       });
     }),

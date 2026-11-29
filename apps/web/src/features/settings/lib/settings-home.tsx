@@ -4,6 +4,7 @@ import { useEffect } from "react";
 
 import { SignOutButton } from "#/features/identity/index.ts";
 import { sections } from "#/features/settings/lib/settings-layout.tsx";
+import { inBackground } from "#/lib/in-background.ts";
 
 /**
  * The sections of the settings on a phone, where the tab bar leads, and a way to sign out, which a wider screen does
@@ -15,7 +16,7 @@ export function SettingsHome() {
   // Read in an effect, not with `useIsMobile`: the server render, which knows no width, would take every screen for a wide one.
   useEffect(() => {
     if (globalThis.matchMedia("(min-width: 768px)").matches) {
-      void navigate({ to: "/app/settings/profile", replace: true });
+      inBackground(navigate({ to: "/app/settings/profile", replace: true }));
     }
   }, [navigate]);
 

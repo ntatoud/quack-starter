@@ -49,7 +49,7 @@ The server implements `Api` (`packages/contracts/src/api.ts`) and the web app de
 
 - Contracts hold data and its validation; behavior stays in the server's modules.
 - `Api` adds the `/api` prefix: a group declares `/todos`.
-- Set an HTTP status on the endpoint (`HttpApiSchema.status(404)` on the error in `*-api.ts`), not on the error class.
+- Set an HTTP status on the endpoint (`HttpApiSchema.status(404)` on the error in `*-api.ts`), not on the error schema.
 - Protect endpoints with `.middleware(Authentication)`, declared after the endpoints it covers: it skips the ones added later.
 - Every endpoint behind `Authentication` declares the Permission its caller needs: `.annotate(RequiredPermission, "todos:list")` (`packages/contracts/src/permission.ts`), or `"none"` when any signed-in caller may call it. A module names its Permissions in `<context>-permissions.ts`, added to the `Permission` union. `Authentication` refuses a caller whose Role lacks the Permission with `Forbidden` (403), and every caller of an endpoint that declares nothing, which a test of `Api` catches. Which Role gives which Permission, and what a Grant leaves of it: the permissions module (`apps/server/src/modules/permissions`). ADR 0005.
 - An endpoint behind `Authentication` becomes an MCP tool for AI Clients when it or its group carries `.annotate(McpTool, {})` (`packages/contracts/src/mcp-tool.ts`), and then needs an `OpenApi.Description`. The server refuses to start on an offered endpoint no tool can stand for, and says why.
@@ -60,7 +60,7 @@ The server implements `Api` (`packages/contracts/src/api.ts`) and the web app de
 - The code is cut into deep modules (ADR 0008), and named in its words: module, interface, seam, adapter. A module is a folder whose `index.ts` is its interface and whose `lib/` no other module imports (`quack/module-boundaries`). A seam, a service with several adapters, stays only where something varies. A test sits only at a tested interface, which `quack/test-placement` lists in `vite.config.ts`.
 - Effect v4: read its docs for agents in `apps/server/node_modules/effect/ai-docs` before writing Effect code, since v4 differs from v3.
 - A service is a `Context.Service` class with a static `layer`. Write its methods inline in `Service.of({ ... })` as `Effect.fn("Service.method")`; a helper several methods share stays a local function.
-- Errors are `Schema.TaggedError` classes, and code fails with them rather than throwing.
+- Schemas are structs, never classes (ADR 0011): data is a `Schema.Struct`, an error a `Schema.TaggedStruct`, each exported with its type under one name (`export const User = ...; export type User = typeof User.Type`). Build a value with `User.make({...})`, and fail with `Effect.fail(UserNotFound.make({ id }))` rather than throwing. Match an error by its `_tag` or `Schema.is(UserNotFound)`, never `instanceof`. An error's text is a function beside its schema (`forbiddenMessage(error)`), called where the text is shown or logged.
 - Import through `#/` (the package's `src`) with the file extension: `#/modules/todos/lib/todos.ts`.
 - A comment says why the code is the way it is, or a constraint the code cannot show (a security reason, a browser quirk, a unit). A number a test would explain in a comment becomes an expression (`Duration.toSeconds(sessionLifetime)`).
 - A test sits next to its code: `*.test.ts` runs in Node, `*.test.tsx` in a real browser. Effect code uses `@effect/vitest`.

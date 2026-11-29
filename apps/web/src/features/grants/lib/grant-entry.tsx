@@ -32,7 +32,7 @@ export function GrantEntry({
   attention: readonly string[];
   now: Date;
 }) {
-  const name = grant.aiClient.name;
+  const { name } = grant.aiClient;
 
   return (
     <li aria-label={name} className="flex flex-wrap items-start justify-between gap-3 px-5 py-4">
@@ -81,7 +81,7 @@ export function GrantEntry({
 function RevokeGrant({ grant }: { grant: Grant }) {
   const [open, setOpen] = useState(false);
   const revoke = useMutation(api.grants.revoke.mutationOptions(invalidating(api.grants.key())));
-  const name = grant.aiClient.name;
+  const { name } = grant.aiClient;
   const title = `Revoke ${name}'s access?`;
   const consequence = `${name} loses ${listOf(grant.permissions)} at once. To act for you again, it has to ask for your consent.`;
 

@@ -70,7 +70,7 @@ export class LinkTokens extends Context.Service<
     readonly cancel: (userId: UserId, purpose: LinkPurpose) => Effect.Effect<void>;
   }
 >()("@quack/server/link-tokens/LinkTokens") {
-  static readonly layer = Layer.effect(
+  public static readonly layer = Layer.effect(
     LinkTokens,
     Effect.gen(function* () {
       const random = yield* SecureRandom.SecureRandom;

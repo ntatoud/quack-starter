@@ -44,11 +44,11 @@ export const grantCaller = (
 /** Fails closed: an endpoint that declares no `RequiredPermission` is refused to every caller. */
 export const authorize = (endpoint: HttpApiEndpoint.Top, permissions: ReadonlySet<Permission>) =>
   Option.match(Context.getOption(endpoint.annotations, RequiredPermission), {
-    onNone: () => Effect.fail(new Forbidden({})),
+    onNone: () => Effect.fail(Forbidden.make({})),
     onSome: (permission) =>
       permission === "none" || permissions.has(permission)
         ? Effect.void
-        : Effect.fail(new Forbidden({ permission })),
+        : Effect.fail(Forbidden.make({ permission })),
   });
 
 /** Runs the handler of `endpoint` with `caller` as the Current User, once they may call it. */

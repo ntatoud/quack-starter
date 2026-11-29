@@ -2,13 +2,12 @@ import { Schema } from "effect";
 
 import { TodoId } from "#/todos/todo.ts";
 
-export class TodoNotFound extends Schema.TaggedError<
-  TodoNotFound,
-  { readonly brand: unique symbol }
->()("TodoNotFound", {
+export const TodoNotFound = Schema.TaggedStruct("TodoNotFound", {
   id: TodoId,
-}) {
-  override get message() {
-    return `No Todo has the id ${this.id}`;
-  }
+});
+
+export type TodoNotFound = typeof TodoNotFound.Type;
+
+export function todoNotFoundMessage(error: TodoNotFound): string {
+  return `No Todo has the id ${error.id}`;
 }

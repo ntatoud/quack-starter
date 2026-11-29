@@ -11,7 +11,7 @@ export const GrantId = Schema.String.pipe(Schema.brand("GrantId"));
 export type GrantId = typeof GrantId.Type;
 
 /** A Grant of the Current User, as their settings show it. */
-export class Grant extends Schema.Class<Grant, { readonly brand: unique symbol }>("Grant")({
+export const Grant = Schema.Struct({
   id: GrantId,
   aiClient: Schema.Struct({
     /** The address of its document, which is the AI Client. */
@@ -28,4 +28,6 @@ export class Grant extends Schema.Class<Grant, { readonly brand: unique symbol }
   lastUsedAt: Schema.NullOr(Schema.DateTimeUtcFromString),
   /** Pushed back by each refresh: an AI Client still in use keeps its Grant. */
   expiresAt: Schema.DateTimeUtcFromString,
-}) {}
+});
+
+export type Grant = typeof Grant.Type;

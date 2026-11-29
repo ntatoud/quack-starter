@@ -7,8 +7,7 @@ import { releaseFocusTo } from "#/data-table/lib/use-row-focus.ts";
 const messageOf = (slot: HTMLElement) => {
   const marked = slot.querySelectorAll("[data-slot=data-table-state-message]");
 
-  if (marked.length > 0)
-    return [...marked].map((node) => (node.textContent ?? "").trim()).join(" ");
+  if (marked.length > 0) return [...marked].map((node) => node.textContent.trim()).join(" ");
   const parts: string[] = [];
   const walker = document.createTreeWalker(slot, NodeFilter.SHOW_TEXT);
 
@@ -51,10 +50,11 @@ export function useEmptySlot({
     read();
     // The slot's content may change on its own (a new language, a state of the app's): it is read again then.
     const slot = slotRef.current;
-
-    if (slot === null || rowCount > 0) return;
     const observer = new MutationObserver(read);
-    observer.observe(slot, { childList: true, characterData: true, subtree: true });
+
+    if (slot !== null && rowCount <= 0) {
+      observer.observe(slot, { childList: true, characterData: true, subtree: true });
+    }
 
     return () => observer.disconnect();
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a new empty slot is a new node to read and observe.

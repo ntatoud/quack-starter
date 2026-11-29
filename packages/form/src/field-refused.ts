@@ -3,10 +3,10 @@
  * shows `message` as that field's error, focuses it, and clears it once the value changes.
  */
 export class FieldRefusedError extends Error {
-  override readonly name = "FieldRefusedError";
-  readonly field: string;
+  public override readonly name = "FieldRefusedError";
+  public readonly field: string;
 
-  constructor(field: string, message: string, options?: ErrorOptions) {
+  public constructor(field: string, message: string, options?: ErrorOptions) {
     super(message, options);
     this.field = field;
   }

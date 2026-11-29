@@ -17,15 +17,6 @@ import { seedDevAccount, seedUsers } from "#/modules/users/index.ts";
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1"]);
 
-export class NotLocalDatabase extends Schema.TaggedError<
-  NotLocalDatabase,
-  { readonly brand: unique symbol }
->()("NotLocalDatabase", { url: Schema.String }) {
-  override get message() {
-    return `pnpm db:seed resets the database, so it runs on localhost or 127.0.0.1 only, not on ${this.url}.`;
-  }
-}
-
 export const isLocalDatabaseUrl = (url: string): boolean => {
   const parsed = URL.parse(url);
 
@@ -47,7 +38,7 @@ const truncateTables = Effect.gen(function* () {
     Result: Schema.Struct({ tablename: Schema.String }),
     execute: () =>
       sql`SELECT tablename FROM pg_tables WHERE schemaname = current_schema() AND tablename <> ${MIGRATIONS_TABLE}`,
-  })(undefined);
+  })();
 
   if (tables.length === 0) return;
   yield* sql`TRUNCATE ${sql.csv(tables.map(({ tablename }) => sql`${sql(tablename)}`))} RESTART IDENTITY CASCADE`;
@@ -70,7 +61,7 @@ const SeedApi = ApiHandlers.pipe(
 );
 
 // As the clients of the testing module, which the seed, run outside tests, cannot import.
-const withCookie = (cookie: string | undefined) =>
+const withCookie = (cookie?: string) =>
   HttpApiMiddleware.layerClient(Authentication, ({ next, request }) =>
     next(cookie === undefined ? request : HttpClientRequest.setHeader(request, "cookie", cookie)),
   );
@@ -79,9 +70,7 @@ const password = Redacted.make(devPassword);
 
 const paris = Schema.decodeSync(TimeZone)("Europe/Paris");
 
-const makeVisitor = HttpApiTest.groups(Api, ["sessions"]).pipe(
-  Effect.provide(withCookie(undefined)),
-);
+const makeVisitor = HttpApiTest.groups(Api, ["sessions"]).pipe(Effect.provide(withCookie()));
 
 const clientWithSession = (response: { readonly cookies: Cookies.Cookies }) => {
   const session = Cookies.getValue(response.cookies, "session");
@@ -124,12 +113,20 @@ const reset = Effect.gen(function* () {
   );
 });
 
+const NotLocalDatabase = Schema.TaggedStruct("NotLocalDatabase", { url: Schema.String });
+
+export type NotLocalDatabase = typeof NotLocalDatabase.Type;
+
+export function notLocalDatabaseMessage(error: NotLocalDatabase): string {
+  return `pnpm db:seed resets the database, so it runs on localhost or 127.0.0.1 only, not on ${error.url}.`;
+}
+
 export const seedDatabase = Effect.fn("seedDatabase")(function* (config: DatabaseSettings) {
   const url = Redacted.value(config.url);
 
   if (!isLocalDatabaseUrl(url)) {
-    return yield* new NotLocalDatabase({ url: withoutPassword(url) });
+    return yield* Effect.fail(NotLocalDatabase.make({ url: withoutPassword(url) }));
   }
 
-  yield* reset.pipe(Effect.provide(databaseAt(config)));
+  return yield* reset.pipe(Effect.provide(databaseAt(config)));
 });

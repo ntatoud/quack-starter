@@ -8,6 +8,7 @@ import type {
   DataTableStateValue,
   DataTableStore,
 } from "@quack/ui/data-table";
+import { inBackground } from "#/lib/in-background.ts";
 
 /**
  * `useDataTable` with its state in the URL: `search` is what the route's `validateSearch` answered
@@ -39,7 +40,9 @@ export function useRouterDataTable<
 
   const store: DataTableStore<S> = {
     state: search,
-    update: (next, how) => void navigate(to(next, how?.replace)),
+    update: (next, how) => {
+      inBackground(navigate(to(next, how?.replace)));
+    },
     link: (next) => ({
       href: router.buildLocation(to(next)).href,
       onClick: (event) => {
@@ -47,7 +50,7 @@ export function useRouterDataTable<
         if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
           return;
         event.preventDefault();
-        void navigate(to(next));
+        inBackground(navigate(to(next)));
       },
     }),
   };

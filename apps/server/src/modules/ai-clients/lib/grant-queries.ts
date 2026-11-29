@@ -359,7 +359,7 @@ export const grantQueries = Effect.gen(function* () {
           readonly grantExpiresAt: DateTime.Utc;
         },
       ) => {
-        const grantId = refreshToken.grantId;
+        const { grantId } = refreshToken;
 
         return Effect.gen(function* () {
           if ((yield* lockGrant(grantId)).length === 0) return false;

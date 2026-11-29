@@ -2,10 +2,8 @@
 
 import * as React from "react";
 import {
-  Tooltip,
   TooltipArrow as TooltipArrowPrimitive,
   TooltipContent as TooltipContentPrimitive,
-  TooltipTrigger,
 } from "@ui-sdk/react/tooltip";
 import { cn } from "cn";
 
@@ -31,4 +29,6 @@ function TooltipContent({
   );
 }
 
-export { Tooltip, TooltipTrigger, TooltipContent };
+export { TooltipContent };
+
+export { Tooltip, TooltipTrigger } from "@ui-sdk/react/tooltip";

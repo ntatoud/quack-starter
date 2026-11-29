@@ -7,6 +7,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus
 
 import { ApiRelayHandler } from "#/lib/api-relay.ts";
 
+function ok(response: ServerResponse): void {
+  response.end("ok");
+}
+
 interface Received {
   readonly method: string | undefined;
   readonly url: string | undefined;
@@ -14,8 +18,8 @@ interface Received {
   readonly body: string;
 }
 
-let received: Received[];
-let answer: (response: ServerResponse) => void;
+const received: Received[] = [];
+const reply = { current: ok };
 
 const upstream = createServer((request, response) => {
   const chunks: Buffer[] = [];
@@ -27,37 +31,35 @@ const upstream = createServer((request, response) => {
       headers: request.headers,
       body: Buffer.concat(chunks).toString(),
     });
-    answer(response);
+    reply.current(response);
   });
 });
 
-let apiUrl: URL;
+const { promise: listening, resolve: listened } = Promise.withResolvers<URL>();
 
-beforeAll(async () => {
-  await new Promise<void>((resolve) => {
-    upstream.listen(0, "127.0.0.1", resolve);
+beforeAll(() => {
+  upstream.listen(0, "127.0.0.1", () => {
+    listened(new URL(`http://127.0.0.1:${(upstream.address() as AddressInfo).port}`));
   });
-  apiUrl = new URL(`http://127.0.0.1:${(upstream.address() as AddressInfo).port}`);
+});
+
+beforeEach(() => {
+  received.length = 0;
+  reply.current = ok;
 });
 
 afterAll(() => {
   upstream.close();
 });
 
-beforeEach(() => {
-  received = [];
-  answer = (response) => response.end("ok");
-});
-
 const handle = (
   url: URL,
   path: string,
-  init: RequestInit | undefined,
-  clientIp: string | undefined,
+  request: { init?: RequestInit | undefined; clientIp?: string | undefined } = {},
 ) =>
-  new ApiRelayHandler({ url }).handle(new Request(new URL(path, "http://web.test"), init), {
+  new ApiRelayHandler({ url }).handle(new Request(new URL(path, "http://web.test"), request.init), {
     prefix: "/api",
-    context: { clientIp },
+    context: { clientIp: request.clientIp },
   });
 
 const relay = async (
@@ -65,7 +67,7 @@ const relay = async (
   init?: RequestInit,
   clientIp: string | undefined = "203.0.113.7",
 ) => {
-  const { response } = await handle(apiUrl, path, init, clientIp);
+  const { response } = await handle(await listening, path, { clientIp, init });
 
   if (response === undefined) throw new Error(`${path} was not relayed`);
 
@@ -113,7 +115,7 @@ describe("the ApiRelayHandler", () => {
   });
 
   it("returns every Set-Cookie header of the upstream, each as its own header", async () => {
-    answer = (response) => {
+    reply.current = (response) => {
       response.setHeader("set-cookie", [
         "session=abc; Path=/; HttpOnly; SameSite=Lax",
         "theme=dark; Path=/",
@@ -142,13 +144,15 @@ describe("the ApiRelayHandler", () => {
   });
 
   it("drops the client's X-Forwarded-For when it sees no address", async () => {
-    await handle(apiUrl, "/api/todos", { headers: { "x-forwarded-for": "1.2.3.4" } }, undefined);
+    await handle(await listening, "/api/todos", {
+      init: { headers: { "x-forwarded-for": "1.2.3.4" } },
+    });
 
     expect(received[0]?.headers["x-forwarded-for"]).toBeUndefined();
   });
 
   it("returns the status, the headers, and the body of the upstream", async () => {
-    answer = (response) => {
+    reply.current = (response) => {
       response.writeHead(404, { "content-type": "application/json" });
       response.end('{"_tag":"TodoNotFound"}');
     };
@@ -168,7 +172,7 @@ describe("the ApiRelayHandler", () => {
   });
 
   it("returns a response with no body as it is", async () => {
-    answer = (response) => {
+    reply.current = (response) => {
       response.writeHead(204);
       response.end();
     };
@@ -180,7 +184,7 @@ describe("the ApiRelayHandler", () => {
   });
 
   it("returns the length of a body it did not decode", async () => {
-    answer = (response) => {
+    reply.current = (response) => {
       response.writeHead(200, { "content-type": "application/json", "content-length": 19 });
       response.end();
     };
@@ -191,7 +195,7 @@ describe("the ApiRelayHandler", () => {
   });
 
   it("returns a redirect to the client and does not follow it", async () => {
-    answer = (response) => {
+    reply.current = (response) => {
       response.writeHead(302, { location: "/api/elsewhere" });
       response.end();
     };
@@ -205,7 +209,7 @@ describe("the ApiRelayHandler", () => {
 
   it("returns a compressed body decoded, without the headers of its encoding", async () => {
     const body = gzipSync('{"compressed":true}');
-    answer = (response) => {
+    reply.current = (response) => {
       response.writeHead(200, {
         "content-type": "application/json",
         "content-encoding": "gzip",
@@ -223,18 +227,15 @@ describe("the ApiRelayHandler", () => {
 
   it("answers 502 when the upstream cannot be reached", async () => {
     // Port 1 is reserved: nothing listens there.
-    const { response } = await handle(
-      new URL("http://127.0.0.1:1"),
-      "/api/todos",
-      undefined,
-      "203.0.113.7",
-    );
+    const { response } = await handle(new URL("http://127.0.0.1:1"), "/api/todos", {
+      clientIp: "203.0.113.7",
+    });
 
     expect(response?.status).toBe(502);
   });
 
   it("relays the paths under the prefix it is given", async () => {
-    const { response } = await new ApiRelayHandler({ url: apiUrl }).handle(
+    const { response } = await new ApiRelayHandler({ url: await listening }).handle(
       new Request("http://web.test/.well-known/oauth-authorization-server"),
       { prefix: "/.well-known", context: { clientIp: "203.0.113.7" } },
     );
@@ -244,7 +245,7 @@ describe("the ApiRelayHandler", () => {
   });
 
   it.each(["/", "/todos", "/apionly"])("does not relay %s, outside its prefix", async (path) => {
-    const result = await handle(apiUrl, path, undefined, "203.0.113.7");
+    const result = await handle(await listening, path, { clientIp: "203.0.113.7" });
 
     expect(result).toEqual({ matched: false, response: undefined });
     expect(received).toHaveLength(0);

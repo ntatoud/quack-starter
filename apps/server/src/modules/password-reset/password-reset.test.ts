@@ -154,7 +154,10 @@ it.effect("uses a link once, even by two confirms at once", () =>
       { concurrency: "unbounded" },
     );
 
-    assert.lengthOf(confirms.filter(Exit.isSuccess), 1);
+    assert.lengthOf(
+      confirms.filter((exit) => Exit.isSuccess(exit)),
+      1,
+    );
   }).pipe(withApi()),
 );
 
@@ -177,7 +180,10 @@ it.effect("leaves one working link when the User asks twice at once", () =>
     );
 
     assert.lengthOf(tokens, 2);
-    assert.lengthOf(confirms.filter(Exit.isSuccess), 1);
+    assert.lengthOf(
+      confirms.filter((exit) => Exit.isSuccess(exit)),
+      1,
+    );
   }).pipe(withApi()),
 );
 

@@ -29,7 +29,7 @@ describe("deriveTools()", () => {
       const tools = yield* deriveTools(Api);
 
       assert.deepStrictEqual(
-        tools.map(({ tool }) => tool.name),
+        tools.map(({ tool }) => String(tool.name)),
         ["todos_list", "todos_create", "todos_complete", "todos_remove"],
       );
     }),

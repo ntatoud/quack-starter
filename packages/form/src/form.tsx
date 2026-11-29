@@ -1,5 +1,6 @@
 import { useStore } from "@tanstack/react-form";
 import type { ValidationError } from "@tanstack/react-form";
+import { Effect } from "effect";
 import { useState } from "react";
 import type { ComponentProps, FormEvent } from "react";
 
@@ -19,7 +20,11 @@ export function Form({
   ...props
 }: Omit<ComponentProps<"form">, "onSubmit" | "noValidate">) {
   const form = useFormContext();
-  const errors = useStore(form.store, (state) => state.errors).flatMap(toFormMessages);
+
+  const errors = useStore(form.store, (state): ValidationError[] => state.errors).flatMap((issue) =>
+    toFormMessages(issue),
+  );
+
   const values = useStore(form.store, (state) => state.values);
   const [announcement, setAnnouncement] = useState({ text: "", values });
 
@@ -57,12 +62,16 @@ export function Form({
       const invalid = element.querySelector<HTMLElement>('[aria-invalid="true"]');
 
       if (invalid === null) {
-        announce(form.state.errors.flatMap(toFormMessages));
+        announce(form.state.errors.flatMap((issue) => toFormMessages(issue)));
       } else if (invalid === document.activeElement) {
         // Enter was pressed in the field. Focusing the focused element says nothing.
         const fieldMeta: Record<string, { errors: unknown[] } | undefined> = form.state.fieldMeta;
 
-        announce((fieldMeta[invalid.getAttribute("name") ?? ""]?.errors ?? []).map(toMessage));
+        announce(
+          (fieldMeta[invalid.getAttribute("name") ?? ""]?.errors ?? []).map((issue) =>
+            toMessage(issue),
+          ),
+        );
       } else {
         invalid.focus();
       }
@@ -88,7 +97,7 @@ export function Form({
     }
 
     setAnnouncement({ text: "", values });
-    void settle();
+    Effect.runFork(Effect.promise(settle));
   };
 
   return (

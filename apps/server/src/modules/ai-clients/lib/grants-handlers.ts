@@ -10,7 +10,7 @@ import { Grants } from "#/modules/ai-clients/lib/grants.ts";
 import { isLoopback } from "#/modules/ai-clients/lib/redirect-uri.ts";
 
 const grantOf = (grant: StoredGrant) =>
-  new Grant({
+  Grant.make({
     id: GrantId.make(grant.id),
     aiClient: {
       id: grant.aiClientId,
@@ -33,7 +33,7 @@ export const GrantsHandlers = HttpApiBuilder.group(
       list: Effect.fn(function* () {
         const user = yield* CurrentUser;
 
-        return (yield* grants.listOf(user.id)).map(grantOf);
+        return (yield* grants.listOf(user.id)).map((grant) => grantOf(grant));
       }),
       changePermissions: Effect.fn(function* ({ params, payload }) {
         const user = yield* CurrentUser;

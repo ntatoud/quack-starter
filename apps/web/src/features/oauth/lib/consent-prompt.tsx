@@ -24,7 +24,7 @@ import {
 import { Skeleton } from "@quack/ui/components/skeleton";
 import { matchQuery } from "@quack/ui-state/ui-state";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo } from "react";
 import { ChevronDownIcon, TriangleAlertIcon } from "lucide-react";
 
 import { tooManyAttemptsMessage } from "#/features/identity/index.ts";
@@ -117,8 +117,10 @@ function ConsentQuestion({
   const { aiClient, grantedPermissions } = request;
 
   // Unticking what the Grant holds takes it away, so it starts ticked as what the AI Client asks for.
-  const [machine] = useState(() =>
-    consentMachine(new Set<Permission>([...request.permissions, ...(grantedPermissions ?? [])])),
+  const machine = useMemo(
+    () =>
+      consentMachine(new Set<Permission>([...request.permissions, ...(grantedPermissions ?? [])])),
+    [request.permissions, grantedPermissions],
   );
 
   const [state, send, can] = useFsm(machine);

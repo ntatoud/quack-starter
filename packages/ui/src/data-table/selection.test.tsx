@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { ReactElement } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -55,7 +56,12 @@ function Harness({
       <button type="button" onClick={() => setShown(rows.slice(3))}>
         Next page
       </button>
-      <DataTableSelectionBar count={selection.count} onClear={selection.clear}>
+      <DataTableSelectionBar
+        count={selection.count}
+        onClear={() => {
+          selection.clear();
+        }}
+      >
         <button type="button" onClick={() => onAction?.(selection.ids)}>
           Archive
         </button>
@@ -223,7 +229,12 @@ function FilteredHarness({ mode }: { mode: "matching" | "resetOn" }) {
       <button type="button" onClick={() => setOnlyA((value) => !value)}>
         Toggle the filter
       </button>
-      <DataTableSelectionBar count={selection.count} onClear={selection.clear} />
+      <DataTableSelectionBar
+        count={selection.count}
+        onClear={() => {
+          selection.clear();
+        }}
+      />
       <DataTable
         columns={columns}
         data={shown}
@@ -495,7 +506,9 @@ describe("the DataTableSelectionBar alone", () => {
         <button type="button">Target</button>
         <DataTableSelectionBar
           count={selection.count}
-          onClear={selection.clear}
+          onClear={() => {
+            selection.clear();
+          }}
           {...(withTarget && {
             focusOnEmpty: () =>
               elementOf(HTMLElement, page.getByRole("button", { name: "Target" }).element()),
@@ -575,6 +588,22 @@ describe("the DataTableToolbar with a selection, shown again for a filter", () =
   });
 });
 
+/** Pressing it does not take the focus: it clears the selection from outside the table. */
+function forgetButton(onForget: () => void): ReactElement {
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      onMouseDown={(event) => {
+        event.preventDefault();
+      }}
+      onClick={onForget}
+    >
+      Forget
+    </button>
+  );
+}
+
 describe("the DataTableSelectionBar, where the focus goes once it empties", () => {
   function Nested({ toolbar = false }: { toolbar?: boolean }) {
     const store = useMemoryDataTableStore<Search>();
@@ -591,15 +620,21 @@ describe("the DataTableSelectionBar, where the focus goes once it empties", () =
     return (
       <div>
         <p>Some text</p>
-        {/* Not focusable: it clears the selection without taking the focus. */}
-        <span onClick={selection.clear}>Forget</span>
+        {forgetButton(() => {
+          selection.clear();
+        })}
         {toolbar ? (
           // No search, no filter, no action: nothing in the toolbar to take the focus.
           <DataTableToolbar table={table} selection={selection} />
         ) : (
           <div>
             <div>
-              <DataTableSelectionBar count={selection.count} onClear={selection.clear}>
+              <DataTableSelectionBar
+                count={selection.count}
+                onClear={() => {
+                  selection.clear();
+                }}
+              >
                 <button type="button">Archive</button>
               </DataTableSelectionBar>
             </div>
@@ -738,7 +773,7 @@ describe("the DataTableToolbar with a selection, wrapped over three lines", () =
     await checkbox("Select Ada").click();
 
     await expect.element(bar(1)).toBeVisible();
-    const height = bar(1).element().getBoundingClientRect().height;
+    const { height } = bar(1).element().getBoundingClientRect();
     expect(height).toBeGreaterThanOrEqual(28);
     expect(height).toBeLessThanOrEqual(44);
     expect(top()).toBe(before);
@@ -865,6 +900,7 @@ describe("the DataTable selection from a focused row", () => {
     expect(onEdit).toHaveBeenCalledOnce();
     await expect.element(checkbox("Select Ada")).not.toBeChecked();
   });
+
   it("tells assistive tech Space selects a row", async () => {
     await render(<Harness onRowClick={vi.fn<() => void>()} />);
 

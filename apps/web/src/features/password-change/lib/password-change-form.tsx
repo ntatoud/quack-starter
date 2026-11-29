@@ -20,13 +20,13 @@ import { api } from "#/lib/api.ts";
 const decodePayload = Schema.decodeSync(PasswordChangePayload);
 
 const failure = (cause: unknown) => {
-  if (cause instanceof WrongPassword)
+  if (Schema.is(WrongPassword)(cause))
     return new FieldRefusedError("currentPassword", "This is not your current password.", {
       cause,
     });
 
   return new SubmitFailedError(
-    cause instanceof TooManyAttempts
+    Schema.is(TooManyAttempts)(cause)
       ? tooManyAttemptsMessage(cause.retryAfter)
       : "Could not change the password. Try again.",
     { cause },
@@ -40,11 +40,11 @@ export function PasswordChangeForm() {
   const form = useAppForm({
     ...schemaFormOptions(PasswordChangePayload, { currentPassword: "", newPassword: "" }),
     onSubmit: async ({ value, formApi }) => {
-      await changePassword
-        .mutateAsync({ payload: decodePayload(value) })
-        .catch((cause: unknown) => {
-          throw failure(cause);
-        });
+      try {
+        await changePassword.mutateAsync({ payload: decodePayload(value) });
+      } catch (error) {
+        throw failure(error);
+      }
 
       formApi.reset();
       toast.success("Password changed", { description: "Your other devices are signed out." });

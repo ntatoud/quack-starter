@@ -18,7 +18,7 @@ import type {
   UserChanges,
   UserListQuery,
 } from "@quack/contracts/users/users-api";
-import { Context, DateTime, Effect, Layer, Option } from "effect";
+import { Context, DateTime, Effect, Layer, Option, Struct } from "effect";
 
 import { hashPassword, isPasswordOf } from "#/modules/users/lib/password.ts";
 import { userQueries } from "#/modules/users/lib/user-queries.ts";
@@ -34,19 +34,12 @@ const whileActive = (user: User) =>
       );
 
 /** Sets the name of the Profile, creating it when the User has none. A second onboarding keeps the first date. */
-const onboarded = (user: User, name: OnboardingPayload, at: DateTime.Utc): User =>
-  new User({
-    ...user,
-    onboardedAt: user.onboardedAt ?? at,
-    profile: new Profile({
-      avatarUrl: null,
-      jobTitle: "",
-      team: null,
-      country: null,
-      ...user.profile,
-      ...name,
-    }),
-  });
+const onboarded = (user: User, name: OnboardingPayload, at: DateTime.Utc): User => {
+  const blank = { avatarUrl: null, jobTitle: "", team: null, country: null };
+  const profile = Profile.make(Struct.assign(Struct.assign(blank, user.profile ?? {}), name));
+
+  return User.make(Struct.assign(user, { onboardedAt: user.onboardedAt ?? at, profile }));
+};
 
 type UserKey = { readonly id: UserId } | { readonly email: Email };
 
@@ -106,7 +99,7 @@ export class Users extends Context.Service<
     ) => Effect.Effect<User, Unauthenticated>;
   }
 >()("@quack/server/users/Users") {
-  static readonly layer = Layer.effect(
+  public static readonly layer = Layer.effect(
     Users,
     Effect.gen(function* () {
       const queries = yield* userQueries;
@@ -141,7 +134,7 @@ export class Users extends Context.Service<
         const found = yield* queries.findById(id);
 
         if (Option.isNone(found)) {
-          return yield* new Unauthenticated();
+          return yield* Effect.fail(Unauthenticated.make({}));
         }
 
         const user = change(found.value);
@@ -154,7 +147,7 @@ export class Users extends Context.Service<
         register: Effect.fn("Users.register")(function* (email, password, timeZone) {
           const now = yield* DateTime.now;
 
-          const user = new User({
+          const user = User.make({
             id: UserId.make(globalThis.crypto.randomUUID()),
             email,
             role: "user",
@@ -178,7 +171,7 @@ export class Users extends Context.Service<
           );
 
           if (Option.isNone(yield* verifyPassword(user.email, password))) {
-            return yield* new WrongPassword();
+            return yield* Effect.fail(WrongPassword.make({}));
           }
 
           return user;
@@ -191,7 +184,7 @@ export class Users extends Context.Service<
           const at = yield* DateTime.now;
           yield* queries.setLastSignInAt(found.value.id, at);
 
-          return Option.some(new User({ ...found.value, lastSignInAt: at }));
+          return Option.some(User.make(Struct.assign(found.value, { lastSignInAt: at })));
         }),
         find: Effect.fn("Users.find")(function* (key) {
           const found =
@@ -210,53 +203,58 @@ export class Users extends Context.Service<
         changeEmail: Effect.fn("Users.changeEmail")(function* (id, email) {
           // Checked before it is set: a unique violation would abort the transaction the caller runs it in.
           if (Option.isSome(yield* queries.findByEmail(email))) {
-            return yield* new EmailAlreadyTaken();
+            return yield* Effect.fail(EmailAlreadyTaken.make({}));
           }
 
-          yield* queries.setEmail(id, email);
+          return yield* queries.setEmail(id, email);
         }),
         grantRole: Effect.fn("Users.grantRole")((id, role) => queries.setRole(id, role)),
         list: Effect.fn("Users.list")(function* (query) {
-          return new UserList(yield* queries.findAll(query));
+          return UserList.make(yield* queries.findAll(query));
         }),
         get: Effect.fn("Users.get")(function* (id) {
           const found = yield* queries.findById(id);
 
           if (Option.isNone(found)) {
-            return yield* new UserNotFound({ id });
+            return yield* Effect.fail(UserNotFound.make({ id }));
           }
 
           return found.value;
         }),
         update: Effect.fn("Users.update")(function* (id, changes, by) {
-          if (id === by) return yield* new CannotChangeOwnAccess();
+          if (id === by) return yield* Effect.fail(CannotChangeOwnAccess.make({}));
           const found = yield* queries.findById(id);
 
-          if (Option.isNone(found)) return yield* new UserNotFound({ id });
+          if (Option.isNone(found)) return yield* Effect.fail(UserNotFound.make({ id }));
 
           const withStatus =
             changes.status === undefined
               ? Option.some(found.value)
               : statusSetByAdmin(found.value, changes.status);
 
-          if (Option.isNone(withStatus)) return yield* new UserInvited({ id });
+          if (Option.isNone(withStatus)) return yield* Effect.fail(UserInvited.make({ id }));
 
-          const user = new User({ ...withStatus.value, role: changes.role ?? found.value.role });
+          const user = User.make(
+            Struct.assign(withStatus.value, { role: changes.role ?? found.value.role }),
+          );
+
           yield* queries.update(user);
 
           return user;
         }),
         remove: Effect.fn("Users.remove")(function* (id, by) {
-          if (id === by) return yield* new CannotDeleteSelf();
+          if (id === by) return yield* Effect.fail(CannotDeleteSelf.make({}));
           const removed = yield* queries.remove(id);
 
-          if (!removed) return yield* new UserNotFound({ id });
+          if (!removed) return yield* Effect.fail(UserNotFound.make({ id }));
+
+          return yield* Effect.void;
         }),
         updateProfile: Effect.fn("Users.updateProfile")((id, profile) =>
-          amendCurrentUser(id, (user) => new User({ ...user, profile })),
+          amendCurrentUser(id, (user) => User.make(Struct.assign(user, { profile }))),
         ),
         updateTimeZone: Effect.fn("Users.updateTimeZone")((id, timeZone) =>
-          amendCurrentUser(id, (user) => new User({ ...user, timeZone })),
+          amendCurrentUser(id, (user) => User.make(Struct.assign(user, { timeZone }))),
         ),
         completeOnboarding: Effect.fn("Users.completeOnboarding")(function* (id, name) {
           const now = yield* DateTime.now;

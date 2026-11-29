@@ -43,7 +43,7 @@ export class AuthorizationRequests extends Context.Service<
     ) => Effect.Effect<string, AuthorizationRequestRefused>;
   }
 >()("@quack/server/ai-clients/AuthorizationRequests") {
-  static readonly layer = Layer.effect(
+  public static readonly layer = Layer.effect(
     AuthorizationRequests,
     Effect.gen(function* () {
       const documents = yield* makeAiClientDocuments;
@@ -77,17 +77,20 @@ export class AuthorizationRequests extends Context.Service<
           : yield* Effect.andThen(
               beforeFetch,
               documents.fetch(url).pipe(
-                Effect.mapError(
-                  ({ reason }) =>
-                    new AuthorizationRequestRefused({
-                      error: "invalid_client",
-                      error_description: `Could not fetch the AI Client's document: ${reason}`,
-                    }),
+                Effect.mapError(({ reason }) =>
+                  AuthorizationRequestRefused.make({
+                    error: "invalid_client",
+                    error_description: `Could not fetch the AI Client's document: ${reason}`,
+                  }),
                 ),
               ),
             );
 
-        return yield* checkAuthorizationRequest(params, url, document, server);
+        return yield* checkAuthorizationRequest(params, {
+          clientId: url,
+          fetched: document,
+          server,
+        });
       });
 
       // RFC 9207: `iss` tells the AI Client which authorization server answers, against mix-up attacks.
@@ -134,13 +137,11 @@ export class AuthorizationRequests extends Context.Service<
         approve: Effect.fn("AuthorizationRequests.approve")(function* (params, chosen, userId) {
           const request = yield* validate(params);
 
-          const permissions = yield* Effect.fromOption(
-            grantableOf(chosen),
-            () =>
-              new AuthorizationRequestRefused({
-                error: "invalid_scope",
-                error_description: `The approval must name some of: ${grantablePermissions.join(" ")}`,
-              }),
+          const permissions = yield* Effect.fromOption(grantableOf(chosen), () =>
+            AuthorizationRequestRefused.make({
+              error: "invalid_scope",
+              error_description: `The approval must name some of: ${grantablePermissions.join(" ")}`,
+            }),
           );
 
           const code = Base64Url.encode(yield* random.randomBytes(authorizationCodeBytes));

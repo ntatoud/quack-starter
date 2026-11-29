@@ -8,7 +8,7 @@ import {
   useDataTableSelection,
   useMemoryDataTableStore,
 } from "@quack/ui/data-table";
-import type { DataTableColumnFor } from "@quack/ui/data-table";
+import type { DataTableColumnFor, RowLinkProps } from "@quack/ui/data-table";
 import { elementOf, slot } from "@quack/ui/testing/dom";
 
 type Person = { readonly id: string; readonly name: string; readonly city: string };
@@ -55,7 +55,9 @@ const columnsWith = (
   },
 ];
 
-const linkOf = (person: Person) => <a href={`#${person.id}`} aria-label={person.name} />;
+const linkOf = (person: Person, props: RowLinkProps) => (
+  <a href={`#${person.id}`} aria-label={person.name} {...props} />
+);
 
 function People({
   onAction,

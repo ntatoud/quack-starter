@@ -14,6 +14,7 @@ import {
   Redacted,
   References,
   Schema,
+  Struct,
 } from "effect";
 import { TestClock } from "effect/testing";
 
@@ -64,7 +65,7 @@ const loggedBy = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     const logger = Logger.make(({ message, fiber }) => {
       lines.push({
         message: Array.isArray(message) && message.length === 1 ? message[0] : message,
-        userId: fiber.getRef(References.CurrentLogAnnotations)["userId"],
+        userId: fiber.getRef(References.CurrentLogAnnotations).userId,
       });
     });
 
@@ -158,7 +159,10 @@ it.effect("signs a User in with their email and password, and answers with their
 
     const signedIn = yield* browser.signIn(asTyped(" Hedy@Example.com"));
 
-    assert.deepStrictEqual({ ...signedIn.user, lastSignInAt: user.lastSignInAt }, { ...user });
+    assert.deepStrictEqual(
+      Struct.assign(signedIn.user, { lastSignInAt: user.lastSignInAt }),
+      Struct.assign(user, {}),
+    );
     assert.deepStrictEqual(Object.keys(signedIn.user).toSorted(), [
       "createdAt",
       "email",
@@ -388,7 +392,7 @@ it.effect("keeps a Session open with no limit, as long as its User comes back", 
     const browser = yield* makeBrowser;
     const { user } = yield* browser.signUp(asTyped("jean@example.com"));
 
-    for (let visit = 0; visit < 10; visit++) {
+    for (const _visit of Array.from({ length: 10 })) {
       yield* TestClock.adjust("20 days");
       assert.deepStrictEqual(yield* browser.me, user);
     }

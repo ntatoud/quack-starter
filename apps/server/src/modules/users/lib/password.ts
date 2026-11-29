@@ -55,9 +55,11 @@ const parsePhc = (hash: string): Option.Option<Argon2Hash> => {
 // A failure here is a runtime without Argon2id or a cost out of bounds: a defect, not a wrong password.
 const derive = Effect.fnUntraced(function* (
   password: Password,
-  costs: Costs,
-  salt: Uint8Array,
-  length: number,
+  {
+    costs,
+    length,
+    salt,
+  }: { readonly costs: Costs; readonly length: number; readonly salt: Uint8Array },
 ) {
   const kdf = yield* Kdf.Kdf;
 
@@ -76,7 +78,7 @@ const nodeCrypto = Effect.provide([NodeCrypto.layerKdf, NodeCrypto.layerSecureRa
 export const hashPassword = Effect.fn("hashPassword")(function* (password: Password) {
   const random = yield* SecureRandom.SecureRandom;
   const salt = yield* random.randomBytes(saltLength);
-  const tag = yield* derive(password, currentCosts, salt, tagLength);
+  const tag = yield* derive(password, { costs: currentCosts, length: tagLength, salt });
 
   return formatPhc({ costs: currentCosts, salt, tag });
 }, nodeCrypto);
@@ -90,7 +92,7 @@ export const isPasswordOf = Effect.fn("isPasswordOf")(function* (
 
   if (Option.isNone(stored)) return false;
   const { costs, salt, tag } = stored.value;
-  const derived = yield* derive(password, costs, salt, tag.length);
+  const derived = yield* derive(password, { costs, length: tag.length, salt });
 
   return Mac.timingSafeEqual(derived, tag);
 }, nodeCrypto);

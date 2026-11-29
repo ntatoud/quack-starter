@@ -26,7 +26,7 @@ export type DataTableFilterEditorProps<Read, Write = Read> = {
    * `undefined`, or an empty value, clears the filter and keeps its chip. Given a function, the value is computed from
    * the current one once earlier changes have landed: write a toggle this way, so quick clicks all count.
    */
-  readonly onValueChange: (value: DataTableFilterValueChange<Read, Write>) => void;
+  readonly onValueChange: (value?: DataTableFilterValueChange<Read, Write>) => void;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
 };
@@ -110,7 +110,7 @@ export function DataTableFilterChip<Read extends DataTableValue, Write>({
 }: {
   filter: DataTableFilter<Read, Write>;
   value: Read | undefined;
-  onValueChange: (value: DataTableFilterValueChange<Read, Write>) => void;
+  onValueChange: (value?: DataTableFilterValueChange<Read, Write>) => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The button goes away with the filter: give the focus another place. */

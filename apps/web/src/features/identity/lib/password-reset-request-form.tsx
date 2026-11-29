@@ -12,7 +12,7 @@ import { tooManyAttemptsMessage } from "#/features/identity/lib/too-many-attempt
 import { api } from "#/lib/api.ts";
 
 const failureMessage = (cause: unknown) =>
-  cause instanceof TooManyAttempts
+  Schema.is(TooManyAttempts)(cause)
     ? tooManyAttemptsMessage(cause.retryAfter)
     : "Could not send the link. Try again.";
 
@@ -29,9 +29,11 @@ export function PasswordResetRequestForm() {
     onSubmit: async ({ value }) => {
       const payload = Schema.decodeSync(PasswordResetRequestPayload)(value);
 
-      await requestPasswordReset.mutateAsync({ payload }).catch((cause: unknown) => {
-        throw new SubmitFailedError(failureMessage(cause), { cause });
-      });
+      try {
+        await requestPasswordReset.mutateAsync({ payload });
+      } catch (error) {
+        throw new SubmitFailedError(failureMessage(error), { cause: error });
+      }
 
       setSentTo(payload.email);
     },

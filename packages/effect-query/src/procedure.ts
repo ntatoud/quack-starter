@@ -26,7 +26,7 @@ export type QueryOverrides<A, E> = Omit<
 >;
 
 export type QueryArgs<Input, A, E> = QueryOverrides<A, E> &
-  (void extends Input ? { readonly input?: Input } : { readonly input: Input });
+  (undefined extends Input ? { readonly input?: Input } : { readonly input: Input });
 
 export interface Procedure<Input, A, E> {
   readonly key: (options?: {
@@ -35,7 +35,7 @@ export interface Procedure<Input, A, E> {
   }) => ProcedureKey;
 
   readonly queryOptions: (
-    ...args: void extends Input
+    ...args: undefined extends Input
       ? [options?: QueryArgs<Input, A, E>]
       : [options: QueryArgs<Input, A, E>]
   ) => QueryOverrides<A, E> & {
@@ -88,7 +88,7 @@ export const makeProcedure = <Input, A, E, R, ER>(
 
   return {
     key: (options) => makeKey(path, options),
-    queryOptions: queryOptions as Procedure<Input, A, E | ER>["queryOptions"],
+    queryOptions,
     mutationOptions: (overrides) => ({
       ...overrides,
       mutationKey: makeKey(path, { type: "mutation" }),

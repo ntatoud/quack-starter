@@ -46,7 +46,7 @@ const sidebar = () => {
 };
 
 const sidebarSide = () =>
-  document.querySelector("[data-slot=sidebar][data-side]")?.getAttribute("data-side");
+  document.querySelector<HTMLElement>("[data-slot=sidebar][data-side]")?.dataset.side;
 
 describe("the sidebar of the app", () => {
   it("links to the todos and to the administration, for an Admin", async () => {

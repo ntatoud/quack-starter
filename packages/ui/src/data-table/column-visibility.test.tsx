@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { describe, expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -44,12 +44,12 @@ function Products({
   held?: boolean;
 }) {
   const [state, setState] = useState<State>(initial);
-  const [waiting] = useState<((state: State) => State)[]>([]);
+  const waiting = useRef<((state: State) => State)[]>([]);
 
   const table = useDataTable({
     store: {
       state,
-      update: (next) => (held ? waiting.push(next) : setState(next)),
+      update: (next) => (held ? waiting.current.push(next) : setState(next)),
     },
     defaultSorting: { column: "name", direction: "asc" },
   });
@@ -59,7 +59,7 @@ function Products({
       <button
         type="button"
         onClick={() => {
-          for (const next of waiting.splice(0)) {
+          for (const next of waiting.current.splice(0)) {
             setState(next);
           }
         }}

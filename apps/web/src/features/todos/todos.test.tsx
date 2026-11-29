@@ -67,7 +67,7 @@ const todosApi = (...initial: readonly (typeof Todo.Encoded)[]) => {
 
   const handler: ApiHandler = async (request) => {
     const endpoint = endpointOf(request);
-    const body = endpoint === "create" ? await request.clone().json() : undefined;
+    const body: unknown = endpoint === "create" ? await request.clone().json() : undefined;
     requests.push({ endpoint, url: request.url, body });
 
     return (overrides[endpoint] ?? answer[endpoint])(request);
@@ -75,7 +75,7 @@ const todosApi = (...initial: readonly (typeof Todo.Encoded)[]) => {
 
   /** Holds every request to `endpoint` until the returned function lets them through, answered as usual. */
   const hold = (endpoint: Endpoint) => {
-    const release = Promise.withResolvers<void>();
+    const release: PromiseWithResolvers<void> = Promise.withResolvers();
     overrides[endpoint] = (request) => release.promise.then(() => answer[endpoint](request));
 
     return () => release.resolve();

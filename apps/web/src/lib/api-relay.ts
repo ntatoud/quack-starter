@@ -27,6 +27,14 @@ const hopByHopHeaders = [
 // and it refuses to send `expect`: the body is streamed without waiting for a 100 Continue.
 const droppedFromRequest = [...hopByHopHeaders, "host", "content-length", "expect"];
 
+async function answerOrNull(send: () => Promise<Response>): Promise<Response | null> {
+  try {
+    return await send();
+  } catch {
+    return null;
+  }
+}
+
 // `fetch` hands an encoded body over decoded, so the headers that describe its encoding no longer hold.
 const encodingHeaders = ["content-encoding", "content-length"];
 
@@ -42,11 +50,11 @@ const without = (source: Headers, names: readonly string[]) => {
 export class ApiRelayHandler {
   readonly #url: URL;
 
-  constructor({ url }: ApiRelayHandlerOptions) {
+  public constructor({ url }: ApiRelayHandlerOptions) {
     this.#url = url;
   }
 
-  async handle(
+  public async handle(
     request: Request,
     { prefix, context }: ApiRelayHandleOptions,
   ): Promise<ApiRelayHandleResult> {
@@ -72,11 +80,13 @@ export class ApiRelayHandler {
       signal: request.signal,
     };
 
-    let upstream: Response;
+    const upstream = await answerOrNull(async () => {
+      const response = await fetch(new URL(pathname + search, this.#url), init);
 
-    try {
-      upstream = await fetch(new URL(pathname + search, this.#url), init);
-    } catch {
+      return response;
+    });
+
+    if (upstream === null) {
       return { matched: true, response: new Response("The API did not answer.", { status: 502 }) };
     }
 

@@ -4,7 +4,17 @@ import type { AuthorizationRequestParams } from "@quack/contracts/oauth/authoriz
 import type { AuthorizationErrorCode } from "@quack/contracts/oauth/oauth-errors";
 import type { TokenRequestParams } from "@quack/contracts/oauth/token-request";
 import type { Permission } from "@quack/contracts/permission";
-import { Context, DateTime, Deferred, Duration, Effect, Fiber, Layer, Redacted } from "effect";
+import {
+  Context,
+  DateTime,
+  Deferred,
+  Duration,
+  Effect,
+  Exit,
+  Fiber,
+  Layer,
+  Redacted,
+} from "effect";
 import type { Schema } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import type { HttpClientRequest } from "effect/http";
@@ -66,7 +76,7 @@ const StubHttpClient = Layer.succeed(
 
       return reached === undefined
         ? Effect.never
-        : Effect.andThen(Deferred.succeed(reached, undefined), Effect.never);
+        : Effect.andThen(Deferred.done(reached, Exit.void), Effect.never);
     }),
   ),
 );
@@ -193,7 +203,7 @@ it.effect("asks for the document as JSON", () =>
 
     const request = fetched.find(({ url }) => url === clientId);
     assert.strictEqual(request?.method, "GET");
-    assert.strictEqual(request?.headers["accept"], "application/json");
+    assert.strictEqual(request?.headers.accept, "application/json");
   }).pipe(withApi()),
 );
 
@@ -268,7 +278,7 @@ it.effect("refuses an AI Client whose server does not answer in time", () =>
   Effect.gen(function* () {
     const clientId = "https://silent.example.com/client.json";
 
-    const reached = yield* Deferred.make<void>();
+    const reached: Deferred.Deferred<void> = Deferred.makeUnsafe();
     silentReached.set(clientId, reached);
 
     const fiber = yield* Effect.forkChild(refusal(requestOf(clientId)));
@@ -366,8 +376,8 @@ it.effect(
       for (const [params, error] of invalid) {
         // An `undefined` leaves the parameter out of the request.
         const request: AuthorizationRequestParams = Object.fromEntries(
-          Object.entries({ ...requestOf(clientId), ...params }).filter(
-            ([, value]) => value !== undefined,
+          Object.entries<string | undefined>({ ...requestOf(clientId), ...params }).filter(
+            (entry): entry is [string, string] => entry[1] !== undefined,
           ),
         );
 
@@ -515,7 +525,7 @@ it.effect("each approval gets a code of its own", () =>
 
     const codes = new Set<string | null>();
 
-    for (let i = 0; i < 3; i++) {
+    for (const _round of Array.from({ length: 3 })) {
       codes.add(new URL((yield* approve(decision)).redirectTo).searchParams.get("code"));
     }
 
@@ -852,6 +862,17 @@ const opens = (accessToken: string) =>
     Effect.catchTag("Unauthenticated", () => Effect.succeed(false)),
   );
 
+/** Whether the last token of `issued` opens, and `false` when none was issued. */
+function lastOpens(issued: readonly { readonly access_token: string }[]): ReturnType<typeof opens> {
+  const last = issued.at(-1);
+
+  if (last === undefined) {
+    return Effect.succeed(false);
+  }
+
+  return opens(last.access_token);
+}
+
 /** The User approves a new AI Client and it exchanges the code: answers the tokens, and its client id. */
 const tokensOfANewAiClient = (scope = "todos:list todos:write") =>
   Effect.gen(function* () {
@@ -867,13 +888,13 @@ const refreshing = (
   change: Readonly<Record<string, string | undefined>> = {},
 ): TokenRequestParams =>
   Object.fromEntries(
-    Object.entries({
+    Object.entries<string | undefined>({
       grant_type: "refresh_token",
       refresh_token,
       client_id: clientId,
       resource,
       ...change,
-    }).filter(([, value]) => value !== undefined),
+    }).filter((entry): entry is [string, string] => entry[1] !== undefined),
   );
 
 it.effect("trades a refresh token for new tokens of the same Grant, as the code gave them", () =>
@@ -968,7 +989,7 @@ it.effect("a Grant lasts 30 days from its last refresh, with no other limit", ()
     const { clientId, ...first } = yield* tokensOfANewAiClient();
     let { refresh_token } = first;
 
-    for (let refresh = 0; refresh < 3; refresh++) {
+    for (const _refresh of Array.from({ length: 3 })) {
       yield* TestClock.adjust("29 days");
       ({ refresh_token } = yield* token(refreshing({ clientId, refresh_token })));
     }
@@ -1078,7 +1099,7 @@ it.effect(
       const cached = anAiClient({}, { "cache-control": "max-age=3600" });
       yield* check(requestOf(cached));
 
-      for (let fetch = 1; fetch < 30; fetch++) {
+      for (const _fetch of Array.from({ length: 29 })) {
         yield* TestClock.adjust("10 seconds");
         yield* check(requestOf(anAiClient()));
       }
@@ -1105,7 +1126,7 @@ it.effect(
     Effect.gen(function* () {
       const tokens = yield* tokensOfANewAiClient();
 
-      for (let refresh = 0; refresh < 25; refresh++) {
+      for (const _refresh of Array.from({ length: 25 })) {
         Object.assign(tokens, yield* token(refreshing(tokens)));
       }
 
@@ -1301,13 +1322,13 @@ it.effect("a refresh racing the revocation of its Grant leaves no token that ope
   Effect.gen(function* () {
     const tokens = yield* tokensOfANewAiClient();
     const id = (yield* grantListed(tokens.clientId))?.id ?? GrantId.make("");
-    let refreshed: string | undefined;
+    const refreshed: string[] = [];
 
     yield* Effect.all(
       [
         revokeGrant(id),
         answerOf(refreshing(tokens), ({ access_token }) => {
-          refreshed = access_token;
+          refreshed.push(access_token);
         }),
       ],
       { concurrency: "unbounded" },
@@ -1315,7 +1336,10 @@ it.effect("a refresh racing the revocation of its Grant leaves no token that ope
 
     assert.isUndefined(yield* grantListed(tokens.clientId));
     assert.isFalse(yield* opens(tokens.access_token));
-    assert.isFalse(refreshed !== undefined && (yield* opens(refreshed)));
+
+    for (const access of refreshed) {
+      assert.isFalse(yield* opens(access));
+    }
   }).pipe(withApi()),
 );
 
@@ -1467,7 +1491,7 @@ it.effect("the Grant of an AI Client answers every transition of its model as th
   Effect.gen(function* () {
     for (const walk of grantModelWalks) {
       const clientId = anAiClient();
-      let tokens: { readonly access_token: string; readonly refresh_token: string } | undefined;
+      const issued: { readonly access_token: string; readonly refresh_token: string }[] = [];
       let replaced = "";
       const taken: string[] = [];
 
@@ -1475,14 +1499,14 @@ it.effect("the Grant of an AI Client answers every transition of its model as th
         approve: () =>
           Effect.flatMap(approvedCode(requestOf(clientId)), (exchange) =>
             answerOf(exchange, (received) => {
-              tokens = received;
+              issued.push(received);
             }),
           ),
         refresh: () => {
-          const current = tokens?.refresh_token ?? "";
+          const current = issued.at(-1)?.refresh_token ?? "";
 
           return answerOf(refreshing({ clientId, refresh_token: current }), (received) => {
-            tokens = received;
+            issued.push(received);
             replaced = current;
           });
         },
@@ -1502,7 +1526,7 @@ it.effect("the Grant of an AI Client answers every transition of its model as th
           {
             answer,
             listed: (yield* grantListed(clientId)) !== undefined,
-            opens: tokens !== undefined && (yield* opens(tokens.access_token)),
+            opens: yield* lastOpens(issued),
           },
           {
             answer: state.context.answer,

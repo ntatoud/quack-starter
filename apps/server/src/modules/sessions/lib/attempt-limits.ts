@@ -71,7 +71,9 @@ export const makeAttemptLimiter = Effect.gen(function* () {
 
       if (waitMillis > 0) {
         // Rounded up: an attempt made `retryAfter` seconds later finds the window ended.
-        return yield* new TooManyAttempts({ retryAfter: Math.ceil(waitMillis / 1000) });
+        return yield* Effect.fail(
+          TooManyAttempts.make({ retryAfter: Math.ceil(waitMillis / 1000) }),
+        );
       }
 
       for (const { key, open, window } of slots) {
@@ -80,6 +82,8 @@ export const makeAttemptLimiter = Effect.gen(function* () {
           endsAtMillis: open?.endsAtMillis ?? now + Duration.toMillis(window),
         });
       }
+
+      return yield* Effect.void;
     }),
     giveBack: Effect.fn("AttemptLimiter.giveBack")(function* (counter: AttemptCounter) {
       const now = yield* Clock.currentTimeMillis;

@@ -68,6 +68,7 @@ describe("migrationProblems()", () => {
       "1_create_users.ts is not named <4-digit id>_<snake_case_name>.ts.",
     ]);
   });
+
   it("reports a file in another format, which the check could not read", () => {
     expect(
       migrationProblems([

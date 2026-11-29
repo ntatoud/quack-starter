@@ -2,7 +2,7 @@ import * as Dns from "node:dns";
 import { BlockList, isIP } from "node:net";
 
 import { NodeHttpClient } from "@effect/platform-node";
-import { Effect, Layer } from "effect";
+import { Effect, Layer, Option } from "effect";
 import { HttpClient, HttpClientError } from "effect/http";
 import type { HttpClientRequest } from "effect/http";
 
@@ -76,8 +76,10 @@ const guardedLookup =
   ): NonNullable<NodeHttpClient.HttpAgentOptions["lookup"]> =>
   (hostname, options, callback) => {
     Dns.lookup(hostname, { ...options, all: true }, (error, addresses) => {
-      const refused = addresses?.find(({ address }) => !isReachable(address));
-      const [first] = addresses ?? [];
+      // Node gives no addresses with an error, which its types do not say.
+      const found = Option.getOrElse(Option.fromNullishOr(addresses), () => []);
+      const refused = found.find(({ address }) => !isReachable(address));
+      const [first] = found;
 
       if (error !== null || first === undefined) {
         callback(error ?? new Error(`${hostname} has no address`), "", 0);

@@ -1,9 +1,9 @@
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, Layer } from "effect";
+import { Cause, Effect, Layer } from "effect";
 import { ChildProcessSpawner, CommandLine } from "effect/process";
 import type { ChildProcess } from "effect/process";
 
-import { DockerNotRunning, PostgresDidNotStart, devDatabaseUrl } from "#/dev/dev-database.ts";
+import { devDatabaseUrl, devDatabaseUrlOrDie } from "#/dev/dev-database.ts";
 
 const commandLine = (command: ChildProcess.Command) =>
   command._tag === "StandardCommand"
@@ -53,8 +53,11 @@ describe("devDatabaseUrl()", () => {
     return Effect.gen(function* () {
       const error = yield* Effect.flip(devDatabaseUrl({}, { seed: true }));
 
-      assert.instanceOf(error, DockerNotRunning);
-      assert.match(error.message, /start Docker/u);
+      assert.deepStrictEqual(error, { _tag: "DockerNotRunning" });
+
+      const death = yield* Effect.flip(Effect.sandbox(devDatabaseUrlOrDie({}, { seed: true })));
+
+      assert.match(Cause.pretty(death), /start Docker/u);
     }).pipe(Effect.provide(docker.layer));
   });
 
@@ -64,7 +67,11 @@ describe("devDatabaseUrl()", () => {
     return Effect.gen(function* () {
       const error = yield* Effect.flip(devDatabaseUrl({}, { seed: true }));
 
-      assert.deepStrictEqual(error, new PostgresDidNotStart({ exitCode: 17 }));
+      assert.deepStrictEqual(error, { _tag: "PostgresDidNotStart", exitCode: 17 });
+
+      const death = yield* Effect.flip(Effect.sandbox(devDatabaseUrlOrDie({}, { seed: true })));
+
+      assert.match(Cause.pretty(death), /exit code 17/u);
     }).pipe(Effect.provide(docker.layer));
   });
 

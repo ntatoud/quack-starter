@@ -39,6 +39,6 @@ describe("the preferences page", () => {
     await expect.poll(() => preferences.colorScheme.get().value).toBe("dark");
     expect(preferences.sidebarSide.get().value).toBe("right");
     expect(page.getByRole("button", { name: "Save" }).elements()).toEqual([]);
-    expect(fetch.mock.calls).toHaveLength(requested);
+    expect(fetch).toHaveBeenCalledTimes(requested);
   });
 });

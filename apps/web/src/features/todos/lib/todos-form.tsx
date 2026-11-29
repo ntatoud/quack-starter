@@ -1,5 +1,5 @@
 import { schemaFormOptions } from "@quack/form/schema-form-options";
-import { SubmitFailedError } from "@quack/form/submit-failed";
+import { orSubmitFailed } from "@quack/form/submit-failed";
 import { useAppForm } from "@quack/form/use-app-form";
 import { useMutation } from "@tanstack/react-query";
 import { TodoTitle } from "@quack/contracts/todos/todo";
@@ -22,9 +22,10 @@ export function TodosForm() {
   const form = useAppForm({
     ...schemaFormOptions(TodoDraft, emptyTodoDraft),
     onSubmit: async ({ value, formApi }) => {
-      await createTodo.mutateAsync({ payload: decodeTodoDraft(value) }).catch((cause: unknown) => {
-        throw new SubmitFailedError("Could not add the todo. Try again.", { cause });
-      });
+      await orSubmitFailed(
+        createTodo.mutateAsync({ payload: decodeTodoDraft(value) }),
+        "Could not add the todo. Try again.",
+      );
       // What was typed meanwhile becomes the value, not the new default.
       const typedMeanwhile = !Equal.equals(formApi.state.values, value);
       formApi.reset(typedMeanwhile ? formApi.state.values : emptyTodoDraft, {

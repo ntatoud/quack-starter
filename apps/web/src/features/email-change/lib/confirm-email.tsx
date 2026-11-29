@@ -1,6 +1,7 @@
 import { EmailAlreadyTaken, ExpiredLink } from "@quack/contracts/identity/identity-errors";
 import { Button } from "@quack/ui/components/button";
 import { useMutation } from "@tanstack/react-query";
+import { Schema } from "effect";
 
 import { ExpiredEmailLink } from "#/features/email-change/lib/expired-email-link.tsx";
 import { api } from "#/lib/api.ts";
@@ -18,13 +19,13 @@ export function ConfirmEmail({
     onSuccess: () => onConfirmed(),
   });
 
-  if (confirmEmailChange.error instanceof ExpiredLink) return <ExpiredEmailLink />;
+  if (Schema.is(ExpiredLink)(confirmEmailChange.error)) return <ExpiredEmailLink />;
 
   return (
     <div className="flex flex-col gap-4">
       {confirmEmailChange.error !== null && (
         <p role="alert" className="text-sm text-destructive">
-          {confirmEmailChange.error instanceof EmailAlreadyTaken
+          {Schema.is(EmailAlreadyTaken)(confirmEmailChange.error)
             ? "Another account has taken this email since you asked for it. Your email has not changed."
             : "Could not confirm the email. Try again."}
         </p>

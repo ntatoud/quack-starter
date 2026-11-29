@@ -1,16 +1,17 @@
 import { Menu, MenuContent, MenuItem, createMenuController } from "@quack/ui/components/menu";
 import { SidebarContent } from "@quack/ui/components/sidebar";
 import { PanelLeftIcon, PanelRightIcon } from "lucide-react";
-import { useState } from "react";
+import { useMemo } from "react";
 import type { ReactNode } from "react";
 
 import { useSidebarFrame } from "#/features/layout/lib/sidebar-frame.tsx";
+import { inBackground } from "#/lib/in-background.ts";
 
 /** The content of the sidebar, whose empty space opens a menu to move the sidebar to the other side. */
 export function SidebarContentWithMenu({ children }: { children: ReactNode }) {
   const { side, onSideChange } = useSidebarFrame();
   const isRightSidebar = side === "right";
-  const [controller] = useState(() => createMenuController<unknown, string>());
+  const controller = useMemo(() => createMenuController(), []);
 
   return (
     <Menu controller={controller}>
@@ -20,7 +21,7 @@ export function SidebarContentWithMenu({ children }: { children: ReactNode }) {
           // context trigger would replace: so the menu opens from here, where the target can be read.
           if (event.target instanceof Element && event.target.closest("a, button")) return;
           event.preventDefault();
-          void controller.open({ anchor: { x: event.clientX, y: event.clientY } });
+          inBackground(controller.open({ anchor: { x: event.clientX, y: event.clientY } }));
         }}
       >
         {children}
