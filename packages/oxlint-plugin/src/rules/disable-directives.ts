@@ -5,7 +5,7 @@ const DIRECTIVE =
 
 type Options = readonly { readonly never: string[] }[];
 
-// oxlint takes a core rule with or without its `eslint/` prefix.
+// `oxlint` takes a core rule with or without its `eslint/` prefix.
 const core = (rule: string) => rule.replace(/^eslint\//u, "");
 
 const complaintAbout = ({ groups }: RegExpExecArray, never: readonly string[]): string | null => {
@@ -40,20 +40,6 @@ const complaintAbout = ({ groups }: RegExpExecArray, never: readonly string[]): 
 };
 
 export const disableDirectives = defineRule({
-  meta: {
-    type: "problem",
-    docs: {
-      description:
-        "A disable directive covers one line, names its rules, says why, and never names a rule of the `never` list.",
-    },
-    schema: [
-      {
-        type: "object",
-        properties: { never: { type: "array", items: { type: "string" } } },
-        additionalProperties: false,
-      },
-    ],
-  },
   create: (context) => ({
     Program: () => {
       // The linter checks the options against `schema` before the rule runs.
@@ -73,4 +59,18 @@ export const disableDirectives = defineRule({
       }
     },
   }),
+  meta: {
+    docs: {
+      description:
+        "A disable directive covers one line, names its rules, says why, and never names a rule of the `never` list.",
+    },
+    schema: [
+      {
+        additionalProperties: false,
+        properties: { never: { items: { type: "string" }, type: "array" } },
+        type: "object",
+      },
+    ],
+    type: "problem",
+  },
 });

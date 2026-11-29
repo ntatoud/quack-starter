@@ -6,6 +6,13 @@
 import { isRecord } from "#/jsonc.ts";
 import type { Json } from "#/jsonc.ts";
 
+// An unused disable directive and a parse error name no rule.
+const UNNAMED = "oxlint(unnamed)";
+
+const fileOf = (key: string) => key.slice(0, key.lastIndexOf(" "));
+
+const errors = (count: number) => `${count} ${count === 1 ? "error" : "errors"}`;
+
 export const BASELINE = "lint-baseline.json";
 
 export type Counts = Readonly<Record<string, number>>;
@@ -14,13 +21,6 @@ export interface Diagnostic {
   readonly filename: string;
   readonly code?: string | undefined;
 }
-
-// An unused disable directive and a parse error name no rule.
-const UNNAMED = "oxlint(unnamed)";
-
-const fileOf = (key: string) => key.slice(0, key.lastIndexOf(" "));
-
-const errors = (count: number) => `${count} ${count === 1 ? "error" : "errors"}`;
 
 /** Sorted by key, so the baseline file diffs line by line. */
 export const tally = (diagnostics: readonly Diagnostic[]): Counts => {
@@ -36,7 +36,7 @@ export const tally = (diagnostics: readonly Diagnostic[]): Counts => {
 };
 
 /** The keys whose count in `counts` is above their count in `limit`, a key `limit` lacks counting 0. */
-export const above = (counts: Counts, limit: Counts) =>
+export const above = (counts: Counts, limit: Counts): [string, number][] =>
   Object.entries(counts).filter(([key, count]) => count > (limit[key] ?? 0));
 
 /**

@@ -3,7 +3,7 @@ import { parseArgs } from "node:util";
 
 import { findings, TRAILER } from "#/lint-guard.ts";
 
-const { values } = parseArgs({ options: { base: { type: "string", default: "origin/main" } } });
+const { values } = parseArgs({ options: { base: { default: "origin/main", type: "string" } } });
 const root = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
 const found = findings(root, values.base);
 const refused = found.filter((finding) => finding.approvedBy === undefined);

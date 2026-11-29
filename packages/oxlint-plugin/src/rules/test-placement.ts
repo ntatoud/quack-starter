@@ -7,20 +7,6 @@ const isTest = (path: string) => /\.test\.tsx?$/u.test(path);
 type Options = readonly { readonly allow: string[] }[];
 
 export const testPlacement = defineRule({
-  meta: {
-    type: "problem",
-    docs: {
-      description:
-        "A test file sits only at a tested interface, which the `allow` globs name, relative to the linter's cwd; it is judged by its path.",
-    },
-    schema: [
-      {
-        type: "object",
-        properties: { allow: { type: "array", items: { type: "string" } } },
-        additionalProperties: false,
-      },
-    ],
-  },
   create(context) {
     const filename = context.filename.replaceAll("\\", "/");
 
@@ -35,12 +21,27 @@ export const testPlacement = defineRule({
 
     return {
       // On the first line: the whole file would print it all.
-      Program: () =>
+      Program: () => {
         context.report({
-          loc: { start: { line: 1, column: 0 }, end: { line: 1, column: 0 } },
+          loc: { end: { column: 0, line: 1 }, start: { column: 0, line: 1 } },
           message:
             "A test sits only at a tested interface, and this path is none: test it through its module's index.ts, or its package's exports.",
-        }),
+        });
+      },
     };
+  },
+  meta: {
+    docs: {
+      description:
+        "A test file sits only at a tested interface, which the `allow` globs name, relative to the linter's cwd; it is judged by its path.",
+    },
+    schema: [
+      {
+        additionalProperties: false,
+        properties: { allow: { items: { type: "string" }, type: "array" } },
+        type: "object",
+      },
+    ],
+    type: "problem",
   },
 });
