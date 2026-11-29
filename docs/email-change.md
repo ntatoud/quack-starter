@@ -1,6 +1,6 @@
 # Email Change
 
-How a signed-in User replaces their email: the new one takes effect once they open a link sent to it. The use case is `EmailChanges`, in the `email-change` module (`apps/server/src/modules/email-change`), and its endpoints the `emailChange` group of the contract; the words are those of `GLOSSARY.md`.
+How a signed-in User replaces their email: the new one takes effect once they open a link sent to it. Its service is `EmailChanges`, in the `email-change` module (`apps/server/src/modules/email-change`), and its endpoints the `emailChange` group of the contract; the words are those of `GLOSSARY.md`.
 
 ## The flow
 

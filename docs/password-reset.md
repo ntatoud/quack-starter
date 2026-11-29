@@ -1,6 +1,6 @@
 # Password Reset
 
-How a User who forgot their password chooses a new one, through a link sent by email. The use case is `PasswordResets` (`apps/server/src/modules/password-reset/lib/password-resets.ts`), its endpoints the `passwordReset` group of the contract (`packages/contracts/src/password-reset/password-reset-api.ts`); the words are those of `GLOSSARY.md`.
+How a User who forgot their password chooses a new one, through a link sent by email. Its service is `PasswordResets`, in the `password-reset` module (`apps/server/src/modules/password-reset/lib/password-resets.ts`), its endpoints the `passwordReset` group of the contract (`packages/contracts/src/password-reset/password-reset-api.ts`); the words are those of `GLOSSARY.md`.
 
 ## The flow
 

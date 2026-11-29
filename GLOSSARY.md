@@ -38,7 +38,7 @@ A User changes them in the settings, next to their Profile.
 _Avoid_: Customization, option
 
 **Permission**:
-The right to take one kind of action in a context, such as listing Todos. A request needs the Permission of what it asks for.
+The right to take one kind of action, such as listing Todos. A request needs the Permission of what it asks for.
 _Avoid_: Scope, right, privilege
 
 **AI Client**:
