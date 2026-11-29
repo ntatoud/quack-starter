@@ -26,13 +26,15 @@ export class CsrfTokens extends Context.Service<
       // Derived from the session token, which only the User's browser holds (an httpOnly cookie): another site
       // can neither read nor compute it, and it changes with the Session. Prefixed, so it is never the stored hash.
       // Without a Session there is no token: none would tell one caller from another.
-      const sessionTokenDigest = Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) => {
-        const session = request.cookies[sessionCookie.key];
+      const sessionTokenDigest = HttpServerRequest.HttpServerRequest.pipe(
+        Effect.flatMap((request) => {
+          const session = request.cookies[sessionCookie.key];
 
-        return session === undefined
-          ? Effect.fail(InvalidCsrfToken.make({}))
-          : digest.digest(Digest.sha256, new TextEncoder().encode(`csrf:${session}`));
-      });
+          return session === undefined
+            ? Effect.fail(InvalidCsrfToken.make({}))
+            : digest.digest(Digest.sha256, new TextEncoder().encode(`csrf:${session}`));
+        }),
+      );
 
       return CsrfTokens.of({
         ofSession: Effect.map(Effect.orDie(sessionTokenDigest), Base64Url.encode),

@@ -148,6 +148,15 @@ const tableHeadVariants = cva(
   },
 );
 
+// `false` would show in the DOM as `data-sticky="false"`, which a `data-sticky` selector matches.
+function heldSide(
+  sticky: VariantProps<typeof tableHeadVariants>["sticky"],
+): "start" | "end" | null {
+  if (sticky === "start" || sticky === "end") return sticky;
+
+  return null;
+}
+
 function TableHead({
   className,
   sticky,
@@ -160,7 +169,7 @@ function TableHead({
   return (
     <th
       data-slot="table-head"
-      data-sticky={(sticky ?? false) || undefined}
+      data-sticky={heldSide(sticky)}
       className={cn(tableHeadVariants({ sticky, pinEdge, shrink, align, spans }), className)}
       {...props}
     />
@@ -207,7 +216,7 @@ function TableCell({
   return (
     <td
       data-slot="table-cell"
-      data-sticky={(sticky ?? false) || undefined}
+      data-sticky={heldSide(sticky)}
       className={cn(tableCellVariants({ sticky, pinEdge, shrink, align, wrap, tone }), className)}
       {...props}
     />

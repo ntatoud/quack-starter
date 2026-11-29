@@ -102,7 +102,7 @@ describe("the DataTablePagination", () => {
     await render(<Pages initial={{ page: 10 }} pages={20} width="tiny" />);
     await expect.element(page.getByText("Page 10 of 20")).toBeVisible();
 
-    expect(shownPages()).toEqual(["10"]);
+    expect(shownPages()).toStrictEqual(["10"]);
     await expect
       .element(page.getByRole("button", { name: "Page 10" }))
       .toHaveAttribute("aria-current", "page");
@@ -119,7 +119,7 @@ describe("the DataTablePagination", () => {
     await render(<Pages initial={{ page: 10 }} pages={20} />);
     await expect.element(page.getByText("Page 10 of 20")).toBeVisible();
 
-    expect(shownPages()).toEqual(["1", "10", "20"]);
+    expect(shownPages()).toStrictEqual(["1", "10", "20"]);
     const footer = page.getByTestId("footer").element();
     expect(footer.getBoundingClientRect().width).toBe(320);
     expect(footer.scrollWidth).toBeLessThanOrEqual(footer.clientWidth);
@@ -131,7 +131,7 @@ describe("the DataTablePagination", () => {
     await render(<Pages initial={{ page: 10 }} pages={20} width="wide" />);
     await expect.element(page.getByText("Page 10 of 20")).toBeVisible();
 
-    expect(shownPages()).toEqual(["1", "9", "10", "11", "20"]);
+    expect(shownPages()).toStrictEqual(["1", "9", "10", "11", "20"]);
   });
 
   it("fits a page of five digits in its button", async () => {
@@ -168,7 +168,7 @@ describe("the DataTablePagination", () => {
 
     const select = page.getByRole("combobox", { name: "Rows per page" });
     await expect.element(select).toBeVisible();
-    expect(page.getByText("Rows per page").element().className).toContain("sr-only");
+    await expect.element(page.getByText("Rows per page")).toHaveClass("sr-only");
     expect(getComputedStyle(page.getByText("Rows per page").element()).position).toBe("absolute");
     const footer = page.getByTestId("footer").element();
 
@@ -215,7 +215,7 @@ describe("the DataTablePagination in a wide footer", () => {
       await render(<Pages initial={{ page: current }} pages={pages} width="wide" />);
       await expect.element(page.getByText(`Page ${current} of ${pages}`)).toBeVisible();
 
-      expect(pageList()).toEqual(shown);
+      expect(pageList()).toStrictEqual(shown);
     },
   );
 
@@ -228,7 +228,7 @@ describe("the DataTablePagination in a wide footer", () => {
       await render(<Pages initial={{ page: 4 }} pages={pages} width="wide" />);
       await expect.element(page.getByText(`Page 4 of ${pages}`)).toBeVisible();
 
-      expect(pageList()).toEqual(shown);
+      expect(pageList()).toStrictEqual(shown);
     },
   );
 

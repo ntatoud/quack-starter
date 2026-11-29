@@ -11,7 +11,10 @@ import type { RouterContext } from "#/router.tsx";
 
 export const Route = createRootRouteWithContext<RouterContext>()({
   beforeLoad: async ({ context }) => ({
-    currentUser: await context.queryClient.ensureQueryData(currentUserQueryOptions),
+    currentUser: await context.queryClient.query({
+      ...currentUserQueryOptions,
+      staleTime: "static",
+    }),
   }),
   // On every page, not the consent page alone: a framed sign-in page would lead to it with no new response,
   // and the User would approve under a decoy what they cannot see.

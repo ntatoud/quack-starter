@@ -62,7 +62,7 @@ describe("the sidebar of the app", () => {
     await open("/app");
 
     await expect.element(page.getByRole("link", { name: "Todos" })).toBeVisible();
-    expect(page.getByRole("link", { name: "Administration" }).elements()).toEqual([]);
+    expect(page.getByRole("link", { name: "Administration" }).elements()).toStrictEqual([]);
   });
 
   it("links to the settings from the menu of the Current User", async () => {
@@ -120,7 +120,7 @@ describe("the sidebar of the app", () => {
 
     await page.getByRole("link", { name: "Todos" }).click({ button: "right" });
 
-    expect(page.getByRole("menuitem", { name: /^Move/u }).elements()).toEqual([]);
+    expect(page.getByRole("menuitem", { name: /^Move/u }).elements()).toStrictEqual([]);
   });
 });
 
@@ -137,7 +137,7 @@ describe("the sidebar of the administration", () => {
     await expect
       .element(page.getByRole("link", { name: "API docs, opens in a new tab" }))
       .toHaveAttribute("target", "_blank");
-    expect(page.getByRole("link", { name: "Todos" }).elements()).toEqual([]);
+    expect(page.getByRole("link", { name: "Todos" }).elements()).toStrictEqual([]);
   });
 });
 
@@ -151,8 +151,8 @@ describe("the tab bar of a phone", () => {
     await expect
       .element(tabBar().getByRole("link", { name: "Settings" }))
       .toHaveAttribute("href", "/app/settings");
-    expect(page.getByRole("link", { name: "Administration" }).elements()).toEqual([]);
-    expect(page.getByRole("button", { name: "Toggle Sidebar" }).elements()).toEqual([]);
+    expect(page.getByRole("link", { name: "Administration" }).elements()).toStrictEqual([]);
+    expect(page.getByRole("button", { name: "Toggle Sidebar" }).elements()).toStrictEqual([]);
     expect(tabBar().element().getBoundingClientRect().bottom).toBe(window.innerHeight);
   });
 
@@ -178,7 +178,7 @@ describe("the tab bar of a phone", () => {
       .elements()
       .filter((link) => link.closest("header") !== null);
 
-    expect(inHeader).toEqual([]);
+    expect(inHeader).toStrictEqual([]);
   });
 
   it.each([
@@ -199,14 +199,14 @@ describe("the tab bar of a phone", () => {
     await open("/app");
 
     await expect.element(page.getByRole("heading", { name: "Todos" })).toBeVisible();
-    expect(tabBar().elements()).toEqual([]);
+    expect(tabBar().elements()).toStrictEqual([]);
   });
 
   it("is not in the administration, whose sidebar opens from the top bar", async () => {
     await open("/admin/users", { viewport: "phone", currentUser: admin });
 
     await expect.element(page.getByRole("heading", { name: "Users" })).toBeVisible();
-    expect(tabBar().elements()).toEqual([]);
+    expect(tabBar().elements()).toStrictEqual([]);
     await expect.element(page.getByRole("button", { name: "Toggle Sidebar" })).toBeVisible();
   });
 });
@@ -216,8 +216,8 @@ describe("the top bar of a page", () => {
     await open("/app");
 
     await expect.element(page.getByRole("heading", { level: 1, name: "Todos" })).toBeVisible();
-    expect(page.getByRole("navigation", { name: "breadcrumb" }).elements()).toEqual([]);
-    expect(page.getByRole("button", { name: "Back" }).elements()).toEqual([]);
+    expect(page.getByRole("navigation", { name: "breadcrumb" }).elements()).toStrictEqual([]);
+    expect(page.getByRole("button", { name: "Back" }).elements()).toStrictEqual([]);
   });
 
   it("puts the title of the page after its trail, as a heading that is no link", async () => {
@@ -225,10 +225,10 @@ describe("the top bar of a page", () => {
 
     const breadcrumb = page.getByRole("navigation", { name: "breadcrumb" });
     await expect.element(breadcrumb.getByText("Settings")).toBeVisible();
-    expect(breadcrumb.getByRole("link").elements()).toEqual([]);
+    expect(breadcrumb.getByRole("link").elements()).toStrictEqual([]);
     const title = breadcrumb.getByRole("heading", { level: 1, name: "Profile" });
     await expect.element(title).toHaveAttribute("aria-current", "page");
-    expect(title.getByRole("link").elements()).toEqual([]);
+    expect(title.getByRole("link").elements()).toStrictEqual([]);
   });
 
   it("links a page of the trail that has a link", async () => {

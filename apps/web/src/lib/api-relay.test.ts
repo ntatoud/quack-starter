@@ -125,7 +125,7 @@ describe("the ApiRelayHandler", () => {
 
     const response = await relay("/api/sign-in", { method: "POST" });
 
-    expect(response.headers.getSetCookie()).toEqual([
+    expect(response.headers.getSetCookie()).toStrictEqual([
       "session=abc; Path=/; HttpOnly; SameSite=Lax",
       "theme=dark; Path=/",
     ]);
@@ -161,7 +161,7 @@ describe("the ApiRelayHandler", () => {
 
     expect(response.status).toBe(404);
     expect(response.headers.get("content-type")).toBe("application/json");
-    await expect(response.json()).resolves.toEqual({ _tag: "TodoNotFound" });
+    await expect(response.json()).resolves.toStrictEqual({ _tag: "TodoNotFound" });
   });
 
   it("keeps the headers of its connection to the upstream to itself", async () => {
@@ -222,7 +222,7 @@ describe("the ApiRelayHandler", () => {
 
     expect(response.headers.get("content-encoding")).toBeNull();
     expect(response.headers.get("content-length")).toBeNull();
-    await expect(response.json()).resolves.toEqual({ compressed: true });
+    await expect(response.json()).resolves.toStrictEqual({ compressed: true });
   });
 
   it("answers 502 when the upstream cannot be reached", async () => {
@@ -247,7 +247,7 @@ describe("the ApiRelayHandler", () => {
   it.each(["/", "/todos", "/apionly"])("does not relay %s, outside its prefix", async (path) => {
     const result = await handle(await listening, path, { clientIp: "203.0.113.7" });
 
-    expect(result).toEqual({ matched: false, response: undefined });
+    expect(result).toStrictEqual({ matched: false, response: undefined });
     expect(received).toHaveLength(0);
   });
 });

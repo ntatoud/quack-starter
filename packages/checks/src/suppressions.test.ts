@@ -23,7 +23,7 @@ describe("addedSuppressions()", () => {
       "+ * @expected-unused",
     ]);
 
-    expect(addedSuppressions(diff).map(({ line, text }) => [line, text])).toEqual([
+    expect(addedSuppressions(diff).map(({ line, text }) => [line, text])).toStrictEqual([
       [10, "// oxlint-disable-next-line no-console -- prints"],
       [11, "const x = 1; // eslint-disable-line eqeqeq -- loose"],
       [12, "// @ts-ignore"],
@@ -47,7 +47,7 @@ describe("addedSuppressions()", () => {
       "-// @ts-ignore",
     ].join("\n");
 
-    expect(addedSuppressions(diff)).toEqual([]);
+    expect(addedSuppressions(diff)).toStrictEqual([]);
   });
 
   it("lets a type test expect an error, and nothing else", () => {
@@ -56,7 +56,7 @@ describe("addedSuppressions()", () => {
       "+// oxlint-disable-next-line no-console -- prints",
     ]);
 
-    expect(addedSuppressions(diff)).toEqual([
+    expect(addedSuppressions(diff)).toStrictEqual([
       { file: "src/a.test.ts", line: 4, text: "// oxlint-disable-next-line no-console -- prints" },
     ]);
   });
@@ -64,7 +64,9 @@ describe("addedSuppressions()", () => {
   it("reads an added line that starts with ++ as content", () => {
     const diff = diffOf("src/a.ts", 1, ["+++ counter", "+// @ts-ignore"]);
 
-    expect(addedSuppressions(diff)).toEqual([{ file: "src/a.ts", line: 2, text: "// @ts-ignore" }]);
+    expect(addedSuppressions(diff)).toStrictEqual([
+      { file: "src/a.ts", line: 2, text: "// @ts-ignore" },
+    ]);
   });
 
   it("skips docs, generated files and vendored skills, which quote directives", () => {
@@ -74,7 +76,7 @@ describe("addedSuppressions()", () => {
       diffOf(".agents/skills/x/example.ts", 1, ["+// @ts-ignore"]),
     ].join("\n");
 
-    expect(addedSuppressions(diff)).toEqual([]);
+    expect(addedSuppressions(diff)).toStrictEqual([]);
   });
 
   it("lets the tests of the rules write directives as their input", () => {
@@ -82,6 +84,6 @@ describe("addedSuppressions()", () => {
       "+  code: `// oxlint-disable-next-line no-console`,",
     ]);
 
-    expect(addedSuppressions(diff)).toEqual([]);
+    expect(addedSuppressions(diff)).toStrictEqual([]);
   });
 });

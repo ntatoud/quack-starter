@@ -91,7 +91,7 @@ describe("the Profile settings page", () => {
     await expect.element(form.team).not.toHaveAttribute("aria-invalid", "true");
     await expect.element(form.country).toBeValid();
     await expect.element(form.jobTitle).toBeValid();
-    expect(form.api.sent()).toEqual([]);
+    expect(form.api.sent()).toStrictEqual([]);
   });
 
   it("sends the Profile trimmed, and makes it the Current User's", async () => {
@@ -106,10 +106,10 @@ describe("the Profile settings page", () => {
     await form.save.click();
 
     await expect.poll(said).toContain("Profile saved");
-    expect(form.api.sent().map(({ method, body }) => ({ method, body }))).toEqual([
+    expect(form.api.sent().map(({ method, body }) => ({ method, body }))).toStrictEqual([
       { method: "PUT", body: { ...adaProfile, jobTitle: "" } },
     ]);
-    expect(form.queryClient.getQueryData(currentUserQueryOptions.queryKey)).toEqual({
+    expect(form.queryClient.getQueryData(currentUserQueryOptions.queryKey)).toStrictEqual({
       ...ada,
       profile: { ...adaProfile, jobTitle: "" },
     });
@@ -124,7 +124,7 @@ describe("the Profile settings page", () => {
     await form.save.click();
 
     await expect.poll(said).toContain("Profile saved");
-    expect(form.api.sent().map(({ body }) => body)).toEqual([
+    expect(form.api.sent().map(({ body }) => body)).toStrictEqual([
       { ...adaProfile, team: null, country: null },
     ]);
   });

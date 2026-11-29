@@ -45,7 +45,7 @@ describe("the PasswordChangeForm", () => {
     await expect.element(page.getByText("Your other devices are signed out.")).toBeVisible();
     await expect.element(settings.current).toHaveValue("");
     await expect.element(settings.next).toHaveValue("");
-    expect(settings.requests).toEqual([
+    expect(settings.requests).toStrictEqual([
       { url: "/api/me/password", body: { currentPassword: current, newPassword: chosen } },
     ]);
   });
@@ -88,6 +88,6 @@ describe("the PasswordChangeForm", () => {
     await settings.change.click();
 
     await expect.element(settings.next).toHaveAttribute("aria-invalid", "true");
-    expect(settings.requests).toEqual([]);
+    expect(settings.requests).toStrictEqual([]);
   });
 });

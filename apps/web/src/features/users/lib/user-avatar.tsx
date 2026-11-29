@@ -9,11 +9,11 @@ export type UserAvatarProps = {
 } & ComponentProps<typeof Avatar>;
 
 export function UserAvatar({ user, ...props }: UserAvatarProps) {
-  const avatarUrl = user.profile?.avatarUrl;
+  const avatarUrl = user.profile?.avatarUrl ?? "";
 
   return (
     <Avatar {...props}>
-      {avatarUrl && <AvatarImage src={avatarUrl} alt="" />}
+      {avatarUrl !== "" && <AvatarImage src={avatarUrl} alt="" />}
       <AvatarFallback aria-hidden="true" className="overflow-hidden">
         {/* `size-full!` beats the sidebar button, which sizes every svg inside it as an icon. */}
         <BoringAvatar

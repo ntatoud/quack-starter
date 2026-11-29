@@ -99,16 +99,18 @@ export const makeHttpApiProcedures = <
       node[name] = makeProcedure(
         path,
         (input: RuntimeInput) =>
-          Effect.flatMap(options.client, (client) => {
-            // The client nests its methods exactly like the path.
-            let owner = client as ClientNode;
+          options.client.pipe(
+            Effect.flatMap((client) => {
+              // The client nests its methods exactly like the path.
+              let owner = client as ClientNode;
 
-            for (const key of path.slice(0, -1)) {
-              owner = owner[key] as ClientNode;
-            }
+              for (const key of path.slice(0, -1)) {
+                owner = owner[key] as ClientNode;
+              }
 
-            return (owner[name] as RuntimeCall)(input);
-          }),
+              return (owner[name] as RuntimeCall)(input);
+            }),
+          ),
         (effect, runOptions) => options.runtime.runPromiseExit(effect, runOptions),
       );
     }

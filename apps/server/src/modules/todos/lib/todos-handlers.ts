@@ -10,13 +10,13 @@ export const TodosHandlers = HttpApiBuilder.group(
   "todos",
   Effect.fn(function* (handlers) {
     const todos = yield* Todos;
-    const owner = Effect.map(CurrentUser, ({ id }) => id);
+    const owner = CurrentUser.pipe(Effect.map(({ id }) => id));
 
     return handlers.handleAll({
-      list: () => Effect.flatMap(owner, todos.list),
-      create: ({ payload }) => Effect.flatMap(owner, (id) => todos.create(id, payload.title)),
-      complete: ({ params }) => Effect.flatMap(owner, (id) => todos.complete(id, params.id)),
-      remove: ({ params }) => Effect.flatMap(owner, (id) => todos.remove(id, params.id)),
+      list: () => owner.pipe(Effect.flatMap(todos.list)),
+      create: ({ payload }) => owner.pipe(Effect.flatMap((id) => todos.create(id, payload.title))),
+      complete: ({ params }) => owner.pipe(Effect.flatMap((id) => todos.complete(id, params.id))),
+      remove: ({ params }) => owner.pipe(Effect.flatMap((id) => todos.remove(id, params.id))),
     });
   }),
 );

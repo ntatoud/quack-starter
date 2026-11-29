@@ -189,7 +189,7 @@ export class Users extends Context.Service<
         find: Effect.fn("Users.find")(function* (key) {
           const found =
             "email" in key
-              ? Option.map(yield* queries.findByEmail(key.email), ({ user }) => user)
+              ? (yield* queries.findByEmail(key.email)).pipe(Option.map(({ user }) => user))
               : yield* queries.findById(key.id);
 
           return Option.isSome(found) ? yield* whileActive(found.value) : found;

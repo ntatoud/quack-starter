@@ -213,8 +213,8 @@ describe("the Users page", () => {
     await pagination().getByRole("link", { name: "Page 2" }).click();
 
     await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
-    expect(router.state.location.search).toEqual({ page: 2 });
-    expect(currentPages()).toEqual(["Page 2"]);
+    expect({ ...router.state.location.search }).toStrictEqual({ page: 2 });
+    expect(currentPages()).toStrictEqual(["Page 2"]);
   });
 
   it("counts the users in its footer", async () => {
@@ -236,7 +236,7 @@ describe("the Users page", () => {
     await pagination().getByRole("link", { name: "Page 1" }).click();
 
     await expect.element(page.getByText("user-1@quack.dev")).toBeVisible();
-    expect(router.state.location.search).toEqual({ q: "duck" });
+    expect({ ...router.state.location.search }).toStrictEqual({ q: "duck" });
   });
 
   it("asks the API for the page of the URL", async () => {
@@ -256,13 +256,13 @@ describe("the Users page", () => {
     await next().click();
 
     await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
-    expect(router.state.location.search).toEqual({ page: 2 });
+    expect({ ...router.state.location.search }).toStrictEqual({ page: 2 });
     await expect.element(next()).toHaveAttribute("aria-disabled", "true");
 
     await previous().click();
 
     await expect.element(page.getByText("user-1@quack.dev")).toBeVisible();
-    expect(router.state.location.search).toEqual({});
+    expect({ ...router.state.location.search }).toStrictEqual({});
   });
 
   it("keeps the page shown while the next one is on its way", async () => {
@@ -275,7 +275,7 @@ describe("the Users page", () => {
 
     await expect.element(page.getByText(/^Page 2 of 2,/u)).toBeVisible();
     await expect.element(page.getByText("user-1@quack.dev")).toBeVisible();
-    expect(said()).toEqual([]);
+    expect(said()).toStrictEqual([]);
     const body = page.getByRole("table").element().querySelector("tbody");
     expect(body?.getAttribute("aria-busy")).toBe("true");
     release();
@@ -288,14 +288,14 @@ describe("the Users page", () => {
 
     await expect.element(page.getByText("user-1@quack.dev")).toBeVisible();
     await expect.element(page.getByText(/^Page 1 of 2,/u)).toBeVisible();
-    expect(currentPages()).toEqual(["Page 1"]);
+    expect(currentPages()).toStrictEqual(["Page 1"]);
   });
 
   it("marks the first page current when the URL names it", async () => {
     await open("/admin/users?page=1", twoPages());
 
     await expect.element(page.getByText("user-1@quack.dev")).toBeVisible();
-    expect(currentPages()).toEqual(["Page 1"]);
+    expect(currentPages()).toStrictEqual(["Page 1"]);
   });
 
   it("keeps the focus in the pagination when Next leads to the last page", async () => {
@@ -379,7 +379,7 @@ describe("the Users page", () => {
     const { router } = await open("/admin/users?page=9", twoPages());
 
     await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
-    expect(router.state.location.search).toEqual({ page: 2 });
+    expect({ ...router.state.location.search }).toStrictEqual({ page: 2 });
     expect(router.history).toHaveLength(1);
   });
 
@@ -397,10 +397,10 @@ describe("the Users page", () => {
 
     router.history.back();
     await expect.element(page.getByText("user-1@quack.dev")).toBeVisible();
-    expect(router.state.location.search).toEqual({});
+    expect({ ...router.state.location.search }).toStrictEqual({});
     router.history.forward();
     await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
-    expect(router.state.location.search).toEqual({ page: 2 });
+    expect({ ...router.state.location.search }).toStrictEqual({ page: 2 });
   });
 
   it("leaves a click with a modifier on a page to the browser", async () => {
@@ -423,7 +423,7 @@ describe("the Users page", () => {
       .dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, metaKey: true }));
 
     expect(prevented).toStrictEqual([false]);
-    expect(router.state.location.search).toEqual({});
+    expect({ ...router.state.location.search }).toStrictEqual({});
   });
 
   it("drops a blank search from the URL in place, without a history entry", async () => {
@@ -442,7 +442,7 @@ describe("the Users page", () => {
     await next().click();
 
     await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
-    expect(router.state.location.search).toEqual({ pinned: ["email"], page: 2 });
+    expect({ ...router.state.location.search }).toStrictEqual({ pinned: ["email"], page: 2 });
     router.history.back();
     await expect.poll(() => router.state.location.search).toEqual({ pinned: ["email"] });
   });
@@ -478,7 +478,7 @@ describe("the Users page", () => {
     expect(api.sent("list")).toHaveLength(before + 1);
     expect(lastQuery(api)?.get("search")).toBe("User-7");
     expect(lastQuery(api)?.get("page")).toBe("1");
-    expect(router.state.location.search).toEqual({ q: "User-7" });
+    expect({ ...router.state.location.search }).toStrictEqual({ q: "User-7" });
   });
 
   it("waits for the typing to pause before it asks the API", async () => {
@@ -655,7 +655,7 @@ describe("the Users page", () => {
     const searchbox = page.getByRole("searchbox");
     await expect.element(searchbox).toHaveFocus();
     const input = elementOf(HTMLInputElement, searchbox.element());
-    expect([input.selectionStart, input.selectionEnd]).toEqual([0, "duck".length]);
+    expect([input.selectionStart, input.selectionEnd]).toStrictEqual([0, "duck".length]);
   });
 
   it("adds a filter from the button next to the search", async () => {
@@ -850,7 +850,7 @@ describe("the page of a User", () => {
     await expect
       .element(page.getByRole("heading", { name: "Ada Lovelace", level: 1 }))
       .toBeVisible();
-    expect(api.sent("get").map(({ url }) => url.pathname)).toEqual(["/api/users/user-ada"]);
+    expect(api.sent("get").map(({ url }) => url.pathname)).toStrictEqual(["/api/users/user-ada"]);
     await expect.poll(() => document.title).toMatch(/^Ada Lovelace/u);
   });
 
@@ -870,7 +870,7 @@ describe("the page of a User", () => {
     expect(page.getByText("ada@quack.dev").elements()).toHaveLength(1);
     expect(summary().getByText("Suspended", { exact: true }).elements()).toHaveLength(1);
     expect(summary().getByText("Admin", { exact: true }).elements()).toHaveLength(1);
-    expect(terms()).toEqual([
+    expect(terms()).toStrictEqual([
       "Team",
       "Job title",
       "Country",
@@ -930,7 +930,7 @@ describe("the page of a User", () => {
 
     await expect.element(page.getByRole("button", { name: "Reactivate" })).toBeVisible();
     expect(page.getByRole("alertdialog").elements()).toHaveLength(0);
-    expect(api.sent("update").map(({ body }) => body)).toEqual([{ status: "suspended" }]);
+    expect(api.sent("update").map(({ body }) => body)).toStrictEqual([{ status: "suspended" }]);
     expect(summary().getByText("Suspended", { exact: true }).elements()).toHaveLength(1);
   });
 
@@ -941,7 +941,7 @@ describe("the page of a User", () => {
     await page.getByRole("button", { name: "Remove admin" }).click();
 
     await expect.element(page.getByRole("button", { name: "Make admin" })).toBeVisible();
-    expect(api.sent("update").map(({ body }) => body)).toEqual([{ role: "user" }]);
+    expect(api.sent("update").map(({ body }) => body)).toStrictEqual([{ role: "user" }]);
   });
 
   it("makes a user an admin once confirmed", async () => {
@@ -953,7 +953,7 @@ describe("the page of a User", () => {
     await dialog.getByRole("button", { name: "Make admin" }).click();
 
     await expect.element(page.getByRole("button", { name: "Remove admin" })).toBeVisible();
-    expect(api.sent("update").map(({ body }) => body)).toEqual([{ role: "admin" }]);
+    expect(api.sent("update").map(({ body }) => body)).toStrictEqual([{ role: "admin" }]);
   });
 
   it("offers neither to suspend nor to reactivate an invited User", async () => {
@@ -1079,7 +1079,9 @@ describe("the page of a User", () => {
     await expect.poll(() => router.state.location.pathname).toBe("/admin/users");
     await expect.element(page.getByText("user-2@quack.dev")).toBeVisible();
     expect(page.getByText("ada@quack.dev").elements()).toHaveLength(0);
-    expect(api.sent("remove").map(({ url }) => url.pathname)).toEqual(["/api/users/user-ada"]);
+    expect(api.sent("remove").map(({ url }) => url.pathname)).toStrictEqual([
+      "/api/users/user-ada",
+    ]);
   });
 
   it("keeps the User page and says so when the deletion fails", async () => {

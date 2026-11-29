@@ -267,7 +267,10 @@ describe("the DataTable", () => {
     );
 
     const group = page.getByRole("columnheader", { name: "Price" }).element();
-    expect([group.getAttribute("colspan"), group.getAttribute("scope")]).toEqual(["2", "colgroup"]);
+    expect([group.getAttribute("colspan"), group.getAttribute("scope")]).toStrictEqual([
+      "2",
+      "colgroup",
+    ]);
     expect(page.getByRole("columnheader", { name: "Name" }).element().getAttribute("rowspan")).toBe(
       "2",
     );
@@ -721,7 +724,7 @@ describe("the DataTable rows from the keyboard", () => {
 
     const tabbable = () => tabbableRows().map((element) => element.textContent);
 
-    expect(tabbable()).toEqual(["Ada"]);
+    expect(tabbable()).toStrictEqual(["Ada"]);
     await expect
       .element(row("Ada"))
       .toHaveAccessibleDescription("Enter opens a row; the arrow keys move between rows.");
@@ -733,7 +736,7 @@ describe("the DataTable rows from the keyboard", () => {
     await expect.element(row("Alan")).toHaveFocus();
     await userEvent.keyboard("{End}");
     await expect.element(row("Linus")).toHaveFocus();
-    expect(tabbable()).toEqual(["Linus"]);
+    expect(tabbable()).toStrictEqual(["Linus"]);
     await userEvent.keyboard("{ArrowDown}");
     await expect.element(row("Linus")).toHaveFocus();
     await userEvent.keyboard("{Home}");
@@ -1607,7 +1610,7 @@ describe("the DataTable focus on rows that go", () => {
     await page.getByRole("button", { name: "Next" }).click();
 
     await expect.element(page.getByRole("row", { name: "Row 2.0" })).toBeVisible();
-    expect(tabbable()).toEqual(["Row 2.0"]);
+    expect(tabbable()).toStrictEqual(["Row 2.0"]);
   });
 });
 
@@ -1647,7 +1650,7 @@ describe("the DataTable live region, sorting and loading", () => {
     }
 
     await render(<Table />);
-    expect([sortSaid(), emptySaid()]).toEqual(["", ""]);
+    expect([sortSaid(), emptySaid()]).toStrictEqual(["", ""]);
 
     await page.getByRole("button", { name: "Name" }).click();
     await page.getByRole("menuitemradio", { name: "Descending" }).click();
@@ -1667,7 +1670,7 @@ describe("the DataTable live region, sorting and loading", () => {
     await expect.element(page.getByRole("cell", { name: "Ada" })).toBeVisible();
     await expect.poll(emptySaid).toBe("");
     expect(sortSaid()).toBe("Sorted by Name, descending");
-    expect(writes).toEqual([]);
+    expect(writes).toStrictEqual([]);
   });
 });
 

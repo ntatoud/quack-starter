@@ -35,15 +35,17 @@ export const testDatabaseUrl = Effect.gen(function* () {
  * Each build is a fresh database: provide it to each test.
  */
 export const TestDatabase = Layer.unwrap(
-  Effect.map(testDatabaseUrl, (url) =>
-    PgClient.layer({
-      url: Redacted.make(url),
-      maxConnections: 4,
-      transformQueryNames: String.camelToSnake,
-      transformResultNames: String.snakeToCamel,
-    }).pipe(
-      // A test that moves its TestClock would otherwise expire the pool's connections, and wait for new ones.
-      Layer.provide(Layer.succeed(Clock.Clock, Clock.Clock.defaultValue())),
+  testDatabaseUrl.pipe(
+    Effect.map((url) =>
+      PgClient.layer({
+        url: Redacted.make(url),
+        maxConnections: 4,
+        transformQueryNames: String.camelToSnake,
+        transformResultNames: String.snakeToCamel,
+      }).pipe(
+        // A test that moves its TestClock would otherwise expire the pool's connections, and wait for new ones.
+        Layer.provide(Layer.succeed(Clock.Clock, Clock.Clock.defaultValue())),
+      ),
     ),
   ),
 ).pipe(Layer.orDie);

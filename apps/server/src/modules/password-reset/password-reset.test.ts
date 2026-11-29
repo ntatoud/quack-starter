@@ -175,8 +175,8 @@ it.effect("leaves one working link when the User asks twice at once", () =>
       (mail) => /\/reset-password\?token=([\w-]+)/u.exec(mail.text)?.[1] ?? "",
     );
 
-    const confirms = yield* Effect.forEach(tokens, (token) =>
-      Effect.exit(browser.confirmPasswordReset(token, newPassword)),
+    const confirms = yield* Effect.all(
+      tokens.map((token) => Effect.exit(browser.confirmPasswordReset(token, newPassword))),
     );
 
     assert.lengthOf(tokens, 2);

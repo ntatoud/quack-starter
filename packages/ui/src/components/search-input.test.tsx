@@ -154,7 +154,7 @@ describe("the SearchInput", () => {
 
     const labels = agent
       .snapshot()
-      .filter((entry) => !entry.offPage)
+      .filter((entry) => entry.offPage !== true)
       .map((entry) => entry.label);
 
     expect(labels).toContain("Search users");

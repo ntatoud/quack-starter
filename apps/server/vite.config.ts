@@ -15,7 +15,7 @@ export default defineConfig({
     include: ["src/**/*.test.ts"],
     // Migrates the template database every test clones: Postgres, from TEST_DATABASE_URL or Docker.
     globalSetup: ["src/modules/testing/lib/global-setup.ts"],
-    allowOnly: !process.env.CI,
+    allowOnly: (process.env.CI ?? "") === "",
     retry: 0,
     sequence: { shuffle: true },
   },

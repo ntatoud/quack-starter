@@ -23,7 +23,7 @@ const changed = (change: (config: typeof lint) => Json) =>
 
 describe("lintLoosenings()", () => {
   it("passes the same config", () => {
-    expect(lintLoosenings(lint, structuredClone(lint))).toEqual([]);
+    expect(lintLoosenings(lint, structuredClone(lint))).toStrictEqual([]);
   });
 
   it("passes what only tightens", () => {
@@ -43,7 +43,7 @@ describe("lintLoosenings()", () => {
         ],
         settings: { shadcn: { themeImports: [] } },
       })),
-    ).toEqual([]);
+    ).toStrictEqual([]);
   });
 
   it("refuses a rule turned down, removed, or set below error", () => {
@@ -55,7 +55,7 @@ describe("lintLoosenings()", () => {
           "eslint/eqeqeq": "warn",
         },
       })),
-    ).toEqual([
+    ).toStrictEqual([
       "lint.rules.eslint/no-console: removed, it falls back to its default",
       'lint.rules.eslint/eqeqeq: set to "warn"',
     ]);
@@ -65,7 +65,7 @@ describe("lintLoosenings()", () => {
         ...config,
         rules: { ...config.rules, "eslint/no-console": ["warn"] },
       })),
-    ).toEqual(['lint.rules.eslint/no-console: "error" → ["warn"]']);
+    ).toStrictEqual(['lint.rules.eslint/no-console: "error" → ["warn"]']);
   });
 
   it("names what a rule's options add", () => {
@@ -77,7 +77,7 @@ describe("lintLoosenings()", () => {
           "quack/test-placement": ["error", { allow: ["a/*.test.ts", "b/**"] }],
         },
       })),
-    ).toEqual(['lint.rules.quack/test-placement[0].allow: adds "b/**"']);
+    ).toStrictEqual(['lint.rules.quack/test-placement[0].allow: adds "b/**"']);
   });
 
   it("counts options it cannot judge as loosened", () => {
@@ -87,7 +87,7 @@ describe("lintLoosenings()", () => {
         ...config,
         rules: { ...config.rules, "quack/test-placement": ["error", { allow: [] }] },
       })),
-    ).toEqual(["lint.rules.quack/test-placement: its options changed"]);
+    ).toStrictEqual(["lint.rules.quack/test-placement: its options changed"]);
   });
 
   it("refuses a category turned down, and warnings or stale directives let through", () => {
@@ -97,7 +97,7 @@ describe("lintLoosenings()", () => {
         categories: { correctness: "error", perf: "warn" },
         options: { denyWarnings: false, reportUnusedDisableDirectives: "warn" },
       })),
-    ).toEqual([
+    ).toStrictEqual([
       'lint.categories.perf: "error" → "warn"',
       "lint.options.denyWarnings: false, so warnings pass",
       'lint.options.reportUnusedDisableDirectives: "error" → "warn"',
@@ -111,7 +111,7 @@ describe("lintLoosenings()", () => {
         plugins: ["eslint"],
         ignorePatterns: ["dist", "src/legacy"],
       })),
-    ).toEqual(['lint.plugins: removes "react"', 'lint.ignorePatterns: adds "src/legacy"']);
+    ).toStrictEqual(['lint.plugins: removes "react"', 'lint.ignorePatterns: adds "src/legacy"']);
   });
 
   it("judges an override against the rule it overrides", () => {
@@ -126,7 +126,9 @@ describe("lintLoosenings()", () => {
           },
         ],
       })),
-    ).toEqual(['lint.overrides[files=["src/legacy/**"]].rules.eslint/no-console: "error" → "off"']);
+    ).toStrictEqual([
+      'lint.overrides[files=["src/legacy/**"]].rules.eslint/no-console: "error" → "off"',
+    ]);
   });
 
   it("refuses an override widened to more files", () => {
@@ -137,7 +139,7 @@ describe("lintLoosenings()", () => {
           { files: ["**/*.test.ts", "**/*.ts"], rules: { "eslint/no-await-in-loop": "off" } },
         ],
       })),
-    ).toEqual([
+    ).toStrictEqual([
       'lint.overrides[files=["**/*.test.ts","**/*.ts"]].rules.eslint/no-await-in-loop: set to "off"',
     ]);
   });
@@ -151,7 +153,7 @@ describe("lintLoosenings()", () => {
       ],
     };
 
-    expect(lintLoosenings(strict, lint)).toEqual([
+    expect(lintLoosenings(strict, lint)).toStrictEqual([
       'lint.overrides[files=["apps/server/**"]]: removed, with the rules it turned on',
     ]);
   });
@@ -162,7 +164,7 @@ describe("lintLoosenings()", () => {
         ...config,
         settings: { shadcn: { themeImports: ["^@quack/ui/", "^lucide-react$"] } },
       })),
-    ).toEqual(['lint.settings.shadcn.themeImports: adds "^lucide-react$"']);
+    ).toStrictEqual(['lint.settings.shadcn.themeImports: adds "^lucide-react$"']);
   });
 });
 
@@ -176,7 +178,7 @@ const fallow = parseJsonc(`{
 
 describe("fallowLoosenings()", () => {
   it("reads comments and trailing commas", () => {
-    expect(fallow).toEqual({
+    expect(fallow).toStrictEqual({
       entry: ["src/main.ts"],
       ignoreExportsUsedInFile: false,
       rules: { "unused-files": "error", "coverage-gaps": "off" },
@@ -190,7 +192,7 @@ describe("fallowLoosenings()", () => {
         ignoreExportsUsedInFile: false,
         rules: { "unused-files": "error", "coverage-gaps": "warn" },
       }),
-    ).toEqual([]);
+    ).toStrictEqual([]);
   });
 
   it("refuses a rule turned down, an entry or an ignore added, and a setting changed", () => {
@@ -201,7 +203,7 @@ describe("fallowLoosenings()", () => {
         ignoreDependencies: ["left-pad"],
         rules: { "unused-files": "warn", "coverage-gaps": "off" },
       }),
-    ).toEqual([
+    ).toStrictEqual([
       'fallow.rules.unused-files: "error" → "warn"',
       'fallow.entry: adds "src/**"',
       "fallow.ignoreExportsUsedInFile: false → true",

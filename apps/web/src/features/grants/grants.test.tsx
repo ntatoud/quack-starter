@@ -155,10 +155,10 @@ describe("the AI Clients page", () => {
       .elements()
       .map((heading) => heading.textContent);
 
-    expect(headings).toEqual(["Needs a look", "Active"]);
+    expect(headings).toStrictEqual(["Needs a look", "Active"]);
 
     const flagged = group("Needs a look").getByRole("listitem", { name: /./u });
-    expect(flagged.elements().map((each) => each.getAttribute("aria-label"))).toEqual([
+    expect(flagged.elements().map((each) => each.getAttribute("aria-label"))).toStrictEqual([
       "My Agent",
       "ChatGPT",
     ]);
@@ -174,7 +174,7 @@ describe("the AI Clients page", () => {
       entry("Claude")
         .getByText(/Runs on this machine|Expires/u)
         .elements(),
-    ).toEqual([]);
+    ).toStrictEqual([]);
   });
 
   it("says a Grant expired, rather than when, once its end is past", async () => {
@@ -187,7 +187,7 @@ describe("the AI Clients page", () => {
     await visit(grantsApi(claude));
 
     await expect.element(group("Active")).toBeVisible();
-    expect(group("Needs a look").elements()).toEqual([]);
+    expect(group("Needs a look").elements()).toStrictEqual([]);
   });
 
   it("shows who each AI Client says it is, where it is verified to come from, and when it was used", async () => {
@@ -203,7 +203,7 @@ describe("the AI Clients page", () => {
     await expect.element(entry("Claude")).toBeVisible();
 
     const badges = entry("Claude").getByRole("list", { name: "Permissions" }).getByRole("listitem");
-    expect(badges.elements().map((badge) => badge.textContent)).toEqual([
+    expect(badges.elements().map((badge) => badge.textContent)).toStrictEqual([
       "todos:list",
       "todos:write",
       "todos:delete",
@@ -283,11 +283,11 @@ describe("editing the Permissions of a Grant", () => {
         badge.textContent,
         badge.dataset.variant,
       ]),
-    ).toEqual([
+    ).toStrictEqual([
       ["todos:delete", "destructive"],
       ["todos:write", "secondary"],
     ]);
-    expect(api.sent("changePermissions")).toEqual([]);
+    expect(api.sent("changePermissions")).toStrictEqual([]);
 
     await review.getByRole("button", { name: "Confirm" }).click();
 
@@ -298,7 +298,7 @@ describe("editing the Permissions of a Grant", () => {
       .toEqual(["todos:list", "todos:delete"]);
     await expect.element(editButton("Claude")).toHaveFocus();
 
-    expect(api.sent("changePermissions")).toEqual([
+    expect(api.sent("changePermissions")).toStrictEqual([
       {
         endpoint: "changePermissions",
         id: "claude",
@@ -327,7 +327,7 @@ describe("editing the Permissions of a Grant", () => {
     await expect
       .element(page.getByRole("dialog", { name: "Change My Agent's permissions?" }))
       .toBeVisible();
-    expect(page.getByRole("checkbox").elements()).toEqual([]);
+    expect(page.getByRole("checkbox").elements()).toStrictEqual([]);
   });
 
   it("changes nothing on cancel, and gives the focus back", async () => {
@@ -339,7 +339,7 @@ describe("editing the Permissions of a Grant", () => {
 
     await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
     await expect.element(editButton("My Agent")).toHaveFocus();
-    expect(api.sent("changePermissions")).toEqual([]);
+    expect(api.sent("changePermissions")).toStrictEqual([]);
   });
 
   it("opens again on what the Grant holds, whatever was ticked and left", async () => {
@@ -382,7 +382,7 @@ describe("revoking a Grant", () => {
 
     await expect.element(page.getByRole("button", { name: "Revoke Claude" })).toBeVisible();
     await expect.element(page.getByRole("button", { name: "Revoke My Agent" })).toBeVisible();
-    expect(page.getByRole("button", { name: /revoke all/iu }).elements()).toEqual([]);
+    expect(page.getByRole("button", { name: /revoke all/iu }).elements()).toStrictEqual([]);
   });
 
   it("asks before revoking, stating the consequence, and keeps the access on cancel", async () => {
@@ -405,7 +405,7 @@ describe("revoking a Grant", () => {
 
     await expect.element(dialog).not.toBeInTheDocument();
     await expect.element(revoke).toHaveFocus();
-    expect(api.sent("revoke")).toEqual([]);
+    expect(api.sent("revoke")).toStrictEqual([]);
   });
 
   it("revokes the Grant on confirm, and lists it no more", async () => {
@@ -417,7 +417,7 @@ describe("revoking a Grant", () => {
 
     await expect.element(entry("Claude")).not.toBeInTheDocument();
     await expect.element(entry("My Agent")).toBeVisible();
-    expect(api.sent("revoke").map(({ id }) => id)).toEqual(["claude"]);
+    expect(api.sent("revoke").map(({ id }) => id)).toStrictEqual(["claude"]);
   });
 
   it("moves focus to the next AI Client once one is revoked, so it is not lost", async () => {

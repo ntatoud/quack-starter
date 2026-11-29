@@ -122,7 +122,7 @@ describe("the DataTable pinned columns", () => {
     await expect.element(state()).toHaveTextContent(JSON.stringify({ pinned: ["email", "role"] }));
     await expect.element(page.getByRole("menuitemcheckbox", { name: "Pin Role" })).toBeChecked();
     const titles = [...order()].map((cell) => cell.textContent);
-    expect(titles.slice(0, 3)).toEqual(["Email", "Role", "Name"]);
+    expect(titles.slice(0, 3)).toStrictEqual(["Email", "Role", "Name"]);
   });
 
   it("offers no pin for a column of a group, and ignores a pin on one", async () => {

@@ -146,7 +146,7 @@ describe("server routes", () => {
 
     const listed = await handler(new Request("http://api.test/api/todos", { headers: { cookie } }));
     expect(listed.status).toBe(200);
-    await expect(listed.json()).resolves.toEqual([todo]);
+    await expect(listed.json()).resolves.toStrictEqual([todo]);
   });
 
   it("answers 404 TodoNotFound to a user who completes a Todo of another Owner, though they may write Todos", async () => {
@@ -178,7 +178,7 @@ describe("server routes", () => {
     const response = await get("/api/todos");
 
     expect(response.status).toBe(401);
-    await expect(response.json()).resolves.toEqual({ _tag: "Unauthenticated" });
+    await expect(response.json()).resolves.toStrictEqual({ _tag: "Unauthenticated" });
   });
 
   it("clears the session cookie of a request to /api/todos whose cookie opens no Session", async () => {
@@ -189,7 +189,7 @@ describe("server routes", () => {
     );
 
     expect(response.status).toBe(401);
-    expect(response.headers.getSetCookie()).toEqual([
+    expect(response.headers.getSetCookie()).toStrictEqual([
       expect.stringMatching(/^session=; .*Max-Age=0/u),
     ]);
   });
@@ -206,8 +206,8 @@ describe("server routes", () => {
       ),
     );
 
-    expect(responses.map((response) => response.status)).toEqual([403, 403]);
-    await expect(Promise.all(responses.map((response) => response.json()))).resolves.toEqual([
+    expect(responses.map((response) => response.status)).toStrictEqual([403, 403]);
+    await expect(Promise.all(responses.map((response) => response.json()))).resolves.toStrictEqual([
       { _tag: "Forbidden", permission: "users:list" },
       { _tag: "Forbidden", permission: "users:list" },
     ]);
@@ -229,7 +229,7 @@ describe("server routes", () => {
     const described = await get("/api/openapi.json");
     const openapi = decodeOpenApi(await described.json());
 
-    expect(openapi.components.securitySchemes).toEqual({
+    expect(openapi.components.securitySchemes).toStrictEqual({
       session: { type: "apiKey", name: "session", in: "cookie" },
     });
     const securityOf = (path: string, method: string) => openapi.paths[path]?.[method]?.security;
@@ -244,7 +244,7 @@ describe("server routes", () => {
     ] as const;
 
     for (const [path, method] of protectedEndpoints) {
-      expect(securityOf(path, method)).toEqual([{ session: [] }]);
+      expect(securityOf(path, method)).toStrictEqual([{ session: [] }]);
     }
 
     const publicEndpoints = [
@@ -253,7 +253,7 @@ describe("server routes", () => {
     ] as const;
 
     for (const [path, method] of publicEndpoints) {
-      expect(securityOf(path, method) ?? []).toEqual([]);
+      expect(securityOf(path, method) ?? []).toStrictEqual([]);
     }
   });
 
@@ -261,7 +261,7 @@ describe("server routes", () => {
     const response = await signUp("Ada@Example.com");
     expect(response.status).toBe(200);
     const user = (await response.json()) as { createdAt: string };
-    expect(user).toEqual({
+    expect(user).toStrictEqual({
       id: aString,
       email: "ada@example.com",
       role: "user",
@@ -280,7 +280,7 @@ describe("server routes", () => {
     );
 
     expect(me.status).toBe(200);
-    await expect(me.json()).resolves.toEqual({ ...user, pendingEmail: null });
+    await expect(me.json()).resolves.toStrictEqual({ ...user, pendingEmail: null });
   });
 
   it("signs in a request that carries a valid session cookie: opens a new Session, and leaves the other open", async () => {
@@ -310,7 +310,7 @@ describe("server routes", () => {
       ),
     );
 
-    expect(answers.map((me) => me.status)).toEqual([200, 200]);
+    expect(answers.map((me) => me.status)).toStrictEqual([200, 200]);
   });
 
   it("signs out the Session of the cookie: revokes it, and clears the cookie", async () => {
@@ -325,7 +325,7 @@ describe("server routes", () => {
     );
 
     expect(response.status).toBe(204);
-    expect(response.headers.getSetCookie()).toEqual([
+    expect(response.headers.getSetCookie()).toStrictEqual([
       expect.stringMatching(/^session=; .*Max-Age=0/u),
     ]);
     await expect(me()).resolves.toHaveProperty("status", 401);
@@ -340,14 +340,14 @@ describe("server routes", () => {
       ),
     );
 
-    expect(responses.map((response) => response.status)).toEqual([204, 204]);
+    expect(responses.map((response) => response.status)).toStrictEqual([204, 204]);
   });
 
   it("answers /api/me with 401 Unauthenticated when the request has no session cookie", async () => {
     const response = await get("/api/me");
 
     expect(response.status).toBe(401);
-    await expect(response.json()).resolves.toEqual({ _tag: "Unauthenticated" });
+    await expect(response.json()).resolves.toStrictEqual({ _tag: "Unauthenticated" });
   });
 
   it("answers a sign-up with 409 EmailAlreadyTaken when a User has this email", async () => {
@@ -356,7 +356,7 @@ describe("server routes", () => {
     const response = await signUp("grace@example.com");
 
     expect(response.status).toBe(409);
-    await expect(response.json()).resolves.toEqual({ _tag: "EmailAlreadyTaken" });
+    await expect(response.json()).resolves.toStrictEqual({ _tag: "EmailAlreadyTaken" });
   });
 
   it("answers a sign-up with 400 when its time zone is no IANA name", async () => {
@@ -368,7 +368,7 @@ describe("server routes", () => {
       }),
     );
 
-    expect(statuses).toEqual([400, 400, 400]);
+    expect(statuses).toStrictEqual([400, 400, 400]);
   });
 
   it("answers the 21st Password Reset asked from an address with 429, whatever the emails", async () => {
@@ -378,7 +378,9 @@ describe("server routes", () => {
       ),
     );
 
-    expect(asked.map((response) => response.status)).toEqual(Array.from({ length: 20 }, () => 202));
+    expect(asked.map((response) => response.status)).toStrictEqual(
+      Array.from({ length: 20 }, () => 202),
+    );
     await expect(
       askForPasswordReset("forgetful-20@example.com", "203.0.113.90"),
     ).resolves.toHaveProperty("status", 429);
@@ -394,7 +396,7 @@ describe("server routes", () => {
       ),
     );
 
-    expect(signedUp.map((response) => response.status)).toEqual(
+    expect(signedUp.map((response) => response.status)).toStrictEqual(
       Array.from({ length: 10 }, () => 200),
     );
 
@@ -403,10 +405,10 @@ describe("server routes", () => {
 
     expect(refused.status).toBe(429);
     const body = (await refused.json()) as { readonly retryAfter: number };
-    expect(body).toEqual({ _tag: "TooManyAttempts", retryAfter: aNumber });
+    expect(body).toStrictEqual({ _tag: "TooManyAttempts", retryAfter: aNumber });
     expect(body.retryAfter).toBeGreaterThan(3500);
     expect(body.retryAfter).toBeLessThanOrEqual(3600);
-    expect(refused.headers.getSetCookie()).toEqual([]);
+    expect(refused.headers.getSetCookie()).toStrictEqual([]);
     expect(fromAnotherAddress.status).toBe(200);
   });
 
@@ -422,13 +424,13 @@ describe("server routes", () => {
       ),
     );
 
-    expect(failed.map((response) => response.status)).toEqual([401, 401, 401, 401, 401]);
+    expect(failed.map((response) => response.status)).toStrictEqual([401, 401, 401, 401, 401]);
 
     const response = await signIn("hedy@example.com", { from: "203.0.113.30" });
 
     expect(response.status).toBe(429);
     const body = (await response.json()) as { readonly retryAfter: number };
-    expect(body).toEqual({ _tag: "TooManyAttempts", retryAfter: aNumber });
+    expect(body).toStrictEqual({ _tag: "TooManyAttempts", retryAfter: aNumber });
     expect(body.retryAfter).toBeGreaterThan(800);
     expect(body.retryAfter).toBeLessThanOrEqual(900);
   });
@@ -449,7 +451,7 @@ describe("server routes", () => {
       .map((response) => response.status)
       .toSorted((left, right) => left - right);
 
-    expect(statuses).toEqual([
+    expect(statuses).toStrictEqual([
       ...Array.from({ length: 5 }, () => 401),
       ...Array.from({ length: 7 }, () => 429),
     ]);
@@ -473,7 +475,7 @@ describe("server routes", () => {
     const response = await get("/.well-known/oauth-authorization-server");
 
     expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({
+    await expect(response.json()).resolves.toStrictEqual({
       issuer: "https://quack.test",
       authorization_endpoint: "https://quack.test/oauth/authorize",
       token_endpoint: "https://quack.test/api/oauth/token",
@@ -491,7 +493,7 @@ describe("server routes", () => {
     const response = await get("/.well-known/oauth-protected-resource/api/mcp");
 
     expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({
+    await expect(response.json()).resolves.toStrictEqual({
       resource: "https://quack.test/api/mcp",
       authorization_servers: ["https://quack.test"],
       scopes_supported: ["todos:list"],
@@ -991,7 +993,7 @@ describe("server routes of an AI Client", () => {
       Array.from({ length: 20 }, () => exchange("not-a-code-of-quack", from)),
     );
 
-    expect(failed.map((response) => response.status)).toEqual(
+    expect(failed.map((response) => response.status)).toStrictEqual(
       Array.from({ length: 20 }, () => 400),
     );
 
@@ -1005,7 +1007,7 @@ describe("server routes of an AI Client", () => {
     const retryAfter = Number(refused.headers.get("retry-after"));
     expect(retryAfter).toBeGreaterThan(800);
     expect(retryAfter).toBeLessThanOrEqual(900);
-    await expect(refused.json()).resolves.toEqual({
+    await expect(refused.json()).resolves.toStrictEqual({
       error: "invalid_request",
       error_description: `Too many attempts, retry in ${retryAfter} seconds`,
     });
@@ -1044,6 +1046,11 @@ const makeSeeded = () =>
     ),
   );
 
+interface UsersPage {
+  total: number;
+  items: { status: string }[];
+}
+
 describe("server routes, with Users stored", () => {
   const seeded = makeSeeded();
   let cookie = "";
@@ -1077,19 +1084,18 @@ describe("server routes, with Users stored", () => {
       ),
     );
 
-    expect(outOfBounds.map((response) => response.status)).toEqual([400, 400, 400, 400, 400, 400]);
+    const outOfBoundsStatuses = outOfBounds.map(({ status }) => status);
+    expect(outOfBoundsStatuses).toStrictEqual([400, 400, 400, 400, 400, 400]);
     const byRoleDesc = await usersAt("?orderBy=role&dir=desc&pageSize=1");
     await expect(byRoleDesc.json()).resolves.toMatchObject({ items: [{ role: "user" }] });
 
     const suspendedPage = await usersAt("?status=suspended&pageSize=100");
 
-    const suspended = (await suspendedPage.json()) as {
-      total: number;
-      items: { status: string }[];
-    };
+    const suspended = (await suspendedPage.json()) as UsersPage;
 
     expect(suspended.total).toBeGreaterThan(0);
-    expect(new Set(suspended.items.map(({ status }) => status))).toEqual(new Set(["suspended"]));
+    const suspendedStatuses = new Set(suspended.items.map(({ status }) => status));
+    expect(suspendedStatuses).toStrictEqual(new Set(["suspended"]));
     await expect(usersAt("?status=deleted")).resolves.toHaveProperty("status", 400);
   });
 });

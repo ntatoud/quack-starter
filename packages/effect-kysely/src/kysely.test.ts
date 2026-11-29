@@ -39,8 +39,8 @@ const insert = (bodyText: string, id = crypto.randomUUID()) =>
   });
 
 const find = (id: string) =>
-  Effect.flatMap(executor, (execute) =>
-    execute(db.selectFrom("notes").selectAll().where("id", "=", id)),
+  executor.pipe(
+    Effect.flatMap((execute) => execute(db.selectFrom("notes").selectAll().where("id", "=", id))),
   );
 
 // PGlite starts Postgres compiled to WebAssembly: seconds alone, more beside the test files of every package.

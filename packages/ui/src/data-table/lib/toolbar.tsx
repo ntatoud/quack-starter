@@ -74,7 +74,7 @@ export function DataTableToolbar({
 
   // Rows selected from a control of the toolbar (an action, a shortcut) hide it: its focus goes to the bar.
   React.useLayoutEffect(() => {
-    if (!selecting || !controls.current?.contains(document.activeElement)) return;
+    if (!selecting || controls.current?.contains(document.activeElement) !== true) return;
     root.current
       ?.querySelector<HTMLElement>("[data-slot=data-table-selection-bar] button:not(:disabled)")
       ?.focus();

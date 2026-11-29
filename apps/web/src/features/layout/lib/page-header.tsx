@@ -34,7 +34,7 @@ export function PageHeader({
       {back !== false && <BackButton fallback={back === true ? "/app" : back.fallback} />}
       <AppBreadcrumb title={title} trail={trail} />
       {children}
-      {mobileHeader?.actions && (
+      {mobileHeader !== null && Boolean(mobileHeader.actions) && (
         <div className="ml-auto flex items-center gap-1 md:hidden">{mobileHeader.actions}</div>
       )}
     </header>

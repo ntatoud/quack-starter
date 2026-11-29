@@ -37,7 +37,10 @@ export const rememberedConsentRedirect = async (
   params: AuthorizationRequestParams,
 ) => {
   try {
-    const request = await queryClient.ensureQueryData(authorizationCheckOptions(params));
+    const request = await queryClient.query({
+      ...authorizationCheckOptions(params),
+      staleTime: "static",
+    });
 
     if (!request.consentRemembered) return Option.none();
 

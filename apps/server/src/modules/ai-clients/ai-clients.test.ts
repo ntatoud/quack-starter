@@ -107,7 +107,7 @@ type SignedInUser = Effect.Success<typeof aSignedInUser>;
  */
 class Browser extends Context.Service<Browser, SignedInUser>()("ai-clients.test/Browser") {}
 
-const client = Effect.map(Browser, ({ api }) => api);
+const client = Browser.pipe(Effect.map(({ api }) => api));
 
 /** Runs `effect` in the browser of `user`. */
 const as =
@@ -116,7 +116,7 @@ const as =
     Effect.provideService(effect, Browser, user);
 
 const check = (payload: AuthorizationRequestParams) =>
-  Effect.flatMap(client, (api) => api.oauth.checkAuthorization({ payload }));
+  client.pipe(Effect.flatMap((api) => api.oauth.checkAuthorization({ payload })));
 
 const refusal = (payload: AuthorizationRequestParams) =>
   check(payload).pipe(
@@ -130,19 +130,21 @@ const refusal = (payload: AuthorizationRequestParams) =>
     }),
   );
 
-const listGrants = Effect.flatMap(client, (api) => api.grants.list());
+const listGrants = client.pipe(Effect.flatMap((api) => api.grants.list()));
 
 const revokeGrant = (id: GrantId) =>
-  Effect.flatMap(client, (api) => api.grants.revoke({ params: { id } }));
+  client.pipe(Effect.flatMap((api) => api.grants.revoke({ params: { id } })));
 
 const changePermissions = (id: GrantId, permissions: readonly [Permission, ...Permission[]]) =>
-  Effect.flatMap(client, (api) =>
-    api.grants.changePermissions({ params: { id }, payload: { permissions } }),
+  client.pipe(
+    Effect.flatMap((api) =>
+      api.grants.changePermissions({ params: { id }, payload: { permissions } }),
+    ),
   );
 
 /** The User's Grant to the AI Client, as their settings list it. */
 const grantListed = (clientId: string) =>
-  Effect.map(listGrants, (grants) => grants.find((grant) => grant.aiClient.id === clientId));
+  listGrants.pipe(Effect.map((grants) => grants.find((grant) => grant.aiClient.id === clientId)));
 
 // Under the Session's extension threshold, so a call at each step extends the Session before it ends.
 const step = Duration.days(14);
@@ -469,10 +471,10 @@ const approve = (
     readonly csrfToken: string;
     readonly permissions: readonly Permission[];
   },
-) => Effect.flatMap(client, (api) => api.oauth.approveAuthorization({ payload }));
+) => client.pipe(Effect.flatMap((api) => api.oauth.approveAuthorization({ payload })));
 
 const deny = (payload: AuthorizationRequestParams & { readonly csrfToken: string }) =>
-  Effect.flatMap(client, (api) => api.oauth.denyAuthorization({ payload }));
+  client.pipe(Effect.flatMap((api) => api.oauth.denyAuthorization({ payload })));
 
 /**
  * Checks the request as the consent page does, and answers it with the page's CSRF token and the Permissions the
@@ -593,7 +595,7 @@ it.effect(
 );
 
 const token = (payload: TokenRequestParams) =>
-  Effect.flatMap(client, (api) => api.oauth.token({ payload }));
+  client.pipe(Effect.flatMap((api) => api.oauth.token({ payload })));
 
 const tokenRefusal = (payload: TokenRequestParams) =>
   token(payload).pipe(

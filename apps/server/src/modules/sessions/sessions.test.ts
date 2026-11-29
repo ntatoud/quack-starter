@@ -570,10 +570,7 @@ it.effect("ends the Session of a User suspended after they signed in, and logs w
 
     const { exit, lines } = yield* loggedBy(browser.meResponse);
 
-    assert.deepStrictEqual(
-      Exit.map(exit, ({ status }) => status),
-      Exit.succeed(401),
-    );
+    assert.deepStrictEqual(exit.pipe(Exit.map(({ status }) => status)), Exit.succeed(401));
     assert.deepStrictEqual(lines, [{ message: "Refused a User suspended", userId: user.id }]);
     assert.deepStrictEqual(yield* storedSessionsOf(user.id), []);
   }).pipe(withApi()),

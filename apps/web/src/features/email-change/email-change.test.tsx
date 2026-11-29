@@ -99,7 +99,7 @@ describe("the email settings page", () => {
       .toMatchTextContent("Check your inbox at new.ada@example.com");
     await expect.element(newEmail()).toHaveValue("");
     await expect.element(currentPassword()).toHaveValue("");
-    expect(api.sent("request")).toEqual([{ newEmail: "new.ada@example.com", password }]);
+    expect(api.sent("request")).toStrictEqual([{ newEmail: "new.ada@example.com", password }]);
   });
 
   it("cancels the pending change", async () => {
@@ -178,7 +178,7 @@ describe("the confirm email page", () => {
     await confirm().click();
 
     await expect.poll(() => router.state.location.pathname).toBe("/app/settings/email");
-    expect(api.sent("confirm")).toEqual([{ token: "token-from-the-mail" }]);
+    expect(api.sent("confirm")).toStrictEqual([{ token: "token-from-the-mail" }]);
   });
 
   it("says the link has expired, and leads to ask for a new one", async () => {
@@ -218,6 +218,6 @@ describe("the confirm email page", () => {
       .element(page.getByRole("status").filter({ hasText: "This link has expired" }))
       .toMatchTextContent("This link has expired or was already used");
     await expect.element(confirm()).not.toBeInTheDocument();
-    expect(api.sent("confirm")).toEqual([]);
+    expect(api.sent("confirm")).toStrictEqual([]);
   });
 });

@@ -77,7 +77,7 @@ describe("checkRecorded()", () => {
         migrations,
         recorded: [{ id: 1, name: "create_users" }],
       }),
-    ).toEqual({ behind: [], diverged: [] });
+    ).toStrictEqual({ behind: [], diverged: [] });
   });
 
   it("finds the branch behind when the database records a migration the branch lacks", () => {
@@ -90,7 +90,7 @@ describe("checkRecorded()", () => {
           { id: 3, name: "add_due_date" },
         ],
       }),
-    ).toEqual({ behind: [{ id: 3, name: "add_due_date" }], diverged: [] });
+    ).toStrictEqual({ behind: [{ id: 3, name: "add_due_date" }], diverged: [] });
   });
 
   it("finds the branches diverged when a recorded id names another file of the branch", () => {
@@ -102,7 +102,7 @@ describe("checkRecorded()", () => {
           { id: 2, name: "create_tasks" },
         ],
       }),
-    ).toEqual({
+    ).toStrictEqual({
       behind: [],
       diverged: [{ id: 2, recorded: "create_tasks", file: "0002_create_todos.ts" }],
     });

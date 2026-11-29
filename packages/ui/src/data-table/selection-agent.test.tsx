@@ -22,7 +22,7 @@ const columns: readonly DataTableColumn<Person>[] = [
 function People() {
   const selection = useDataTableSelection<Person>({
     rowLabel: (person) => `Select ${person.name}`,
-    canSelect: (person) => !person.locked,
+    canSelect: (person) => person.locked !== true,
   });
 
   return (
@@ -65,7 +65,7 @@ describe("the DataTable selection, for an agent", () => {
 
     const components = agent
       .snapshot()
-      .filter((component) => !component.offPage && component.component !== "more");
+      .filter((component) => component.offPage !== true && component.component !== "more");
 
     for (const component of components) expect(component.label).toMatch(/\S/u);
 
@@ -75,7 +75,7 @@ describe("the DataTable selection, for an agent", () => {
       expect(labels).toContain(label);
 
     const table = entry("Selection of People");
-    expect(table?.actions).toEqual(expect.arrayContaining(["toggle", "selectAll", "clear"]));
+    expect(table?.actions).toStrictEqual(expect.arrayContaining(["toggle", "selectAll", "clear"]));
     expect(JSON.stringify(table)).toContain("Select Linus");
     expect(JSON.stringify(table)).not.toContain("Select Grace");
   });

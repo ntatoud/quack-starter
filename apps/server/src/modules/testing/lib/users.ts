@@ -97,7 +97,12 @@ export const signedIn = <const Identifiers extends readonly HttpApiGroup.Identif
 
     return yield* HttpApiTest.groups(Api, groups).pipe(
       Effect.provide(
-        withCookie(Option.getOrUndefined(Option.map(session, (token) => `session=${token}`))),
+        withCookie(
+          session.pipe(
+            Option.map((token) => `session=${token}`),
+            Option.getOrUndefined,
+          ),
+        ),
       ),
     );
   });

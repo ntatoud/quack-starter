@@ -68,8 +68,8 @@ describe("fetchCurrentUser()", () => {
       clientIp: "203.0.113.7",
     });
 
-    expect(user === null ? null : Schema.encodeSync(User)(user)).toEqual(ada);
-    expect(setCookie).toEqual([]);
+    expect(user === null ? null : Schema.encodeSync(User)(user)).toStrictEqual(ada);
+    expect(setCookie).toStrictEqual([]);
     expect(received).toHaveLength(1);
     expect(received[0]?.url).toBe("/api/me");
     expect(received[0]?.headers.cookie).toBe("session=abc; theme=dark");
@@ -108,7 +108,7 @@ describe("fetchCurrentUser()", () => {
       clientIp: undefined,
     });
 
-    expect(setCookie).toEqual([
+    expect(setCookie).toStrictEqual([
       "session=abc; Max-Age=2592000; Path=/; HttpOnly; Secure; SameSite=Lax",
     ]);
   });
@@ -127,7 +127,9 @@ describe("fetchCurrentUser()", () => {
     });
 
     expect(user).toBeNull();
-    expect(setCookie).toEqual(["session=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax"]);
+    expect(setCookie).toStrictEqual([
+      "session=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax",
+    ]);
   });
 
   it("rejects when the API fails, so a failure is not taken for a visitor without a Session", async () => {

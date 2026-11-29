@@ -191,7 +191,7 @@ describe("the DataTableToolbar", () => {
         .getByRole("menuitem")
         .elements()
         .map((item) => item.textContent),
-    ).toEqual(["Tags", "Amount"]);
+    ).toStrictEqual(["Tags", "Amount"]);
   });
 
   it("opens a filter once added, keeps it with no value, and counts its options", async () => {
@@ -202,7 +202,7 @@ describe("the DataTableToolbar", () => {
     await page.getByRole("menuitemradio", { name: "Active 12" }).click();
 
     await expect.element(chipText("Status")).toHaveTextContent("Status:Active");
-    expect(last()).toEqual({ status: "active" });
+    expect(last()).toStrictEqual({ status: "active" });
   });
 
   it("removes a filter: its value goes, and the focus moves to the search", async () => {
@@ -210,7 +210,7 @@ describe("the DataTableToolbar", () => {
 
     await page.getByRole("button", { name: "Remove the Status filter" }).click();
 
-    expect(last()).toEqual({});
+    expect(last()).toStrictEqual({});
     await expect.element(page.getByRole("searchbox", { name: "Search" })).toHaveFocus();
     expect(chip("Status").elements()).toHaveLength(0);
   });
@@ -317,7 +317,7 @@ describe("the DataTableToolbar", () => {
     await page.getByRole("button", { name: "Clear filters" }).click();
 
     await vi.advanceTimersByTimeAsync(1000);
-    expect(last()).toEqual({});
+    expect(last()).toStrictEqual({});
     await expect.element(page.getByRole("searchbox", { name: "Search" })).toHaveValue("");
   });
 
@@ -356,7 +356,7 @@ describe("the DataTableToolbar", () => {
     await openChip("Tags");
     await page.getByRole("menuitemcheckbox", { name: "Beta" }).click();
 
-    expect(last()).toEqual({ tags: ["beta", "gone"] });
+    expect(last()).toStrictEqual({ tags: ["beta", "gone"] });
   });
 
   it("says when its options are on their way, and when they could not be loaded", async () => {
@@ -397,7 +397,7 @@ describe("the DataTableToolbar", () => {
     await page.getByRole("button", { name: "Apply" }).click();
 
     await expect.element(chipText("Amount")).toHaveTextContent("Amount:≥ 10");
-    expect(last()).toEqual({ amount: { min: 10 } });
+    expect(last()).toStrictEqual({ amount: { min: 10 } });
   });
 
   it("resets the search and every filter, and is gone once nothing narrows the rows", async () => {
@@ -405,7 +405,7 @@ describe("the DataTableToolbar", () => {
 
     await page.getByRole("button", { name: "Clear filters" }).click();
 
-    expect(last()).toEqual({});
+    expect(last()).toStrictEqual({});
     await expect.element(page.getByRole("searchbox", { name: "Search" })).toHaveValue("");
     await expect.element(page.getByRole("searchbox", { name: "Search" })).toHaveFocus();
     expect(chip("Status").elements()).toHaveLength(0);
@@ -560,7 +560,7 @@ describe("the DataTableToolbar search", () => {
     await page.getByRole("searchbox", { name: "Search" }).fill(" ");
     await vi.advanceTimersByTimeAsync(1000);
 
-    expect(states).toEqual([]);
+    expect(states).toStrictEqual([]);
     await expect.element(page.getByRole("searchbox", { name: "Search" })).toHaveValue(" ");
   });
 });
@@ -682,7 +682,7 @@ describe("the DataTableToolbar focus on the search", () => {
     await page.getByRole("button", { name: "Search instead" }).click();
 
     await expect.element(search()).toHaveFocus();
-    expect([search().selectionStart, search().selectionEnd]).toEqual([0, 3]);
+    expect([search().selectionStart, search().selectionEnd]).toStrictEqual([0, 3]);
   });
 });
 

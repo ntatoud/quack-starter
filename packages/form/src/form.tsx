@@ -1,8 +1,8 @@
-import { useStore } from "@tanstack/react-form";
+import { useSelector } from "@tanstack/react-form";
 import type { ValidationError } from "@tanstack/react-form";
 import { Effect } from "effect";
 import { useState } from "react";
-import type { ComponentProps, FormEvent } from "react";
+import type { ComponentProps, SubmitEvent } from "react";
 
 import { useFormContext } from "#/context.ts";
 import { ErrorMessages, ErrorText } from "#/field-control-error.tsx";
@@ -21,11 +21,11 @@ export function Form({
 }: Omit<ComponentProps<"form">, "onSubmit" | "noValidate">) {
   const form = useFormContext();
 
-  const errors = useStore(form.store, (state): ValidationError[] => state.errors).flatMap((issue) =>
-    toFormMessages(issue),
+  const errors = useSelector(form.store, (state): ValidationError[] => state.errors).flatMap(
+    (issue) => toFormMessages(issue),
   );
 
-  const values = useStore(form.store, (state) => state.values);
+  const values = useSelector(form.store, (state) => state.values);
   const [announcement, setAnnouncement] = useState({ text: "", values });
 
   // An edit makes it out of date for good: a reset can bring back the very values it was about.
@@ -51,7 +51,7 @@ export function Form({
     });
   };
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     // The button is unavailable while a submission runs; a script or another control may still submit.

@@ -66,10 +66,10 @@ describe("the time zone on the Profile settings page", () => {
     await form.save.click();
 
     await expect.poll(said).toContain("Time zone saved");
-    expect(form.api.sent().map(({ method, body }) => ({ method, body }))).toEqual([
+    expect(form.api.sent().map(({ method, body }) => ({ method, body }))).toStrictEqual([
       { method: "PUT", body: { timeZone: "America/New_York" } },
     ]);
-    expect(form.queryClient.getQueryData(currentUserQueryOptions.queryKey)).toEqual({
+    expect(form.queryClient.getQueryData(currentUserQueryOptions.queryKey)).toStrictEqual({
       ...ada,
       timeZone: "America/New_York",
     });
@@ -84,6 +84,6 @@ describe("the time zone on the Profile settings page", () => {
     await form.save.click();
 
     await expect.poll(said).toContain("Could not save the time zone. Try again.");
-    expect(form.queryClient.getQueryData(currentUserQueryOptions.queryKey)).toEqual(ada);
+    expect(form.queryClient.getQueryData(currentUserQueryOptions.queryKey)).toStrictEqual(ada);
   });
 });
