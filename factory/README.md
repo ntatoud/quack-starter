@@ -4,18 +4,18 @@ The agents that turn an issue labelled `factory:ready` into a reviewed PR. Each 
 
 ## Tasks
 
-| Task      | Trigger                                                                                     | Follows                                    | Thread                                                         |
-| --------- | ------------------------------------------------------------------------------------------- | ------------------------------------------ | -------------------------------------------------------------- |
-| Dispatch  | an issue labelled `factory:ready`, `factory:done` or `factory:needs-human`; an issue closed | [`tasks/dispatch.md`](tasks/dispatch.md)   | `🤖 🏗️ Implement queue`, one for every run                     |
-| Implement | Dispatch launches it; a Review with findings messages it again                              | [`tasks/implement.md`](tasks/implement.md) | `🤖 🏗️ <issue title>`, one per issue, in a worktree of its own |
-| Review    | `factory:review` added to a PR; later rounds, the Implement thread                          | [`tasks/review.md`](tasks/review.md)       | `🤖 🔍 <PR title>`, one per PR, a fresh context per round      |
+| Task      | Trigger                                                                                                    | Follows                                    | Thread                                                         |
+| --------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------ | -------------------------------------------------------------- |
+| Dispatch  | an issue labelled `factory:ready`, `factory:done` or `factory:needs-human`; an issue closed; a daily sweep | [`tasks/dispatch.md`](tasks/dispatch.md)   | `🤖 🏗️ Implement queue`, one for every run                     |
+| Implement | Dispatch launches it; a Review with findings messages it again; its PR wakes it                            | [`tasks/implement.md`](tasks/implement.md) | `🤖 🏗️ <issue title>`, one per issue, in a worktree of its own |
+| Review    | `factory:review` added to a PR; later rounds, the Implement thread                                         | [`tasks/review.md`](tasks/review.md)       | `🤖 🔍 <PR title>`, one per PR, a fresh context per round      |
 
 The skills the runs follow live in `.claude/skills/`: `implement-issue`, `test-first`, `open-pr` and `merge-risk` for Implement, `pr-review` for Review.
 
 ## How an issue moves
 
 1. Dispatch claims the oldest unblocked `factory:ready` issue while fewer than 2 carry `factory:building`, and launches its Implement thread.
-2. The Implement thread builds the issue, lowers its merge risk, opens a PR, and adds `factory:review` to it: only that label starts a Review, so other PRs get none unless a human adds it.
+2. The Implement thread builds the issue, lowers its merge risk, opens a PR, adds `factory:review` to it, and watches it: only that label starts a Review, so other PRs get none unless a human adds it. The watch wakes the thread on failed checks, conflicts, and a human's comments or reviews, which it fixes or answers until the PR merges.
 3. A failed Review sends its findings to the Implement thread, which fixes or contests each one, regrades the PR's Merge risk block when it pushed, then starts the next round in the Review thread, with a fresh context: the next Review reads the answers, drops the findings disproved, resolves their threads on the PR, and keeps the rest.
 4. A Review that passes moves the issue to `factory:done`: the PR waits for a human, and its slot goes to the next issue. The third failed Review hands it to a human instead: `factory:needs-human` on the issue, and a comment on the PR with what is still open. Both labels wake Dispatch. Either way, the Review sends its findings left to the Implement thread, which fixes them for the human and asks for no further round.
 5. Merging the PR closes the issue, which wakes Dispatch for the issues it unblocked.
@@ -41,6 +41,12 @@ Both tasks post in the `🤖 🏗️ Implement queue` thread (bound, a fresh ses
 
 - **`🤖 🏗️ implement (factory:ready, done or needs-human label)`**: GitHub event `issues`; filters `body.action` = `labeled`, `body.label.name` in `factory:ready`, `factory:done`, `factory:needs-human`.
 - **`🤖 🏗️ implement (issue closed)`**: GitHub event `issues`; filter `body.action` = `closed`.
+
+A third task, **`🤖 🏗️ implement (daily sweep)`**, runs every day at 07:13 with no webhook, in the same thread, and catches what a lost delivery left: a delivery held over 1440 minutes is skipped, and a webhook secret cleared by mistake refuses them all. Its prompt:
+
+```text
+You are a run of the software factory's Dispatch task on ntatoud/quack-starter. Trigger: the daily sweep. Run `git fetch origin main`, then read `git show origin/main:factory/tasks/dispatch.md` and follow it. Read every file it points to the same way, from origin/main.
+```
 
 ```text
 You are a run of the software factory's Dispatch task on ntatoud/quack-starter. Trigger: issue #{{body.issue.number}} {{body.action}} (label `{{body.label.name}}`). Run `git fetch origin main`, then read `git show origin/main:factory/tasks/dispatch.md` and follow it. Read every file it points to the same way, from origin/main.
