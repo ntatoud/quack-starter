@@ -1,0 +1,454 @@
+import type { Grant } from "@quack/contracts/grants/grant";
+import { describe, expect, it } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
+
+import { type ApiHandler, renderApp } from "#/testing/render-app.tsx";
+
+const hour = 60 * 60 * 1000;
+const day = 24 * hour;
+const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+const ahead = (ms: number) => new Date(Date.now() + ms).toISOString();
+
+const grant = (
+  id: string,
+  name: string,
+  fields: Partial<typeof Grant.Encoded> = {},
+): typeof Grant.Encoded => ({
+  id,
+  aiClient: { id: `https://${id}.example.com/client.json`, host: `${id}.example.com`, name },
+  loopbackOnly: false,
+  permissions: ["todos:list"],
+  lastUsedAt: ago(2 * hour),
+  expiresAt: ahead(29 * day),
+  ...fields,
+});
+
+const claude = grant("claude", "Claude", {
+  permissions: ["todos:list", "todos:write", "todos:delete"],
+});
+
+const agent = grant("agent", "My Agent", { loopbackOnly: true, lastUsedAt: null });
+
+const chatgpt = grant("chatgpt", "ChatGPT", {
+  lastUsedAt: ago(26 * day),
+  // An hour over: the days are rounded, and the test takes some time.
+  expiresAt: ahead(3 * day + hour),
+});
+
+type Endpoint = "list" | "changePermissions" | "revoke";
+
+const endpointOf = (request: Request): Endpoint | undefined => {
+  if (!new URL(request.url).pathname.startsWith("/api/grants")) return undefined;
+
+  if (request.method === "PATCH") return "changePermissions";
+
+  return request.method === "DELETE" ? "revoke" : "list";
+};
+
+const idOf = (request: Request) => new URL(request.url).pathname.split("/").at(-1);
+
+/**
+ * The Grants of the API, kept in memory: a PATCH narrows one and a DELETE removes it. A test replaces how one endpoint
+ * answers in `overrides`, and reads what the page sent with `sent`.
+ */
+const grantsApi = (...initial: ReadonlyArray<typeof Grant.Encoded>) => {
+  let listed = [...initial];
+
+  const requests: Array<{
+    readonly endpoint: Endpoint;
+    readonly id: string | undefined;
+    readonly body: unknown;
+  }> = [];
+
+  const overrides: Partial<Record<Endpoint, ApiHandler>> = {};
+
+  const answer: Record<Endpoint, ApiHandler> = {
+    list: () => Response.json(listed),
+    changePermissions: async (request) => {
+      const { permissions } = (await request.clone().json()) as Pick<
+        typeof Grant.Encoded,
+        "permissions"
+      >;
+
+      const found = listed.find((each) => each.id === idOf(request));
+
+      if (found === undefined) return new Response(null, { status: 404 });
+
+      const narrowed = { ...found, permissions };
+      listed = listed.map((each) => (each.id === found.id ? narrowed : each));
+
+      return Response.json(narrowed);
+    },
+    revoke: (request) => {
+      listed = listed.filter((each) => each.id !== idOf(request));
+
+      return new Response(null, { status: 204 });
+    },
+  };
+
+  const handler: ApiHandler = async (request) => {
+    const endpoint = endpointOf(request);
+
+    if (endpoint === undefined) return new Response(null, { status: 404 });
+
+    const text = request.method === "PATCH" ? await request.clone().text() : "";
+    requests.push({
+      endpoint,
+      id: idOf(request),
+      body: text === "" ? undefined : JSON.parse(text),
+    });
+
+    return (overrides[endpoint] ?? answer[endpoint])(request);
+  };
+
+  const sent = (endpoint: Endpoint) =>
+    requests.flatMap((request) => (request.endpoint === endpoint ? [request] : []));
+
+  return { handler, overrides, sent };
+};
+
+type GrantsApi = ReturnType<typeof grantsApi>;
+
+const visit = (api: GrantsApi) => renderApp("/app/settings/ai-clients", { api: api.handler });
+
+const failed: ApiHandler = () => new Response(null, { status: 500 });
+
+const group = (name: string) => page.getByRole("region", { name });
+
+const entry = (name: string) => page.getByRole("listitem", { name });
+
+const editButton = (name: string) =>
+  page.getByRole("button", { name: `Edit ${name}'s permissions` });
+
+describe("the AI Clients page", () => {
+  it("says it is loading while the Grants are on their way", async () => {
+    const api = grantsApi();
+    const response = Promise.withResolvers<Response>();
+    api.overrides.list = () => response.promise;
+    await visit(api);
+
+    await expect
+      .element(page.getByRole("status").filter({ hasText: "Loading AI Clients" }))
+      .toHaveTextContent("Loading AI Clients…");
+    response.resolve(Response.json([]));
+  });
+
+  it("explains how an AI Client gets access when none has any", async () => {
+    await visit(grantsApi());
+
+    await expect.element(page.getByText("No AI Client can act for you yet")).toBeVisible();
+    await expect
+      .element(page.getByText(`${window.location.origin}/api/mcp`, { exact: true }))
+      .toBeVisible();
+    await expect.element(page.getByText(/then approve/)).toBeVisible();
+  });
+
+  it("puts the Grants that need a look above the active ones, each saying why", async () => {
+    await visit(grantsApi(claude, agent, chatgpt));
+
+    await expect.element(group("Needs a look")).toBeVisible();
+
+    const headings = page
+      .getByRole("main")
+      .getByRole("heading", { level: 2 })
+      .elements()
+      .map((heading) => heading.textContent);
+
+    expect(headings).toEqual(["Needs a look", "Active"]);
+
+    const flagged = group("Needs a look").getByRole("listitem", { name: /./ });
+    expect(flagged.elements().map((each) => each.getAttribute("aria-label"))).toEqual([
+      "My Agent",
+      "ChatGPT",
+    ]);
+    await expect
+      .element(entry("My Agent").getByText("Runs on this machine", { exact: true }))
+      .toBeVisible();
+    await expect
+      .element(entry("ChatGPT").getByText("Expires in 3 days if unused", { exact: true }))
+      .toBeVisible();
+
+    await expect.element(group("Active").getByRole("listitem", { name: "Claude" })).toBeVisible();
+    expect(
+      entry("Claude")
+        .getByText(/Runs on this machine|Expires/)
+        .elements(),
+    ).toEqual([]);
+  });
+
+  it("says a Grant expired, rather than when, once its end is past", async () => {
+    await visit(grantsApi(grant("gone", "Gone", { expiresAt: ago(2 * 60 * 1000) })));
+
+    await expect.element(entry("Gone").getByText("Expired", { exact: true })).toBeVisible();
+  });
+
+  it("shows only the active group when no Grant needs a look", async () => {
+    await visit(grantsApi(claude));
+
+    await expect.element(group("Active")).toBeVisible();
+    expect(group("Needs a look").elements()).toEqual([]);
+  });
+
+  it("shows who each AI Client says it is, where it is verified to come from, and when it was used", async () => {
+    await visit(grantsApi(claude, agent));
+
+    await expect.element(entry("Claude")).toMatchTextContent(/Claude\s*from claude\.example\.com/);
+    await expect.element(entry("Claude").getByText("Used 2 hours ago")).toBeVisible();
+    await expect.element(entry("My Agent").getByText("Never used yet")).toBeVisible();
+  });
+
+  it("names each Permission as the consent page does, deleting in the destructive style", async () => {
+    await visit(grantsApi(claude));
+    await expect.element(entry("Claude")).toBeVisible();
+
+    const badges = entry("Claude").getByRole("list", { name: "Permissions" }).getByRole("listitem");
+    expect(badges.elements().map((badge) => badge.textContent)).toEqual([
+      "todos:list",
+      "todos:write",
+      "todos:delete",
+    ]);
+    expect(
+      entry("Claude")
+        .getByText("todos:delete")
+        .element()
+        .closest("[data-variant]")
+        ?.getAttribute("data-variant"),
+    ).toBe("destructive");
+    expect(
+      entry("Claude")
+        .getByText("todos:list")
+        .element()
+        .closest("[data-variant]")
+        ?.getAttribute("data-variant"),
+    ).not.toBe("destructive");
+  });
+
+  it("offers to try again when the Grants cannot be loaded", async () => {
+    const api = grantsApi(claude);
+    api.overrides.list = failed;
+    await visit(api);
+
+    await expect
+      .element(page.getByRole("alert").getByText("Could not load your AI Clients"))
+      .toBeVisible();
+
+    delete api.overrides.list;
+    await page.getByRole("button", { name: "Try again" }).click();
+
+    await expect.element(entry("Claude")).toBeVisible();
+  });
+});
+
+describe("editing the Permissions of a Grant", () => {
+  const editing = async (api: GrantsApi, name: string) => {
+    await visit(api);
+    await editButton(name).click();
+  };
+
+  it("lists every Permission a Grant may hold to edit, those it holds ticked", async () => {
+    await editing(grantsApi(agent), "My Agent");
+
+    const dialog = page.getByRole("dialog", { name: "Edit My Agent's permissions" });
+    await expect.element(dialog.getByRole("checkbox", { name: "todos:list" })).toBeChecked();
+    await expect.element(dialog.getByRole("checkbox", { name: "todos:write" })).not.toBeChecked();
+    await expect.element(dialog.getByRole("checkbox", { name: "todos:delete" })).not.toBeChecked();
+  });
+
+  it("reviews nothing unchanged, and never none: revoking covers that", async () => {
+    await editing(grantsApi(agent), "My Agent");
+    const review = page.getByRole("button", { name: "Review" });
+
+    await expect.element(review).toBeDisabled();
+    await page.getByRole("checkbox", { name: "todos:list" }).click();
+    await expect.element(review).toBeDisabled();
+    await page.getByRole("checkbox", { name: "todos:write" }).click();
+    await expect.element(review).toBeEnabled();
+  });
+
+  it("states what the AI Client gains and loses, and makes every change at once on confirm", async () => {
+    const api = grantsApi(
+      grant("claude", "Claude", { permissions: ["todos:list", "todos:write"] }),
+    );
+
+    await editing(api, "Claude");
+
+    await page.getByRole("checkbox", { name: "todos:write" }).click();
+    await page.getByRole("checkbox", { name: "todos:delete" }).click();
+    await page.getByRole("button", { name: "Review" }).click();
+
+    const review = page.getByRole("dialog", { name: "Change Claude's permissions?" });
+    await expect
+      .element(review)
+      .toHaveAccessibleDescription(
+        "Claude gains todos:delete and loses todos:write, from its next call.",
+      );
+    // Each Permission as the entry shows it: a badge, in the destructive style for a delete.
+    expect(
+      [...review.element().querySelectorAll("[data-variant]")].map((badge) => [
+        badge.textContent,
+        badge.getAttribute("data-variant"),
+      ]),
+    ).toEqual([
+      ["todos:delete", "destructive"],
+      ["todos:write", "secondary"],
+    ]);
+    expect(api.sent("changePermissions")).toEqual([]);
+
+    await review.getByRole("button", { name: "Confirm" }).click();
+
+    await expect.element(review).not.toBeInTheDocument();
+    const badges = entry("Claude").getByRole("list", { name: "Permissions" }).getByRole("listitem");
+    await expect
+      .poll(() => badges.elements().map((badge) => badge.textContent))
+      .toEqual(["todos:list", "todos:delete"]);
+    await expect.element(editButton("Claude")).toHaveFocus();
+
+    expect(api.sent("changePermissions")).toEqual([
+      {
+        endpoint: "changePermissions",
+        id: "claude",
+        body: { permissions: ["todos:list", "todos:delete"] },
+      },
+    ]);
+  });
+
+  it("goes back from the review to the choice, as it was left", async () => {
+    await editing(grantsApi(agent), "My Agent");
+    await page.getByRole("checkbox", { name: "todos:write" }).click();
+    await page.getByRole("button", { name: "Review" }).click();
+
+    await page.getByRole("dialog").getByRole("button", { name: "Back", exact: true }).click();
+
+    await expect.element(page.getByRole("checkbox", { name: "todos:list" })).toBeChecked();
+    await expect.element(page.getByRole("checkbox", { name: "todos:write" })).toBeChecked();
+  });
+
+  it("cannot change the choice while reviewing it", async () => {
+    await editing(grantsApi(agent), "My Agent");
+    await page.getByRole("checkbox", { name: "todos:write" }).click();
+
+    await page.getByRole("button", { name: "Review" }).click();
+
+    await expect
+      .element(page.getByRole("dialog", { name: "Change My Agent's permissions?" }))
+      .toBeVisible();
+    expect(page.getByRole("checkbox").elements()).toEqual([]);
+  });
+
+  it("changes nothing on cancel, and gives the focus back", async () => {
+    const api = grantsApi(agent);
+    await editing(api, "My Agent");
+    await page.getByRole("checkbox", { name: "todos:write" }).click();
+
+    await page.getByRole("button", { name: "Cancel" }).click();
+
+    await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+    await expect.element(editButton("My Agent")).toHaveFocus();
+    expect(api.sent("changePermissions")).toEqual([]);
+  });
+
+  it("opens again on what the Grant holds, whatever was ticked and left", async () => {
+    await editing(grantsApi(agent), "My Agent");
+    await page.getByRole("checkbox", { name: "todos:write" }).click();
+    await page.getByRole("button", { name: "Review" }).click();
+    await userEvent.keyboard("{Escape}");
+
+    // Read at once: the dialog stays in the page while it fades out, and should still show the step it closed on.
+    const leaving = document.querySelector('[role="dialog"]');
+    expect(leaving?.textContent).toContain("Confirm");
+    expect(leaving?.querySelector('[role="checkbox"]')).toBeNull();
+    await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+
+    await editButton("My Agent").click();
+
+    await expect.element(page.getByRole("checkbox", { name: "todos:list" })).toBeChecked();
+    await expect.element(page.getByRole("checkbox", { name: "todos:write" })).not.toBeChecked();
+  });
+
+  it("says when the change cannot be made, and keeps the review open to try again", async () => {
+    const api = grantsApi(agent);
+    api.overrides.changePermissions = failed;
+    await editing(api, "My Agent");
+    await page.getByRole("checkbox", { name: "todos:write" }).click();
+    await page.getByRole("button", { name: "Review" }).click();
+
+    await page.getByRole("button", { name: "Confirm" }).click();
+
+    await expect
+      .element(page.getByRole("dialog").getByRole("alert"))
+      .toHaveTextContent("Could not change My Agent's permissions. Try again.");
+    await expect.element(page.getByRole("button", { name: "Confirm" })).toBeEnabled();
+  });
+});
+
+describe("revoking a Grant", () => {
+  it("offers to revoke each AI Client on its own, and never all at once", async () => {
+    await visit(grantsApi(claude, agent));
+
+    await expect.element(page.getByRole("button", { name: "Revoke Claude" })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Revoke My Agent" })).toBeVisible();
+    expect(page.getByRole("button", { name: /revoke all/i }).elements()).toEqual([]);
+  });
+
+  it("asks before revoking, stating the consequence, and keeps the access on cancel", async () => {
+    const api = grantsApi(claude);
+    await visit(api);
+    const revoke = page.getByRole("button", { name: "Revoke Claude" });
+
+    await revoke.click();
+
+    const dialog = page.getByRole("alertdialog", { name: "Revoke Claude's access?" });
+    await expect.element(dialog).toBeVisible();
+    await expect
+      .element(dialog)
+      .toHaveAccessibleDescription(
+        "Claude loses todos:list, todos:write, and todos:delete at once. To act for you again, it has to ask for your consent.",
+      );
+    await expect.element(dialog.getByRole("button", { name: "Keep access" })).toHaveFocus();
+
+    await userEvent.keyboard("{Escape}");
+
+    await expect.element(dialog).not.toBeInTheDocument();
+    await expect.element(revoke).toHaveFocus();
+    expect(api.sent("revoke")).toEqual([]);
+  });
+
+  it("revokes the Grant on confirm, and lists it no more", async () => {
+    const api = grantsApi(claude, agent);
+    await visit(api);
+
+    await page.getByRole("button", { name: "Revoke Claude" }).click();
+    await page.getByRole("button", { name: "Revoke access" }).click();
+
+    await expect.element(entry("Claude")).not.toBeInTheDocument();
+    await expect.element(entry("My Agent")).toBeVisible();
+    expect(api.sent("revoke").map(({ id }) => id)).toEqual(["claude"]);
+  });
+
+  it("moves focus to the next AI Client once one is revoked, so it is not lost", async () => {
+    await visit(grantsApi(agent, claude));
+
+    await page.getByRole("button", { name: "Revoke My Agent" }).click();
+    await page.getByRole("button", { name: "Revoke access" }).click();
+
+    await expect.element(entry("My Agent")).not.toBeInTheDocument();
+    // The first control of the next entry.
+    await expect.element(editButton("Claude")).toHaveFocus();
+  });
+
+  it("says when a Grant cannot be revoked, and keeps it", async () => {
+    const api = grantsApi(claude);
+    api.overrides.revoke = failed;
+    await visit(api);
+
+    await page.getByRole("button", { name: "Revoke Claude" }).click();
+    await page.getByRole("button", { name: "Revoke access" }).click();
+
+    const dialog = page.getByRole("alertdialog");
+    await expect
+      .element(dialog.getByRole("alert"))
+      .toHaveTextContent("Could not revoke Claude. Try again.");
+    await userEvent.keyboard("{Escape}");
+    await expect.element(entry("Claude")).toBeVisible();
+  });
+});

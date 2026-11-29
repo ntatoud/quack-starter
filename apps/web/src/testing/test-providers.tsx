@@ -5,7 +5,7 @@ import {
   createPreferences,
   type PreferenceValues,
   PreferencesContext,
-} from "#/features/preferences/preferences.ts";
+} from "#/features/preferences/index.ts";
 
 export const testProviders = (values: Partial<PreferenceValues> = {}) => {
   const queryClient = new QueryClient();

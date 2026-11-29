@@ -2,8 +2,8 @@ import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 
 import { signInLocation, UserMenu, useSetCurrentUser } from "#/features/identity/index.ts";
 import { readSidebarOpen, SidebarFrame } from "#/features/layout/index.ts";
-import { OnboardingDialog } from "#/features/onboarding/onboarding-dialog.tsx";
-import { usePreferences, useSidebarSide } from "#/features/preferences/preferences.ts";
+import { OnboardingDialog } from "#/features/onboarding/index.ts";
+import { usePreferences, useSidebarSide } from "#/features/preferences/index.ts";
 
 export const Route = createFileRoute("/_authenticated")({
   beforeLoad: ({ context, location }) => {

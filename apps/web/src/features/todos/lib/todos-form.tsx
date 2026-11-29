@@ -1,0 +1,57 @@
+import { schemaFormOptions } from "@quack/form/schema-form-options";
+import { SubmitFailed } from "@quack/form/submit-failed";
+import { useAppForm } from "@quack/form/use-app-form";
+import { useMutation } from "@tanstack/react-query";
+import { TodoTitle } from "@quack/contracts/todos/todo";
+import { Equal, Schema } from "effect";
+
+import { api } from "#/lib/api.ts";
+import { invalidating } from "#/lib/invalidate-queries.ts";
+
+/** Trimmed first: surrounding whitespace is not a mistake to report. */
+const TodoDraft = Schema.Struct({
+  title: Schema.Trim.pipe(Schema.decodeTo(TodoTitle)),
+});
+
+const decodeTodoDraft = Schema.decodeSync(TodoDraft);
+const emptyTodoDraft: typeof TodoDraft.Encoded = { title: "" };
+
+export function TodosForm() {
+  const createTodo = useMutation(api.todos.create.mutationOptions(invalidating(api.todos.key())));
+
+  const form = useAppForm({
+    ...schemaFormOptions(TodoDraft, emptyTodoDraft),
+    onSubmit: async ({ value, formApi }) => {
+      await createTodo.mutateAsync({ payload: decodeTodoDraft(value) }).catch((cause: unknown) => {
+        throw new SubmitFailed("Could not add the todo. Try again.", { cause });
+      });
+      // What was typed meanwhile becomes the value, not the new default.
+      const typedMeanwhile = !Equal.equals(formApi.state.values, value);
+      formApi.reset(typedMeanwhile ? formApi.state.values : emptyTodoDraft, {
+        keepDefaultValues: true,
+      });
+    },
+  });
+
+  return (
+    <form.AppForm>
+      <form.Root className="flex flex-col gap-2">
+        <div className="flex items-start gap-2">
+          <form.AppField name="title">
+            {(field) => (
+              <field.Root>
+                <field.Label className="sr-only">New todo</field.Label>
+                <field.Text placeholder="What needs doing?" />
+              </field.Root>
+            )}
+          </form.AppField>
+          <form.SubmitButton>Add</form.SubmitButton>
+        </div>
+        {/* The list is not announced when it changes, so a screen reader hears the success here. */}
+        <p role="status" className="sr-only">
+          {createTodo.isSuccess && `Added ${createTodo.data.title}`}
+        </p>
+      </form.Root>
+    </form.AppForm>
+  );
+}

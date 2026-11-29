@@ -11,7 +11,7 @@ import {
   createPreferences,
   type PreferenceValues,
   usePreferences,
-} from "#/features/preferences/preferences.ts";
+} from "#/features/preferences/index.ts";
 import { getRouter } from "#/router.tsx";
 import { routeTree } from "#/routeTree.gen.ts";
 

@@ -1,0 +1,91 @@
+import { describe, expect, it } from "vite-plus/test";
+import { page } from "vite-plus/test/browser";
+
+import { type ApiHandler, type RenderAppOptions, renderApp } from "#/testing/render-app.tsx";
+
+const api: ApiHandler = (request) => {
+  const { pathname } = new URL(request.url);
+
+  if (pathname === "/api/grants") return Response.json([]);
+
+  if (pathname === "/api/sign-out") return new Response(null, { status: 204 });
+
+  return new Response(null, { status: 404 });
+};
+
+const visit = (url: string, options: Omit<RenderAppOptions, "api"> = {}) =>
+  renderApp(url, { api, ...options });
+
+const heading = () => page.getByRole("heading", { level: 1 });
+const menu = () => page.getByRole("navigation", { name: "Settings" });
+const link = (name: string) => menu().getByRole("link", { name });
+const themeChoice = () => page.getByRole("radiogroup", { name: "Theme" });
+
+describe("the settings", () => {
+  it("name the section shown, and mark it in the menu", async () => {
+    await visit("/app/settings/preferences");
+
+    await expect.element(heading()).toHaveTextContent("Preferences");
+    await expect.element(themeChoice()).toBeVisible();
+    await expect.element(link("Preferences")).toHaveAttribute("aria-current", "page");
+    await expect.element(link("Profile")).not.toHaveAttribute("aria-current");
+  });
+
+  it("list the AI Clients next to the Profile, the Email, the Password, and the Preferences", async () => {
+    await visit("/app/settings/ai-clients");
+
+    await expect.element(heading()).toHaveTextContent("AI Clients");
+    expect(
+      menu()
+        .getByRole("link")
+        .elements()
+        .map((item) => item.textContent),
+    ).toEqual(["Profile", "Email", "Password", "Preferences", "AI Clients"]);
+    await expect.element(link("AI Clients")).toHaveAttribute("aria-current", "page");
+  });
+
+  it("lead from one section to another", async () => {
+    await visit("/app/settings/preferences");
+
+    await link("Profile").click();
+
+    await expect.element(heading()).toHaveTextContent("Profile");
+    await expect.element(link("Profile")).toHaveAttribute("aria-current", "page");
+    await expect.element(themeChoice()).not.toBeInTheDocument();
+  });
+
+  it.each(["left", "right"] as const)(
+    "put their menu on the left of the section, level with its top, sidebar on the %s",
+    async (sidebarSide) => {
+      await visit("/app/settings/preferences", { preferences: { sidebarSide } });
+      const nav = menu().element();
+      const section = () => nav.nextElementSibling?.getBoundingClientRect();
+
+      await expect.poll(() => nav.getBoundingClientRect().left < (section()?.left ?? 0)).toBe(true);
+      expect(nav.getBoundingClientRect().top).toBe(section()?.top);
+    },
+  );
+
+  it("show the first section next to the menu on a wide screen, rather than the list a phone gets", async () => {
+    const { router } = await visit("/app/settings");
+
+    await expect.element(heading()).toHaveTextContent("Profile");
+    expect(router.state.location.pathname).toBe("/app/settings/profile");
+  });
+
+  describe("on a phone", () => {
+    it("list the sections, and the way to sign out", async () => {
+      const { router } = await visit("/app/settings", { viewport: "phone" });
+
+      await expect.element(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
+      await expect.element(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+      expect(router.state.location.pathname).toBe("/app/settings");
+
+      await link("Profile").click();
+
+      await expect.element(heading()).toHaveTextContent("Profile");
+      expect(menu().elements()).toEqual([]);
+      await expect.element(page.getByRole("button", { name: "Back" })).toBeVisible();
+    });
+  });
+});
