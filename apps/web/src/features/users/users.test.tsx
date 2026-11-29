@@ -386,6 +386,70 @@ describe("the Users page", () => {
     expect(router.history.length).toBe(1);
   });
 
+  it("brings each page back on Back and Forward", async () => {
+    const { router } = await open("/admin/users", twoPages());
+    await expect
+      .element(pagination().getByRole("link", { name: "Page 2" }))
+      .toHaveAttribute("href", "/admin/users?page=2");
+    await expect
+      .element(pagination().getByRole("link", { name: "Page 1" }))
+      .toHaveAttribute("href", "/admin/users");
+
+    await next().click();
+    await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
+
+    router.history.back();
+    await expect.element(page.getByText("user-1@quack.dev")).toBeVisible();
+    expect(router.state.location.search).toEqual({});
+    router.history.forward();
+    await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
+    expect(router.state.location.search).toEqual({ page: 2 });
+  });
+
+  it("leaves a click with a modifier on a page to the browser", async () => {
+    const { router } = await open("/admin/users", twoPages());
+    const link = pagination().getByRole("link", { name: "Page 2" });
+    await expect.element(link).toBeVisible();
+    let prevented: boolean | undefined;
+    // After the app's handler, and before the browser opens a tab.
+    document.addEventListener(
+      "click",
+      (event) => {
+        prevented = event.defaultPrevented;
+        event.preventDefault();
+      },
+      { once: true },
+    );
+
+    link
+      .element()
+      .dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, metaKey: true }));
+
+    expect(prevented).toBe(false);
+    expect(router.state.location.search).toEqual({});
+  });
+
+  it("drops a blank search from the URL in place, without a history entry", async () => {
+    const { router } = await open("/admin/users?q=%20&page=2", twoPages());
+
+    await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
+    await expect.element(page.getByRole("searchbox")).toHaveValue("");
+    expect(router.history.length).toBe(1);
+    expect(router.history.location.search).toBe("?page=2");
+  });
+
+  it("keeps the pinned columns of the URL from page to page", async () => {
+    const pinned = encodeURIComponent(JSON.stringify(["email"]));
+    const { router } = await open(`/admin/users?pinned=${pinned}`, twoPages());
+
+    await next().click();
+
+    await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
+    expect(router.state.location.search).toEqual({ pinned: ["email"], page: 2 });
+    router.history.back();
+    await expect.poll(() => router.state.location.search).toEqual({ pinned: ["email"] });
+  });
+
   it("offers to try again when the users cannot be loaded, and loads them on the retry", async () => {
     const api = twoPages();
     api.overrides.list = failed;
@@ -439,6 +503,21 @@ describe("the Users page", () => {
     await userEvent.clear(page.getByRole("searchbox"));
 
     await expect.poll(() => router.state.location.search).toEqual({});
+  });
+
+  it("keeps a search typed then cleared in the history, one entry each: Back brings it back", async () => {
+    const { router } = await open("/admin/users", twoPages());
+    const search = page.getByRole("searchbox");
+
+    await userEvent.type(search, "duck");
+    await expect.poll(() => router.state.location.search).toEqual({ q: "duck" });
+    await userEvent.clear(search);
+    await expect.poll(() => router.state.location.search).toEqual({});
+    expect(router.history.length).toBe(3);
+
+    router.history.back();
+    await expect.poll(() => router.state.location.search).toEqual({ q: "duck" });
+    await expect.element(search).toHaveValue("duck");
   });
 
   it("says no user matches a search that finds none", async () => {

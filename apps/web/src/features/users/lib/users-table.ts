@@ -1,6 +1,6 @@
 import { defaultPageSize } from "@quack/contracts/pagination/paginated";
 
-import { useRouterDataTable } from "#/components/data-table/use-router-data-table.ts";
+import { useRouterDataTable } from "#/features/users/lib/use-router-data-table.ts";
 import { usersFilters } from "#/features/users/lib/users-filters.ts";
 import { defaultUsersSorting, type UsersSearch } from "#/features/users/lib/users-search.ts";
 

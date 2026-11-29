@@ -3,7 +3,7 @@ import { CurrentUser, sessionCookie } from "@quack/contracts/identity/authentica
 import { Effect } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 
-import { PasswordChanges } from "#/modules/identity/application/password-changes.ts";
+import { PasswordChanges } from "#/modules/identity/lib/password-changes.ts";
 
 export const IdentityHandlers = HttpApiBuilder.group(
   Api,

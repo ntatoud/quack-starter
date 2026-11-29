@@ -18,7 +18,7 @@ const code = `it("works", () => {});`;
 
 const OUTSIDE = {
   message:
-    "A test sits only at a tested interface, and this path is none: test it through its module's index.ts.",
+    "A test sits only at a tested interface, and this path is none: test it through its module's index.ts, or its package's exports.",
 };
 
 new RuleTester({ cwd }).run("test-placement", rule, {
