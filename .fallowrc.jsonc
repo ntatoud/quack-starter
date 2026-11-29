@@ -19,7 +19,14 @@
   // Named by the tsconfig plugin entry that @effect/tsgo reads. The package itself is not needed.
   // The preview server of `email dev` (@quack/emails), which the CLI loads at run time, not through an import.
   // kysely-codegen runs as a binary, spawned by db-gen-main.ts, and loads pg, its Postgres driver, itself.
-  "ignoreDependencies": ["@effect/language-service", "@react-email/ui", "kysely-codegen", "pg"],
+  // oxlint runs oxlint-tsgolint as a binary for its type-aware rules.
+  "ignoreDependencies": [
+    "@effect/language-service",
+    "@react-email/ui",
+    "kysely-codegen",
+    "oxlint-tsgolint",
+    "pg",
+  ],
   // Every rule fails the run. coverage-gaps stays off: it counts the exports no test imports,
   // which flags the entry points and migrations that the server's tests run through the
   // Migrator and the dev scripts.
