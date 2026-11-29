@@ -16,10 +16,10 @@ import { deriveTools, endpointsByTool } from "#/modules/mcp/lib/derive-tools.ts"
 const instructions = `${brand.name} manages the Todos of the User who connected you. Call todos_list first.`;
 
 // RFC 6750 s2.1: the scheme is case-insensitive.
-const bearer = /^Bearer +(\S+)$/iu;
+const bearer = /^Bearer +(?<token>\S+)$/iu;
 
 const callerOf = (grants: Grants["Service"], authorization: string | undefined) => {
-  const token = bearer.exec(authorization ?? "")?.[1];
+  const token = bearer.exec(authorization ?? "")?.groups?.token;
 
   return token === undefined
     ? Effect.succeedNone

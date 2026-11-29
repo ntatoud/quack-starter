@@ -74,12 +74,14 @@ const callEndpoint = (
     Effect.fromNullishOr(found).pipe(
       Effect.orDie,
       Effect.flatMap((call) => call(toRequest(args))),
-      Effect.map(toResult),
       // Every error an endpoint declares, its middleware's included, is a `Schema.TaggedStruct`.
-      Effect.catch((error) => {
-        if (!isDeclared(error) || !isTagged(error)) return Effect.die(error);
+      Effect.matchEffect({
+        onFailure: (failure) => {
+          if (!isDeclared(failure) || !isTagged(failure)) return Effect.die(failure);
 
-        return Effect.fail({ _tag: error._tag, message: failureMessage(error) });
+          return Effect.fail({ _tag: failure._tag, message: failureMessage(failure) });
+        },
+        onSuccess: (result) => Effect.succeed(toResult(result)),
       }),
     );
 };

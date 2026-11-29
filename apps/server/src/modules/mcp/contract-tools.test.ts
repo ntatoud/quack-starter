@@ -1,4 +1,4 @@
-import { assert, layer } from "@effect/vitest";
+import { assert, it } from "@effect/vitest";
 import type { Permission } from "@quack/contracts/permission";
 import { Api } from "@quack/contracts/api";
 import { Effect, Layer } from "effect";
@@ -7,7 +7,7 @@ import { McpProtocol, McpServer, McpTest } from "effect/ai";
 import { contractTools } from "#/modules/mcp/lib/contract-tools.ts";
 import { deriveTools } from "#/modules/mcp/lib/derive-tools.ts";
 import { accessTo, McpCaller } from "#/modules/permissions/index.ts";
-import { aUser, TestApi } from "#/modules/testing/index.ts";
+import { aUser, testApi } from "#/modules/testing/index.ts";
 
 const everyTodosPermission: readonly Permission[] = ["todos:list", "todos:write", "todos:delete"];
 
@@ -32,8 +32,8 @@ const clientWith = (permissions: readonly Permission[] = everyTodosPermission) =
 const textOf = (content: readonly unknown[]) =>
   content.map((block) => (block as { readonly text: string }).text).join("");
 
-layer(TestApi())("ContractTools", (it) => {
-  it.effect("lists the tools of the Todos, with their description, input, and hints", () =>
+it.layer(testApi())("ContractTools", (test) => {
+  test.effect("lists the tools of the Todos, with their description, input, and hints", () =>
     Effect.gen(function* () {
       const { client } = yield* clientWith();
 
@@ -84,7 +84,7 @@ layer(TestApi())("ContractTools", (it) => {
     }),
   );
 
-  it.effect("creates a Todo the caller owns, and lists it wrapped as { items }", () =>
+  test.effect("creates a Todo the caller owns, and lists it wrapped as { items }", () =>
     Effect.gen(function* () {
       const { client, user } = yield* clientWith();
 
@@ -106,7 +106,7 @@ layer(TestApi())("ContractTools", (it) => {
     }),
   );
 
-  it.effect("removes a Todo, and answers with no structured content", () =>
+  test.effect("removes a Todo, and answers with no structured content", () =>
     Effect.gen(function* () {
       const { client } = yield* clientWith();
 
@@ -126,7 +126,7 @@ layer(TestApi())("ContractTools", (it) => {
     }),
   );
 
-  it.effect("answers a Todo of another Owner as an error result, with its tag and message", () =>
+  test.effect("answers a Todo of another Owner as an error result, with its tag and message", () =>
     Effect.gen(function* () {
       const owner = yield* clientWith();
       const other = yield* clientWith();
@@ -148,7 +148,7 @@ layer(TestApi())("ContractTools", (it) => {
     }),
   );
 
-  it.effect("lists the tools whose Permission the Grant lacks, and refuses a call to one", () =>
+  test.effect("lists the tools whose Permission the Grant lacks, and refuses a call to one", () =>
     Effect.gen(function* () {
       const { client } = yield* clientWith(["todos:list"]);
 
@@ -175,7 +175,7 @@ layer(TestApi())("ContractTools", (it) => {
   );
 
   // No tool stands for such an endpoint today: every tool is of the Todos, whose Permissions a Grant may all hold.
-  it.effect("refuses, not steps up, a call no Grant may make: asking again would loop", () =>
+  test.effect("refuses, not steps up, a call no Grant may make: asking again would loop", () =>
     Effect.gen(function* () {
       const user = yield* aUser();
 

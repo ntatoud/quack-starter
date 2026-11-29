@@ -1,3 +1,4 @@
+import { NodeServices } from "@effect/platform-node";
 import { assert, describe, it } from "@effect/vitest";
 import { Cause, Effect, Layer } from "effect";
 import { ChildProcessSpawner, CommandLine } from "effect/process";
@@ -44,7 +45,7 @@ describe("devDatabaseUrl()", () => {
 
       assert.strictEqual(url, "postgres://me:pw@db.example/mine");
       assert.deepStrictEqual(docker.ran, []);
-    }).pipe(Effect.provide(docker.layer));
+    }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, docker.layer)));
   });
 
   it.effect("fails with a message to start Docker when Docker does not run", () => {
@@ -58,7 +59,7 @@ describe("devDatabaseUrl()", () => {
       const death = yield* Effect.flip(Effect.sandbox(devDatabaseUrlOrDie({}, { seed: true })));
 
       assert.match(Cause.pretty(death), /start Docker/u);
-    }).pipe(Effect.provide(docker.layer));
+    }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, docker.layer)));
   });
 
   it.effect("fails with the exit code of compose up when Docker runs", () => {
@@ -72,7 +73,7 @@ describe("devDatabaseUrl()", () => {
       const death = yield* Effect.flip(Effect.sandbox(devDatabaseUrlOrDie({}, { seed: true })));
 
       assert.match(Cause.pretty(death), /exit code 17/u);
-    }).pipe(Effect.provide(docker.layer));
+    }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, docker.layer)));
   });
 
   it.effect("starts the containers through portless, or Docker alone with PORTLESS=0", () => {
@@ -87,6 +88,6 @@ describe("devDatabaseUrl()", () => {
 
       assert.match(portless.ran[0] ?? "", /^portless compose -f .+compose\.yaml up -d --wait$/u);
       assert.match(docker.ran[0] ?? "", /^docker compose -f .+compose\.yaml up -d --wait$/u);
-    });
+    }).pipe(Effect.provide(NodeServices.layer));
   });
 });

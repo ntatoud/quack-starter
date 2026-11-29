@@ -21,7 +21,7 @@ export const useDeleteUser = (id: UserId) => {
   return useMutation(
     api.users.remove.mutationOptions({
       onSuccess: leave,
-      onError: (error) => (error._tag === "UserNotFound" ? leave() : undefined),
+      onError: async (error) => await (error._tag === "UserNotFound" ? leave() : undefined),
     }),
   );
 };

@@ -1,5 +1,5 @@
 import { Api } from "@quack/contracts/api";
-import { CurrentUser } from "@quack/contracts/identity/authentication";
+import { CurrentUser } from "@quack/contracts/identity/current-user";
 import { AuthorizationRequest } from "@quack/contracts/oauth/authorization-request";
 import { Effect } from "effect";
 import { HttpApiBuilder } from "effect/http-api";

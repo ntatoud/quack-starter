@@ -22,14 +22,17 @@ import { TestClock } from "effect/testing";
 
 import { grantModelWalks, isLive } from "#/modules/ai-clients/grant-model.ts";
 import { Grants } from "#/modules/ai-clients/index.ts";
-import { aUser, setGrantsExpiry, setStatus, signedIn, TestApi } from "#/modules/testing/index.ts";
+import { aUser, setGrantsExpiry, setStatus, signedIn, testApi } from "#/modules/testing/index.ts";
 
 const publicOrigin = "https://quack.test";
+
 const resource = `${publicOrigin}/api/mcp`;
 
 /** What the AI Clients' servers answer, by URL. Each test serves its own URLs: tests run shuffled. */
 const served = new Map<string, () => Response>();
+
 const fetched: HttpClientRequest.HttpClientRequest[] = [];
+
 const fetchesOf = (url: string) => fetched.filter((request) => request.url === url).length;
 
 const serve = (url: string, answer: () => Response) => served.set(url, answer);
@@ -49,11 +52,8 @@ const documentOf = (clientId: string, fields: DocumentFields = {}) => ({
 });
 
 /** Serves the document of a new AI Client, unique to the test, and answers its URL. */
-let clients = 0;
-
 const anAiClient = (fields: DocumentFields = {}, headers: Record<string, string> = {}) => {
-  clients += 1;
-  const clientId = `https://ai-${clients}.example.com/oauth/client.json`;
+  const clientId = `https://ai-${crypto.randomUUID()}.example.com/oauth/client.json`;
   serve(clientId, () => json(documentOf(clientId, fields), headers));
 
   return clientId;
@@ -160,18 +160,122 @@ const daysLater = (days: number) =>
     }
   });
 
-const AiClientsApi = (env: Record<string, string>) =>
-  TestApi({ env: { PUBLIC_URL: publicOrigin, ...env }, httpClient: StubHttpClient });
+const aiClientsApi = (env: Record<string, string>) =>
+  testApi({ env: { PUBLIC_URL: publicOrigin, ...env }, httpClient: StubHttpClient });
 
 /** A fresh database and services of the test's own, with the attempt limits of `env`, and a User signed in. */
 const withLimits = (env: Record<string, string> = {}) =>
-  Effect.provide(Layer.effect(Browser, aSignedInUser).pipe(Layer.provideMerge(AiClientsApi(env))));
+  Effect.provide(Layer.effect(Browser, aSignedInUser).pipe(Layer.provideMerge(aiClientsApi(env))));
 
 /** A fresh database and services of the test's own, with limits no test reaches unless it means to. */
 const withApi = (env: Record<string, string> = {}) =>
   withLimits({ CLIENT_DOCUMENT_FETCHES_PER_USER: "10000", TOKEN_FAILURES_PER_IP: "10000", ...env });
 
 const redirectUri = "https://claude.ai/api/mcp/auth_callback";
+
+const approve = (
+  payload: AuthorizationRequestParams & {
+    readonly csrfToken: string;
+    readonly permissions: readonly Permission[];
+  },
+) => client.pipe(Effect.flatMap((api) => api.oauth.approveAuthorization({ payload })));
+
+/**
+ * Checks the request as the consent page does, and answers it with the page's CSRF token and the Permissions the
+ * User ticks: by default, those the request asks for.
+ */
+const onTheConsentPage = (payload: AuthorizationRequestParams, ticked?: readonly Permission[]) =>
+  Effect.map(check(payload), ({ csrfToken, permissions }) => ({
+    ...payload,
+    csrfToken,
+    permissions: ticked ?? permissions,
+  }));
+
+const token = (payload: TokenRequestParams) =>
+  client.pipe(Effect.flatMap((api) => api.oauth.token({ payload })));
+
+const tokenRefusal = (payload: TokenRequestParams) =>
+  token(payload).pipe(
+    Effect.flip,
+    Effect.map((error) => (error._tag === "TokenRequestRefused" ? error.error : error._tag)),
+  );
+
+/** The verifier of the challenge `requestOf` sends (RFC 7636 appendix B). */
+const codeVerifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+
+/**
+ * The User approves the request, with the Permissions they tick (by default, those it asks for): answers the code, and the
+ * token request that exchanges it.
+ */
+const approvedCode = (params: ReturnType<typeof requestOf>, ticked?: readonly Permission[]) =>
+  Effect.gen(function* () {
+    const decision = yield* onTheConsentPage(params, ticked);
+    const code = new URL((yield* approve(decision)).redirectTo).searchParams.get("code") ?? "";
+
+    return {
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: params.redirect_uri,
+      client_id: params.client_id,
+      code_verifier: codeVerifier,
+      resource: params.resource,
+    } satisfies TokenRequestParams;
+  });
+
+/** The Permissions an access token opens, as `/api/mcp` will act with them. */
+const permissionsOf = (accessToken: string) =>
+  Effect.gen(function* () {
+    const { permissions } = yield* (yield* Grants).authenticate(Redacted.make(accessToken));
+
+    return [...permissions].toSorted();
+  });
+
+/** Whether `/api/mcp` takes the access token. */
+const opens = (accessToken: string) =>
+  permissionsOf(accessToken).pipe(
+    Effect.as(true),
+    Effect.catchTag("Unauthenticated", () => Effect.succeed(false)),
+  );
+
+/** The User approves a new AI Client and it exchanges the code: answers the tokens, and its client id. */
+const tokensOfANewAiClient = (scope = "todos:list todos:write") =>
+  Effect.gen(function* () {
+    const clientId = anAiClient();
+    const tokens = yield* token(yield* approvedCode(requestOf(clientId, { scope })));
+
+    return { clientId, ...tokens };
+  });
+
+/** The refresh of `tokens`: a field `change` sets to undefined is left out. */
+const refreshing = (
+  { clientId, refresh_token }: { clientId: string; refresh_token: string },
+  change: Readonly<Record<string, string | undefined>> = {},
+): TokenRequestParams =>
+  Object.fromEntries(
+    Object.entries<string | undefined>({
+      grant_type: "refresh_token",
+      refresh_token,
+      client_id: clientId,
+      resource,
+      ...change,
+    }).filter((entry): entry is [string, string] => entry[1] !== undefined),
+  );
+
+/** "ok" when the token endpoint answers tokens, "refused" when it answers `invalid_grant`, the error otherwise. */
+const answerOf = (
+  payload: TokenRequestParams,
+  received?: (tokens: Effect.Success<ReturnType<typeof token>>) => void,
+) =>
+  token(payload).pipe(
+    Effect.map((tokens) => {
+      received?.(tokens);
+
+      return "ok";
+    }),
+    Effect.catchTag("TokenRequestRefused", ({ error }) =>
+      Effect.succeed(error === "invalid_grant" ? "refused" : error),
+    ),
+  );
 
 it.effect("answers with what the consent page shows of a valid request", () =>
   Effect.gen(function* () {
@@ -262,8 +366,7 @@ it.effect(
       };
 
       for (const [name, answer] of Object.entries(failing)) {
-        clients += 1;
-        const clientId = `https://ai-${clients}.example.com/${name}.json`;
+        const clientId = `https://ai-${crypto.randomUUID()}.example.com/${name}.json`;
         serve(clientId, answer);
 
         assert.deepStrictEqual(yield* refusal(requestOf(clientId)), {
@@ -466,26 +569,8 @@ it.effect("accepts an http document on this machine, but no other http one", () 
   }).pipe(withApi({ AI_CLIENT_LOOPBACK_HTTP: "true" })),
 );
 
-const approve = (
-  payload: AuthorizationRequestParams & {
-    readonly csrfToken: string;
-    readonly permissions: readonly Permission[];
-  },
-) => client.pipe(Effect.flatMap((api) => api.oauth.approveAuthorization({ payload })));
-
 const deny = (payload: AuthorizationRequestParams & { readonly csrfToken: string }) =>
   client.pipe(Effect.flatMap((api) => api.oauth.denyAuthorization({ payload })));
-
-/**
- * Checks the request as the consent page does, and answers it with the page's CSRF token and the Permissions the
- * User ticks: by default, those the request asks for.
- */
-const onTheConsentPage = (payload: AuthorizationRequestParams, ticked?: readonly Permission[]) =>
-  Effect.map(check(payload), ({ csrfToken, permissions }) => ({
-    ...payload,
-    csrfToken,
-    permissions: ticked ?? permissions,
-  }));
 
 it.effect(
   "approving sends the User back to the AI Client with a code, the state, and Quack as the issuer",
@@ -593,37 +678,6 @@ it.effect(
       }
     }).pipe(withApi()),
 );
-
-const token = (payload: TokenRequestParams) =>
-  client.pipe(Effect.flatMap((api) => api.oauth.token({ payload })));
-
-const tokenRefusal = (payload: TokenRequestParams) =>
-  token(payload).pipe(
-    Effect.flip,
-    Effect.map((error) => (error._tag === "TokenRequestRefused" ? error.error : error._tag)),
-  );
-
-/** The verifier of the challenge `requestOf` sends (RFC 7636 appendix B). */
-const codeVerifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
-
-/**
- * The User approves the request, with the Permissions they tick (by default, those it asks for): answers the code, and the
- * token request that exchanges it.
- */
-const approvedCode = (params: ReturnType<typeof requestOf>, ticked?: readonly Permission[]) =>
-  Effect.gen(function* () {
-    const decision = yield* onTheConsentPage(params, ticked);
-    const code = new URL((yield* approve(decision)).redirectTo).searchParams.get("code") ?? "";
-
-    return {
-      grant_type: "authorization_code",
-      code,
-      redirect_uri: params.redirect_uri,
-      client_id: params.client_id,
-      code_verifier: codeVerifier,
-      resource: params.resource,
-    } satisfies TokenRequestParams;
-  });
 
 it.effect("approving the same AI Client again updates its one Grant", () =>
   Effect.gen(function* () {
@@ -821,14 +875,6 @@ it.effect("a refused exchange spends the code", () =>
   }).pipe(withApi()),
 );
 
-/** The Permissions an access token opens, as `/api/mcp` will act with them. */
-const permissionsOf = (accessToken: string) =>
-  Effect.gen(function* () {
-    const { permissions } = yield* (yield* Grants).authenticate(Redacted.make(accessToken));
-
-    return [...permissions].toSorted();
-  });
-
 it.effect(
   "a code gives no more than was approved with it, though the User approved more since",
   () =>
@@ -857,47 +903,250 @@ it.effect("a token opens nothing once the User approves the AI Client again", ()
   }).pipe(withApi()),
 );
 
-/** Whether `/api/mcp` takes the access token. */
-const opens = (accessToken: string) =>
-  permissionsOf(accessToken).pipe(
-    Effect.as(true),
-    Effect.catchTag("Unauthenticated", () => Effect.succeed(false)),
-  );
-
-/** Whether the last token of `issued` opens, and `false` when none was issued. */
-function lastOpens(issued: readonly { readonly access_token: string }[]): ReturnType<typeof opens> {
-  const last = issued.at(-1);
-
-  if (last === undefined) {
-    return Effect.succeed(false);
-  }
-
-  return opens(last.access_token);
-}
-
-/** The User approves a new AI Client and it exchanges the code: answers the tokens, and its client id. */
-const tokensOfANewAiClient = (scope = "todos:list todos:write") =>
+it.effect("lists the Grants of the Current User, as the AI Clients section shows them", () =>
   Effect.gen(function* () {
     const clientId = anAiClient();
-    const tokens = yield* token(yield* approvedCode(requestOf(clientId, { scope })));
+    const now = yield* DateTime.now;
+    yield* approvedCode(requestOf(clientId));
 
-    return { clientId, ...tokens };
-  });
+    const grant = yield* grantListed(clientId);
 
-/** The refresh of `tokens`: a field `change` sets to undefined is left out. */
-const refreshing = (
-  { clientId, refresh_token }: { clientId: string; refresh_token: string },
-  change: Readonly<Record<string, string | undefined>> = {},
-): TokenRequestParams =>
-  Object.fromEntries(
-    Object.entries<string | undefined>({
-      grant_type: "refresh_token",
-      refresh_token,
-      client_id: clientId,
-      resource,
-      ...change,
-    }).filter((entry): entry is [string, string] => entry[1] !== undefined),
-  );
+    assert.deepStrictEqual(
+      grant && {
+        aiClient: grant.aiClient,
+        loopbackOnly: grant.loopbackOnly,
+        permissions: grant.permissions,
+        lastUsedAt: grant.lastUsedAt,
+        expiresAt: grant.expiresAt,
+      },
+      {
+        aiClient: { id: clientId, host: new URL(clientId).hostname, name: "Claude" },
+        loopbackOnly: false,
+        permissions: ["todos:list", "todos:write"],
+        lastUsedAt: null,
+        expiresAt: DateTime.add(now, { days: 30 }),
+      },
+    );
+  }).pipe(withApi()),
+);
+
+it.effect("says when an AI Client comes back on this machine", () =>
+  Effect.gen(function* () {
+    const clientId = anAiClient({ redirect_uris: ["http://localhost/callback"] });
+    yield* approvedCode(requestOf(clientId, { redirect_uri: "http://localhost:51234/callback" }));
+
+    assert.isTrue((yield* grantListed(clientId))?.loopbackOnly);
+  }).pipe(withApi()),
+);
+
+it.effect("lists no Grant of another User, and no expired one", () =>
+  Effect.gen(function* () {
+    const expiring = anAiClient();
+    const live = anAiClient();
+    const others = anAiClient();
+    yield* approvedCode(requestOf(expiring));
+    yield* daysLater(15);
+    yield* approvedCode(requestOf(live));
+    yield* approvedCode(requestOf(others)).pipe(as(yield* aSignedInUser));
+
+    yield* daysLater(15);
+
+    assert.deepStrictEqual(
+      (yield* listGrants).map(({ aiClient }) => aiClient.id),
+      [live],
+    );
+  }).pipe(withApi()),
+);
+
+it.effect("lists the Grants last used first, then those never used", () =>
+  Effect.gen(function* () {
+    const first = yield* tokensOfANewAiClient();
+    const second = yield* tokensOfANewAiClient();
+    const never = yield* tokensOfANewAiClient();
+
+    yield* opens(second.access_token);
+    yield* TestClock.adjust("1 minute");
+    yield* opens(first.access_token);
+
+    assert.deepStrictEqual(
+      (yield* listGrants).map(({ aiClient }) => aiClient.id),
+      [first.clientId, second.clientId, never.clientId],
+    );
+  }).pipe(withApi()),
+);
+
+it.effect("approving the AI Client again keeps when its Grant was last used", () =>
+  Effect.gen(function* () {
+    const tokens = yield* tokensOfANewAiClient();
+    const used = yield* DateTime.now;
+    yield* opens(tokens.access_token);
+    yield* TestClock.adjust("1 minute");
+
+    yield* approvedCode(requestOf(tokens.clientId));
+
+    assert.deepStrictEqual((yield* grantListed(tokens.clientId))?.lastUsedAt, used);
+  }).pipe(withApi()),
+);
+
+it.effect("tells when the AI Client last used its Grant, to the minute", () =>
+  Effect.gen(function* () {
+    const tokens = yield* tokensOfANewAiClient();
+    const first = yield* DateTime.now;
+
+    yield* opens(tokens.access_token);
+    assert.deepStrictEqual((yield* grantListed(tokens.clientId))?.lastUsedAt, first);
+
+    yield* TestClock.adjust("59 seconds");
+    yield* opens(tokens.access_token);
+    assert.deepStrictEqual((yield* grantListed(tokens.clientId))?.lastUsedAt, first);
+
+    yield* TestClock.adjust("1 second");
+    yield* opens(tokens.access_token);
+    assert.deepStrictEqual(
+      (yield* grantListed(tokens.clientId))?.lastUsedAt,
+      DateTime.add(first, { minutes: 1 }),
+    );
+  }).pipe(withApi()),
+);
+
+it.effect("revoking a Grant cuts its AI Client off at once", () =>
+  Effect.gen(function* () {
+    const tokens = yield* tokensOfANewAiClient();
+    const grant = yield* grantListed(tokens.clientId);
+
+    yield* revokeGrant(grant?.id ?? GrantId.make(""));
+
+    assert.isUndefined(yield* grantListed(tokens.clientId));
+    assert.isFalse(yield* opens(tokens.access_token));
+    assert.strictEqual(yield* tokenRefusal(refreshing(tokens)), "invalid_grant");
+  }).pipe(withApi()),
+);
+
+it.effect(
+  "revoking one Grant, or approving its AI Client again, leaves the User's other Grants be",
+  () =>
+    Effect.gen(function* () {
+      const revoked = yield* tokensOfANewAiClient();
+      const approvedAgain = yield* tokensOfANewAiClient();
+      const other = yield* tokensOfANewAiClient();
+
+      yield* revokeGrant((yield* grantListed(revoked.clientId))?.id ?? GrantId.make(""));
+      yield* approvedCode(requestOf(approvedAgain.clientId));
+
+      assert.isFalse(yield* opens(approvedAgain.access_token));
+      assert.isTrue(yield* opens(other.access_token));
+      assert.isTrue(yield* opens((yield* token(refreshing(other))).access_token));
+    }).pipe(withApi()),
+);
+
+it.effect("a refresh racing the revocation of its Grant leaves no token that opens", () =>
+  Effect.gen(function* () {
+    const tokens = yield* tokensOfANewAiClient();
+    const id = (yield* grantListed(tokens.clientId))?.id ?? GrantId.make("");
+    const refreshed: string[] = [];
+
+    yield* Effect.all(
+      [
+        revokeGrant(id),
+        answerOf(refreshing(tokens), ({ access_token }) => {
+          refreshed.push(access_token);
+        }),
+      ],
+      { concurrency: "unbounded" },
+    );
+
+    assert.isUndefined(yield* grantListed(tokens.clientId));
+    assert.isFalse(yield* opens(tokens.access_token));
+
+    for (const access of refreshed) {
+      assert.isFalse(yield* opens(access));
+    }
+  }).pipe(withApi()),
+);
+
+it.effect(
+  "an expired code and an unknown one are refused alike, and an expired one stays spent",
+  () =>
+    Effect.gen(function* () {
+      const exchange = yield* approvedCode(requestOf(anAiClient()));
+      yield* TestClock.adjust("61 seconds");
+
+      assert.strictEqual(yield* tokenRefusal(exchange), "invalid_grant");
+      assert.strictEqual(
+        yield* tokenRefusal({ ...exchange, code: "not-a-code-of-quack" }),
+        "invalid_grant",
+      );
+      assert.strictEqual(yield* tokenRefusal(exchange), "invalid_grant");
+    }).pipe(withApi()),
+);
+
+it.effect("refuses to revoke a Grant of another User, and leaves it be", () =>
+  Effect.gen(function* () {
+    const another = yield* aSignedInUser;
+    const clientId = anAiClient();
+    yield* approvedCode(requestOf(clientId)).pipe(as(another));
+    const others = yield* grantListed(clientId).pipe(as(another));
+
+    for (const id of [others?.id ?? GrantId.make(""), GrantId.make("unknown")]) {
+      const error = yield* Effect.flip(revokeGrant(id));
+      assert.strictEqual(error._tag, "GrantNotFound");
+    }
+
+    assert.deepStrictEqual(yield* grantListed(clientId).pipe(as(another)), others);
+  }).pipe(withApi()),
+);
+
+it.effect(
+  "removing Permissions of a Grant takes them from its tokens at once, and from those of a refresh",
+  () =>
+    Effect.gen(function* () {
+      const tokens = yield* tokensOfANewAiClient("todos:list todos:write todos:delete");
+      const grant = yield* grantListed(tokens.clientId);
+
+      const changed = yield* changePermissions(grant?.id ?? GrantId.make(""), [
+        "todos:list",
+        "todos:write",
+      ]);
+
+      assert.deepStrictEqual(changed.permissions, ["todos:list", "todos:write"]);
+      assert.deepStrictEqual((yield* grantListed(tokens.clientId))?.permissions, [
+        "todos:list",
+        "todos:write",
+      ]);
+      assert.deepStrictEqual(yield* permissionsOf(tokens.access_token), [
+        "todos:list",
+        "todos:write",
+      ]);
+
+      const refreshed = yield* token(refreshing(tokens));
+
+      assert.strictEqual(refreshed.scope, "todos:list todos:write");
+    }).pipe(withApi()),
+);
+
+it.effect(
+  "adding Permissions to a Grant gives them to its tokens at once, and to those of a refresh",
+  () =>
+    Effect.gen(function* () {
+      const tokens = yield* tokensOfANewAiClient("todos:list");
+      const grant = yield* grantListed(tokens.clientId);
+
+      const changed = yield* changePermissions(grant?.id ?? GrantId.make(""), [
+        "todos:delete",
+        "todos:list",
+      ]);
+
+      assert.deepStrictEqual(changed.permissions, ["todos:list", "todos:delete"]);
+      assert.deepStrictEqual(yield* permissionsOf(tokens.access_token), [
+        "todos:delete",
+        "todos:list",
+      ]);
+
+      const refreshed = yield* token(refreshing(tokens));
+
+      assert.strictEqual(refreshed.scope, "todos:list todos:delete");
+    }).pipe(withApi()),
+);
 
 it.effect("trades a refresh token for new tokens of the same Grant, as the code gave them", () =>
   Effect.gen(function* () {
@@ -1184,250 +1433,16 @@ it.effect("takes the limits of the OAuth routes and their windows from the confi
   ),
 );
 
-it.effect("lists the Grants of the Current User, as the AI Clients section shows them", () =>
-  Effect.gen(function* () {
-    const clientId = anAiClient();
-    const now = yield* DateTime.now;
-    yield* approvedCode(requestOf(clientId));
+/** Whether the last token of `issued` opens, and `false` when none was issued. */
+function lastOpens(issued: readonly { readonly access_token: string }[]): ReturnType<typeof opens> {
+  const last = issued.at(-1);
 
-    const grant = yield* grantListed(clientId);
+  if (last === undefined) {
+    return Effect.succeed(false);
+  }
 
-    assert.deepStrictEqual(
-      grant && {
-        aiClient: grant.aiClient,
-        loopbackOnly: grant.loopbackOnly,
-        permissions: grant.permissions,
-        lastUsedAt: grant.lastUsedAt,
-        expiresAt: grant.expiresAt,
-      },
-      {
-        aiClient: { id: clientId, host: new URL(clientId).hostname, name: "Claude" },
-        loopbackOnly: false,
-        permissions: ["todos:list", "todos:write"],
-        lastUsedAt: null,
-        expiresAt: DateTime.add(now, { days: 30 }),
-      },
-    );
-  }).pipe(withApi()),
-);
-
-it.effect("says when an AI Client comes back on this machine", () =>
-  Effect.gen(function* () {
-    const clientId = anAiClient({ redirect_uris: ["http://localhost/callback"] });
-    yield* approvedCode(requestOf(clientId, { redirect_uri: "http://localhost:51234/callback" }));
-
-    assert.isTrue((yield* grantListed(clientId))?.loopbackOnly);
-  }).pipe(withApi()),
-);
-
-it.effect("lists no Grant of another User, and no expired one", () =>
-  Effect.gen(function* () {
-    const expiring = anAiClient();
-    const live = anAiClient();
-    const others = anAiClient();
-    yield* approvedCode(requestOf(expiring));
-    yield* daysLater(15);
-    yield* approvedCode(requestOf(live));
-    yield* approvedCode(requestOf(others)).pipe(as(yield* aSignedInUser));
-
-    yield* daysLater(15);
-
-    assert.deepStrictEqual(
-      (yield* listGrants).map(({ aiClient }) => aiClient.id),
-      [live],
-    );
-  }).pipe(withApi()),
-);
-
-it.effect("lists the Grants last used first, then those never used", () =>
-  Effect.gen(function* () {
-    const first = yield* tokensOfANewAiClient();
-    const second = yield* tokensOfANewAiClient();
-    const never = yield* tokensOfANewAiClient();
-
-    yield* opens(second.access_token);
-    yield* TestClock.adjust("1 minute");
-    yield* opens(first.access_token);
-
-    assert.deepStrictEqual(
-      (yield* listGrants).map(({ aiClient }) => aiClient.id),
-      [first.clientId, second.clientId, never.clientId],
-    );
-  }).pipe(withApi()),
-);
-
-it.effect("approving the AI Client again keeps when its Grant was last used", () =>
-  Effect.gen(function* () {
-    const tokens = yield* tokensOfANewAiClient();
-    const used = yield* DateTime.now;
-    yield* opens(tokens.access_token);
-    yield* TestClock.adjust("1 minute");
-
-    yield* approvedCode(requestOf(tokens.clientId));
-
-    assert.deepStrictEqual((yield* grantListed(tokens.clientId))?.lastUsedAt, used);
-  }).pipe(withApi()),
-);
-
-it.effect("tells when the AI Client last used its Grant, to the minute", () =>
-  Effect.gen(function* () {
-    const tokens = yield* tokensOfANewAiClient();
-    const first = yield* DateTime.now;
-
-    yield* opens(tokens.access_token);
-    assert.deepStrictEqual((yield* grantListed(tokens.clientId))?.lastUsedAt, first);
-
-    yield* TestClock.adjust("59 seconds");
-    yield* opens(tokens.access_token);
-    assert.deepStrictEqual((yield* grantListed(tokens.clientId))?.lastUsedAt, first);
-
-    yield* TestClock.adjust("1 second");
-    yield* opens(tokens.access_token);
-    assert.deepStrictEqual(
-      (yield* grantListed(tokens.clientId))?.lastUsedAt,
-      DateTime.add(first, { minutes: 1 }),
-    );
-  }).pipe(withApi()),
-);
-
-it.effect("revoking a Grant cuts its AI Client off at once", () =>
-  Effect.gen(function* () {
-    const tokens = yield* tokensOfANewAiClient();
-    const grant = yield* grantListed(tokens.clientId);
-
-    yield* revokeGrant(grant?.id ?? GrantId.make(""));
-
-    assert.isUndefined(yield* grantListed(tokens.clientId));
-    assert.isFalse(yield* opens(tokens.access_token));
-    assert.strictEqual(yield* tokenRefusal(refreshing(tokens)), "invalid_grant");
-  }).pipe(withApi()),
-);
-
-it.effect(
-  "revoking one Grant, or approving its AI Client again, leaves the User's other Grants be",
-  () =>
-    Effect.gen(function* () {
-      const revoked = yield* tokensOfANewAiClient();
-      const approvedAgain = yield* tokensOfANewAiClient();
-      const other = yield* tokensOfANewAiClient();
-
-      yield* revokeGrant((yield* grantListed(revoked.clientId))?.id ?? GrantId.make(""));
-      yield* approvedCode(requestOf(approvedAgain.clientId));
-
-      assert.isFalse(yield* opens(approvedAgain.access_token));
-      assert.isTrue(yield* opens(other.access_token));
-      assert.isTrue(yield* opens((yield* token(refreshing(other))).access_token));
-    }).pipe(withApi()),
-);
-
-it.effect("a refresh racing the revocation of its Grant leaves no token that opens", () =>
-  Effect.gen(function* () {
-    const tokens = yield* tokensOfANewAiClient();
-    const id = (yield* grantListed(tokens.clientId))?.id ?? GrantId.make("");
-    const refreshed: string[] = [];
-
-    yield* Effect.all(
-      [
-        revokeGrant(id),
-        answerOf(refreshing(tokens), ({ access_token }) => {
-          refreshed.push(access_token);
-        }),
-      ],
-      { concurrency: "unbounded" },
-    );
-
-    assert.isUndefined(yield* grantListed(tokens.clientId));
-    assert.isFalse(yield* opens(tokens.access_token));
-
-    for (const access of refreshed) {
-      assert.isFalse(yield* opens(access));
-    }
-  }).pipe(withApi()),
-);
-
-it.effect(
-  "an expired code and an unknown one are refused alike, and an expired one stays spent",
-  () =>
-    Effect.gen(function* () {
-      const exchange = yield* approvedCode(requestOf(anAiClient()));
-      yield* TestClock.adjust("61 seconds");
-
-      assert.strictEqual(yield* tokenRefusal(exchange), "invalid_grant");
-      assert.strictEqual(
-        yield* tokenRefusal({ ...exchange, code: "not-a-code-of-quack" }),
-        "invalid_grant",
-      );
-      assert.strictEqual(yield* tokenRefusal(exchange), "invalid_grant");
-    }).pipe(withApi()),
-);
-
-it.effect("refuses to revoke a Grant of another User, and leaves it be", () =>
-  Effect.gen(function* () {
-    const another = yield* aSignedInUser;
-    const clientId = anAiClient();
-    yield* approvedCode(requestOf(clientId)).pipe(as(another));
-    const others = yield* grantListed(clientId).pipe(as(another));
-
-    for (const id of [others?.id ?? GrantId.make(""), GrantId.make("unknown")]) {
-      const error = yield* Effect.flip(revokeGrant(id));
-      assert.strictEqual(error._tag, "GrantNotFound");
-    }
-
-    assert.deepStrictEqual(yield* grantListed(clientId).pipe(as(another)), others);
-  }).pipe(withApi()),
-);
-
-it.effect(
-  "removing Permissions of a Grant takes them from its tokens at once, and from those of a refresh",
-  () =>
-    Effect.gen(function* () {
-      const tokens = yield* tokensOfANewAiClient("todos:list todos:write todos:delete");
-      const grant = yield* grantListed(tokens.clientId);
-
-      const changed = yield* changePermissions(grant?.id ?? GrantId.make(""), [
-        "todos:list",
-        "todos:write",
-      ]);
-
-      assert.deepStrictEqual(changed.permissions, ["todos:list", "todos:write"]);
-      assert.deepStrictEqual((yield* grantListed(tokens.clientId))?.permissions, [
-        "todos:list",
-        "todos:write",
-      ]);
-      assert.deepStrictEqual(yield* permissionsOf(tokens.access_token), [
-        "todos:list",
-        "todos:write",
-      ]);
-
-      const refreshed = yield* token(refreshing(tokens));
-
-      assert.strictEqual(refreshed.scope, "todos:list todos:write");
-    }).pipe(withApi()),
-);
-
-it.effect(
-  "adding Permissions to a Grant gives them to its tokens at once, and to those of a refresh",
-  () =>
-    Effect.gen(function* () {
-      const tokens = yield* tokensOfANewAiClient("todos:list");
-      const grant = yield* grantListed(tokens.clientId);
-
-      const changed = yield* changePermissions(grant?.id ?? GrantId.make(""), [
-        "todos:delete",
-        "todos:list",
-      ]);
-
-      assert.deepStrictEqual(changed.permissions, ["todos:list", "todos:delete"]);
-      assert.deepStrictEqual(yield* permissionsOf(tokens.access_token), [
-        "todos:delete",
-        "todos:list",
-      ]);
-
-      const refreshed = yield* token(refreshing(tokens));
-
-      assert.strictEqual(refreshed.scope, "todos:list todos:delete");
-    }).pipe(withApi()),
-);
+  return opens(last.access_token);
+}
 
 it.effect("refuses to give a Grant a Permission no Grant may hold, and leaves it be", () =>
   Effect.gen(function* () {
@@ -1472,22 +1487,6 @@ it.effect("refuses to change a Grant of another User, an expired one, or an unkn
     assert.strictEqual(yield* notFound(expired?.id), "GrantNotFound");
   }).pipe(withApi()),
 );
-
-/** "ok" when the token endpoint answers tokens, "refused" when it answers `invalid_grant`, the error otherwise. */
-const answerOf = (
-  payload: TokenRequestParams,
-  received?: (tokens: Effect.Success<ReturnType<typeof token>>) => void,
-) =>
-  token(payload).pipe(
-    Effect.map((tokens) => {
-      received?.(tokens);
-
-      return "ok";
-    }),
-    Effect.catchTag("TokenRequestRefused", ({ error }) =>
-      Effect.succeed(error === "invalid_grant" ? "refused" : error),
-    ),
-  );
 
 it.effect("the Grant of an AI Client answers every transition of its model as the model does", () =>
   Effect.gen(function* () {

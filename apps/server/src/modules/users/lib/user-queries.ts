@@ -57,21 +57,16 @@ const userJson = (eb: UsersWithProfiles) =>
     lastSignInAt: eb.ref("lastSignInAt"),
     onboardedAt: eb.ref("onboardedAt"),
     timeZone: eb.ref("timeZone"),
-    profile: eb
-      .case()
-      .when("userProfiles.userId", "is", null)
-      .then(null)
-      .else(
-        jsonBuildObject({
-          firstName: eb.ref("firstName"),
-          lastName: eb.ref("lastName"),
-          avatarUrl: eb.ref("avatarUrl"),
-          jobTitle: eb.ref("jobTitle"),
-          team: eb.ref("team"),
-          country: eb.ref("country"),
-        }),
-      )
-      .end(),
+    profile: sql<
+      (typeof User.Encoded)["profile"]
+    >`case when ${eb.ref("userProfiles.userId")} is null then null else ${jsonBuildObject({
+      firstName: eb.ref("firstName"),
+      lastName: eb.ref("lastName"),
+      avatarUrl: eb.ref("avatarUrl"),
+      jobTitle: eb.ref("jobTitle"),
+      team: eb.ref("team"),
+      country: eb.ref("country"),
+    })} end`,
   });
 
 const sortKeys: Record<UserOrder, readonly ((eb: UsersWithProfiles) => Expression<unknown>)[]> = {

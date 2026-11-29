@@ -12,18 +12,7 @@ import { useFieldControl } from "#/use-field-control.ts";
 /** The toggle keeps its name, "Show password", and says whether the password shows by being pressed. */
 export function FormPasswordField({
   autoComplete,
-  disabled,
-  readOnly,
-  required,
-  ...props
-}: Pick<
-  ComponentProps<typeof PasswordInput>,
-  "autoComplete" | "disabled" | "readOnly" | "required"
-> &
-  Omit<
-    ComponentProps<typeof PasswordInputControl>,
-    "id" | "onBlur" | "aria-invalid" | "aria-describedby"
-  >) {
+}: Required<Pick<ComponentProps<typeof PasswordInput>, "autoComplete">>) {
   const control = useFieldControl();
   const { field, id, size, invalid, describedBy } = control;
 
@@ -34,13 +23,9 @@ export function FormPasswordField({
         name={field.name}
         value={field.state.value}
         onValueChange={field.handleChange}
-        {...(autoComplete === undefined ? {} : { autoComplete })}
-        {...(disabled === undefined ? {} : { disabled })}
-        {...(readOnly === undefined ? {} : { readOnly })}
-        {...(required === undefined ? {} : { required })}
+        autoComplete={autoComplete}
       >
         <PasswordInputControl
-          {...props}
           id={id}
           onBlur={field.handleBlur}
           aria-invalid={invalid}

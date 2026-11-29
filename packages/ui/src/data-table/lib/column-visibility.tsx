@@ -1,6 +1,6 @@
+import { Fragment, useRef } from "react";
 import type { RowData } from "@tanstack/react-table";
 import { Columns3Icon, PinIcon } from "lucide-react";
-import * as React from "react";
 
 import { Button } from "@quack/ui/components/button";
 import type { DataTableColumn } from "#/data-table/lib/data-table.tsx";
@@ -13,12 +13,12 @@ import {
   MenuTrigger,
 } from "@quack/ui/components/menu";
 
-type Toggle = {
+interface Toggle {
   readonly id: string;
   readonly title: string;
   /** Outside any group: a group's columns stay together, so none of them can be pinned. */
   readonly pinnable: boolean;
-};
+}
 
 // A column with no `title` has no name to list it by: it always shows.
 const togglesOf = (
@@ -70,7 +70,7 @@ export function DataTableColumnVisibility<TData extends RowData>({
 
   const shown = toggles.filter((toggle) => !hidden.includes(toggle.id));
   // The ticks sent and not back yet in `hiddenColumns` (a slow store): a quick tick acts on them, not on this render.
-  const sent = React.useRef({ from: "", visible: new Map<string, boolean>() });
+  const sent = useRef({ from: "", visible: new Map<string, boolean>() });
 
   const pendingVisibility = () => {
     const from = table.hiddenColumns.join("\n");
@@ -130,7 +130,7 @@ export function DataTableColumnVisibility<TData extends RowData>({
             );
 
             if (setColumnPinned === undefined)
-              return <React.Fragment key={toggle.id}>{visibility}</React.Fragment>;
+              return <Fragment key={toggle.id}>{visibility}</Fragment>;
 
             // The pin sits beside its column, an item of its own: the arrow keys reach it next.
             return (

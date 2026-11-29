@@ -1,6 +1,7 @@
 "use client";
 
-import * as React from "react";
+import type { ComponentProps, ReactNode } from "react";
+
 import {
   TooltipArrow as TooltipArrowPrimitive,
   TooltipContent as TooltipContentPrimitive,
@@ -11,9 +12,9 @@ function TooltipContent({
   className,
   children,
   ...props
-}: Omit<React.ComponentProps<typeof TooltipContentPrimitive>, "className" | "children"> & {
+}: Omit<ComponentProps<typeof TooltipContentPrimitive>, "className" | "children"> & {
   className?: string | undefined;
-  children?: React.ReactNode;
+  children?: ReactNode;
 }) {
   return (
     <TooltipContentPrimitive

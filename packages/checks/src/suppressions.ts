@@ -1,4 +1,4 @@
-import * as Path from "node:path/posix";
+import { matchesGlob } from "node:path/posix";
 
 export interface Suppression {
   readonly file: string;
@@ -27,7 +27,7 @@ const EXEMPT = [
 
 const exempt = (file: string, text: string) =>
   !CODE.test(file) ||
-  EXEMPT.some((glob) => Path.matchesGlob(file, glob)) ||
+  EXEMPT.some((glob) => matchesGlob(file, glob)) ||
   (TYPE_TEST.test(file) && !SUPPRESSION.test(text.replaceAll(/@ts-expect-error\b/gu, "")));
 
 /** The file a header names, from its `+++ new` line; none for a deleted file. */
@@ -43,9 +43,9 @@ const addedLines = (hunks: readonly string[]) => {
   let line = 0;
 
   for (const row of hunks) {
-    const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/u.exec(row);
+    const hunk = /^@@ -\d+(?:,\d+)? \+(?<start>\d+)(?:,\d+)? @@/u.exec(row);
 
-    if (hunk !== null) line = Number(hunk[1]);
+    if (hunk !== null) line = Number(hunk.groups?.start);
     else if (row.startsWith("+")) {
       lines.push({ line, text: row.slice(1) });
       line += 1;

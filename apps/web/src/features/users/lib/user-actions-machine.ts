@@ -7,7 +7,9 @@ const noDialog = { schemas: { context: types<{ which?: undefined }>() } };
 /** The actions asked about in a dialog before they run. */
 export type Confirmed = "promote" | "suspend" | "delete";
 
-type Asked = { which: Confirmed };
+interface Asked {
+  which: Confirmed;
+}
 
 /**
  * The actions on a User, one at a time. A change made at once fails beside the buttons; one confirmed in a dialog

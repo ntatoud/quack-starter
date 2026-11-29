@@ -19,8 +19,8 @@ import {
   MenuTrigger,
 } from "@quack/ui/components/menu";
 
-const setup = (onRename = vi.fn<() => void>()) =>
-  render(
+const setup = async (onRename = vi.fn<() => void>()) =>
+  await render(
     <Menu>
       <MenuTrigger render={<Button />}>Actions</MenuTrigger>
       <MenuContent>

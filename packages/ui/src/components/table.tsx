@@ -1,11 +1,11 @@
+import type { ComponentProps } from "react";
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
-import * as React from "react";
 
 import { cn } from "cn";
 
 /** Scrolls a table wider than its parent. A table in a `ScrollArea`, as `DataTable` is, goes without it. */
-function TableContainer({ className, ...props }: React.ComponentProps<"div">) {
+function TableContainer({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       data-slot="table-container"
@@ -15,7 +15,7 @@ function TableContainer({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+function Table({ className, ...props }: ComponentProps<"table">) {
   return (
     <table
       data-slot="table"
@@ -40,7 +40,7 @@ function TableHeader({
   className,
   sticky,
   ...props
-}: React.ComponentProps<"thead"> & VariantProps<typeof tableHeaderVariants>) {
+}: ComponentProps<"thead"> & VariantProps<typeof tableHeaderVariants>) {
   return (
     <thead
       data-slot="table-header"
@@ -50,7 +50,7 @@ function TableHeader({
   );
 }
 
-function TableBody({ className, ...props }: React.ComponentProps<"tbody">) {
+function TableBody({ className, ...props }: ComponentProps<"tbody">) {
   return (
     <tbody
       data-slot="table-body"
@@ -64,7 +64,7 @@ function TableBody({ className, ...props }: React.ComponentProps<"tbody">) {
   );
 }
 
-function TableFooter({ className, ...props }: React.ComponentProps<"tfoot">) {
+function TableFooter({ className, ...props }: ComponentProps<"tfoot">) {
   return (
     <tfoot
       data-slot="table-footer"
@@ -98,7 +98,7 @@ function TableRow({
   hoverable,
   interactive,
   ...props
-}: React.ComponentProps<"tr"> & VariantProps<typeof tableRowVariants>) {
+}: ComponentProps<"tr"> & VariantProps<typeof tableRowVariants>) {
   return (
     <tr
       data-slot="table-row"
@@ -165,7 +165,7 @@ function TableHead({
   align,
   spans,
   ...props
-}: Omit<React.ComponentProps<"th">, "align"> & VariantProps<typeof tableHeadVariants>) {
+}: Omit<ComponentProps<"th">, "align"> & VariantProps<typeof tableHeadVariants>) {
   return (
     <th
       data-slot="table-head"
@@ -212,7 +212,7 @@ function TableCell({
   wrap,
   tone,
   ...props
-}: Omit<React.ComponentProps<"td">, "align"> & VariantProps<typeof tableCellVariants>) {
+}: Omit<ComponentProps<"td">, "align"> & VariantProps<typeof tableCellVariants>) {
   return (
     <td
       data-slot="table-cell"
@@ -223,7 +223,7 @@ function TableCell({
   );
 }
 
-function TableCaption({ className, ...props }: React.ComponentProps<"caption">) {
+function TableCaption({ className, ...props }: ComponentProps<"caption">) {
   return (
     <caption
       data-slot="table-caption"

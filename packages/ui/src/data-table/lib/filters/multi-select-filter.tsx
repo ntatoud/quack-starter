@@ -1,4 +1,4 @@
-import type * as React from "react";
+import type { ReactNode } from "react";
 
 import type { DataTableFilter } from "#/data-table/lib/filters/filter.tsx";
 import {
@@ -52,7 +52,7 @@ export const multiSelectFilter = <const Value extends string>({
   return {
     title,
     placeholder,
-    summary: (values): React.ReactNode => {
+    summary: (values): ReactNode => {
       const shown = ordered(values);
 
       if (shown.length > namedLabels) return <SelectedCount count={shown.length} />;

@@ -1,6 +1,6 @@
+import { useRef } from "react";
+import type { CSSProperties, Key, ReactNode } from "react";
 import { CircleAlertIcon, Loader2Icon, RefreshCwIcon, XIcon } from "lucide-react";
-import type { ReactNode } from "react";
-import * as React from "react";
 
 import { Button } from "@quack/ui/components/button";
 import { Skeleton } from "@quack/ui/components/skeleton";
@@ -27,7 +27,7 @@ export function DataTableLoadingState({ rows = 3 }: { rows?: number }) {
           key={row}
           aria-hidden
           className="flex flex-col gap-2 py-2 opacity-(--opacity)"
-          style={{ "--opacity": 1 - row / (rows * 2) } as React.CSSProperties}
+          style={{ "--opacity": 1 - row / (rows * 2) } as CSSProperties}
         >
           <Skeleton className="h-2 w-1/3" />
           <Skeleton className="h-2 w-1/5" />
@@ -86,7 +86,7 @@ export function DataTableErrorState({
   retry?: () => void;
   retrying?: boolean;
   /** Changes with each failure: the alert is read again, the rest stays as it is. */
-  failure?: React.Key;
+  failure?: Key;
 }) {
   return (
     <div className="flex flex-col items-center justify-center py-4 text-center">
@@ -135,7 +135,7 @@ export function DataTableLoadMore({
   loading?: boolean;
   onLoadMore: () => void;
 }) {
-  const status = React.useRef<HTMLSpanElement>(null);
+  const status = useRef<HTMLOutputElement>(null);
 
   // The last batch takes the button away: the focus it had goes to the count rather than to the page.
   const button = (node: HTMLButtonElement | null) => () => {
@@ -145,15 +145,14 @@ export function DataTableLoadMore({
 
   return (
     <div className="flex items-center justify-between gap-2">
-      <span
+      <output
         ref={status}
-        role="status"
         tabIndex={-1}
         className="rounded-sm text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         {/* Read when the last batch takes the button away and the focus comes here: it always says something. */}
         {total === undefined ? `${loaded} loaded` : `${loaded} of ${total}`}
-      </span>
+      </output>
       {hasMore && (
         <Button
           ref={button}

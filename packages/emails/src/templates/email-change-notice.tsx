@@ -34,5 +34,8 @@ EmailChangeNoticeEmail.PreviewProps = {
   newEmail: "jane.doe@example.com",
 } satisfies EmailChangeNoticeProps;
 
-export const emailChangeNotice = (props: EmailChangeNoticeProps) =>
-  renderEmail(`Your ${brand.name} email is changing`, <EmailChangeNoticeEmail {...props} />);
+export const emailChangeNotice = async (props: EmailChangeNoticeProps) =>
+  await renderEmail(
+    `Your ${brand.name} email is changing`,
+    <EmailChangeNoticeEmail newEmail={props.newEmail} />,
+  );

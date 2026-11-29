@@ -57,14 +57,14 @@ export class EmailChanges extends Context.Service<
             const { emailChangeConfirmation } =
               await import("@quack/emails/templates/email-change-confirmation");
 
-            return emailChangeConfirmation({ url, lifetime: linkLifetime.email_change });
+            return await emailChangeConfirmation({ url, lifetime: linkLifetime.email_change });
           });
 
           return yield* sendTemplate(mailer, user.email, async () => {
             const { emailChangeNotice } =
               await import("@quack/emails/templates/email-change-notice");
 
-            return emailChangeNotice({ newEmail });
+            return await emailChangeNotice({ newEmail });
           });
         }),
         cancel: Effect.fn("EmailChanges.cancel")((userId) => links.cancel(userId, "email_change")),

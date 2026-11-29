@@ -3,6 +3,17 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { UserListQuery } from "#/users/users-api.ts";
 
+const filterCases = [
+  [{ role: "admin" }, { _tag: "Some", value: { role: "admin" } }],
+  [{ status: "suspended" }, { _tag: "Some", value: { status: "suspended" } }],
+  [{ team: "sales" }, { _tag: "Some", value: { team: "sales" } }],
+  [{ onboarded: false }, { _tag: "Some", value: { onboarded: false } }],
+  [{ role: "owner" }, { _tag: "None" }],
+  [{ status: "deleted" }, { _tag: "None" }],
+  [{ team: "Sales" }, { _tag: "None" }],
+  [{ onboarded: "maybe" }, { _tag: "None" }],
+] as const;
+
 describe("the UserListQuery", () => {
   const decode = Schema.decodeUnknownOption(UserListQuery);
 
@@ -15,19 +26,24 @@ describe("the UserListQuery", () => {
     });
   });
 
-  it("orders by a field of the User or of its Profile, ascending or descending, nothing else", () => {
-    expect(decode({ orderBy: "role", dir: "desc" })._tag).toBe("Some");
-    expect(decode({ orderBy: "status" })._tag).toBe("Some");
-    expect(decode({ orderBy: "lastSignInAt" })._tag).toBe("Some");
-    expect(decode({ orderBy: "onboardedAt" })._tag).toBe("Some");
-    expect(decode({ orderBy: "passwordHash" })._tag).toBe("None");
-    expect(decode({ orderBy: "name" })._tag).toBe("Some");
-    expect(decode({ orderBy: "country" })._tag).toBe("Some");
-    expect(decode({ orderBy: "jobTitle" })._tag).toBe("None");
-    expect(decode({ orderBy: "id" })._tag).toBe("None");
-    expect(decode({ orderBy: "Email" })._tag).toBe("None");
-    expect(decode({ dir: "up" })._tag).toBe("None");
-  });
+  it.each([
+    [{ orderBy: "role", dir: "desc" }, "Some"],
+    [{ orderBy: "status" }, "Some"],
+    [{ orderBy: "lastSignInAt" }, "Some"],
+    [{ orderBy: "onboardedAt" }, "Some"],
+    [{ orderBy: "passwordHash" }, "None"],
+    [{ orderBy: "name" }, "Some"],
+    [{ orderBy: "country" }, "Some"],
+    [{ orderBy: "jobTitle" }, "None"],
+    [{ orderBy: "id" }, "None"],
+    [{ orderBy: "Email" }, "None"],
+    [{ dir: "up" }, "None"],
+  ] as const)(
+    "orders by a field of the User or of its Profile, ascending or descending, nothing else: %j is %s",
+    (query, outcome) => {
+      expect(decode(query)._tag).toBe(outcome);
+    },
+  );
 
   it("trims and lowercases the search, up to the length of an email", () => {
     expect(Schema.decodeSync(UserListQuery)({ search: "  Ada@Example " }).search).toBe(
@@ -37,14 +53,10 @@ describe("the UserListQuery", () => {
     expect(decode({ search: "a".repeat(255) })._tag).toBe("None");
   });
 
-  it("filters by a Role, a status, a team, and whether onboarded, nothing else", () => {
-    expect(Schema.decodeSync(UserListQuery)({ role: "admin" }).role).toBe("admin");
-    expect(Schema.decodeSync(UserListQuery)({ status: "suspended" }).status).toBe("suspended");
-    expect(decode({ role: "owner" })._tag).toBe("None");
-    expect(decode({ status: "deleted" })._tag).toBe("None");
-    expect(Schema.decodeSync(UserListQuery)({ team: "sales" }).team).toBe("sales");
-    expect(decode({ team: "Sales" })._tag).toBe("None");
-    expect(Schema.decodeSync(UserListQuery)({ onboarded: false }).onboarded).toBe(false);
-    expect(decode({ onboarded: "maybe" })._tag).toBe("None");
-  });
+  it.each(filterCases)(
+    "filters by a Role, a status, a team, and whether onboarded, nothing else: %j",
+    (query, outcome) => {
+      expect(decode(query)).toMatchObject(outcome);
+    },
+  );
 });

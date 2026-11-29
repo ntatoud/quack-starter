@@ -71,9 +71,9 @@ const bodyOf = (response: HttpClientResponse.HttpClientResponse) =>
         ? Effect.fail(unavailable(`it is larger than ${maxBytes} bytes`))
         : Effect.succeed(new Uint8Array([...body, ...chunk])),
   ).pipe(
-    Effect.mapError((error) =>
-      error._tag === "AiClientDocumentUnavailable"
-        ? error
+    Effect.mapError((failure) =>
+      failure._tag === "AiClientDocumentUnavailable"
+        ? failure
         : unavailable("its body could not be read"),
     ),
   );

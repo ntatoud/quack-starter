@@ -4,28 +4,27 @@ import type { ComponentProps } from "react";
 import { FieldControlError } from "#/field-control-error.tsx";
 import { useFieldControl } from "#/use-field-control.ts";
 
-export function FormTextField(
-  props: Omit<
-    ComponentProps<typeof Input>,
-    | "id"
-    | "name"
-    | "size"
-    | "value"
-    | "defaultValue"
-    | "onValueChange"
-    | "controller"
-    | "onBlur"
-    | "aria-invalid"
-    | "aria-describedby"
-  >,
-) {
+export function FormTextField({
+  autoComplete,
+  disabled,
+  placeholder,
+  type,
+  "aria-label": ariaLabel,
+}: Pick<
+  ComponentProps<typeof Input>,
+  "autoComplete" | "disabled" | "placeholder" | "type" | "aria-label"
+>) {
   const control = useFieldControl();
   const { field, id, size, invalid, describedBy } = control;
 
   return (
     <>
       <Input
-        {...props}
+        autoComplete={autoComplete}
+        disabled={disabled}
+        placeholder={placeholder}
+        type={type}
+        aria-label={ariaLabel}
         id={id}
         name={field.name}
         size={size}

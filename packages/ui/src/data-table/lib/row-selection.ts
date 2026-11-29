@@ -2,15 +2,15 @@ import { createChange, createSelection, definePrimitive } from "@ui-sdk/core";
 import type { ChangeDetails } from "@ui-sdk/core";
 
 /** A row a table shows, for the selection: `selectable` is false for a row that cannot be ticked. */
-export type RowSelectionRow = {
+export interface RowSelectionRow {
   readonly value: string;
   readonly label?: string | undefined;
   readonly selectable: boolean;
-};
+}
 
 export type RowSelectionReason = "item-press" | "select-all" | "clear";
 
-export type RowSelectionOptions = {
+export interface RowSelectionOptions {
   /** The ids selected, in the order they were selected. */
   selected?: readonly string[];
   defaultSelected?: readonly string[];
@@ -20,9 +20,12 @@ export type RowSelectionOptions = {
   ) => void;
   /** The rows of the table, in order: the ones to select a range between, and select all. */
   rows?: readonly RowSelectionRow[];
-};
+}
 
-type PressOptions = { readonly range?: boolean; readonly event?: Event };
+interface PressOptions {
+  readonly range?: boolean;
+  readonly event?: Event;
+}
 
 /**
  * The selection of the rows of a table: Space on a focused row, Shift + Space or Shift + click for the rows from the

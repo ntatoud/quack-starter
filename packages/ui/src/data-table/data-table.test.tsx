@@ -38,7 +38,7 @@ const pastEdge = (root: HTMLElement, edge: "start" | "end") =>
 
 /** The live regions of the table: the first says its sorting, the second what its empty slot shows. */
 const regions = () => {
-  const found = [...slot("data-table").querySelectorAll<HTMLElement>("[role=status]")];
+  const found = [...slot("data-table").querySelectorAll<HTMLElement>("output")];
   const [sorting, empty] = found;
 
   if (found.length !== 2 || sorting === undefined || empty === undefined)
@@ -69,15 +69,20 @@ const headerHeight = () =>
 
 const backgroundOf = (element: Element) => getComputedStyle(element).backgroundColor;
 
+/** The first number of a color, which for the tints of the rows is their lightness: in light mode they darken the row. */
+const lightness = (color: string) =>
+  Number(color.replace(/^[^(]*\((?<value>[\d.]+).*$/u, "$<value>"));
+
 /** Waits until every color change of the rows and their cells has run its course. */
-const rowsSettled = () =>
-  expect
+const rowsSettled = async () => {
+  await expect
     .poll(() =>
       [...document.querySelectorAll("tbody tr, tbody td")].some(
         (element) => element.getAnimations().length > 0,
       ),
     )
     .toBe(false);
+};
 
 const setup = async (columns: number, rows = 1) => {
   await render(
@@ -267,24 +272,24 @@ describe("the DataTable", () => {
     );
 
     const group = page.getByRole("columnheader", { name: "Price" }).element();
-    expect([group.getAttribute("colspan"), group.getAttribute("scope")]).toStrictEqual([
-      "2",
-      "colgroup",
-    ]);
-    expect(page.getByRole("columnheader", { name: "Name" }).element().getAttribute("rowspan")).toBe(
-      "2",
-    );
-    expect(
-      page.getByRole("columnheader", { name: "Excl. VAT" }).element().getAttribute("aria-sort"),
-    ).toBe("descending");
+    const name = page.getByRole("columnheader", { name: "Name" }).element();
+    const net = page.getByRole("columnheader", { name: "Excl. VAT" }).element();
+    expect([
+      group.getAttribute("colspan"),
+      group.getAttribute("scope"),
+      name.getAttribute("rowspan"),
+      net.getAttribute("aria-sort"),
+    ]).toStrictEqual(["2", "colgroup", "2", "descending"]);
     await expect.element(page.getByRole("cell", { name: "120" })).toBeVisible();
     await page.getByRole("button", { name: "Excl. VAT" }).click();
     await page.getByRole("menuitemradio", { name: "Ascending" }).click();
-    expect(onSort).toHaveBeenCalledWith("net", "asc");
     await expect.poll(() => page.getByRole("menu").elements()).toHaveLength(0);
     await headerButton("Price").click();
-    expect(openFilter).toHaveBeenCalledWith("price");
     expect(page.getByRole("menu").elements()).toHaveLength(0);
+    expect([onSort.mock.calls, openFilter.mock.calls]).toStrictEqual([
+      [["net", "asc"]],
+      [["price"]],
+    ]);
   });
 
   it("renders only the rows in view once virtual, and tells assistive tech where each one stands", async () => {
@@ -317,11 +322,11 @@ describe("the DataTable", () => {
   });
 });
 
-type Person = {
+interface Person {
   readonly name: string;
   readonly role: string;
   readonly team: string;
-};
+}
 
 type People = {
   readonly orderBy?: "name" | undefined;
@@ -369,7 +374,10 @@ export const columnTyping = (table: DataTableHeaders<"name", "role">) => {
 };
 
 describe("the DataTable with onRowClick", () => {
-  type Clickable = { id: string; name: string };
+  interface Clickable {
+    id: string;
+    name: string;
+  }
 
   const people: readonly Clickable[] = [
     { id: "p-1", name: "Ada" },
@@ -460,7 +468,7 @@ describe("the DataTable inside a page that scrolls", () => {
 
     await userEvent.wheel(viewport, { delta: { y: 300 } });
 
-    await expect.poll(() => document.scrollingElement?.scrollTop ?? 0).toBeGreaterThan(0);
+    await expect.poll(() => document.documentElement.scrollTop).toBeGreaterThan(0);
   });
 });
 
@@ -526,7 +534,7 @@ describe("the DataTable with no row", () => {
       const box = text.element().getBoundingClientRect();
       const frame = viewport.getBoundingClientRect();
 
-      return box.left >= frame.left && box.right <= frame.right;
+      return Math.min(box.left - frame.left, frame.right - box.right) >= 0;
     };
 
     await expect.poll(inView).toBe(true);
@@ -902,7 +910,10 @@ describe("the DataTable virtual rows from the keyboard", () => {
 });
 
 describe("the DataTable rows under its sticky header", () => {
-  type Item = { id: string; name: string };
+  interface Item {
+    id: string;
+    name: string;
+  }
 
   const items = (count: number): readonly Item[] =>
     Array.from({ length: count }, (_, i) => ({
@@ -1026,12 +1037,7 @@ describe("the DataTable selected rows", () => {
       <DataTable
         columns={[
           { id: "name", accessorKey: "name", title: "Name" },
-          {
-            id: "actions",
-            sticky: "end",
-            header: () => "Actions",
-            cell: () => "Edit",
-          },
+          { id: "actions", sticky: "end", header: () => "Actions", cell: () => "Edit" },
         ]}
         data={[
           { id: "a", name: "Ada" },
@@ -1050,26 +1056,31 @@ describe("the DataTable selected rows", () => {
     await userEvent.unhover(selected);
     await rowsSettled();
     const selectedColor = backgroundOf(selected.element());
-    expect(selectedColor).not.toBe("rgba(0, 0, 0, 0)");
-    expect(backgroundOf(stickyCell)).toBe(selectedColor);
+    const stickyColor = backgroundOf(stickyCell);
 
     await other.hover();
     await rowsSettled();
     const hoverColor = backgroundOf(other.element());
-    expect(hoverColor).not.toBe("rgba(0, 0, 0, 0)");
-    expect(hoverColor).not.toBe(selectedColor);
-    expect(backgroundOf(selected.element())).toBe(selectedColor);
+    const selectedWhileOtherHovered = backgroundOf(selected.element());
 
     await selected.hover();
     await rowsSettled();
     const selectedHoverColor = backgroundOf(selected.element());
-    expect(selectedHoverColor).not.toBe(selectedColor);
-    expect(selectedHoverColor).not.toBe(hoverColor);
-    expect(backgroundOf(stickyCell)).toBe(selectedHoverColor);
-    // In light mode, the tints darken the row: selected more than hovered, selected and hovered more still.
-    const lightness = (color: string) => Number(/\(([\d.]+)/u.exec(color)?.[1] ?? Number.NaN);
-    expect(lightness(hoverColor) - lightness(selectedColor)).toBeGreaterThan(0.01);
-    expect(lightness(selectedColor) - lightness(selectedHoverColor)).toBeGreaterThan(0.01);
+    const stickyHoverColor = backgroundOf(stickyCell);
+    const colors = ["rgba(0, 0, 0, 0)", selectedColor, hoverColor, selectedHoverColor];
+
+    const gaps = [
+      lightness(hoverColor) - lightness(selectedColor),
+      lightness(selectedColor) - lightness(selectedHoverColor),
+    ];
+
+    expect(colors).toStrictEqual([...new Set(colors)]);
+    expect([stickyColor, selectedWhileOtherHovered, stickyHoverColor]).toStrictEqual([
+      selectedColor,
+      selectedColor,
+      selectedHoverColor,
+    ]);
+    expect(Math.min(...gaps)).toBeGreaterThan(0.01);
   });
 });
 
@@ -1104,15 +1115,16 @@ describe("the DataTable inside a card", () => {
     await rowsSettled();
     // At rest: the table, its header and its cell held at the end paint the card's color.
     expect(card).not.toBe(backgroundOf(document.body));
-    expect(backgroundOf(slot("data-table"))).toBe(card);
-    expect(backgroundOf(page.getByRole("columnheader").first().element())).toBe(card);
-    expect(backgroundOf(cell)).toBe(card);
+    expect([
+      backgroundOf(slot("data-table")),
+      backgroundOf(page.getByRole("columnheader").first().element()),
+      backgroundOf(cell),
+    ]).toStrictEqual([card, card, card]);
 
     await row.hover();
     await rowsSettled();
     const hovered = backgroundOf(row.element());
-    expect(hovered).not.toBe(card);
-    expect(hovered).not.toBe("rgba(0, 0, 0, 0)");
+    expect([card, "rgba(0, 0, 0, 0)"]).not.toContain(hovered);
     expect(backgroundOf(cell)).toBe(hovered);
   });
 });
@@ -1234,10 +1246,7 @@ describe("the DataTable scroll on other rows", () => {
     function Table() {
       const store = useMemoryDataTableStore<Paged>();
 
-      const table = useDataTable({
-        store,
-        defaultSorting: { column: "name", direction: "asc" },
-      });
+      const table = useDataTable({ store, defaultSorting: { column: "name", direction: "asc" } });
 
       useEffect(() => {
         api.goToPage = table.goToPage;
@@ -1248,9 +1257,7 @@ describe("the DataTable scroll on other rows", () => {
           <DataTable
             table={table}
             columns={[{ id: "name", accessorKey: "name", title: "Name" }]}
-            data={Array.from({ length: 30 }, (_, i) => ({
-              name: `Row ${table.page}.${i}`,
-            }))}
+            data={Array.from({ length: 30 }, (_, i) => ({ name: `Row ${table.page}.${i}` }))}
           />
         </div>
       );
@@ -1263,7 +1270,11 @@ describe("the DataTable scroll on other rows", () => {
     await expect.poll(() => viewport.scrollTop).toBeGreaterThan(0);
     // Read as soon as the new rows are in the page, before any later effect or frame.
     const seen: number[] = [];
-    const observer = new MutationObserver(() => seen.push(viewport.scrollTop));
+
+    const observer = new MutationObserver(() => {
+      seen.push(viewport.scrollTop);
+    });
+
     observer.observe(elementOf(HTMLTableSectionElement, document.querySelector("tbody")), {
       subtree: true,
       characterData: true,
@@ -1386,7 +1397,9 @@ describe("the DataTable live region", () => {
     // Reads the header before the browser paints the first frame.
     function FirstFrame() {
       useLayoutEffect(() => {
-        requestAnimationFrame(() => seen.push(document.querySelector("thead th button") !== null));
+        requestAnimationFrame(() => {
+          seen.push(document.querySelector("thead th button") !== null);
+        });
       }, []);
 
       return null;
@@ -1642,7 +1655,7 @@ describe("the DataTable live region, sorting and loading", () => {
                 sortable: true,
               },
             ]}
-            data={loaded === table.state.dir ? [{ name: "Ada" }] : []}
+            data={[{ name: "Ada" }].filter(() => loaded === table.state.dir)}
             empty={<DataTableLoadingState />}
           />
         </>
@@ -1658,7 +1671,11 @@ describe("the DataTable live region, sorting and loading", () => {
     await expect.poll(emptySaid).toBe("Loading…");
     // From here, the sorting is emptySaid once: its region is not written again.
     const writes: MutationRecord[] = [];
-    const observer = new MutationObserver((records) => writes.push(...records));
+
+    const observer = new MutationObserver((records) => {
+      writes.push(...records);
+    });
+
     observer.observe(regions().sorting, {
       subtree: true,
       childList: true,
@@ -1678,7 +1695,9 @@ describe("the DataTable rows, a page at a time, in a table taller than the windo
   it("moves the focus by the rows the window shows, not to the end", async () => {
     const [width, height] = [innerWidth, innerHeight];
     await page.viewport(width, 300);
-    onTestFinished(() => page.viewport(width, height));
+    onTestFinished(async () => {
+      await page.viewport(width, height);
+    });
     await render(
       <DataTable
         columns={[{ id: "name", accessorKey: "name", title: "Name" }]}
@@ -1714,7 +1733,7 @@ describe("the DataTable rows, a page at a time, in a table taller than the windo
 
 describe("the DataTable rows and the middle button", () => {
   it("opens a row on a middle click, telling it so, but not from its own controls", async () => {
-    const onRowClick = vi.fn<(name: string, type: string, button: number | undefined) => void>();
+    const onRowClick = vi.fn<(name: string, event: { readonly type: string }) => void>();
     await render(
       <DataTable
         columns={[
@@ -1727,7 +1746,7 @@ describe("the DataTable rows and the middle button", () => {
         ]}
         data={[{ name: "Ada" }]}
         onRowClick={(row, event) => {
-          onRowClick(row.name, event.type, "button" in event ? event.button : undefined);
+          onRowClick(row.name, event);
         }}
       />,
     );
@@ -1740,7 +1759,10 @@ describe("the DataTable rows and the middle button", () => {
       });
 
     page.getByRole("cell", { name: "Ada" }).element().dispatchEvent(middle());
-    expect(onRowClick).toHaveBeenCalledExactlyOnceWith("Ada", "auxclick", 1);
+    expect(onRowClick).toHaveBeenCalledExactlyOnceWith(
+      "Ada",
+      expect.objectContaining({ button: 1, type: "auxclick" }),
+    );
 
     page.getByRole("button", { name: "Edit" }).element().dispatchEvent(middle());
     expect(onRowClick).toHaveBeenCalledOnce();
@@ -1751,7 +1773,9 @@ describe("the DataTable at phone width", () => {
   it("keeps a long search with no break inside the screen when nothing matches", async () => {
     const [width, height] = [innerWidth, innerHeight];
     await page.viewport(375, 700);
-    onTestFinished(() => page.viewport(width, height));
+    onTestFinished(async () => {
+      await page.viewport(width, height);
+    });
     const term = "x".repeat(120);
     await render(
       <div className="flex h-75 flex-col">

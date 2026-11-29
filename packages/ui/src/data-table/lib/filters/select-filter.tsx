@@ -1,4 +1,4 @@
-import type * as React from "react";
+import type { ReactNode } from "react";
 
 import type { DataTableFilter } from "#/data-table/lib/filters/filter.tsx";
 import {
@@ -34,7 +34,7 @@ export const selectFilter = <const Value extends string>({
 } & DataTableOptionsStatus): DataTableFilter<string, Value> => ({
   title,
   placeholder,
-  summary: (value): React.ReactNode =>
+  summary: (value): ReactNode =>
     labelOf(options, value) ?? (
       <UnknownValue value={value} status={status} count={options.length} />
     ),

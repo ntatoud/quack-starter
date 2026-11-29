@@ -1,4 +1,4 @@
-import { NodeRuntime } from "@effect/platform-node";
+import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import { Effect, Result } from "effect";
 
 import { withDatabase } from "#/database/database.ts";
@@ -17,4 +17,4 @@ const program = Effect.gen(function* () {
   if (reverted.length === 0) yield* Effect.log("No migration to revert.");
 });
 
-program.pipe(NodeRuntime.runMain);
+NodeRuntime.runMain(program.pipe(Effect.provide(NodeServices.layer)));

@@ -34,8 +34,8 @@ const api: ApiHandler = (request) => {
   return new Response(null, { status: 404 });
 };
 
-const open = (url: string, options: Omit<RenderAppOptions, "api"> = {}) =>
-  renderApp(url, { api, ...options });
+const open = async (url: string, options: Omit<RenderAppOptions, "api"> = {}) =>
+  await renderApp(url, { api, ...options });
 
 const sidebar = () => {
   const panel = document.querySelector("[data-slot=sidebar-container]");
@@ -44,6 +44,32 @@ const sidebar = () => {
 
   return panel;
 };
+
+/** How far the sidebar is from the edge of the window it sits on. */
+const edgeOf = (side: "left" | "right") => {
+  const { left, right } = sidebar().getBoundingClientRect();
+
+  return { left, right: window.innerWidth - right }[side];
+};
+
+// Anew each time: the sidebar moves to the other end of the page, a new element.
+const rightClickEmptySpace = async () => {
+  const content = sidebar().querySelector("[data-slot=sidebar-content]");
+
+  if (!(content instanceof HTMLElement)) throw new TypeError("The sidebar has no content.");
+  const menu = content.querySelector("[data-sidebar=menu]")?.getBoundingClientRect();
+  const below = { x: 40, y: (menu?.bottom ?? 0) - content.getBoundingClientRect().top + 40 };
+
+  await page.elementLocator(content).click({ button: "right", position: below });
+};
+
+function tableScroller(): HTMLElement {
+  const scroller = page.getByRole("table").element().closest("[data-slot=scroll-area-viewport]");
+
+  if (!(scroller instanceof HTMLElement)) throw new TypeError("The table scrolls in no viewport.");
+
+  return scroller;
+}
 
 const sidebarSide = () =>
   document.querySelector<HTMLElement>("[data-slot=sidebar][data-side]")?.dataset.side;
@@ -78,29 +104,12 @@ describe("the sidebar of the app", () => {
   it.each(["left", "right"] as const)("sits on the %s when the device prefers it", async (side) => {
     await open("/app", { preferences: { sidebarSide: side } });
 
-    const edge = () => {
-      const { left, right } = sidebar().getBoundingClientRect();
-
-      return side === "left" ? left : window.innerWidth - right;
-    };
-
-    await expect.poll(edge).toBe(0);
+    await expect.poll(() => edgeOf(side)).toBe(0);
   });
 
   it("moves to the right from a right click on its empty space, and back", async () => {
     const { preferences } = await open("/app");
     await expect.element(page.getByRole("link", { name: "Todos" })).toBeVisible();
-
-    // Anew each time: the sidebar moves to the other end of the page, a new element.
-    const rightClickEmptySpace = async () => {
-      const content = sidebar().querySelector("[data-slot=sidebar-content]");
-
-      if (!(content instanceof HTMLElement)) throw new TypeError("The sidebar has no content.");
-      const menu = content.querySelector("[data-sidebar=menu]")?.getBoundingClientRect();
-      const below = { x: 40, y: (menu?.bottom ?? 0) - content.getBoundingClientRect().top + 40 };
-
-      await page.elementLocator(content).click({ button: "right", position: below });
-    };
 
     await rightClickEmptySpace();
     await page.getByRole("menuitem", { name: "Move right" }).click();
@@ -290,13 +299,8 @@ describe("a page wider than the window", () => {
 
       expect(document.documentElement.scrollWidth).toBe(window.innerWidth);
 
-      const scroller = page
-        .getByRole("table")
-        .element()
-        .closest("[data-slot=scroll-area-viewport]");
+      const scroller = tableScroller();
 
-      if (!(scroller instanceof HTMLElement))
-        throw new TypeError("The table scrolls in no viewport.");
       expect(scroller.scrollWidth).toBeGreaterThan(scroller.clientWidth);
       expect(scroller.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
     },

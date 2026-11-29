@@ -4,7 +4,6 @@ import type { Role, User } from "@quack/contracts/identity/user";
 import { Button } from "@quack/ui/components/button";
 import { useMutation } from "@tanstack/react-query";
 import { Schema } from "effect";
-import { constUndefined } from "effect/Function";
 
 import { api } from "#/lib/api.ts";
 
@@ -16,11 +15,11 @@ export function DevQuickSignIn({
 }: {
   onSignedIn: (user: User) => void | Promise<void>;
 }) {
-  const signIn = useMutation(api.sessions.signIn.mutationOptions());
+  const signIn = useMutation(api.sessions.signIn.mutationOptions({ onSuccess: onSignedIn }));
 
-  const signInAs = async (role: Role) => {
+  const signInAs = (role: Role) => {
     const payload = decodeSignInPayload({ email: devAccounts[role], password: devPassword });
-    await onSignedIn(await signIn.mutateAsync({ payload }));
+    signIn.mutate({ payload });
   };
 
   return (
@@ -37,7 +36,7 @@ export function DevQuickSignIn({
             className="flex-1"
             disabled={signIn.isPending}
             onClick={() => {
-              signInAs(role).catch(constUndefined);
+              signInAs(role);
             }}
           >
             As {role}

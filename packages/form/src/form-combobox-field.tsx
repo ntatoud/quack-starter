@@ -40,7 +40,7 @@ export function FormComboboxField({
       >
         <ComboboxInput
           id={id}
-          {...(placeholder === undefined ? {} : { placeholder })}
+          placeholder={placeholder}
           showClear={clearable && field.state.value !== ""}
           size={size}
           className="w-full"

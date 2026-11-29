@@ -21,13 +21,13 @@ const setup = async (props: { defaultValue?: string; delay?: number } = {}) => {
   return { onSearch, screen };
 };
 
-const pause = (ms: number) => {
+const pause = async (ms: number) => {
   const { promise, resolve } = Promise.withResolvers<null>();
   setTimeout(() => {
     resolve(null);
   }, ms);
 
-  return promise;
+  return await promise;
 };
 
 describe("the SearchInput", () => {

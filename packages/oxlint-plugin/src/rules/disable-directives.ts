@@ -1,16 +1,16 @@
 import { defineRule } from "vite-plus/lint/plugins";
 
-const DIRECTIVE = /^\s*(?:oxlint|eslint)-(disable|enable)(-next-line|-line)?(?=\s|$)(.*)$/su;
+const DIRECTIVE =
+  /^\s*(?:oxlint|eslint)-(?<verb>disable|enable)(?<scope>-next-line|-line)?(?=\s|$)(?<rest>.*)$/su;
 
 type Options = readonly { readonly never: string[] }[];
 
 // oxlint takes a core rule with or without its `eslint/` prefix.
 const core = (rule: string) => rule.replace(/^eslint\//u, "");
 
-const complaintAbout = (
-  [, verb, scope, rest]: RegExpExecArray,
-  never: readonly string[],
-): string | null => {
+const complaintAbout = ({ groups }: RegExpExecArray, never: readonly string[]): string | null => {
+  const { verb, scope, rest } = groups ?? {};
+
   if (verb === "enable" || scope === undefined) {
     return "Disable a rule on one line only, with `oxlint-disable-next-line <rule> -- <why>`: a block or a whole file hides what lands in it later.";
   }
@@ -39,7 +39,7 @@ const complaintAbout = (
   return null;
 };
 
-export default defineRule({
+export const disableDirectives = defineRule({
   meta: {
     type: "problem",
     docs: {

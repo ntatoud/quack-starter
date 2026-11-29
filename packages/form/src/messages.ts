@@ -1,6 +1,8 @@
 import type { ValidationError } from "@tanstack/react-form";
 
-export type Message = { message?: string };
+export interface Message {
+  message?: string;
+}
 
 export type IssuesByPath = Readonly<Record<string, readonly Message[]>>;
 

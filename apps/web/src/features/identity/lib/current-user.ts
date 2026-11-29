@@ -26,7 +26,7 @@ const getCurrentUser = createServerFn({ method: "GET" }).handler(async () => {
 
 export const currentUserQueryOptions = queryOptions({
   queryKey: ["me"],
-  queryFn: () => getCurrentUser(),
+  queryFn: async () => await getCurrentUser(),
 });
 
 /** Drops the queries of the User before. */

@@ -23,7 +23,7 @@ export function SignInForm({ onSignedIn }: { onSignedIn: (user: User) => void | 
   return (
     <CredentialsForm
       schema={SignInPayload}
-      submit={(payload) => signIn.mutateAsync({ payload })}
+      submit={async (payload) => await signIn.mutateAsync({ payload })}
       failureMessage={submitFailure}
       passwordAutoComplete="current-password"
       submitLabel="Sign in"

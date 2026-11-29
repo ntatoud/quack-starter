@@ -14,7 +14,7 @@ export type Control = Pick<
 
 /** One message as text, several as a list; the same message twice is said once. */
 export function ErrorMessages({ errors }: { errors: readonly (Message | undefined)[] }) {
-  const messages = [...new Set(errors.flatMap((error) => error?.message ?? []))];
+  const messages = [...new Set(errors.flatMap((issue) => issue?.message ?? []))];
 
   if (messages.length === 1) return messages[0];
 
@@ -31,9 +31,13 @@ export function ErrorMessages({ errors }: { errors: readonly (Message | undefine
  * Not an alert, and not a `FieldError`: the control describes itself with the error, and `form.Root` says it when the
  * focus does not move. The live region of a `FieldError` would say it a second time.
  */
-export function ErrorText({ className, children, ...props }: ComponentProps<"div">) {
+export function ErrorText({
+  className,
+  children,
+  id,
+}: Pick<ComponentProps<"div">, "className" | "children" | "id">) {
   return (
-    <div className={cn(fieldErrorClassName, className)} {...props}>
+    <div id={id} className={cn(fieldErrorClassName, className)}>
       {children}
     </div>
   );

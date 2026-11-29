@@ -1,11 +1,9 @@
 import { RuleTester } from "vite-plus/lint/plugins-dev";
 import { describe, it } from "vite-plus/test";
 
-import rule from "#/rules/no-relative-imports.ts";
+import { noRelativeImports as rule } from "#/rules/no-relative-imports.ts";
 
-RuleTester.describe = describe;
-
-RuleTester.it = it;
+const ConfiguredRuleTester = Object.assign(RuleTester, { describe, it });
 
 const filename = "/repo/apps/web/src/features/todos/queries.ts";
 
@@ -13,7 +11,7 @@ const error = (specifier: string) => ({
   message: `Relative import "${specifier}". Use the package alias instead: "#/..." maps to this package's src folder.`,
 });
 
-new RuleTester().run("no-relative-imports", rule, {
+new ConfiguredRuleTester().run("no-relative-imports", rule, {
   valid: [
     { filename, code: `import { callApi } from "#/lib/api";` },
     { filename, code: `import { Effect } from "effect";` },

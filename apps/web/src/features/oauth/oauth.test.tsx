@@ -42,7 +42,7 @@ const endpointOf = (request: Request): Endpoint | undefined =>
   Object.entries(endpoints).find(([path]) => path === new URL(request.url).pathname)?.[1];
 
 /**
- * The API of the consent page: the check answers `request`, and a decision goes back to `callback` (a hash on the
+ * The API of the consent page: the check answers `request`, and a decision goes back to `returnUrl` (a hash on the
  * test's own page, since the browser cannot be sent to the AI Client's site). A test replaces how one endpoint
  * answers in `overrides`, and reads what the page sent with `sent`.
  */
@@ -50,13 +50,13 @@ const oauthApi = (request: ReturnType<typeof checked> = checked()) => {
   const requests: { readonly endpoint: Endpoint; readonly body: unknown }[] = [];
   const overrides: Partial<Record<Endpoint, ApiHandler>> = {};
 
-  const callback = (outcome: string) =>
+  const returnUrl = (outcome: string) =>
     `${location.origin}${location.pathname}${location.search}#${outcome}`;
 
   const answer: Record<Endpoint, ApiHandler> = {
     check: () => Response.json(request),
-    approve: () => Response.json({ redirectTo: callback("approved") }),
-    deny: () => Response.json({ redirectTo: callback("denied") }),
+    approve: () => Response.json({ redirectTo: returnUrl("approved") }),
+    deny: () => Response.json({ redirectTo: returnUrl("denied") }),
     signOut: () => new Response(null, { status: 204 }),
   };
 
@@ -68,7 +68,7 @@ const oauthApi = (request: ReturnType<typeof checked> = checked()) => {
     const body = incoming.method === "POST" ? await incoming.clone().text() : "";
     requests.push({ endpoint, body: body === "" ? undefined : JSON.parse(body) });
 
-    return (overrides[endpoint] ?? answer[endpoint])(incoming);
+    return await (overrides[endpoint] ?? answer[endpoint])(incoming);
   };
 
   const sent = (endpoint: Endpoint) =>
@@ -79,20 +79,24 @@ const oauthApi = (request: ReturnType<typeof checked> = checked()) => {
 
 type OauthApi = ReturnType<typeof oauthApi>;
 
-const visit = (api: OauthApi, at = url) => {
+const visit = async (api: OauthApi, at = url) => {
   // The decisions of an earlier test left their hash on the page of the browser.
   history.replaceState(null, "", `${location.pathname}${location.search}`);
 
-  return renderApp(at, { api: api.handler, currentUser: ada });
+  return await renderApp(at, { api: api.handler, currentUser: ada });
 };
 
 const failed: ApiHandler = () => new Response(null, { status: 500 });
 
-const sentence = () => page.getByRole("heading", { level: 1 });
 const permission = (name: string) => page.getByRole("checkbox", { name, exact: true });
+
 const approve = () => page.getByRole("button", { name: "Approve" });
-const alert = () => page.getByRole("alert").filter({ hasText: /\S/u });
+
 const deny = () => page.getByRole("button", { name: "Deny" });
+
+const sentence = () => page.getByRole("heading", { level: 1 });
+
+const alert = () => page.getByRole("alert").filter({ hasText: /\S/u });
 
 describe("the authorization page", () => {
   it("says in one sentence who asks for what, and focuses it", async () => {
@@ -264,7 +268,8 @@ describe("the authorization page", () => {
 
   it("answers once: nothing can be changed or sent again while the answer is on its way", async () => {
     const api = oauthApi();
-    api.overrides.approve = () => Promise.withResolvers<Response>().promise;
+    api.overrides.approve = async () => await Promise.withResolvers<Response>().promise;
+
     await visit(api);
 
     await approve().click();

@@ -100,7 +100,7 @@ export const rollback = Effect.fn("rollback")(function* ({
   readonly to: number | undefined;
 }) {
   const sql = yield* SqlClient.SqlClient;
-  const files = yield* Effect.promise(() => loadMigrationFiles(directory));
+  const files = yield* loadMigrationFiles(directory);
 
   return yield* sql.withTransaction(
     Effect.gen(function* () {

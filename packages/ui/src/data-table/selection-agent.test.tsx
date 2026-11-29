@@ -1,12 +1,16 @@
 import { createAgent } from "@ui-sdk/react/agent";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, onTestFinished } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 import { cleanup, render } from "vitest-browser-react";
 
 import { DataTable, DataTableSelectionBar, useDataTableSelection } from "@quack/ui/data-table";
 import type { DataTableColumn } from "@quack/ui/data-table";
 
-type Person = { id: string; name: string; locked?: boolean };
+interface Person {
+  id: string;
+  name: string;
+  locked?: boolean;
+}
 
 const people: readonly Person[] = [
   { id: "p-1", name: "Ada" },
@@ -47,7 +51,10 @@ function People() {
 // One bridge for the file: it has no `destroy`, and remembers the components of earlier tests as off the page.
 const agent = createAgent();
 
-afterEach(cleanup);
+async function renderPeople(): Promise<void> {
+  onTestFinished(cleanup);
+  await render(<People />);
+}
 
 const entry = (label: string) => agent.snapshot().find((component) => component.label === label);
 
@@ -61,11 +68,13 @@ const act = async (...steps: Step[]) => {
 
 describe("the DataTable selection, for an agent", () => {
   it("names every control of the selection, and offers the rows that can be selected", async () => {
-    await render(<People />);
+    await renderPeople();
 
     const components = agent
       .snapshot()
-      .filter((component) => component.offPage !== true && component.component !== "more");
+      .filter((component) =>
+        [component.offPage !== true, component.component !== "more"].every(Boolean),
+      );
 
     for (const component of components) expect(component.label).toMatch(/\S/u);
 
@@ -81,7 +90,7 @@ describe("the DataTable selection, for an agent", () => {
   });
 
   it("selects a row, the rows that can be, then clears them, as the bar and the checkboxes show", async () => {
-    await render(<People />);
+    await renderPeople();
 
     expect(entry("Selection of People")?.items).toContainEqual(
       expect.objectContaining({ value: "p-1" }),
@@ -100,7 +109,7 @@ describe("the DataTable selection, for an agent", () => {
   });
 
   it("does not select a row that cannot be", async () => {
-    await render(<People />);
+    await renderPeople();
 
     await act({ ref: "Selection of People", action: "toggle", args: ["p-3"] });
     await expect.element(page.getByRole("checkbox", { name: "Select Grace" })).not.toBeChecked();
@@ -108,7 +117,7 @@ describe("the DataTable selection, for an agent", () => {
   });
 
   it("sets the box of a row to what it already is without toggling it", async () => {
-    await render(<People />);
+    await renderPeople();
     await act({ ref: "Select Ada", action: "setChecked", args: [true] });
     await act({ ref: "Select Ada", action: "setChecked", args: [true] });
 

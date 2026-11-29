@@ -15,7 +15,7 @@ import { useFieldControl } from "#/use-field-control.ts";
 /** Over a dozen options, prefer `field.Combobox`, which searches them. */
 export function FormSelectField({
   options,
-  placeholder,
+  placeholder = "",
   noneLabel,
 }: {
   options: readonly FieldOption[];
@@ -35,10 +35,12 @@ export function FormSelectField({
         // ui-sdk calls `null` the value of nothing chosen. With a none option the field's `""` is that option's value.
         value={field.state.value === "" && noneLabel === undefined ? null : field.state.value}
         onValueChange={(value) => field.handleChange(value ?? "")}
-        {...(placeholder === undefined ? {} : { placeholder })}
+        placeholder={placeholder}
         name={field.name}
         // The trigger loses the focus to the list it opens: the field is touched when the list closes.
-        onOpenChange={(open) => open || field.handleBlur()}
+        onOpenChange={(open) => {
+          if (!open) field.handleBlur();
+        }}
       >
         <SelectTrigger
           id={id}

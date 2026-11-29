@@ -9,7 +9,7 @@ import {
   mailsTo,
   makeBrowser,
   setStatus,
-  TestApi,
+  testApi,
 } from "#/modules/testing/index.ts";
 
 const password = Redacted.make("correct horse battery staple");
@@ -17,14 +17,14 @@ const password = Redacted.make("correct horse battery staple");
 /** The email as typed, not normalized: the server must normalize it. */
 const asTyped = (email: string) => email as Email;
 
-const PasswordResetApi = (env: Record<string, string>) =>
-  TestApi({ env: { PUBLIC_URL: "https://quack.test/ignored", ...env } });
+const passwordResetApi = (env: Record<string, string>) =>
+  testApi({ env: { PUBLIC_URL: "https://quack.test/ignored", ...env } });
 
 // Every browser of these tests has the same address, none.
 const roomyLimits = { SIGN_UPS_PER_IP: "1000", PASSWORD_RESETS_PER_IP: "1000" };
 
 const withApi = (env: Record<string, string> = roomyLimits) =>
-  Effect.provide(PasswordResetApi(env));
+  Effect.provide(passwordResetApi(env));
 
 const newPassword = Redacted.make("a brand new password, chosen");
 
@@ -172,7 +172,7 @@ it.effect("leaves one working link when the User asks twice at once", () =>
     );
 
     const tokens = (yield* mailsTo("reset.asked.twice@example.com", 2)).map(
-      (mail) => /\/reset-password\?token=([\w-]+)/u.exec(mail.text)?.[1] ?? "",
+      (mail) => /\/reset-password\?token=(?<token>[\w-]+)/u.exec(mail.text)?.groups?.token ?? "",
     );
 
     const confirms = yield* Effect.all(

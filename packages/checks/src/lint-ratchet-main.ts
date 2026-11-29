@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import * as Fs from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import Path from "node:path";
 import { parseArgs } from "node:util";
 
@@ -61,15 +61,15 @@ const current = tally(
 const baselinePath = Path.join(root, BASELINE);
 
 if (values.write) {
-  Fs.writeFileSync(baselinePath, `${JSON.stringify(current, null, 2)}\n`);
+  writeFileSync(baselinePath, `${JSON.stringify(current, null, 2)}\n`);
   process.stdout.write(`${BASELINE}: ${Object.keys(current).length} entries.\n`);
   process.exit(0);
 }
 
-if (!Fs.existsSync(baselinePath)) fail(`${BASELINE} is missing: restore it from git.`);
+if (!existsSync(baselinePath)) fail(`${BASELINE} is missing: restore it from git.`);
 
 const baseline =
-  countsOf(parseJsonc(Fs.readFileSync(baselinePath, "utf8"))) ??
+  countsOf(parseJsonc(readFileSync(baselinePath, "utf8"))) ??
   fail(`${BASELINE} is not an object of counts above 0.`);
 
 const failures = ratchet({ baseline, current, ...(files.length > 0 && { files }) });

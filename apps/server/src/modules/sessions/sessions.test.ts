@@ -1,5 +1,4 @@
-import { createHash } from "node:crypto";
-
+import { NodeCrypto } from "@effect/platform-node";
 import { assert, it } from "@effect/vitest";
 import { TimeZone } from "@quack/contracts/identity/user";
 import type { Email, Password } from "@quack/contracts/identity/user";
@@ -16,24 +15,23 @@ import {
   Schema,
   Struct,
 } from "effect";
+import { Digest } from "effect/crypto";
 import { TestClock } from "effect/testing";
 
-import { Users } from "#/modules/users/index.ts";
 import { sessionModelWalks } from "#/modules/sessions/session-model.ts";
 import {
-  answerOf,
   aUser,
+  answerOf,
   mailedTokenOf,
   mailsTo,
   makeBrowser,
   setStatus,
   storedSessionsOf,
-  TestApi,
+  testApi,
 } from "#/modules/testing/index.ts";
+import { Users } from "#/modules/users/index.ts";
 
 const sessionLifetime = Duration.days(30);
-
-const sessionExtensionThreshold = Duration.days(15);
 
 const maxAge = Duration.toSeconds(sessionLifetime);
 
@@ -47,32 +45,13 @@ const assertCookieCleared = (setCookie: readonly string[]) => {
   assert.match(setCookie[0] ?? "", /^session=; .*Max-Age=0/u);
 };
 
-const SessionsApi = (env: Record<string, string>) =>
-  TestApi({ env: { PUBLIC_URL: "https://quack.test/ignored", ...env } });
+const sessionsApi = (env: Record<string, string>) =>
+  testApi({ env: { PUBLIC_URL: "https://quack.test/ignored", ...env } });
 
 // Every browser of these tests has the same address, none: the limits are those of `sessions-limits.test.ts`.
 const roomyLimits = { SIGN_UPS_PER_IP: "1000" };
 
-const withApi = (env: Record<string, string> = roomyLimits) => Effect.provide(SessionsApi(env));
-
-const sha256Hex = (text: string) => createHash("sha256").update(text).digest("hex");
-
-/** How `effect` ends, and what it logs on the way, each line as its message and the User it names. */
-const loggedBy = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.gen(function* () {
-    const lines: { message: unknown; userId: unknown }[] = [];
-
-    const logger = Logger.make(({ message, fiber }) => {
-      lines.push({
-        message: Array.isArray(message) && message.length === 1 ? message[0] : message,
-        userId: fiber.getRef(References.CurrentLogAnnotations).userId,
-      });
-    });
-
-    const exit = yield* Effect.exit(effect).pipe(Effect.provide(Logger.layer([logger])));
-
-    return { exit, lines };
-  });
+const withApi = (env: Record<string, string> = roomyLimits) => Effect.provide(sessionsApi(env));
 
 it.effect("signs a visitor up as a user, and answers with their public User", () =>
   Effect.gen(function* () {
@@ -316,6 +295,14 @@ it.effect("fails me with Unauthenticated for a Session the server does not know"
   }).pipe(withApi()),
 );
 
+const sessionExtensionThreshold = Duration.days(15);
+
+const sha256Hex = (text: string) =>
+  Digest.Digest.pipe(
+    Effect.flatMap((digest) => digest.digestHex(Digest.sha256, new TextEncoder().encode(text))),
+    Effect.provide(NodeCrypto.layerDigest),
+  );
+
 it.effect(
   "fails me with Unauthenticated once the Session has expired: 30 days with no request",
   () =>
@@ -510,10 +497,39 @@ it.effect("stores the SHA-256 of the token, never the token, with the expiry of 
     const token = Option.getOrThrow(yield* browser.session);
 
     assert.deepStrictEqual(yield* storedSessionsOf(user.id), [
-      { tokenHash: sha256Hex(token), expiresAt: DateTime.addDuration(signedUpAt, sessionLifetime) },
+      {
+        tokenHash: yield* sha256Hex(token),
+        expiresAt: DateTime.addDuration(signedUpAt, sessionLifetime),
+      },
     ]);
   }).pipe(withApi()),
 );
+
+/** How `effect` ends, and what it logs on the way, each line as its message and the User it names. */
+const loggedBy = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.gen(function* () {
+    const lines: { message: unknown; userId: unknown }[] = [];
+
+    const logger = Logger.make(({ message, fiber }) => {
+      lines.push({
+        message: Array.isArray(message) && message.length === 1 ? message[0] : message,
+        userId: fiber.getRef(References.CurrentLogAnnotations).userId,
+      });
+    });
+
+    const exit = yield* Effect.exit(effect).pipe(Effect.provide(Logger.layer([logger])));
+
+    return { exit, lines };
+  });
+
+const modelLimits = {
+  SIGN_UPS_PER_IP: "1000",
+  SIGN_IN_FAILURES_PER_EMAIL: "1000",
+  SIGN_IN_FAILURES_PER_IP: "1000",
+  PASSWORD_RESETS_PER_EMAIL: "1000",
+  PASSWORD_RESETS_PER_IP: "1000",
+  PASSWORD_CHANGE_FAILURES_PER_USER: "1000",
+};
 
 it.effect("records the sign-up, then each sign-in, as the last sign-in of the User", () =>
   Effect.gen(function* () {
@@ -592,15 +608,6 @@ it.effect("sets and clears the session cookie without Secure, for an origin serv
     }
   }).pipe(withApi({ COOKIE_SECURE: "false" })),
 );
-
-const modelLimits = {
-  SIGN_UPS_PER_IP: "1000",
-  SIGN_IN_FAILURES_PER_EMAIL: "1000",
-  SIGN_IN_FAILURES_PER_IP: "1000",
-  PASSWORD_RESETS_PER_EMAIL: "1000",
-  PASSWORD_RESETS_PER_IP: "1000",
-  PASSWORD_CHANGE_FAILURES_PER_USER: "1000",
-};
 
 it.effect(
   "answers every transition of the model as the model does",

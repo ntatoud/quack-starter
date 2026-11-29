@@ -18,7 +18,11 @@ import type { DataTableColumn, DataTableColumnFor } from "@quack/ui/data-table";
 import { render } from "vitest-browser-react";
 import { elementOf, headerButton, slot } from "@quack/ui/testing/dom";
 
-type Person = { id: string; name: string; locked?: boolean };
+interface Person {
+  id: string;
+  name: string;
+  locked?: boolean;
+}
 
 const people: readonly Person[] = [
   { id: "p-1", name: "Ada" },
@@ -538,7 +542,7 @@ describe("the DataTableSelectionBar alone", () => {
     await checkbox("Select Ada").click();
 
     await expect.element(bar(1)).toBeVisible();
-    expect(getComputedStyle(bar(1).element()).alignSelf).toMatch(/^(flex|flow)-end$/u);
+    expect(getComputedStyle(bar(1).element()).alignSelf).toMatch(/^(?:flex|flow)-end$/u);
   });
 
   it("gives the focus where focusOnEmpty says", async () => {

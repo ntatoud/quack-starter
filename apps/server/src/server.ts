@@ -1,4 +1,4 @@
-import * as NodeHttp from "node:http";
+import { createServer } from "node:http";
 
 import { NodeHttpServer } from "@effect/platform-node";
 import { Api, API_PREFIX } from "@quack/contracts/api";
@@ -32,7 +32,7 @@ const Server = Layer.unwrap(
   Effect.gen(function* () {
     const port = yield* ServerConfig.port;
 
-    return NodeHttpServer.layer(NodeHttp.createServer, { port });
+    return NodeHttpServer.layer(createServer, { port });
   }),
 );
 

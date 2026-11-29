@@ -8,7 +8,7 @@ export default defineConfig({
   plugins: [tailwindcss(), viteReact({ compiler: true })],
   test: {
     include: ["src/**/*.test.{ts,tsx}"],
-    setupFiles: ["src/testing/setup.ts"],
+    setupFiles: ["src/styles/globals.css", "src/testing/setup.ts"],
     // Only one page of a browser has the focus: the keystrokes of a file running in parallel go to another.
     fileParallelism: false,
     browser: {

@@ -3,6 +3,7 @@ import { Effect, Layer, Redacted } from "effect";
 
 import { databaseAt } from "#/database/database.ts";
 import { serverUrl, startPostgres } from "#/dev/dev-database.ts";
+import { environment } from "#/dev/environment.ts";
 import { databaseUrl, onServer, testServerKey } from "#/modules/testing/lib/test-server.ts";
 import type { TestServer } from "#/modules/testing/lib/test-server.ts";
 
@@ -14,12 +15,13 @@ const reachable = (url: string) =>
 
 /** The server CI gives, or else the container of `compose.yaml`, started as `pnpm dev` starts it. */
 const server = Effect.gen(function* () {
-  const given = process.env.TEST_DATABASE_URL;
+  const env = yield* environment(["TEST_DATABASE_URL", "PORTLESS"]);
+  const given = env.TEST_DATABASE_URL;
 
   if (given !== undefined && given !== "") return given;
   const local = `${serverUrl}/postgres`;
 
-  if (!(yield* reachable(local))) yield* startPostgres(process.env);
+  if (!(yield* reachable(local))) yield* startPostgres(env);
 
   return local;
 });
@@ -50,12 +52,14 @@ const dropAll = ({ url, template }: TestServer) =>
     }),
   );
 
-export default async function setup(project: { provide: (key: never, value: TestServer) => void }) {
+export async function setup(project: { provide: (key: never, value: TestServer) => void }) {
   const testServer = await Effect.runPromise(
     migrateTemplate.pipe(Effect.provide(NodeServices.layer)),
   );
 
   project.provide(testServerKey as never, testServer);
 
-  return () => Effect.runPromise(dropAll(testServer));
+  return async () => {
+    await Effect.runPromise(dropAll(testServer));
+  };
 }

@@ -27,14 +27,13 @@ describe("the Checkbox", () => {
 
   it("shows a check once checked, and a dash while partly checked", async () => {
     const screen = await render(<Checkbox aria-label="All rows" checked />);
-    const icon = () => screen.container.querySelector("svg")?.getAttribute("class") ?? "";
-    await expect.poll(icon).toContain("lucide-check");
+    const control = page.getByRole("checkbox", { name: "All rows" });
+
+    await expect.element(control).toContainHTML("lucide-check");
 
     await screen.rerender(<Checkbox aria-label="All rows" checked="indeterminate" />);
 
-    await expect
-      .element(page.getByRole("checkbox", { name: "All rows" }))
-      .toHaveAttribute("aria-checked", "mixed");
-    await expect.poll(icon).toContain("lucide-minus");
+    await expect.element(control).toHaveAttribute("aria-checked", "mixed");
+    await expect.element(control).toContainHTML("lucide-minus");
   });
 });

@@ -1,4 +1,4 @@
-import { CurrentUser } from "@quack/contracts/identity/authentication";
+import { CurrentUser } from "@quack/contracts/identity/current-user";
 import { Forbidden } from "@quack/contracts/identity/identity-errors";
 import type { User } from "@quack/contracts/identity/user";
 import { RequiredPermission } from "@quack/contracts/permission";

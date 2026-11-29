@@ -23,9 +23,7 @@ export function TodosList() {
     // The skeletons are hidden from a screen reader, which hears the status instead.
     Pending: () => (
       <>
-        <p role="status" className="sr-only">
-          Loading todos…
-        </p>
+        <output className="sr-only">Loading todos…</output>
         <ul className="divide-y rounded-xl border" aria-hidden="true">
           {[0, 1, 2].map((row) => (
             <li key={row} className="flex h-11 items-center gap-3 px-5">
@@ -40,7 +38,7 @@ export function TodosList() {
       <LoadFailed
         title="Could not load your todos"
         retrying={todos.isFetching}
-        onRetry={() => todos.refetch()}
+        onRetry={async () => await todos.refetch()}
       />
     ),
     Success: ({ data, refreshError }) => (
@@ -53,7 +51,9 @@ export function TodosList() {
               size="sm"
               className="h-auto p-0 text-sm"
               disabled={todos.isFetching}
-              onClick={() => todos.refetch()}
+              onClick={async () => {
+                await todos.refetch();
+              }}
             >
               Try again
             </Button>

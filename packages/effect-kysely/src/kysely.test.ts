@@ -1,9 +1,9 @@
 import { PgliteClient } from "@effect/sql-pglite";
-import { assert, layer } from "@effect/vitest";
+import { assert, it } from "@effect/vitest";
 import { Duration, Effect, Layer, String, Tracer } from "effect";
 import { SqlClient } from "effect/sql";
 import { CamelCasePlugin } from "kysely";
-import { expect, expectTypeOf, it } from "vite-plus/test";
+import { expect, expectTypeOf } from "vite-plus/test";
 
 import { executor, postgres } from "#/kysely.ts";
 
@@ -44,7 +44,7 @@ const find = (id: string) =>
   );
 
 // PGlite starts Postgres compiled to WebAssembly: seconds alone, more beside the test files of every package.
-layer(Postgres, { timeout: Duration.seconds(30) })("execute", (database) => {
+it.layer(Postgres, { timeout: Duration.seconds(30) })("execute", (database) => {
   database.effect("runs the query on the SqlClient, with camelCase names on both sides", () =>
     Effect.gen(function* () {
       const id = yield* insert("milk");

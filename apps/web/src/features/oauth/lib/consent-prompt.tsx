@@ -46,67 +46,6 @@ export interface ConsentPromptProps {
 // starts from, Approve coming next.
 const focusOnMount = (element: HTMLElement | null) => element?.focus();
 
-/** Asks the Current User whether an AI Client may act for them, once Quack has checked its request. */
-export function ConsentPrompt({
-  params,
-  currentUser,
-  onRedirect,
-  onSwitchAccount,
-}: ConsentPromptProps) {
-  const check = useQuery(authorizationCheckOptions(params));
-
-  return matchQuery(check, {
-    Pending: () => (
-      <div className="flex flex-col gap-4">
-        <p role="status" className="sr-only">
-          Checking the request…
-        </p>
-        <Skeleton aria-hidden className="h-9 w-full" />
-        <Skeleton aria-hidden className="h-12 w-full" />
-      </div>
-    ),
-    Error: ({ error }) =>
-      error._tag === "AuthorizationRequestRefused" ? (
-        <div role="alert" className="flex flex-col gap-2 text-center">
-          <h1 className="text-xl font-semibold tracking-tight">This request cannot be approved</h1>
-          <p className="text-sm text-muted-foreground">{error.error_description}</p>
-        </div>
-      ) : (
-        <Empty>
-          <EmptyHeader role="alert">
-            <EmptyTitle>
-              <h1>Could not load the request</h1>
-            </EmptyTitle>
-            <EmptyDescription>
-              {error._tag === "TooManyAttempts"
-                ? tooManyAttemptsMessage(error.retryAfter)
-                : "Check your connection and try again."}
-            </EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={check.isFetching}
-              onClick={() => check.refetch()}
-            >
-              Try again
-            </Button>
-          </EmptyContent>
-        </Empty>
-      ),
-    Success: ({ data }) => (
-      <ConsentQuestion
-        request={data}
-        params={params}
-        currentUser={currentUser}
-        onRedirect={onRedirect}
-        onSwitchAccount={onSwitchAccount}
-      />
-    ),
-  });
-}
-
 function ConsentQuestion({
   request,
   params,
@@ -147,9 +86,9 @@ function ConsentQuestion({
 
   if (state.value === "leaving") {
     return (
-      <p role="status" className="text-center text-sm text-muted-foreground">
+      <output className="block text-center text-sm text-muted-foreground">
         Going back to {aiClient.name}…
-      </p>
+      </output>
     );
   }
 
@@ -184,9 +123,9 @@ function ConsentQuestion({
             <Checkbox
               checked={ticked.has(permission)}
               disabled={!can({ type: "toggle", permission, on: !ticked.has(permission) })}
-              onCheckedChange={(checked) =>
-                send({ type: "toggle", permission, on: checked === true })
-              }
+              onCheckedChange={(checked) => {
+                send({ type: "toggle", permission, on: checked === true });
+              }}
             />
             <FieldContent>
               <FieldLabel>
@@ -250,4 +189,65 @@ function ConsentQuestion({
       </p>
     </div>
   );
+}
+
+/** Asks the Current User whether an AI Client may act for them, once Quack has checked its request. */
+export function ConsentPrompt({
+  params,
+  currentUser,
+  onRedirect,
+  onSwitchAccount,
+}: ConsentPromptProps) {
+  const check = useQuery(authorizationCheckOptions(params));
+
+  return matchQuery(check, {
+    Pending: () => (
+      <div className="flex flex-col gap-4">
+        <output className="sr-only">Checking the request…</output>
+        <Skeleton aria-hidden className="h-9 w-full" />
+        <Skeleton aria-hidden className="h-12 w-full" />
+      </div>
+    ),
+    Error: ({ error }) =>
+      error._tag === "AuthorizationRequestRefused" ? (
+        <div role="alert" className="flex flex-col gap-2 text-center">
+          <h1 className="text-xl font-semibold tracking-tight">This request cannot be approved</h1>
+          <p className="text-sm text-muted-foreground">{error.error_description}</p>
+        </div>
+      ) : (
+        <Empty>
+          <EmptyHeader role="alert">
+            <EmptyTitle>
+              <h1>Could not load the request</h1>
+            </EmptyTitle>
+            <EmptyDescription>
+              {error._tag === "TooManyAttempts"
+                ? tooManyAttemptsMessage(error.retryAfter)
+                : "Check your connection and try again."}
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={check.isFetching}
+              onClick={async () => {
+                await check.refetch();
+              }}
+            >
+              Try again
+            </Button>
+          </EmptyContent>
+        </Empty>
+      ),
+    Success: ({ data }) => (
+      <ConsentQuestion
+        request={data}
+        params={params}
+        currentUser={currentUser}
+        onRedirect={onRedirect}
+        onSwitchAccount={onSwitchAccount}
+      />
+    ),
+  });
 }

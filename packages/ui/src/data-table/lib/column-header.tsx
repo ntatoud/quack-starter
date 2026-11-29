@@ -1,5 +1,5 @@
+import { useId, useRef } from "react";
 import { ArrowDownIcon, ArrowUpIcon, ChevronsUpDownIcon, ListFilterIcon } from "lucide-react";
-import * as React from "react";
 
 import { cn } from "cn";
 
@@ -37,12 +37,12 @@ export function DataTableColumnHeader({
   | { sorted?: undefined; onSort?: undefined; onFilter: () => void }
 )) {
   // Read when the menu closes: the filter takes the focus, not the header.
-  const filtering = React.useRef(false);
-  const triggerRef = React.useRef<HTMLButtonElement>(null);
+  const filtering = useRef(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   // The ghost button's padding is pulled back, so its label lines up with the cells under it, and it takes the
   // text size of a plain header, which a small button would shrink.
   const buttonClassName = cn("text-sm", align === "end" ? "-me-2.5" : "-ms-2.5");
-  const hintId = React.useId();
+  const hintId = useId();
 
   if (onSort === undefined)
     return (

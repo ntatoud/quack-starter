@@ -1,5 +1,6 @@
+import { use, useState } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { XIcon } from "lucide-react";
-import * as React from "react";
 
 import { Button } from "@quack/ui/components/button";
 import { Checkbox } from "@quack/ui/components/checkbox";
@@ -19,14 +20,14 @@ import { TableRow } from "@quack/ui/components/table";
  * The rows selected in a table, by id (`getRowId`): what `DataTable` takes as `selection`. The selection is the
  * app's: it holds ids, so it lasts across pages, a sort or a filter, until the app clears it.
  */
-export type DataTableSelection<TData> = {
+export interface DataTableSelection<TData> {
   readonly selected: ReadonlySet<string>;
   readonly onSelectedChange: (selected: ReadonlySet<string>) => void;
   /** Names the checkbox of a row for assistive tech: "Select Ada Lovelace". Defaults to "Select row". */
   readonly rowLabel?: (row: TData) => string;
   /** Whether a row can be selected. Defaults to every row. */
   readonly canSelect?: (row: TData) => boolean;
-};
+}
 
 // `stored` itself while every id stays among the rows kept, so the selection keeps its identity.
 function narrow(stored: ReadonlySet<string>, matching: Iterable<string> | undefined) {
@@ -57,8 +58,8 @@ export function useDataTableSelection<TData>(
   } = {},
 ) {
   const { initial, matching, resetOn, ...rest } = options;
-  const [stored, setStored] = React.useState<ReadonlySet<string>>(() => new Set(initial));
-  const [lastReset, setLastReset] = React.useState(resetOn);
+  const [stored, setStored] = useState<ReadonlySet<string>>(() => new Set(initial));
+  const [lastReset, setLastReset] = useState(resetOn);
 
   // Adjusted while rendering, as React advises for state that follows a prop: no render shows the stale selection.
   if (!Object.is(lastReset, resetOn)) {
@@ -97,7 +98,7 @@ export function SelectableRow({
   rowId,
   interactive,
   ...props
-}: Omit<React.ComponentProps<typeof TableRow>, "id"> & { rowId?: string | undefined }) {
+}: Omit<ComponentProps<typeof TableRow>, "id"> & { rowId?: string | undefined }) {
   if (rowId === undefined) return <TableRow interactive={interactive} {...props} />;
 
   return (
@@ -105,13 +106,13 @@ export function SelectableRow({
       value={rowId}
       render={<TableRow interactive={interactive} />}
       // The props are a row's: `ComponentProps` allows an explicit `undefined` where a part's props do not.
-      {...(props as Omit<React.ComponentProps<typeof RowSelectionRow>, "value">)}
+      {...(props as Omit<ComponentProps<typeof RowSelectionRow>, "value">)}
     />
   );
 }
 
 const useSelectionModel = () => {
-  const model = React.use(SelectionContext);
+  const model = use(SelectionContext);
 
   if (model === null) throw new Error("A selection cell renders inside a DataTable.");
 
@@ -173,7 +174,7 @@ export function DataTableSelectionBar({
   /** Where the focus goes from the bar once nothing is selected and it hides. */
   focusOnEmpty?: () => HTMLElement | null | undefined;
   /** The actions on the rows selected. */
-  children?: React.ReactNode;
+  children?: ReactNode;
 }) {
   const label = `${count} selected`;
 

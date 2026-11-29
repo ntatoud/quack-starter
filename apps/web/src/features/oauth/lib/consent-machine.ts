@@ -3,7 +3,9 @@ import { setup, types } from "xstate/fsm";
 
 import { toggled } from "#/lib/toggled.ts";
 
-type Context = { readonly ticked: ReadonlySet<Permission> };
+interface Context {
+  readonly ticked: ReadonlySet<Permission>;
+}
 
 // Shared by `asking` and `failed`: it changes the ticks only, with no target to hide from the table.
 const toggle = ({

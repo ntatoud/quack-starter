@@ -4,7 +4,10 @@ import type { ComponentProps } from "react";
 
 import { useRequiredFieldLayout } from "#/form-field.tsx";
 
-export function FormDescription(props: Omit<ComponentProps<typeof FieldDescription>, "id">) {
+export function FormDescription({
+  children,
+  className,
+}: Pick<ComponentProps<typeof FieldDescription>, "children" | "className">) {
   const { descriptionId, setHasDescription } = useRequiredFieldLayout("field.Description");
 
   useLayoutEffect(() => {
@@ -13,5 +16,9 @@ export function FormDescription(props: Omit<ComponentProps<typeof FieldDescripti
     return () => setHasDescription(false);
   }, [setHasDescription]);
 
-  return <FieldDescription {...props} id={descriptionId} />;
+  return (
+    <FieldDescription id={descriptionId} className={className}>
+      {children}
+    </FieldDescription>
+  );
 }

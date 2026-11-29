@@ -14,7 +14,7 @@ const mayRunUnsafe = (filename: string) =>
   /\/src\/database\/migrations\//u.test(filename) ||
   filename.endsWith("/packages/effect-kysely/src/kysely.ts");
 
-export default defineRule({
+export const noSqlUnsafe = defineRule({
   meta: {
     type: "problem",
     docs: {

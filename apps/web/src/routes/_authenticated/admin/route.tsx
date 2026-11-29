@@ -10,13 +10,6 @@ import {
 } from "#/features/layout/index.ts";
 import { redirectNow } from "#/lib/redirect-now.ts";
 
-export const Route = createFileRoute("/_authenticated/admin")({
-  beforeLoad: ({ context }) => {
-    if (!isAdmin(context.currentUser)) redirectNow({ to: "/app" });
-  },
-  component: AdminLayout,
-});
-
 function AdminLayout() {
   return (
     <SidebarLayout
@@ -37,3 +30,10 @@ function AdminLayout() {
     />
   );
 }
+
+export const Route = createFileRoute("/_authenticated/admin")({
+  beforeLoad: ({ context }) => {
+    if (!isAdmin(context.currentUser)) redirectNow({ to: "/app" });
+  },
+  component: AdminLayout,
+});

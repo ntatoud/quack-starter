@@ -1,3 +1,4 @@
+import { Option } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
@@ -14,8 +15,8 @@ const api: ApiHandler = (request) => {
   return new Response(null, { status: 404 });
 };
 
-const visit = (url: string, options: Omit<RenderAppOptions, "api"> = {}) =>
-  renderApp(url, { api, ...options });
+const visit = async (url: string, options: Omit<RenderAppOptions, "api"> = {}) =>
+  await renderApp(url, { api, ...options });
 
 const heading = () => page.getByRole("heading", { level: 1 });
 const menu = () => page.getByRole("navigation", { name: "Settings" });
@@ -60,10 +61,12 @@ describe("the settings", () => {
     async (sidebarSide) => {
       await visit("/app/settings/preferences", { preferences: { sidebarSide } });
       const nav = menu().element();
-      const section = () => nav.nextElementSibling?.getBoundingClientRect();
+      const section = Option.getOrThrow(Option.fromNullOr(nav.nextElementSibling));
 
-      await expect.poll(() => nav.getBoundingClientRect().left < (section()?.left ?? 0)).toBe(true);
-      expect(nav.getBoundingClientRect().top).toBe(section()?.top);
+      await expect
+        .poll(() => nav.getBoundingClientRect().left < section.getBoundingClientRect().left)
+        .toBe(true);
+      expect(nav.getBoundingClientRect().top).toBe(section.getBoundingClientRect().top);
     },
   );
 

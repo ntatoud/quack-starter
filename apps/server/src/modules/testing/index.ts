@@ -4,7 +4,7 @@ export { answerOf, coveringWalks, takesEvent } from "#/modules/testing/lib/model
 
 export { TestDatabase, testDatabaseUrl } from "#/modules/testing/lib/test-database.ts";
 
-export { TestApi } from "#/modules/testing/lib/test-api.ts";
+export { testApi } from "#/modules/testing/lib/test-api.ts";
 
 export {
   aUser,

@@ -13,7 +13,7 @@ interface UiStateDefinition extends Data.TaggedEnum.WithGenerics<2> {
   readonly taggedEnum: UiState<this["A"], this["B"]>;
 }
 
-const { Idle, Pending, Error: ErrorState, Success } = Data.taggedEnum<UiStateDefinition>();
+const tagged = Data.taggedEnum<UiStateDefinition>();
 
 export type AnyUiState = UiState<unknown, unknown>;
 
@@ -26,14 +26,15 @@ export type NoExtraCases<S extends AnyUiState, C> = {
 };
 
 export const UiState = {
-  idle: <A = never, E = never>(): Data.TaggedEnum.Value<UiState<A, E>, "Idle"> => Idle(),
-  pending: <A = never, E = never>(): Data.TaggedEnum.Value<UiState<A, E>, "Pending"> => Pending(),
+  idle: <A = never, E = never>(): Data.TaggedEnum.Value<UiState<A, E>, "Idle"> => tagged.Idle(),
+  pending: <A = never, E = never>(): Data.TaggedEnum.Value<UiState<A, E>, "Pending"> =>
+    tagged.Pending(),
   error: <E, A = never>(error: E): Data.TaggedEnum.Value<UiState<A, E>, "Error"> =>
-    ErrorState({ error }),
+    tagged.Error({ error }),
   success: <A, E = never>(
     data: A,
     refreshError: Option.Option<E> = Option.none(),
-  ): Data.TaggedEnum.Value<UiState<A, E>, "Success"> => Success({ data, refreshError }),
+  ): Data.TaggedEnum.Value<UiState<A, E>, "Success"> => tagged.Success({ data, refreshError }),
 
   /**
    * Takes one case per state the type of `state` can hold, no more, no less: a state left

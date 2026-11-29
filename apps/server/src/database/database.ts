@@ -82,7 +82,7 @@ export const withDatabase = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     Effect.flatMap(({ url, client }) =>
       effect.pipe(
         Effect.provide(client),
-        Effect.mapError((error) => (isSqlError(error) ? unreachable(url, error) : error)),
+        Effect.mapError((failure) => (isSqlError(failure) ? unreachable(url, failure) : failure)),
       ),
     ),
   );

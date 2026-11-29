@@ -1,4 +1,4 @@
-import * as React from "react";
+import type { ComponentProps, ReactNode } from "react";
 import {
   Field as FieldPrimitive,
   FieldDescription as FieldDescriptionPrimitive,
@@ -18,7 +18,7 @@ import { Separator } from "@quack/ui/components/separator";
 function FieldSet({
   className,
   ...props
-}: Omit<React.ComponentProps<typeof FieldSetPrimitive>, "className"> & {
+}: Omit<ComponentProps<typeof FieldSetPrimitive>, "className"> & {
   className?: string | undefined;
 }) {
   return (
@@ -36,7 +36,7 @@ function FieldLegend({
   className,
   variant = "legend",
   ...props
-}: Omit<React.ComponentProps<typeof FieldLegendPrimitive>, "className"> & {
+}: Omit<ComponentProps<typeof FieldLegendPrimitive>, "className"> & {
   className?: string | undefined;
   variant?: "legend" | "label";
 }) {
@@ -55,7 +55,7 @@ function FieldLegend({
 function FieldGroup({
   className,
   ...props
-}: Omit<React.ComponentProps<typeof FieldGroupPrimitive>, "className"> & {
+}: Omit<ComponentProps<typeof FieldGroupPrimitive>, "className"> & {
   className?: string | undefined;
 }) {
   return (
@@ -89,7 +89,7 @@ function Field({
   className,
   orientation = "vertical",
   ...props
-}: Omit<React.ComponentProps<typeof FieldPrimitive>, "className"> &
+}: Omit<ComponentProps<typeof FieldPrimitive>, "className"> &
   VariantProps<typeof fieldVariants> & { className?: string | undefined }) {
   return (
     <FieldPrimitive
@@ -100,7 +100,7 @@ function Field({
   );
 }
 
-function FieldContent({ className, ...props }: React.ComponentProps<"div">) {
+function FieldContent({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       data-slot="field-content"
@@ -113,7 +113,7 @@ function FieldContent({ className, ...props }: React.ComponentProps<"div">) {
 function FieldLabel({
   className,
   ...props
-}: Omit<React.ComponentProps<typeof FieldLabelPrimitive>, "className"> & {
+}: Omit<ComponentProps<typeof FieldLabelPrimitive>, "className"> & {
   className?: string | undefined;
 }) {
   return (
@@ -129,7 +129,7 @@ function FieldLabel({
   );
 }
 
-function FieldTitle({ className, ...props }: React.ComponentProps<"div">) {
+function FieldTitle({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       data-slot="field-label"
@@ -145,7 +145,7 @@ function FieldTitle({ className, ...props }: React.ComponentProps<"div">) {
 function FieldDescription({
   className,
   ...props
-}: Omit<React.ComponentProps<typeof FieldDescriptionPrimitive>, "className"> & {
+}: Omit<ComponentProps<typeof FieldDescriptionPrimitive>, "className"> & {
   className?: string | undefined;
 }) {
   return (
@@ -165,8 +165,8 @@ function FieldSeparator({
   children,
   className,
   ...props
-}: React.ComponentProps<"div"> & {
-  children?: React.ReactNode;
+}: ComponentProps<"div"> & {
+  children?: ReactNode;
 }) {
   const hasContent = Boolean(children);
 
@@ -198,7 +198,7 @@ const fieldErrorClassName = "text-sm font-normal text-destructive";
 function FieldError({
   className,
   ...props
-}: Omit<React.ComponentProps<typeof FieldErrorPrimitive>, "className"> & {
+}: Omit<ComponentProps<typeof FieldErrorPrimitive>, "className"> & {
   className?: string | undefined;
 }) {
   return <FieldErrorPrimitive className={cn(fieldErrorClassName, className)} {...props} />;

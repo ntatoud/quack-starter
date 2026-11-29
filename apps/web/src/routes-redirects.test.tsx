@@ -67,21 +67,22 @@ describe("the authorization page of an AI Client", () => {
     "&redirect_uri=https%3A%2F%2Fclaude.ai%2Fapi%2Fmcp%2Fauth_callback&state=00123" +
     "&scope=todos%3Alist%20todos%3Awrite&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
 
+  const authorizeSearch = authorize.slice(authorize.indexOf("?"));
+
   it("sends a visitor to sign in, and back to the whole authorization URL", async () => {
     const signIn = await routerAt(authorize, "visitor");
 
     expect(signIn.pathname).toBe("/sign-in");
-    const redirect = new URLSearchParams(signIn.searchStr).get("redirect") ?? "";
-    const back = await routerAt(`/sign-in?${new URLSearchParams({ redirect })}`, "user");
+    const back = await routerAt(`/sign-in${signIn.searchStr}`, "user");
 
     expect(back.pathname).toBe("/oauth/authorize");
-    expect(paramsOf(back.searchStr)).toStrictEqual(paramsOf(authorize.split("?")[1] ?? ""));
+    expect(paramsOf(back.searchStr)).toStrictEqual(paramsOf(authorizeSearch));
   });
 
   it("stays for a signed-in User", async () => {
     const location = await routerAt(authorize, "user");
 
     expect(location.pathname).toBe("/oauth/authorize");
-    expect(paramsOf(location.searchStr)).toStrictEqual(paramsOf(authorize.split("?")[1] ?? ""));
+    expect(paramsOf(location.searchStr)).toStrictEqual(paramsOf(authorizeSearch));
   });
 });

@@ -70,6 +70,17 @@ interface ProcedureNode {
   [name: string]: ProcedureNode | RuntimeProcedure | (() => ProcedureKey);
 }
 
+/** The client nests its methods exactly like the path. */
+function endpointOf(client: ClientNode, path: readonly string[], name: string): RuntimeCall {
+  let owner = client;
+
+  for (const key of path.slice(0, -1)) {
+    owner = owner[key] as ClientNode;
+  }
+
+  return owner[name] as RuntimeCall;
+}
+
 export const makeHttpApiProcedures = <
   ApiId extends string,
   Groups extends HttpApiGroup.Constraint,
@@ -100,18 +111,9 @@ export const makeHttpApiProcedures = <
         path,
         (input: RuntimeInput) =>
           options.client.pipe(
-            Effect.flatMap((client) => {
-              // The client nests its methods exactly like the path.
-              let owner = client as ClientNode;
-
-              for (const key of path.slice(0, -1)) {
-                owner = owner[key] as ClientNode;
-              }
-
-              return (owner[name] as RuntimeCall)(input);
-            }),
+            Effect.flatMap((client) => endpointOf(client as ClientNode, path, name)(input)),
           ),
-        (effect, runOptions) => options.runtime.runPromiseExit(effect, runOptions),
+        async (effect, runOptions) => await options.runtime.runPromiseExit(effect, runOptions),
       );
     }
   }

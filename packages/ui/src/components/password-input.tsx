@@ -1,4 +1,4 @@
-import * as React from "react";
+import type { ComponentProps } from "react";
 import {
   PasswordInput as PasswordInputPrimitive,
   PasswordInputControl as PasswordInputControlPrimitive,
@@ -15,8 +15,8 @@ import {
 function PasswordInput({
   size = "md",
   ...props
-}: Omit<React.ComponentProps<typeof PasswordInputPrimitive>, "render" | "className"> & {
-  size?: React.ComponentProps<typeof InputGroup>["size"];
+}: Omit<ComponentProps<typeof PasswordInputPrimitive>, "render" | "className"> & {
+  size?: ComponentProps<typeof InputGroup>["size"];
 }) {
   return <PasswordInputPrimitive render={<InputGroup size={size} />} {...props} />;
 }
@@ -24,7 +24,7 @@ function PasswordInput({
 function PasswordInputControl({
   className,
   ...props
-}: Omit<React.ComponentProps<typeof PasswordInputControlPrimitive>, "className"> & {
+}: Omit<ComponentProps<typeof PasswordInputControlPrimitive>, "className"> & {
   className?: string | undefined;
 }) {
   return (
@@ -35,7 +35,7 @@ function PasswordInputControl({
 function PasswordInputToggle({
   className,
   ...props
-}: Omit<React.ComponentProps<typeof PasswordInputTogglePrimitive>, "render" | "className"> & {
+}: Omit<ComponentProps<typeof PasswordInputTogglePrimitive>, "render" | "className"> & {
   className?: string | undefined;
 }) {
   return (

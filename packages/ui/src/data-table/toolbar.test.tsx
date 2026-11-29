@@ -17,7 +17,9 @@ import { checkboxBox, elementOf, slot } from "@quack/ui/testing/dom";
 
 const nextTask = 0;
 
-type Range = { readonly min?: number | undefined };
+type Range = {
+  readonly min?: number | undefined;
+};
 
 type State = {
   readonly page?: number | undefined;
@@ -64,9 +66,9 @@ const setup = async (
   function Table() {
     const [state, setState] = useState<State>(initial);
 
-    const apply = (next: (state: State) => State) =>
+    const apply = (change: (state: State) => State) =>
       setState((current) => {
-        const result = next(current);
+        const result = change(current);
         states.push(result);
 
         return result;
@@ -140,7 +142,9 @@ const setup = async (
   return {
     states,
     last: () => states.at(-1),
-    unmount: () => screen.unmount(),
+    unmount: async () => {
+      await screen.unmount();
+    },
   };
 };
 
@@ -156,7 +160,9 @@ const chip = (title: string) => page.getByRole("group", { name: `${title} filter
 /** What the chip shows: its button, without what its live region says. */
 const chipText = (title: string) => chip(title).getByRole("button").first();
 
-const openChip = (title: string) => chipText(title).click();
+const openChip = async (title: string) => {
+  await chipText(title).click();
+};
 
 const addFilter = async (title: string) => {
   await page.getByRole("button", { name: "Add filter" }).click();
@@ -598,7 +604,9 @@ function Layout({ initial }: { initial: State }) {
 const viewport = async (width: number) => {
   const [initialWidth, initialHeight] = [innerWidth, innerHeight];
   await page.viewport(width, 800);
-  onTestFinished(() => page.viewport(initialWidth, initialHeight));
+  onTestFinished(async () => {
+    await page.viewport(initialWidth, initialHeight);
+  });
 };
 
 const toolbar = () => slot("data-table-toolbar");

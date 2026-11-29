@@ -10,8 +10,8 @@ import {
 import { elementOf, slot } from "@quack/ui/testing/dom";
 import { EyeIcon } from "lucide-react";
 
-const setup = () =>
-  render(
+const setup = async () =>
+  await render(
     <PasswordInput>
       <PasswordInputControl aria-label="Password" />
       <PasswordInputToggle aria-label="Show password">

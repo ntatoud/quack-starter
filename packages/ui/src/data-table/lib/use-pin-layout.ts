@@ -1,8 +1,12 @@
-import * as React from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import type { RefObject } from "react";
 
 export const selectColumnId = "__select";
 
-export type Pin = { readonly start: number; readonly edge: boolean };
+export interface Pin {
+  readonly start: number;
+  readonly edge: boolean;
+}
 
 /**
  * Where the columns held at the start and at the end sit. Each pinned column sits at the width of those before it,
@@ -19,16 +23,16 @@ export function usePinLayout({
   pinned: readonly string[];
   /** The checkbox column is held with them. */
   selectable: boolean;
-  head: React.RefObject<HTMLTableSectionElement | null>;
+  head: RefObject<HTMLTableSectionElement | null>;
   hasStickyEnd: boolean;
 }) {
   // The columns held at the start: the checkbox column with the pinned ones, then the pinned ones in order.
   const pinChain = selectable && pinned.length > 0 ? [selectColumnId, ...pinned] : pinned;
 
-  const pinHeads = React.useRef(new Map<string, HTMLTableCellElement>());
-  const [pinOffsets, setPinOffsets] = React.useState<Readonly<Record<string, number>>>({});
-  const [heldEdges, setHeldEdges] = React.useState({ start: 0, end: 0 });
-  React.useLayoutEffect(() => {
+  const pinHeads = useRef(new Map<string, HTMLTableCellElement>());
+  const [pinOffsets, setPinOffsets] = useState<Readonly<Record<string, number>>>({});
+  const [heldEdges, setHeldEdges] = useState({ start: 0, end: 0 });
+  useLayoutEffect(() => {
     const endHead = () => head.current?.querySelector<HTMLElement>("th[data-sticky=end]");
 
     const measure = () => {

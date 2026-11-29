@@ -1,5 +1,6 @@
 import { Api } from "@quack/contracts/api";
-import { sessionCookie, CurrentUser } from "@quack/contracts/identity/authentication";
+import { CurrentUser } from "@quack/contracts/identity/current-user";
+import { sessionCookie } from "@quack/contracts/identity/authentication";
 import { Effect } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 

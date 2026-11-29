@@ -7,14 +7,14 @@ import { TestDatabase } from "#/modules/testing/lib/test-database.ts";
 
 const NoHttpClient = Layer.succeed(
   HttpClient.HttpClient,
-  HttpClient.make(() => Effect.die("this test fetches nothing: give TestApi an httpClient")),
+  HttpClient.make(() => Effect.die("this test fetches nothing: give testApi an httpClient")),
 );
 
 /**
  * The whole `Api` on a database of its own, with mails kept in memory (`SentMails`) and `PUBLIC_URL` at
  * `https://quack.test` unless `env` says otherwise. Each call builds a fresh one: provide it to each test.
  */
-export const TestApi = (
+export const testApi = (
   options: {
     readonly env?: Record<string, string>;
     readonly httpClient?: Layer.Layer<HttpClient.HttpClient>;

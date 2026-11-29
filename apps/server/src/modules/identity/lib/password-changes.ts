@@ -67,7 +67,9 @@ export class PasswordChanges extends Context.Service<
           yield* sendTemplate(mailer, user.email, async () => {
             const { passwordChanged } = await import("@quack/emails/templates/password-changed");
 
-            return passwordChanged({ resetUrl: new URL("/forgot-password", publicOrigin).href });
+            return await passwordChanged({
+              resetUrl: new URL("/forgot-password", publicOrigin).href,
+            });
           });
         }),
       });

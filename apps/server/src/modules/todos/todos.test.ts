@@ -3,10 +3,10 @@ import { TodoId, TodoTitle } from "@quack/contracts/todos/todo";
 import { TodoNotFound } from "@quack/contracts/todos/todo-errors";
 import { Effect } from "effect";
 
-import { aUser, signedIn, TestApi } from "#/modules/testing/index.ts";
+import { aUser, signedIn, testApi } from "#/modules/testing/index.ts";
 import { seedTodos } from "#/modules/todos/index.ts";
 
-const TodosApi = TestApi();
+const TodosApi = testApi();
 
 const signedInUser = Effect.flatMap(aUser(), (user) =>
   Effect.map(signedIn(user, ["todos"]), (client) => ({ user, client })),

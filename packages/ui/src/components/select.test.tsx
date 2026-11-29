@@ -21,8 +21,8 @@ const roles = [
   { value: "guest", label: "Guest" },
 ];
 
-const setup = (onValueChange = vi.fn<OnValueChange>()) =>
-  render(
+const setup = async (onValueChange = vi.fn<OnValueChange>()) =>
+  await render(
     <Select items={roles} placeholder="Pick a role" onValueChange={onValueChange}>
       <SelectTrigger aria-label="Role">
         <SelectValue />

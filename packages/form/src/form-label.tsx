@@ -7,12 +7,14 @@ import { textSize } from "#/size.ts";
 
 export function FormLabel({
   className,
-  ...props
-}: Omit<ComponentProps<typeof FieldLabel>, "htmlFor">) {
+  children,
+}: Pick<ComponentProps<typeof FieldLabel>, "children" | "className">) {
   const layout = useRequiredFieldLayout("field.Label");
 
   return (
     // oxlint-disable-next-line shadcn/require-static-classes -- the linter reads no import; textSize is a map of static classes
-    <FieldLabel {...props} htmlFor={layout.id} className={cn(textSize[layout.size], className)} />
+    <FieldLabel htmlFor={layout.id} className={cn(textSize[layout.size], className)}>
+      {children}
+    </FieldLabel>
   );
 }

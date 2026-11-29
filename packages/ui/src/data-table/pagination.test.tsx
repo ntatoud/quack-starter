@@ -177,19 +177,20 @@ describe("the DataTablePagination", () => {
       .flatMap((element) => {
         const box = element.getBoundingClientRect();
 
-        return box.width > 0 ? [box] : [];
+        // A box with no width is no part of a line.
+        return Array.from({ length: Number(box.width > 0) }, () => box);
       })
       .sort((a, b) => a.top - b.top);
 
-    const lineStarts: number[] = [];
+    const startsLine: boolean[] = [];
     let bottom = -Infinity;
 
     for (const box of boxes) {
-      if (box.top >= bottom) lineStarts.push(box.top);
+      startsLine.push(box.top >= bottom);
       bottom = Math.max(bottom, box.bottom);
     }
 
-    expect(lineStarts.length).toBeLessThanOrEqual(2);
+    expect(startsLine.filter(Boolean).length).toBeLessThanOrEqual(2);
     // On a line of its own, the page list sits at the end.
     const nav = page.getByRole("navigation", { name: "Pages" }).element();
     expect(

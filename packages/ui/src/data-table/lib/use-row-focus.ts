@@ -1,7 +1,8 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { RefObject } from "react";
 import type { Virtualizer } from "@tanstack/react-virtual";
-import * as React from "react";
 
-export type Viewport = React.RefObject<HTMLDivElement | null>;
+export type Viewport = RefObject<HTMLDivElement | null>;
 
 /**
  * What held the focus (a row, a control of its own, the empty slot) goes: the focus lands on the scroll area rather
@@ -28,13 +29,13 @@ export function useRowFocus({
   rowCount: number;
   rowsKey: string | undefined;
 }) {
-  const lastRowsKey = React.useRef(rowsKey);
+  const lastRowsKey = useRef(rowsKey);
   // A row asked for and not rendered yet: a new request, other rows, or the table gone, gives up on it.
-  const focusFrame = React.useRef(0);
-  React.useEffect(() => () => cancelAnimationFrame(focusFrame.current), []);
-  const [activeRow, setActiveRow] = React.useState<string | null>(null);
+  const focusFrame = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(focusFrame.current), []);
+  const [activeRow, setActiveRow] = useState<string | null>(null);
   // Before paint: the new rows never show at the old scroll.
-  React.useLayoutEffect(() => {
+  useLayoutEffect(() => {
     if (lastRowsKey.current === rowsKey) return;
     lastRowsKey.current = rowsKey;
     cancelAnimationFrame(focusFrame.current);

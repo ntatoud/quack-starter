@@ -2,26 +2,26 @@ import { LoaderCircleIcon, RotateCwIcon } from "lucide-react";
 
 import { MenuItem, MenuSeparator } from "@quack/ui/components/menu";
 
-export type DataTableFilterOption<Value extends string> = {
+export interface DataTableFilterOption<Value extends string> {
   readonly value: Value;
   readonly label: string;
   /** How many rows hold it, shown next to its label. */
   readonly count?: number | undefined;
-};
+}
+
+/** The label of `value` among `options`, or `undefined` when they do not hold it. */
+export const labelOf = (options: readonly DataTableFilterOption<string>[], value: string) =>
+  options.find((option) => option.value === value)?.label;
 
 /** Where options that a request loads stand: on their way, or failed with a way to ask again. */
-export type DataTableOptionsStatus = {
+export interface DataTableOptionsStatus {
   /**
    * True while the options are on their way, a retry after an error included: a failed TanStack Query keeps its
    * error while it fetches again, so pass `isFetching`, not `isPending`.
    */
   readonly loading?: boolean | undefined;
   readonly error?: { readonly retry: () => void } | undefined;
-};
-
-/** The label of `value` among `options`, or `undefined` when they do not hold it. */
-export const labelOf = (options: readonly DataTableFilterOption<string>[], value: string) =>
-  options.find((option) => option.value === value)?.label;
+}
 
 /**
  * Whether the options are still to come: loading with none yet, or after an error. A refetch of options already
@@ -150,8 +150,6 @@ export function OptionsAnnouncement({
 
   return (
     // Mounted while closed too, empty: a live region already in place is the one screen readers follow.
-    <span role="status" className="sr-only">
-      {open ? announcement : ""}
-    </span>
+    <output className="sr-only">{open ? announcement : ""}</output>
   );
 }

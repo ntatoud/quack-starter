@@ -3,31 +3,28 @@ import { Email } from "@quack/contracts/identity/user";
 import { Duration, Effect, Redacted } from "effect";
 import { TestClock } from "effect/testing";
 
-import { LinkTokens } from "#/modules/link-tokens/index.ts";
 import { emailChangeModelWalks } from "#/modules/email-change/email-change-model.ts";
+import { LinkTokens } from "#/modules/link-tokens/index.ts";
 import {
-  answerOf,
   aUser,
   aVisitor,
+  answerOf,
   knownPassword,
   mailedTokenOf,
   mailsTo,
   setStatus,
   signedIn,
-  TestApi,
+  testApi,
 } from "#/modules/testing/index.ts";
 
 /** A fresh database and fresh counters, with the limits of `env` over those of an unset config. */
 const withApi = (env: Record<string, string> = {}) =>
-  Effect.provide(TestApi({ env: { PUBLIC_URL: "https://quack.test/ignored", ...env } }));
+  Effect.provide(testApi({ env: { PUBLIC_URL: "https://quack.test/ignored", ...env } }));
 
 const wrongPassword = Redacted.make("not the password of anyone");
 
 /** An email no User of the test has: tests run shuffled, on databases of their own, but share no mails. */
 const anEmail = () => Email.make(`${crypto.randomUUID()}@example.com`);
-
-/** The email as typed, not normalized: the server must normalize it. */
-const asTyped = (email: string) => email as Email;
 
 const tokenOf = (email: string, nth = 1) => mailedTokenOf(email, "/confirm-email", nth);
 
@@ -53,6 +50,9 @@ const pendingEmailOf = (client: Client) =>
 
 const signIn = (client: Client, email: Email) =>
   client.sessions.signIn({ payload: { email, password: knownPassword } });
+
+/** The email as typed, not normalized: the server must normalize it. */
+const asTyped = (email: string) => email as Email;
 
 it.effect("refuses a wrong current password, and mails nothing", () =>
   Effect.gen(function* () {
@@ -138,6 +138,12 @@ it.effect("keeps every Session of the User open, and confirms with no Session", 
     assert.strictEqual((yield* Effect.flip(elsewhere.sessions.me()))._tag, "Unauthenticated");
   }).pipe(withApi()),
 );
+
+const modelLimits = {
+  SIGN_IN_FAILURES_PER_EMAIL: "1000",
+  SIGN_IN_FAILURES_PER_IP: "1000",
+  EMAIL_CHANGES_PER_USER: "1000",
+};
 
 it.effect("uses a link once: a second confirm fails with ExpiredLink", () =>
   Effect.gen(function* () {
@@ -298,12 +304,6 @@ it.effect("refuses an Email Change past EMAIL_CHANGES_PER_USER, wrong passwords 
     assert.strictEqual(error._tag, "TooManyAttempts");
   }).pipe(withApi({ EMAIL_CHANGES_PER_USER: "2" })),
 );
-
-const modelLimits = {
-  SIGN_IN_FAILURES_PER_EMAIL: "1000",
-  SIGN_IN_FAILURES_PER_IP: "1000",
-  EMAIL_CHANGES_PER_USER: "1000",
-};
 
 it.effect(
   "answers every transition of the Email Change model as the model does",

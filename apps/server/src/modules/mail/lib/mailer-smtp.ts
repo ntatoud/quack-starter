@@ -20,7 +20,7 @@ export const MailerSmtp = Layer.effect(
 
     return Mailer.of({
       send: Effect.fn("Mailer.send")(function* (mail) {
-        yield* Effect.tryPromise(() => transport.sendMail({ from, ...mail })).pipe(
+        yield* Effect.tryPromise(async () => await transport.sendMail({ from, ...mail })).pipe(
           Effect.catch((error) =>
             Effect.logError("A mail could not be sent and is lost", error, {
               subject: mail.subject,

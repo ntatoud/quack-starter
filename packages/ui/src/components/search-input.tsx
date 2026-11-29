@@ -1,4 +1,5 @@
-import * as React from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import type { ComponentProps, Ref } from "react";
 import { InputClear } from "@ui-sdk/react/input";
 import { SearchIcon, XIcon } from "lucide-react";
 
@@ -10,7 +11,7 @@ import {
 } from "@quack/ui/components/input-group";
 import { isFunction } from "#/lib/guards.ts";
 
-const setRef = <T,>(ref: React.Ref<T> | undefined, value: T) => {
+const setRef = <T,>(ref: Ref<T> | undefined, value: T) => {
   if (isFunction(ref)) {
     const cleanup = ref(value);
 
@@ -43,21 +44,21 @@ function SearchInput({
   ref,
   ...props
 }: Omit<
-  React.ComponentProps<typeof InputGroupInput>,
+  ComponentProps<typeof InputGroupInput>,
   "type" | "defaultValue" | "value" | "controller" | "ref"
 > & {
-  ref?: React.Ref<HTMLInputElement>;
+  ref?: Ref<HTMLInputElement>;
   defaultValue?: string;
   onSearch: (search: string) => void;
   delay?: number;
-  size?: React.ComponentProps<typeof InputGroup>["size"];
+  size?: ComponentProps<typeof InputGroup>["size"];
   clearLabel?: string;
 }) {
-  const timer = React.useRef<ReturnType<typeof setTimeout>>(undefined);
-  const searched = React.useRef(defaultValue.trim());
-  const [value, setValue] = React.useState(defaultValue);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const searched = useRef(defaultValue.trim());
+  const [value, setValue] = useState(defaultValue);
 
-  React.useLayoutEffect(() => {
+  useLayoutEffect(() => {
     if (defaultValue.trim() === searched.current) return;
     clearTimeout(timer.current);
     searched.current = defaultValue.trim();

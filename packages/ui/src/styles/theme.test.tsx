@@ -1,21 +1,20 @@
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, onTestFinished } from "vite-plus/test";
 import { cdp, page } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
 type ColorScheme = "light" | "dark";
 
-const emulateColorScheme = (value: ColorScheme) =>
-  cdp().send("Emulation.setEmulatedMedia", {
+const emulateColorScheme = async (value: ColorScheme) =>
+  await cdp().send("Emulation.setEmulatedMedia", {
     features: [{ name: "prefers-color-scheme", value }],
   });
 
-afterEach(async () => {
-  delete document.documentElement.dataset.colorScheme;
-  await emulateColorScheme("light");
-});
-
 // `null` is a page whose root has no `data-color-scheme`, as before the Preferences are read.
 const setup = async (choice: "system" | ColorScheme | null, system: ColorScheme) => {
+  onTestFinished(async () => {
+    delete document.documentElement.dataset.colorScheme;
+    await emulateColorScheme("light");
+  });
   await emulateColorScheme(system);
 
   if (choice !== null) document.documentElement.dataset.colorScheme = choice;

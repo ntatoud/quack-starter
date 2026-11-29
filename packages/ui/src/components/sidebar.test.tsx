@@ -10,8 +10,10 @@ import {
   SidebarTrigger,
 } from "@quack/ui/components/sidebar";
 
-const renderSidebar = (props: Pick<React.ComponentProps<typeof Sidebar>, "side" | "collapsible">) =>
-  render(
+const renderSidebar = async (
+  props: Pick<React.ComponentProps<typeof Sidebar>, "side" | "collapsible">,
+) =>
+  await render(
     <SidebarProvider>
       <Sidebar {...props}>
         <SidebarContent>
@@ -41,7 +43,7 @@ describe("the Sidebar on a narrow screen", () => {
         .poll(() => {
           const { left, right } = sheet.element().getBoundingClientRect();
 
-          return side === "left" ? left : window.innerWidth - right;
+          return { left, right: window.innerWidth - right }[side];
         })
         .toBe(0);
 

@@ -6,13 +6,13 @@ import type { ComponentProps } from "react";
 import { useFieldContext } from "#/context.ts";
 import type { Size } from "#/size.ts";
 
-type FieldLayout = {
+interface FieldLayout {
   id: string;
   size: Size;
   descriptionId: string;
   hasDescription: boolean;
   setHasDescription: (has: boolean) => void;
-};
+}
 
 const FieldLayoutContext = createContext<FieldLayout | null>(null);
 
@@ -29,8 +29,9 @@ export const useRequiredFieldLayout = (part: string) => {
 
 export function FormField({
   size = "md",
-  ...props
-}: { size?: Size } & Omit<ComponentProps<typeof Field>, "role" | "name" | "invalid">) {
+  className,
+  children,
+}: { size?: Size } & Pick<ComponentProps<typeof Field>, "className" | "children">) {
   const field = useFieldContext();
   const invalid = useSelector(field.store, (state) => state.meta.isTouched && !state.meta.isValid);
   // Not the field name: two forms on one page may both have a `title`.
@@ -49,7 +50,9 @@ export function FormField({
   return (
     <FieldLayoutContext value={layout}>
       {/* One labelled control is not a group. */}
-      <Field {...props} role={undefined} name={field.name} invalid={invalid} />
+      <Field role={undefined} name={field.name} invalid={invalid} className={className}>
+        {children}
+      </Field>
     </FieldLayoutContext>
   );
 }

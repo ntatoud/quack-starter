@@ -1,4 +1,5 @@
-import * as React from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import type { ReactNode, RefObject } from "react";
 
 import { releaseFocusTo } from "#/data-table/lib/use-row-focus.ts";
 
@@ -27,14 +28,14 @@ export function useEmptySlot({
   rowCount,
   empty,
 }: {
-  viewport: React.RefObject<HTMLDivElement | null>;
+  viewport: RefObject<HTMLDivElement | null>;
   rowCount: number;
-  empty: React.ReactNode;
+  empty: ReactNode;
 }) {
-  const slotRef = React.useRef<HTMLDivElement>(null);
-  const lastText = React.useRef("");
-  const [message, setMessage] = React.useState("");
-  React.useLayoutEffect(() => {
+  const slotRef = useRef<HTMLDivElement>(null);
+  const lastText = useRef("");
+  const [message, setMessage] = useState("");
+  useLayoutEffect(() => {
     const read = () => {
       const slot = slotRef.current;
 

@@ -49,7 +49,7 @@ const identityApi = (user = ada) => {
     const body = request.method === "POST" ? await request.clone().text() : "";
     requests.push({ endpoint, body: body === "" ? undefined : JSON.parse(body) });
 
-    return (overrides[endpoint] ?? answer[endpoint])(request);
+    return await (overrides[endpoint] ?? answer[endpoint])(request);
   };
 
   const sent = (endpoint: Endpoint) =>
@@ -60,8 +60,8 @@ const identityApi = (user = ada) => {
 
 type IdentityApi = ReturnType<typeof identityApi>;
 
-const visit = (url: string, api: IdentityApi, options: Omit<RenderAppOptions, "api"> = {}) =>
-  renderApp(url, { api: api.handler, currentUser: null, ...options });
+const visit = async (url: string, api: IdentityApi, options: Omit<RenderAppOptions, "api"> = {}) =>
+  await renderApp(url, { api: api.handler, currentUser: null, ...options });
 
 const failed: ApiHandler = () => new Response(null, { status: 500 });
 
@@ -71,6 +71,8 @@ const said = () =>
     .elements()
     .map((status) => status.textContent);
 
+const email = () => page.getByRole("textbox", { name: "Email" });
+
 const alerts = () =>
   page
     .getByRole("alert")
@@ -79,7 +81,6 @@ const alerts = () =>
     .filter((text) => text !== "");
 
 const heading = () => page.getByRole("heading", { level: 1 });
-const email = () => page.getByRole("textbox", { name: "Email" });
 
 describe("the sign-in page", () => {
   const passwordField = () => page.getByLabelText("Password");

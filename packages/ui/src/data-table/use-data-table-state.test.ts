@@ -86,8 +86,8 @@ const memoryStore = async (
     get state() {
       return current;
     },
-    update: (next, options) => {
-      current = next(current);
+    update: (change, options) => {
+      current = change(current);
       updates.push({ state: current, replace: options?.replace ?? false });
     },
     ...(addresses && {
@@ -148,13 +148,10 @@ describe("useDataTable()", () => {
     const { table } = await memoryStore({ page: 2, status: "active" });
 
     expect(table.page).toBe(2);
-    expect(JSON.parse(table.pageLink(3)?.href ?? "")).toStrictEqual({
-      page: 3,
-      status: "active",
+    expect(table.pageLink(3)).toMatchObject({
+      href: JSON.stringify({ page: 3, status: "active" }),
     });
-    expect(JSON.parse(table.pageLink(1)?.href ?? "")).toStrictEqual({
-      status: "active",
-    });
+    expect(table.pageLink(1)).toMatchObject({ href: JSON.stringify({ status: "active" }) });
     await expect(memoryStore({})).resolves.toHaveProperty("table.page", 1);
   });
 
@@ -278,7 +275,9 @@ describe("useDataTable()", () => {
 
     table.filter("value", value);
 
-    expect(statesOf(updates)).toStrictEqual([empty ? {} : { value }]);
+    expect(statesOf(updates)).toStrictEqual([
+      Object.fromEntries([["value", value]].filter(() => !empty)),
+    ]);
   });
 
   it("writes a set whose members change", async () => {
@@ -350,8 +349,8 @@ describe("useDataTable history with a store that lags", () => {
       get state() {
         return shown;
       },
-      update: (next, options) => {
-        newest = next(newest);
+      update: (change, options) => {
+        newest = change(newest);
         updates.push({ state: newest, replace: options?.replace ?? false });
       },
     };
@@ -458,9 +457,9 @@ describe("useDataTable history with a store that holds more than the table", () 
 
         return state;
       },
-      update: (next, options) => {
-        url = next(url);
-        updates.push({ state: url, replace: options?.replace ?? false });
+      update: (change, { replace = false } = {}) => {
+        url = change(url);
+        updates.push({ state: url, replace });
       },
     };
 
@@ -527,12 +526,17 @@ describe.each(["filtersKey", "rowsKey"] as const)("useDataTable %s and empty fil
 
     const none = await key({});
 
-    await expect(key({ tags: [] })).resolves.toBe(none);
-    await expect(key({ total: {} })).resolves.toBe(none);
-    await expect(key({ status: "" })).resolves.toBe(none);
-    await expect(key({ weights: new Map() })).resolves.toBe(none);
-    await expect(key({ tags: ["vip"] })).resolves.not.toBe(none);
-    await expect(key({ status: "active" })).resolves.not.toBe(none);
+    const empties = [
+      await key({ tags: [] }),
+      await key({ total: {} }),
+      await key({ status: "" }),
+      await key({ weights: new Map() }),
+    ];
+
+    const filled = [await key({ tags: ["vip"] }), await key({ status: "active" })];
+
+    expect(empties).toStrictEqual([none, none, none, none]);
+    expect(filled).not.toContain(none);
   });
 });
 
@@ -645,7 +649,7 @@ describe("useDataTable filter from the current value", () => {
   it("computes the value from the one the store holds", async () => {
     const { table, updates } = await memoryStore({ tags: ["vip"] });
 
-    table.filter("tags", (tags) => [...(tags ?? []), "beta"]);
+    table.filter("tags", (tags = []) => [...tags, "beta"]);
 
     expect(statesOf(updates)).toStrictEqual([{ tags: ["vip", "beta"] }]);
   });

@@ -148,7 +148,11 @@ export function EditGrantPermissions({ grant }: { grant: Grant }) {
                   if (!Arr.isReadonlyArrayNonEmpty(chosen)) return;
                   change.mutate(
                     { params: { id: grant.id }, payload: { permissions: chosen } },
-                    { onSuccess: () => send({ type: "close" }) },
+                    {
+                      onSuccess: () => {
+                        send({ type: "close" });
+                      },
+                    },
                   );
                 }}
                 data-agent-confirm={`${title} ${consequence}`}
@@ -170,9 +174,9 @@ export function EditGrantPermissions({ grant }: { grant: Grant }) {
                 <Field key={permission} orientation="horizontal">
                   <Checkbox
                     checked={ticked.has(permission)}
-                    onCheckedChange={(checked) =>
-                      send({ type: "toggle", permission, on: checked === true })
-                    }
+                    onCheckedChange={(checked) => {
+                      send({ type: "toggle", permission, on: checked === true });
+                    }}
                   />
                   <FieldLabel>
                     <code>{permission}</code>

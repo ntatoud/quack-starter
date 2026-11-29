@@ -24,8 +24,10 @@ export function SignUpForm({ onSignedUp }: { onSignedUp: (user: User) => void | 
     <CredentialsForm
       // The time zone is not asked: the browser's is right for most, who change it in the settings otherwise.
       schema={Credentials}
-      submit={(credentials) =>
-        signUp.mutateAsync({ payload: { ...credentials, timeZone: browserTimeZone() } })
+      submit={async (credentials) =>
+        await signUp.mutateAsync({
+          payload: { ...credentials, timeZone: browserTimeZone() },
+        })
       }
       failureMessage={submitFailure}
       passwordAutoComplete="new-password"

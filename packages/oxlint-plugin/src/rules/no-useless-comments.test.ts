@@ -1,11 +1,9 @@
 import { RuleTester } from "vite-plus/lint/plugins-dev";
 import { describe, it } from "vite-plus/test";
 
-import rule from "#/rules/no-useless-comments.ts";
+import { noUselessComments as rule } from "#/rules/no-useless-comments.ts";
 
-RuleTester.describe = describe;
-
-RuleTester.it = it;
+const ConfiguredRuleTester = Object.assign(RuleTester, { describe, it });
 
 const filename = "/repo/apps/web/src/features/todos/queries.ts";
 
@@ -21,7 +19,7 @@ const NARRATES = {
 
 const CODE = { message: "Commented-out code. Delete it: git keeps the history." };
 
-new RuleTester().run("no-useless-comments", rule, {
+new ConfiguredRuleTester().run("no-useless-comments", rule, {
   valid: [
     {
       filename,

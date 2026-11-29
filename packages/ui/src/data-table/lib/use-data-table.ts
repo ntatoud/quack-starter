@@ -1,4 +1,5 @@
-import * as React from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import type { RefObject } from "react";
 
 import { isFilterEmpty } from "#/data-table/lib/filters/filter.tsx";
 import type { AnyDataTableFilter, DataTableFilter } from "#/data-table/lib/filters/filter.tsx";
@@ -25,7 +26,7 @@ export type DataTableFiltersOf<S extends DataTableStateValue> = {
 };
 
 /** A filter shown above the table: what `DataTableFilterChip` takes. */
-export type DataTableChipModel = {
+export interface DataTableChipModel {
   readonly key: string;
   readonly filter: AnyDataTableFilter;
   readonly value: unknown;
@@ -33,12 +34,12 @@ export type DataTableChipModel = {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly onRemove: () => void;
-};
+}
 
-export type DataTableToolbarModel = {
+export interface DataTableToolbarModel {
   readonly search: string;
   readonly onSearch: (text: string) => void;
-  readonly searchRef: React.RefObject<HTMLInputElement | null>;
+  readonly searchRef: RefObject<HTMLInputElement | null>;
   /** Tells the table whether its toolbar shows a search, which a column header then offers as its filter. */
   readonly onSearchShown: (shown: boolean) => void;
   /** Counts the filters asked for from a column header: the toolbar shows its controls again for each. */
@@ -52,7 +53,7 @@ export type DataTableToolbarModel = {
   readonly onAdd: (key: string) => void;
   /** The filters shown, in the order of `filters`. */
   readonly chips: readonly DataTableChipModel[];
-};
+}
 
 /**
  * A table whose page, search, sorting, and filters live in `store`, which the app provides through an adapter:
@@ -84,15 +85,15 @@ export function useDataTable<
   const keys = Object.keys(filters).filter((key): key is Key => isKey(key));
   const filterOf = (key: Key) => filters[key] as AnyDataTableFilter;
 
-  const history = React.useMemo<DataTableHistory>(() => ({ current: null }), []);
+  const history = useMemo<DataTableHistory>(() => ({ current: null }), []);
 
-  const searchRef = React.useRef<HTMLInputElement | null>(null);
-  const [addFilterButton, setAddFilterButton] = React.useState<HTMLButtonElement | null>(null);
-  const [focusRequests, setFocusRequests] = React.useState(0);
-  const [hasSearch, setHasSearch] = React.useState(false);
-  const [revealRequests, setRevealRequests] = React.useState(0);
-  const [searchFocusRequests, setSearchFocusRequests] = React.useState(0);
-  const focusPending = React.useRef(false);
+  const searchRef = useRef<HTMLInputElement | null>(null);
+  const [addFilterButton, setAddFilterButton] = useState<HTMLButtonElement | null>(null);
+  const [focusRequests, setFocusRequests] = useState(0);
+  const [hasSearch, setHasSearch] = useState(false);
+  const [revealRequests, setRevealRequests] = useState(0);
+  const [searchFocusRequests, setSearchFocusRequests] = useState(0);
+  const focusPending = useRef(false);
 
   const state = dataTableState(store, defaultSorting, {
     filterKeys: keys,
@@ -109,7 +110,7 @@ export function useDataTable<
   );
 
   // "Add filter" may come back only a render after the last filter shown goes: the request waits for it.
-  React.useEffect(() => {
+  useEffect(() => {
     if (focusRequests === 0 || !focusPending.current || addFilterButton === null) return;
     focusPending.current = false;
     addFilterButton.focus();
@@ -122,8 +123,8 @@ export function useDataTable<
     if (select) searchRef.current?.select();
   };
 
-  const focusSearchEvent = React.useEffectEvent(() => focusSearch(true));
-  React.useEffect(() => {
+  const focusSearchEvent = useEffectEvent(() => focusSearch(true));
+  useEffect(() => {
     if (searchFocusRequests === 0) return;
     focusSearchEvent();
   }, [searchFocusRequests]);

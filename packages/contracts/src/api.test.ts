@@ -8,22 +8,30 @@ import { RequiredPermission } from "#/permission.ts";
 
 describe("the Api", () => {
   it("declares the Permission of every endpoint behind Authentication", () => {
-    const undeclared: string[] = [];
+    const endpoints: {
+      readonly behindAuthentication: boolean;
+      readonly declaresPermission: boolean;
+      readonly name: string;
+    }[] = [];
+
     HttpApi.reflect(Api, {
+      onEndpoint: ({ endpoint, group, middleware }) => {
+        endpoints.push({
+          behindAuthentication: [...middleware].some(({ key }) => key === Authentication.key),
+          declaresPermission: Option.isSome(
+            Context.getOption(endpoint.annotations, RequiredPermission),
+          ),
+          name: `${group.identifier}.${endpoint.identifier}`,
+        });
+      },
       onGroup: () => {
         // A group declares no Permission: only its endpoints do.
       },
-      onEndpoint: ({ group, endpoint, middleware }) => {
-        const isProtected = [...middleware].some(({ key }) => key === Authentication.key);
-
-        if (
-          isProtected &&
-          Option.isNone(Context.getOption(endpoint.annotations, RequiredPermission))
-        ) {
-          undeclared.push(`${group.identifier}.${endpoint.identifier}`);
-        }
-      },
     });
+
+    const undeclared = endpoints
+      .filter(({ behindAuthentication }) => behindAuthentication)
+      .filter(({ declaresPermission }) => !declaresPermission);
 
     expect(undeclared).toStrictEqual([]);
   });

@@ -7,7 +7,11 @@ import type { DataTableColumn, DataTableHeaders } from "@quack/ui/data-table";
 import { render } from "vitest-browser-react";
 import { elementOf, headerButton } from "@quack/ui/testing/dom";
 
-type Row = { readonly email: string; readonly tags: string; readonly amount: number };
+interface Row {
+  readonly email: string;
+  readonly tags: string;
+  readonly amount: number;
+}
 
 const data: readonly Row[] = [{ email: "ada@example.com", tags: "vip", amount: 3 }];
 
@@ -29,8 +33,8 @@ const headers = ({
   openFilter,
 });
 
-const renderTable = (table: DataTableHeaders, columns: readonly DataTableColumn<Row>[]) =>
-  render(
+const renderTable = async (table: DataTableHeaders, columns: readonly DataTableColumn<Row>[]) =>
+  await render(
     <>
       <DataTable table={table} columns={columns} data={data} />
       <input id="filter" aria-label="Filter" />

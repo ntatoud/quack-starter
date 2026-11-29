@@ -1,6 +1,7 @@
 "use client";
 
-import * as React from "react";
+import type { ComponentProps, ReactNode } from "react";
+
 import {
   ComboboxClear as ComboboxClearPrimitive,
   ComboboxContent as ComboboxContentPrimitive,
@@ -23,7 +24,7 @@ import {
 
 export type WithClassName<Props> = Omit<Props, "className" | "children"> & {
   className?: string | undefined;
-  children?: React.ReactNode;
+  children?: ReactNode;
 };
 
 function ComboboxInput({
@@ -33,11 +34,11 @@ function ComboboxInput({
   showClear = false,
   size = "md",
   ...props
-}: Omit<React.ComponentProps<typeof ComboboxInputPrimitive>, "className" | "size"> & {
+}: Omit<ComponentProps<typeof ComboboxInputPrimitive>, "className" | "size"> & {
   className?: string | undefined;
   showTrigger?: boolean;
   showClear?: boolean;
-  size?: NonNullable<React.ComponentProps<typeof InputGroup>["size"]>;
+  size?: NonNullable<ComponentProps<typeof InputGroup>["size"]>;
 }) {
   return (
     <InputGroup size={size} className={cn("w-auto", className)}>
@@ -69,7 +70,7 @@ function ComboboxInput({
 function ComboboxContent({
   className,
   ...props
-}: WithClassName<React.ComponentProps<typeof ComboboxContentPrimitive>>) {
+}: WithClassName<ComponentProps<typeof ComboboxContentPrimitive>>) {
   return (
     <ComboboxContentPrimitive
       className={cn(
@@ -84,7 +85,7 @@ function ComboboxContent({
 function ComboboxList({
   className,
   ...props
-}: WithClassName<React.ComponentProps<typeof ComboboxListPrimitive>>) {
+}: WithClassName<ComponentProps<typeof ComboboxListPrimitive>>) {
   return (
     <ComboboxListPrimitive
       className={cn(
@@ -100,7 +101,7 @@ function ComboboxItem<T = string>({
   className,
   children,
   ...props
-}: WithClassName<React.ComponentProps<typeof ComboboxItemPrimitive<T>>>) {
+}: WithClassName<ComponentProps<typeof ComboboxItemPrimitive<T>>>) {
   return (
     <ComboboxItemPrimitive
       className={cn(
@@ -120,7 +121,7 @@ function ComboboxItem<T = string>({
 function ComboboxEmpty({
   className,
   ...props
-}: WithClassName<React.ComponentProps<typeof ComboboxEmptyPrimitive>>) {
+}: WithClassName<ComponentProps<typeof ComboboxEmptyPrimitive>>) {
   return (
     <ComboboxEmptyPrimitive
       className={cn(

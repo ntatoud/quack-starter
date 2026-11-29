@@ -1,4 +1,4 @@
-import * as React from "react";
+import type { ComponentProps } from "react";
 import { Checkbox as CheckboxPrimitive, CheckboxIndicator } from "@ui-sdk/react/checkbox";
 import { cn } from "cn";
 import { CheckIcon, MinusIcon } from "lucide-react";
@@ -6,7 +6,7 @@ import { CheckIcon, MinusIcon } from "lucide-react";
 function Checkbox({
   className,
   ...props
-}: Omit<React.ComponentProps<typeof CheckboxPrimitive>, "className" | "children"> & {
+}: Omit<ComponentProps<typeof CheckboxPrimitive>, "className" | "children"> & {
   className?: string | undefined;
 }) {
   return (

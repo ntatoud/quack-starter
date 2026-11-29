@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 
 import { User } from "@quack/contracts/identity/user";
 import { Schema } from "effect";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
 import { fetchCurrentUser } from "#/features/identity/lib/fetch-current-user.server.ts";
 
@@ -45,31 +45,35 @@ const upstream = createServer((request, response) => {
 
 const { promise: listening, resolve: listened } = Promise.withResolvers<URL>();
 
-beforeAll(() => {
-  upstream.listen(0, "127.0.0.1", () => {
-    listened(new URL(`http://127.0.0.1:${(upstream.address() as AddressInfo).port}`));
-  });
-});
-
-beforeEach(() => {
+async function startUpstream(): Promise<void> {
   received.length = 0;
   reply.current = answerWithAda;
-});
 
-afterAll(() => {
-  upstream.close();
-});
+  if (!upstream.listening) {
+    // Never closed: the worker's end takes it down, and `unref` keeps it from holding the worker up.
+    upstream.unref();
+    upstream.listen(0, "127.0.0.1", () => {
+      listened(new URL(`http://127.0.0.1:${(upstream.address() as AddressInfo).port}`));
+    });
+  }
+
+  await listening;
+}
 
 describe("fetchCurrentUser()", () => {
   it("asks the API's me with the cookie of the request, and answers with the User", async () => {
+    await startUpstream();
+
     const { user, setCookie } = await fetchCurrentUser({
       apiUrl: await listening,
       cookie: "session=abc; theme=dark",
       clientIp: "203.0.113.7",
     });
 
-    expect(user === null ? null : Schema.encodeSync(User)(user)).toStrictEqual(ada);
-    expect(setCookie).toStrictEqual([]);
+    expect({ setCookie, user: Schema.encodeSync(Schema.NullOr(User))(user) }).toStrictEqual({
+      setCookie: [],
+      user: ada,
+    });
     expect(received).toHaveLength(1);
     expect(received[0]?.url).toBe("/api/me");
     expect(received[0]?.headers.cookie).toBe("session=abc; theme=dark");
@@ -77,6 +81,8 @@ describe("fetchCurrentUser()", () => {
   });
 
   it("sends no cookie and names no client when the request has none", async () => {
+    await startUpstream();
+
     reply.current = json(401, { _tag: "Unauthenticated" });
 
     await fetchCurrentUser({ apiUrl: await listening, cookie: undefined, clientIp: undefined });
@@ -86,6 +92,8 @@ describe("fetchCurrentUser()", () => {
   });
 
   it("answers null when the API says Unauthenticated", async () => {
+    await startUpstream();
+
     reply.current = json(401, { _tag: "Unauthenticated" });
 
     const { user } = await fetchCurrentUser({
@@ -98,6 +106,8 @@ describe("fetchCurrentUser()", () => {
   });
 
   it("hands over the session cookie the API extends, with its attributes", async () => {
+    await startUpstream();
+
     reply.current = json(200, adaAsMe, {
       "set-cookie": "session=abc; Max-Age=2592000; Path=/; HttpOnly; Secure; SameSite=Lax",
     });
@@ -114,6 +124,8 @@ describe("fetchCurrentUser()", () => {
   });
 
   it("hands over the session cookie the API clears with Unauthenticated", async () => {
+    await startUpstream();
+
     reply.current = json(
       401,
       { _tag: "Unauthenticated" },
@@ -133,6 +145,8 @@ describe("fetchCurrentUser()", () => {
   });
 
   it("rejects when the API fails, so a failure is not taken for a visitor without a Session", async () => {
+    await startUpstream();
+
     reply.current = json(500, {});
 
     await expect(

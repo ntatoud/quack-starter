@@ -1,4 +1,4 @@
-import * as React from "react";
+import type { ComponentProps } from "react";
 import { InputGroup as InputGroupPrimitive } from "@ui-sdk/react/input";
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
@@ -25,7 +25,7 @@ function InputGroup({
   className,
   size = "md",
   ...props
-}: Omit<React.ComponentProps<typeof InputGroupPrimitive>, "className"> & {
+}: Omit<ComponentProps<typeof InputGroupPrimitive>, "className"> & {
   className?: string | undefined;
   size?: NonNullable<VariantProps<typeof inputGroupVariants>["size"]>;
 }) {
@@ -66,13 +66,12 @@ function InputGroupAddon({
   className,
   align = "inline-start",
   ...props
-}: React.ComponentProps<"div"> & VariantProps<typeof inputGroupAddonVariants>) {
+}: ComponentProps<"fieldset"> & VariantProps<typeof inputGroupAddonVariants>) {
   return (
-    <div
-      role="group"
+    <fieldset
       data-slot="input-group-addon"
       data-align={align}
-      className={cn(inputGroupAddonVariants({ align }), className)}
+      className={cn(inputGroupAddonVariants({ align }), "min-w-0", className)}
       onClick={(e) => {
         if ((e.target as HTMLElement).closest("button")) {
           return;
@@ -111,7 +110,7 @@ function InputGroupButton({
   variant = "ghost",
   size = "xs",
   ...props
-}: Omit<React.ComponentProps<typeof Button>, "size" | "type"> &
+}: Omit<ComponentProps<typeof Button>, "size" | "type"> &
   VariantProps<typeof inputGroupButtonVariants> & {
     type?: "button" | "submit" | "reset";
   }) {
@@ -126,7 +125,7 @@ function InputGroupButton({
   );
 }
 
-function InputGroupText({ className, ...props }: React.ComponentProps<"span">) {
+function InputGroupText({ className, ...props }: ComponentProps<"span">) {
   return (
     <span
       className={cn(
@@ -144,14 +143,11 @@ const controlClassName =
 /** For a ui-sdk input that is not our `Input`, such as the control of a PasswordInput. */
 const inputGroupInputClassName = cn(inputVariants(), controlClassName);
 
-function InputGroupInput({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof Input>, "size">) {
+function InputGroupInput({ className, ...props }: Omit<ComponentProps<typeof Input>, "size">) {
   return <Input className={cn(controlClassName, className)} {...props} />;
 }
 
-function InputGroupTextarea({ className, ...props }: React.ComponentProps<typeof Textarea>) {
+function InputGroupTextarea({ className, ...props }: ComponentProps<typeof Textarea>) {
   return (
     <Textarea
       className={cn(

@@ -1,17 +1,11 @@
 import { execFileSync } from "node:child_process";
-import * as Fs from "node:fs";
-import * as Os from "node:os";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import Path from "node:path";
 
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, onTestFinished } from "vite-plus/test";
 
 import { findings } from "#/lint-guard.ts";
-
-const roots: string[] = [];
-
-afterEach(() => {
-  for (const root of roots.splice(0)) Fs.rmSync(root, { recursive: true, force: true });
-});
 
 // A config with no import, so it loads from a repo that has no node_modules.
 const viteConfig = (rules: Readonly<Record<string, string>>) =>
@@ -29,17 +23,19 @@ const BASE = {
 
 /** A repo on `main` with the base files, then on a branch of its own. */
 const repo = () => {
-  const root = Fs.mkdtempSync(Path.join(Os.tmpdir(), "lint-guard-test-"));
+  const root = mkdtempSync(Path.join(tmpdir(), "lint-guard-test-"));
 
-  roots.push(root);
+  onTestFinished(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
 
   const git = (...args: readonly string[]) =>
     execFileSync("git", args, { cwd: root, encoding: "utf8" });
 
   const write = (files: Readonly<Record<string, string>>) => {
     for (const [file, text] of Object.entries(files)) {
-      Fs.mkdirSync(Path.dirname(Path.join(root, file)), { recursive: true });
-      Fs.writeFileSync(Path.join(root, file), text);
+      mkdirSync(Path.dirname(Path.join(root, file)), { recursive: true });
+      writeFileSync(Path.join(root, file), text);
     }
   };
 

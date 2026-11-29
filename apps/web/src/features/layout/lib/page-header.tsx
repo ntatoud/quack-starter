@@ -10,6 +10,31 @@ import { useMobileHeader } from "#/features/layout/lib/sidebar-layout.tsx";
 import type { LinkTarget } from "#/features/layout/lib/sidebar-link.tsx";
 import { inBackground } from "#/lib/in-background.ts";
 
+/** Back to the page before, or to `fallback` when the app was opened on this one. */
+function BackButton({ fallback }: { fallback: LinkTarget }) {
+  const router = useRouter();
+  const navigate = useNavigate();
+  const canGoBack = useCanGoBack();
+
+  return (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      aria-label="Back"
+      className="md:-ml-1.5"
+      onClick={() => {
+        if (canGoBack) {
+          router.history.back();
+        } else {
+          inBackground(navigate({ to: fallback }));
+        }
+      }}
+    >
+      <ArrowLeftIcon aria-hidden />
+    </Button>
+  );
+}
+
 /**
  * The top bar of a page: a Back button when `back` is set, the breadcrumb, then `children`, such as a count, next to
  * the title it counts. `back` names where Back leads on a page the app was opened on, `/app` when it is `true`.
@@ -38,30 +63,5 @@ export function PageHeader({
         <div className="ml-auto flex items-center gap-1 md:hidden">{mobileHeader.actions}</div>
       )}
     </header>
-  );
-}
-
-/** Back to the page before, or to `fallback` when the app was opened on this one. */
-function BackButton({ fallback }: { fallback: LinkTarget }) {
-  const router = useRouter();
-  const navigate = useNavigate();
-  const canGoBack = useCanGoBack();
-
-  return (
-    <Button
-      variant="ghost"
-      size="icon-sm"
-      aria-label="Back"
-      className="md:-ml-1.5"
-      onClick={() => {
-        if (canGoBack) {
-          router.history.back();
-        } else {
-          inBackground(navigate({ to: fallback }));
-        }
-      }}
-    >
-      <ArrowLeftIcon aria-hidden />
-    </Button>
   );
 }

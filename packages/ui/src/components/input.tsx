@@ -1,4 +1,4 @@
-import * as React from "react";
+import type { ComponentProps } from "react";
 import { Input as InputPrimitive } from "@ui-sdk/react/input";
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
@@ -25,7 +25,7 @@ function Input({
   type,
   size = "md",
   ...props
-}: Omit<React.ComponentProps<typeof InputPrimitive>, "size" | "className"> & {
+}: Omit<ComponentProps<typeof InputPrimitive>, "size" | "className"> & {
   size?: NonNullable<VariantProps<typeof inputVariants>["size"]>;
   className?: string | undefined;
 }) {
