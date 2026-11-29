@@ -13,8 +13,11 @@ const GENERATED = [
 
 export default defineConfig({
   staged: {
-    // In order, so lint reads the formatted file.
-    "*": ["vp fmt --no-error-on-unmatched-pattern", "vp lint --no-error-on-unmatched-pattern"],
+    // In order, so lint reads the formatted file. Lint runs through the ratchet, against lint-baseline.json.
+    "*": [
+      "vp fmt --no-error-on-unmatched-pattern",
+      "node packages/checks/src/lint-ratchet-main.ts",
+    ],
   },
   fmt: {
     ignorePatterns: GENERATED,

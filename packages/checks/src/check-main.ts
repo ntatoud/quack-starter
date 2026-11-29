@@ -3,7 +3,8 @@ import { spawnSync } from "node:child_process";
 // Every step runs, so one run lists every failure; `pnpm test` needs Docker, as `pnpm dev` does.
 const STEPS = [
   ["lint-guard", "node", ["packages/checks/src/lint-guard-main.ts"]],
-  ["format and lint", "vp", ["check"]],
+  ["format", "vp", ["check", "--no-lint"]],
+  ["lint", "node", ["packages/checks/src/lint-ratchet-main.ts"]],
   ["typecheck", "pnpm", ["typecheck"]],
   ["fallow", "pnpm", ["fallow"]],
   ["test", "pnpm", ["test"]],
