@@ -4,8 +4,8 @@ import { Authentication, CurrentUser } from "@quack/contracts/identity/authentic
 import { Forbidden } from "@quack/contracts/identity/identity-errors";
 import { Email, User, UserId } from "@quack/contracts/identity/user";
 import { RequiredPermission } from "@quack/contracts/permission";
-import { ConfigProvider, DateTime, Effect, Layer, Redacted } from "effect";
-import { Cookies, HttpClientRequest, HttpServer } from "effect/http";
+import { DateTime, Effect, Layer, Redacted } from "effect";
+import { Cookies, HttpClientRequest } from "effect/http";
 import {
   HttpApi,
   HttpApiBuilder,
@@ -16,11 +16,8 @@ import {
   HttpApiTest,
 } from "effect/http-api";
 
-import { PendingEmailOfLinks } from "#/modules/email-change/index.ts";
-import { LinkTokens } from "#/modules/link-tokens/index.ts";
-import { McpCaller, Sessions, SessionsModule } from "#/modules/sessions/index.ts";
-import { TestDatabase } from "#/modules/testing/index.ts";
-import { Users } from "#/modules/users/index.ts";
+import { McpCaller } from "#/modules/sessions/index.ts";
+import { TestApi } from "#/modules/testing/index.ts";
 
 class ProbeApi extends HttpApi.make("probe").add(
   HttpApiGroup.make("probe")
@@ -69,17 +66,7 @@ const probeAs = (cookie: string) =>
     ),
   );
 
-const TestLayer = ProbeHandlers.pipe(
-  Layer.provideMerge(SessionsModule),
-  Layer.provide(PendingEmailOfLinks),
-  Layer.provide(Sessions.layer),
-  Layer.provide([Users.layer, LinkTokens.layer]),
-  Layer.provideMerge(HttpServer.layerServices),
-  Layer.provide(TestDatabase),
-  Layer.provide(
-    ConfigProvider.layer(ConfigProvider.fromUnknown({ PUBLIC_URL: "https://quack.test" })),
-  ),
-);
+const TestLayer = ProbeHandlers.pipe(Layer.provideMerge(TestApi()));
 
 layer(TestLayer)("AuthenticationMiddleware", (it) => {
   it.effect("refuses a signed-in caller an endpoint that declares no Permission, 403", () =>

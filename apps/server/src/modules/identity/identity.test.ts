@@ -1,38 +1,16 @@
 import { assert, describe, effect, layer } from "@effect/vitest";
 import type { Email } from "@quack/contracts/identity/user";
-import { ConfigProvider, Effect, Layer, Redacted } from "effect";
-import { HttpServer } from "effect/http";
+import { Effect, Redacted } from "effect";
 
-import { PendingEmailOfLinks } from "#/modules/email-change/index.ts";
-import { IdentityModule } from "#/modules/identity/index.ts";
-import { LinkTokens } from "#/modules/link-tokens/index.ts";
-import { MailerMemory } from "#/modules/mail/index.ts";
-import { PasswordResetModule } from "#/modules/password-reset/index.ts";
-import { Sessions, SessionsModule } from "#/modules/sessions/index.ts";
-import { mailsTo, makeBrowser, TestDatabase } from "#/modules/testing/index.ts";
-import { Users } from "#/modules/users/index.ts";
+import { mailsTo, makeBrowser, TestApi } from "#/modules/testing/index.ts";
 
 const password = Redacted.make("correct horse battery staple");
 
 /** The email as typed, not normalized: the server must normalize it. */
 const asTyped = (email: string) => email as Email;
 
-// The Password Reset endpoints too: the browser calls them.
 const withConfig = (env: Record<string, string>) =>
-  Layer.mergeAll(IdentityModule, PasswordResetModule).pipe(
-    Layer.provideMerge(SessionsModule),
-    Layer.provide(PendingEmailOfLinks),
-    Layer.provideMerge(Sessions.layer),
-    // Visible, to add Users of every Status and to read the mails sent.
-    Layer.provideMerge([Users.layer, LinkTokens.layer, MailerMemory]),
-    Layer.provideMerge(HttpServer.layerServices),
-    Layer.provideMerge(TestDatabase),
-    Layer.provide(
-      ConfigProvider.layer(
-        ConfigProvider.fromUnknown({ PUBLIC_URL: "https://quack.test/ignored", ...env }),
-      ),
-    ),
-  );
+  TestApi({ env: { PUBLIC_URL: "https://quack.test/ignored", ...env } });
 
 const wrongPassword = Redacted.make("not the password of anyone");
 

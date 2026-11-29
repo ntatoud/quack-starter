@@ -1,14 +1,10 @@
 import { assert, it } from "@effect/vitest";
 import { Email } from "@quack/contracts/identity/user";
-import { ConfigProvider, Duration, Effect, Layer, Redacted } from "effect";
-import { HttpServer } from "effect/http";
+import { Duration, Effect, Redacted } from "effect";
 import { TestClock } from "effect/testing";
 
-import { emailChangeModelWalks } from "#/modules/email-change/email-change-model.ts";
-import { EmailChangeModule, PendingEmailOfLinks } from "#/modules/email-change/index.ts";
 import { LinkTokens } from "#/modules/link-tokens/index.ts";
-import { MailerMemory } from "#/modules/mail/index.ts";
-import { Sessions, SessionsModule } from "#/modules/sessions/index.ts";
+import { emailChangeModelWalks } from "#/modules/email-change/email-change-model.ts";
 import {
   answerOf,
   aUser,
@@ -18,29 +14,12 @@ import {
   mailsTo,
   setStatus,
   signedIn,
-  TestDatabase,
+  TestApi,
 } from "#/modules/testing/index.ts";
-import { Users } from "#/modules/users/index.ts";
 
 /** A fresh database and fresh counters, with the limits of `env` over those of an unset config. */
 const withApi = (env: Record<string, string> = {}) =>
-  Effect.provide(
-    EmailChangeModule.pipe(
-      Layer.provideMerge(SessionsModule),
-      Layer.provide(PendingEmailOfLinks),
-      Layer.provideMerge(Sessions.layer),
-      // Visible, to issue a link of a Password Reset and to read the mails sent.
-      Layer.provideMerge([Users.layer, LinkTokens.layer, MailerMemory]),
-      Layer.provideMerge(HttpServer.layerServices),
-      Layer.provideMerge(TestDatabase),
-      // Visible too: `LinkTokens.issue` reads `PUBLIC_URL` as the test calls it.
-      Layer.provideMerge(
-        ConfigProvider.layer(
-          ConfigProvider.fromUnknown({ PUBLIC_URL: "https://quack.test/ignored", ...env }),
-        ),
-      ),
-    ),
-  );
+  Effect.provide(TestApi({ env: { PUBLIC_URL: "https://quack.test/ignored", ...env } }));
 
 const wrongPassword = Redacted.make("not the password of anyone");
 

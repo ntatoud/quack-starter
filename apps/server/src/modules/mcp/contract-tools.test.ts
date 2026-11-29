@@ -1,49 +1,13 @@
 import { assert, layer } from "@effect/vitest";
 import type { Permission } from "@quack/contracts/permission";
 import { Api } from "@quack/contracts/api";
-import { ConfigProvider, Effect, Layer } from "effect";
+import { Effect, Layer } from "effect";
 import { McpProtocol, McpServer, McpTest } from "effect/ai";
-import { HttpClient, HttpServer } from "effect/http";
 
-import { AiClientsModule } from "#/modules/ai-clients/index.ts";
-import { EmailChangeModule, PendingEmailOfLinks } from "#/modules/email-change/index.ts";
-import { IdentityModule } from "#/modules/identity/index.ts";
-import { LinkTokens } from "#/modules/link-tokens/index.ts";
-import { MailerMemory } from "#/modules/mail/index.ts";
-import { PasswordResetModule } from "#/modules/password-reset/index.ts";
 import { contractTools } from "#/modules/mcp/lib/contract-tools.ts";
 import { deriveTools } from "#/modules/mcp/lib/derive-tools.ts";
-import { McpCaller, Sessions, SessionsModule } from "#/modules/sessions/index.ts";
-import { SystemModule } from "#/modules/system/index.ts";
-import { aUser, TestDatabase } from "#/modules/testing/index.ts";
-import { TodosModule } from "#/modules/todos/index.ts";
-import { Users, UsersModule } from "#/modules/users/index.ts";
-
-// No tool fetches an AI Client's document.
-const NoHttpClient = Layer.succeed(
-  HttpClient.HttpClient,
-  HttpClient.make(() => Effect.die("these tests fetch nothing")),
-);
-
-const ApiHandlers = Layer.mergeAll(
-  SystemModule,
-  TodosModule,
-  UsersModule,
-  AiClientsModule,
-  PasswordResetModule,
-  IdentityModule,
-  EmailChangeModule,
-).pipe(
-  Layer.provideMerge(SessionsModule),
-  Layer.provide(PendingEmailOfLinks),
-  Layer.provideMerge(Sessions.layer),
-  Layer.provideMerge([Users.layer, LinkTokens.layer]),
-  Layer.provide([MailerMemory, NoHttpClient]),
-  Layer.provideMerge(TestDatabase),
-  Layer.provide(
-    ConfigProvider.layer(ConfigProvider.fromUnknown({ PUBLIC_URL: "https://quack.test" })),
-  ),
-);
+import { McpCaller } from "#/modules/sessions/index.ts";
+import { aUser, TestApi } from "#/modules/testing/index.ts";
 
 const everyTodosPermission: ReadonlyArray<Permission> = [
   "todos:list",
@@ -72,7 +36,7 @@ const clientWith = (permissions: ReadonlyArray<Permission> = everyTodosPermissio
 const textOf = (content: ReadonlyArray<unknown>) =>
   content.map((block) => (block as { readonly text: string }).text).join("");
 
-layer(Layer.mergeAll(ApiHandlers, HttpServer.layerServices))("ContractTools", (it) => {
+layer(TestApi())("ContractTools", (it) => {
   it.effect("lists the tools of the Todos, with their description, input, and hints", () =>
     Effect.gen(function* () {
       const { client } = yield* clientWith();
