@@ -50,16 +50,16 @@ export const UserStatus = Schema.Literals(["active", "invited", "suspended"]);
 export type UserStatus = typeof UserStatus.Type;
 
 export const User = Schema.Struct({
-  id: UserId,
-  email: Email,
-  role: Role,
-  status: UserStatus,
   createdAt: Schema.DateTimeUtcFromString,
+  email: Email,
+  id: UserId,
   lastSignInAt: Schema.NullOr(Schema.DateTimeUtcFromString),
   /** `null` until the User completes the onboarding. Only then do they reach the app. */
   onboardedAt: Schema.NullOr(Schema.DateTimeUtcFromString),
   /** `null` until the User fills it in: a sign-up asks for an email and a password only. */
   profile: Schema.NullOr(Profile),
+  role: Role,
+  status: UserStatus,
   /** Where the User lives: their Days, Today among them, are the dates of this zone. */
   timeZone: TimeZone,
 });

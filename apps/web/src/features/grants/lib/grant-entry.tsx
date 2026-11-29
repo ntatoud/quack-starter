@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import type { Grant } from "@quack/contracts/grants/grant";
 import {
   AlertDialog,
@@ -59,9 +60,16 @@ function RevokeGrant({ grant }: { grant: Grant }) {
           <AlertDialogAction
             variant="destructive"
             disabled={revoke.isPending}
-            onClick={() =>
-              revoke.mutate({ params: { id: grant.id } }, { onSuccess: () => setOpen(false) })
-            }
+            onClick={() => {
+              revoke.mutate(
+                { params: { id: grant.id } },
+                {
+                  onSuccess: () => {
+                    setOpen(false);
+                  },
+                },
+              );
+            }}
             data-agent-confirm={`${title} ${consequence}`}
           >
             Revoke access
@@ -72,15 +80,13 @@ function RevokeGrant({ grant }: { grant: Grant }) {
   );
 }
 
-export function GrantEntry({
-  grant,
-  attention,
-  now,
-}: {
+interface GrantEntryProps {
   grant: Grant;
   attention: readonly string[];
   now: Date;
-}) {
+}
+
+export function GrantEntry({ grant, attention, now }: GrantEntryProps): ReactElement {
   const { name } = grant.aiClient;
 
   return (
@@ -125,3 +131,5 @@ export function GrantEntry({
     </li>
   );
 }
+
+export type { GrantEntryProps };

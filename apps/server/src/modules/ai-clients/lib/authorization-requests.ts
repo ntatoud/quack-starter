@@ -45,7 +45,7 @@ export class AuthorizationRequests extends Context.Service<
 >()("@quack/server/ai-clients/AuthorizationRequests") {
   public static readonly layer = Layer.effect(
     AuthorizationRequests,
-    Effect.gen(function* () {
+    Effect.gen(function* layer() {
       const documents = yield* makeAiClientDocuments;
       const codes = yield* authorizationCodeQueries;
       const grants = yield* grantQueries;
@@ -56,16 +56,16 @@ export class AuthorizationRequests extends Context.Service<
       const rememberConsent = yield* ServerConfig.rememberConsent;
 
       const server = {
+        allowLoopbackHttpDocuments: yield* ServerConfig.allowLoopbackHttpAiClients,
         issuer,
         mcpResource: `${issuer}${MCP_PATH}`,
-        allowLoopbackHttpDocuments: yield* ServerConfig.allowLoopbackHttpAiClients,
       };
 
       /**
        * `beforeFetch` runs when the document is not in the cache, before Quack fetches it: only `check`
        * counts the fetches, since `approve` and `deny` follow a request `check` already counted.
        */
-      const validate = Effect.fn("AuthorizationRequests.validate")(function* <E = never>(
+      const validate = Effect.fn("AuthorizationRequests.validate")(function* validate<E = never>(
         params: AuthorizationRequestParams,
         beforeFetch: Effect.Effect<void, E> = Effect.void,
       ) {
@@ -106,7 +106,7 @@ export class AuthorizationRequests extends Context.Service<
       };
 
       const activeGrantOf = (userId: UserId, aiClientId: string) =>
-        Effect.gen(function* () {
+        Effect.gen(function* runActiveGrantOf() {
           const now = yield* DateTime.now;
 
           return (yield* grants.findOf(userId, aiClientId)).pipe(
@@ -115,7 +115,46 @@ export class AuthorizationRequests extends Context.Service<
         });
 
       return AuthorizationRequests.of({
-        check: Effect.fn("AuthorizationRequests.check")(function* (params, userId) {
+        approve: Effect.fn("AuthorizationRequests.approve")(
+          function* approve(params, chosen, userId) {
+            const request = yield* validate(params);
+
+            const permissions = yield* Effect.fromOption(grantableOf(chosen), () =>
+              AuthorizationRequestRefused.make({
+                error: "invalid_scope",
+                error_description: `The approval must name some of: ${grantablePermissions.join(" ")}`,
+              }),
+            );
+
+            const code = Base64Url.encode(yield* random.randomBytes(authorizationCodeBytes));
+            const now = yield* DateTime.now;
+
+            yield* grants.save({
+              aiClientId: request.aiClientId,
+              aiClientName: request.aiClient.name,
+              expiresAt: DateTime.addDuration(now, grantLifetime),
+              permissions,
+              redirectUri: request.redirectUri,
+              resource: request.resource,
+              userId,
+            });
+
+            yield* codes.save({
+              aiClientId: request.aiClientId,
+              aiClientName: request.aiClient.name,
+              codeChallenge: request.codeChallenge,
+              codeHash: yield* sha256Hex(digest, code),
+              expiresAt: DateTime.addDuration(now, authorizationCodeLifetime),
+              permissions,
+              redirectUri: request.redirectUri,
+              resource: request.resource,
+              userId,
+            });
+
+            return redirectOf(request, { code });
+          },
+        ),
+        check: Effect.fn("AuthorizationRequests.check")(function* check(params, userId) {
           const request = yield* validate(
             params,
             limiter.take([{ limit: "clientDocumentFetchesPerUser", subject: userId }]),
@@ -125,55 +164,18 @@ export class AuthorizationRequests extends Context.Service<
 
           return {
             aiClient: request.aiClient,
-            redirectHost: request.redirectHost,
-            loopbackOnly: request.loopbackOnly,
-            permissions: request.permissions,
+            consentRemembered:
+              rememberConsent && Option.exists(grant, (held) => remembersConsent(held, request)),
             grantablePermissions,
             grantedPermissions: Option.getOrNull(
               grant.pipe(Option.map((held) => held.permissions)),
             ),
-            consentRemembered:
-              rememberConsent && Option.exists(grant, (held) => remembersConsent(held, request)),
+            loopbackOnly: request.loopbackOnly,
+            permissions: request.permissions,
+            redirectHost: request.redirectHost,
           };
         }),
-        approve: Effect.fn("AuthorizationRequests.approve")(function* (params, chosen, userId) {
-          const request = yield* validate(params);
-
-          const permissions = yield* Effect.fromOption(grantableOf(chosen), () =>
-            AuthorizationRequestRefused.make({
-              error: "invalid_scope",
-              error_description: `The approval must name some of: ${grantablePermissions.join(" ")}`,
-            }),
-          );
-
-          const code = Base64Url.encode(yield* random.randomBytes(authorizationCodeBytes));
-          const now = yield* DateTime.now;
-
-          yield* grants.save({
-            userId,
-            aiClientId: request.aiClientId,
-            aiClientName: request.aiClient.name,
-            redirectUri: request.redirectUri,
-            resource: request.resource,
-            permissions,
-            expiresAt: DateTime.addDuration(now, grantLifetime),
-          });
-
-          yield* codes.save({
-            codeHash: yield* sha256Hex(digest, code),
-            userId,
-            aiClientId: request.aiClientId,
-            aiClientName: request.aiClient.name,
-            redirectUri: request.redirectUri,
-            resource: request.resource,
-            permissions,
-            codeChallenge: request.codeChallenge,
-            expiresAt: DateTime.addDuration(now, authorizationCodeLifetime),
-          });
-
-          return redirectOf(request, { code });
-        }),
-        deny: Effect.fn("AuthorizationRequests.deny")(function* (params) {
+        deny: Effect.fn("AuthorizationRequests.deny")(function* deny(params) {
           return redirectOf(yield* validate(params), { error: "access_denied" });
         }),
       });

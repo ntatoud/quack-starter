@@ -10,7 +10,7 @@ import { runWithEnv } from "#/dev/run-with-env.ts";
 runWithEnv(
   "with-public-url.ts <command> [...args]",
   process.argv.slice(2),
-  Effect.gen(function* () {
+  Effect.gen(function* applyPublicUrl() {
     const { PORTLESS_URL } = yield* environment(["PORTLESS_URL"]);
 
     if (PORTLESS_URL === undefined) return {};

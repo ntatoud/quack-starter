@@ -6,6 +6,8 @@ import { render } from "vitest-browser-react";
 import { SearchInput } from "@quack/ui/components/search-input";
 import { slot } from "@quack/ui/testing/dom";
 
+vi.setConfig({ testTimeout: 15_000 });
+
 const agent = createAgent();
 const delay = 50;
 const searchbox = () => page.getByRole("searchbox", { name: "Search users" });
@@ -32,6 +34,8 @@ const pause = async (ms: number) => {
 
 describe("the SearchInput", () => {
   it("searches once, with the text trimmed, when the typing pauses", async () => {
+    expect.hasAssertions();
+
     const { onSearch } = await setup();
 
     await userEvent.type(searchbox(), " Ada ");
@@ -41,6 +45,8 @@ describe("the SearchInput", () => {
   });
 
   it("does not search before the typing pauses", async () => {
+    expect.hasAssertions();
+
     const { onSearch } = await setup({ delay: 10_000 });
 
     await userEvent.type(searchbox(), "Ada");
@@ -50,6 +56,8 @@ describe("the SearchInput", () => {
   });
 
   it("searches at once on Enter", async () => {
+    expect.hasAssertions();
+
     const { onSearch } = await setup({ delay: 10_000 });
 
     await userEvent.type(searchbox(), "Ada{Enter}");
@@ -58,6 +66,8 @@ describe("the SearchInput", () => {
   });
 
   it("searches at once for nothing when the text is cleared", async () => {
+    expect.hasAssertions();
+
     const { onSearch } = await setup({ defaultValue: "Ada", delay: 10_000 });
     await expect.element(searchbox()).toHaveValue("Ada");
 
@@ -67,6 +77,8 @@ describe("the SearchInput", () => {
   });
 
   it("does not search again for the text it last searched", async () => {
+    expect.hasAssertions();
+
     const { onSearch } = await setup({ defaultValue: "Ada" });
 
     await userEvent.type(searchbox(), " {Enter}");
@@ -77,6 +89,8 @@ describe("the SearchInput", () => {
   });
 
   it("does not search once it is gone", async () => {
+    expect.hasAssertions();
+
     const { onSearch, screen } = await setup();
 
     await userEvent.type(searchbox(), "Ada");
@@ -87,6 +101,8 @@ describe("the SearchInput", () => {
   });
 
   it("shows Clear only while there is text", async () => {
+    expect.hasAssertions();
+
     await setup();
     await expect.element(clear()).not.toBeInTheDocument();
 
@@ -98,6 +114,8 @@ describe("the SearchInput", () => {
   });
 
   it("empties the input, puts the focus back in it, and searches for nothing at once on Clear", async () => {
+    expect.hasAssertions();
+
     const { onSearch } = await setup({ defaultValue: "Ada", delay: 10_000 });
 
     await userEvent.click(clear());
@@ -109,6 +127,8 @@ describe("the SearchInput", () => {
   });
 
   it("clears from the keyboard", async () => {
+    expect.hasAssertions();
+
     const { onSearch } = await setup({ defaultValue: "Ada", delay: 10_000 });
 
     await userEvent.click(searchbox());
@@ -120,6 +140,8 @@ describe("the SearchInput", () => {
   });
 
   it("shows a new defaultValue and the Clear button that goes with it", async () => {
+    expect.hasAssertions();
+
     const onSearch = vi.fn<(search: string) => void>();
 
     const screen = await render(
@@ -138,6 +160,8 @@ describe("the SearchInput", () => {
   });
 
   it("rings the frame while the input has the keyboard focus", async () => {
+    expect.hasAssertions();
+
     await setup();
     const frame = slot("input-group");
     const ring = () => getComputedStyle(frame).boxShadow;
@@ -150,6 +174,8 @@ describe("the SearchInput", () => {
   });
 
   it("lets an agent find, fill, and clear the search", async () => {
+    expect.hasAssertions();
+
     await setup({ delay: 10_000 });
 
     const labels = agent
@@ -160,13 +186,13 @@ describe("the SearchInput", () => {
     expect(labels).toContain("Search users");
 
     const filled = await agent.act({
-      steps: [{ ref: "Search users", action: "setValue", args: ["Ada"] }],
+      steps: [{ action: "setValue", args: ["Ada"], ref: "Search users" }],
     });
 
     expect(filled.error?.message).toBeUndefined();
     await expect.element(searchbox()).toHaveValue("Ada");
 
-    const cleared = await agent.act({ steps: [{ ref: "Search users", action: "clear" }] });
+    const cleared = await agent.act({ steps: [{ action: "clear", ref: "Search users" }] });
     expect(cleared.error?.message).toBeUndefined();
     await expect.element(searchbox()).toHaveValue("");
   });

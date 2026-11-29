@@ -8,5 +8,10 @@ export function useMemoryDataTableStore<S extends DataTableStateValue>(
 ): DataTableStore<S> {
   const [state, setState] = useState(initial);
 
-  return { state, update: (next) => setState(next) };
+  return {
+    state,
+    update: (next) => {
+      setState(next);
+    },
+  };
 }

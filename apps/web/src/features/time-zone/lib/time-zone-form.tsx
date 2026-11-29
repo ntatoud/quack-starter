@@ -21,9 +21,13 @@ const decodeTimeZone = Schema.decodeSync(TimeZonePayload);
 const timeZoneOptions = (current: string) =>
   [...new Set([...Intl.supportedValuesOf("timeZone"), current])]
     .toSorted((a, b) => a.localeCompare(b, "en"))
-    .map((zone) => ({ value: zone, label: zone.replaceAll("_", " ") }));
+    .map((zone) => ({ label: zone.replaceAll("_", " "), value: zone }));
 
-export function TimeZoneForm({ currentUser }: { currentUser: typeof User.Encoded }) {
+export function TimeZoneForm({
+  currentUser,
+}: {
+  currentUser: typeof User.Encoded;
+}): React.JSX.Element {
   const updateCurrentUser = useUpdateCurrentUser();
   const updateTimeZone = useMutation(api.users.updateTimeZone.mutationOptions());
 

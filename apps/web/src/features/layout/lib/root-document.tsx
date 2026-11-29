@@ -2,7 +2,7 @@ import { Toaster } from "@quack/ui/components/toast";
 import { HeadContent, Scripts } from "@tanstack/react-router";
 import { Preferences } from "@ui-sdk/react/preferences";
 import { lazy, Suspense } from "react";
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, ReactNode, ReactElement } from "react";
 
 // Out of the production bundle: the build replaces import.meta.env.DEV with false and drops the import.
 const Devtools = import.meta.env.DEV
@@ -23,7 +23,7 @@ export function RootBody({
 }: {
   preferences: ComponentProps<typeof Preferences>["preferences"];
   children: ReactNode;
-}) {
+}): ReactElement {
   return (
     <Preferences preferences={preferences}>
       {children}
@@ -41,7 +41,7 @@ export function RootDocument({
   colorScheme: string;
   preferences: ComponentProps<typeof Preferences>["preferences"];
   children: ReactNode;
-}) {
+}): ReactElement {
   return (
     // `Preferences` keeps the attribute current in the browser; the server render, which runs no effect, writes it here.
     <html lang="en" data-color-scheme={colorScheme}>

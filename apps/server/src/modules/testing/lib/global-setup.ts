@@ -14,7 +14,7 @@ const reachable = (url: string) =>
   );
 
 /** The server CI gives, or else the container of `compose.yaml`, started as `pnpm dev` starts it. */
-const server = Effect.gen(function* () {
+const server = Effect.gen(function* server() {
   const env = yield* environment(["TEST_DATABASE_URL", "PORTLESS"]);
   const given = env.TEST_DATABASE_URL;
 
@@ -26,23 +26,23 @@ const server = Effect.gen(function* () {
   return local;
 });
 
-const migrateTemplate = Effect.gen(function* () {
+const migrateTemplate = Effect.gen(function* migrateTemplate() {
   const url = yield* server;
   const template = `quack_test_${crypto.randomUUID().slice(0, 8)}`;
 
   yield* onServer(url, (sql) => sql`CREATE DATABASE ${sql(template)}`);
   // Built, then released: a template takes no connection while it is cloned.
   yield* Layer.build(
-    databaseAt({ url: Redacted.make(databaseUrl(url, template)), maxConnections: 1 }),
+    databaseAt({ maxConnections: 1, url: Redacted.make(databaseUrl(url, template)) }),
   ).pipe(Effect.scoped);
 
-  return { url, template } satisfies TestServer;
+  return { template, url } satisfies TestServer;
 });
 
 // The clones a test left behind, if its run was cut short, go with the template.
 const dropAll = ({ url, template }: TestServer) =>
   onServer(url, (sql) =>
-    Effect.gen(function* () {
+    Effect.gen(function* runDropAll() {
       const databases = yield* sql<{ readonly datname: string }>`
         SELECT datname FROM pg_database WHERE datname LIKE ${`${template}%`}`;
 
@@ -52,7 +52,9 @@ const dropAll = ({ url, template }: TestServer) =>
     }),
   );
 
-export async function setup(project: { provide: (key: never, value: TestServer) => void }) {
+export async function setup(project: {
+  provide: (key: never, value: TestServer) => void;
+}): Promise<() => Promise<void>> {
   const testServer = await Effect.runPromise(
     migrateTemplate.pipe(Effect.provide(NodeServices.layer)),
   );

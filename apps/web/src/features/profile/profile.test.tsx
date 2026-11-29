@@ -1,23 +1,25 @@
 import type { User } from "@quack/contracts/identity/user";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { currentUserQueryOptions } from "#/features/identity/index.ts";
 import { renderApp, testUser } from "#/testing/render-app.tsx";
 import type { ApiHandler } from "#/testing/render-app.tsx";
 
+vi.setConfig({ testTimeout: 15_000 });
+
 type EncodedUser = typeof User.Encoded;
 
 const adaProfile = {
-  firstName: "Ada",
-  lastName: "Lovelace",
   avatarUrl: null,
-  jobTitle: "Analyst",
-  team: "engineering",
   country: "GB",
+  firstName: "Ada",
+  jobTitle: "Analyst",
+  lastName: "Lovelace",
+  team: "engineering",
 } satisfies (typeof User.Encoded)["profile"];
 
-const ada = testUser({ id: "user-ada", email: "ada@quack.dev" });
+const ada = testUser({ email: "ada@quack.dev", id: "user-ada" });
 const adaWithProfile = { ...ada, profile: adaProfile };
 
 /** The Profile of the Current User, kept in memory: a test replaces how it answers in `overrides`. */
@@ -28,7 +30,7 @@ const profileApi = (user: EncodedUser) => {
 
   const handler: ApiHandler = async (request) => {
     const url = new URL(request.url);
-    requests.push({ method: request.method, url, body: await request.clone().json() });
+    requests.push({ body: await request.clone().json(), method: request.method, url });
 
     if (overrides.update !== undefined) return await overrides.update(request);
 
@@ -49,14 +51,14 @@ const open = async (user: EncodedUser) => {
   return {
     ...app,
     api,
-    firstName: page.getByRole("textbox", { name: "First name" }),
-    lastName: page.getByRole("textbox", { name: "Last name" }),
-    jobTitle: page.getByRole("textbox", { name: "Job title" }),
-    team: page.getByRole("combobox", { name: "Team" }),
-    country: page.getByRole("combobox", { name: "Country" }),
     avatarUrl: page.getByRole("textbox", { name: "Avatar" }),
+    country: page.getByRole("combobox", { name: "Country" }),
+    firstName: page.getByRole("textbox", { name: "First name" }),
+    jobTitle: page.getByRole("textbox", { name: "Job title" }),
+    lastName: page.getByRole("textbox", { name: "Last name" }),
     // The page holds the form of the time zone after this one.
     save: page.getByRole("button", { name: "Save" }).first(),
+    team: page.getByRole("combobox", { name: "Team" }),
   };
 };
 
@@ -68,6 +70,8 @@ const said = () =>
 
 describe("the Profile settings page", () => {
   it("starts from the Profile of the Current User", async () => {
+    expect.hasAssertions();
+
     const form = await open(adaWithProfile);
 
     await expect.element(form.firstName).toHaveValue("Ada");
@@ -81,6 +85,8 @@ describe("the Profile settings page", () => {
   });
 
   it("asks for the name only when there is no Profile yet, and sends nothing", async () => {
+    expect.hasAssertions();
+
     const form = await open(ada);
 
     await form.save.click();
@@ -95,6 +101,8 @@ describe("the Profile settings page", () => {
   });
 
   it("sends the Profile trimmed, and makes it the Current User's", async () => {
+    expect.hasAssertions();
+
     const form = await open(ada);
 
     await form.firstName.fill("  Ada ");
@@ -106,8 +114,8 @@ describe("the Profile settings page", () => {
     await form.save.click();
 
     await expect.poll(said).toContain("Profile saved");
-    expect(form.api.sent().map(({ method, body }) => ({ method, body }))).toStrictEqual([
-      { method: "PUT", body: { ...adaProfile, jobTitle: "" } },
+    expect(form.api.sent().map(({ method, body }) => ({ body, method }))).toStrictEqual([
+      { body: { ...adaProfile, jobTitle: "" }, method: "PUT" },
     ]);
     expect(form.queryClient.getQueryData(currentUserQueryOptions.queryKey)).toStrictEqual({
       ...ada,
@@ -116,6 +124,8 @@ describe("the Profile settings page", () => {
   });
 
   it("sends no team and no country once they are emptied", async () => {
+    expect.hasAssertions();
+
     const form = await open(adaWithProfile);
 
     await form.team.click();
@@ -125,11 +135,13 @@ describe("the Profile settings page", () => {
 
     await expect.poll(said).toContain("Profile saved");
     expect(form.api.sent().map(({ body }) => body)).toStrictEqual([
-      { ...adaProfile, team: null, country: null },
+      { ...adaProfile, country: null, team: null },
     ]);
   });
 
   it("stops saying the Profile is saved at the next edit", async () => {
+    expect.hasAssertions();
+
     const form = await open(adaWithProfile);
     await form.save.click();
     await expect.poll(said).toContain("Profile saved");
@@ -140,6 +152,8 @@ describe("the Profile settings page", () => {
   });
 
   it("keeps what was typed when the request fails, and says so", async () => {
+    expect.hasAssertions();
+
     const form = await open(adaWithProfile);
     form.api.overrides.update = () => new Response(null, { status: 500 });
 

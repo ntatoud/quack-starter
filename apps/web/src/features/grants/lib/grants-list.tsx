@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Option } from "effect";
 import { CircleAlertIcon } from "lucide-react";
 import { useId } from "react";
-import type { ReactNode } from "react";
+import type { ReactNode, ReactElement } from "react";
 
 import { LoadFailed } from "#/components/load-failed.tsx";
 import { attentionOf } from "#/features/grants/lib/grant-attention.ts";
@@ -37,15 +37,15 @@ function Group({
 }
 
 function Groups({ grants, now }: { grants: readonly Grant[]; now: Date }) {
-  const entries = grants.map((grant) => ({ grant, attention: attentionOf(grant, now) }));
+  const entries = grants.map((grant) => ({ attention: attentionOf(grant, now), grant }));
 
   const groups = [
     {
-      title: "Needs a look",
-      icon: <CircleAlertIcon aria-hidden className="size-4 text-warning" />,
       entries: entries.filter(({ attention }) => attention.length > 0),
+      icon: <CircleAlertIcon aria-hidden className="size-4 text-warning" />,
+      title: "Needs a look",
     },
-    { title: "Active", entries: entries.filter(({ attention }) => attention.length === 0) },
+    { entries: entries.filter(({ attention }) => attention.length === 0), title: "Active" },
   ];
 
   return groups.flatMap(({ title, icon, entries: grouped }) =>
@@ -67,10 +67,17 @@ function Groups({ grants, now }: { grants: readonly Grant[]; now: Date }) {
 }
 
 /** The AI Clients that can act for the Current User: those that need a look first, each saying why. */
-export function GrantsList() {
+export function GrantsList(): ReactElement {
   const grants = useQuery(api.grants.list.queryOptions());
 
   return matchQuery(grants, {
+    Error: () => (
+      <LoadFailed
+        title="Could not load your AI Clients"
+        retrying={grants.isFetching}
+        onRetry={async () => await grants.refetch()}
+      />
+    ),
     Pending: () => (
       <>
         <output className="sr-only">Loading AI Clients…</output>
@@ -83,13 +90,6 @@ export function GrantsList() {
           ))}
         </ul>
       </>
-    ),
-    Error: () => (
-      <LoadFailed
-        title="Could not load your AI Clients"
-        retrying={grants.isFetching}
-        onRetry={async () => await grants.refetch()}
-      />
     ),
     Success: ({ data, refreshError }) => (
       <div className="flex flex-col gap-6">

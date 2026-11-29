@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { TooManyAttempts, WrongPassword } from "@quack/contracts/identity/identity-errors";
 import { PasswordChangePayload } from "@quack/contracts/identity/identity-api";
 import { FieldRefusedError } from "@quack/form/field-refused";
@@ -34,7 +35,7 @@ const failure = (cause: unknown) => {
 };
 
 /** Makes a Password Change: the other devices signed in are signed out, this one stays. */
-export function PasswordChangeForm() {
+export function PasswordChangeForm(): ReactElement {
   const changePassword = useMutation(api.identity.changePassword.mutationOptions());
 
   const form = useAppForm({

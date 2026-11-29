@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import type { ReactNode, RefObject } from "react";
+import type { ReactNode, RefCallback, RefObject } from "react";
 
 import { releaseFocusTo } from "#/data-table/lib/use-row-focus.ts";
 
@@ -19,19 +19,22 @@ const messageOf = (slot: HTMLElement) => {
   return parts.filter((part) => part !== "").join(" ");
 };
 
+interface EmptySlotOptions {
+  viewport: RefObject<HTMLDivElement | null>;
+  rowCount: number;
+  empty: ReactNode;
+}
+
+interface EmptySlot {
+  readonly keepFocusInTable: RefCallback<HTMLDivElement>;
+  readonly message: string;
+}
+
 /**
  * The slot the body shows with no row, and what it says. Without pagination to say it, rows that go to none, or load,
  * say so: the message is what the slot shows (its alert, an error, speaks for itself).
  */
-export function useEmptySlot({
-  viewport,
-  rowCount,
-  empty,
-}: {
-  viewport: RefObject<HTMLDivElement | null>;
-  rowCount: number;
-  empty: ReactNode;
-}) {
+export function useEmptySlot({ viewport, rowCount, empty }: EmptySlotOptions): EmptySlot {
   const slotRef = useRef<HTMLDivElement>(null);
   const lastText = useRef("");
   const [message, setMessage] = useState("");
@@ -54,10 +57,12 @@ export function useEmptySlot({
     const observer = new MutationObserver(read);
 
     if (slot !== null && rowCount <= 0) {
-      observer.observe(slot, { childList: true, characterData: true, subtree: true });
+      observer.observe(slot, { characterData: true, childList: true, subtree: true });
     }
 
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+    };
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a new empty slot is a new node to read and observe.
   }, [rowCount, empty]);
 
@@ -73,3 +78,5 @@ export function useEmptySlot({
 
   return { keepFocusInTable, message };
 }
+
+export type { EmptySlot, EmptySlotOptions };

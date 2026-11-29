@@ -1,4 +1,9 @@
 import { definePrimitive } from "@ui-sdk/core";
+import type { PrimitiveContext } from "@ui-sdk/core";
+
+interface SelectionBarState {
+  count: number;
+}
 
 export interface SelectionBarOptions {
   /** How many rows are selected. */
@@ -16,12 +21,9 @@ export interface SelectionBarOptions {
  * box of the table that follows it.
  */
 export const selectionBar = definePrimitive({
-  // Its slots are the bar and the status: `data-table-selection-bar`, and no element of its own for the root.
-  name: "data-table-selection",
-  options: { count: "number", onClear: "callback", focusOnEmpty: "value" },
-  state: (options: SelectionBarOptions) => ({ count: options.count ?? 0 }),
-  sync: (options: SelectionBarOptions) => ({ count: options.count ?? 0 }),
-  api: (context) => ({
+  agent: { actions: ["clear"], shown: (state) => state.count > 0 },
+  // Typed here: `api` sorts before `state`, which would otherwise infer the options and the state first.
+  api: (context: PrimitiveContext<SelectionBarOptions, SelectionBarState, string>) => ({
     clear: () => context.options().onClear?.(),
     /** Moves the focus the bar held to where `focusOnEmpty` says. */
     handOffFocus: (bar: HTMLElement) => {
@@ -42,12 +44,11 @@ export const selectionBar = definePrimitive({
       target?.focus();
     },
   }),
+  // Its slots are the bar and the status: `data-table-selection-bar`, and no element of its own for the root.
+  name: "data-table-selection",
+  options: { count: "number", focusOnEmpty: "value", onClear: "callback" },
   slots: (slot) => ({
-    status: slot({
-      role: "status",
-    }),
     bar: slot({
-      role: "region",
       attrs: (state) => ({
         "aria-label": `${state.count} selected`,
         hidden: state.count === 0 ? "" : undefined,
@@ -74,7 +75,7 @@ export const selectionBar = definePrimitive({
 
         el.addEventListener("focusin", focused);
         el.addEventListener("focusout", left);
-        hiding.observe(el, { attributes: true, attributeFilter: ["hidden"] });
+        hiding.observe(el, { attributeFilter: ["hidden"], attributes: true });
 
         return () => {
           el.removeEventListener("focusin", focused);
@@ -82,7 +83,12 @@ export const selectionBar = definePrimitive({
           hiding.disconnect();
         };
       },
+      role: "region",
+    }),
+    status: slot({
+      role: "status",
     }),
   }),
-  agent: { actions: ["clear"], shown: (state) => state.count > 0 },
+  state: (options: SelectionBarOptions) => ({ count: options.count ?? 0 }),
+  sync: (options: SelectionBarOptions) => ({ count: options.count ?? 0 }),
 });

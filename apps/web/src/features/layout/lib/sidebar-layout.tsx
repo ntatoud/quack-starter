@@ -1,7 +1,7 @@
 import { SidebarInset, SidebarProvider } from "@quack/ui/components/sidebar";
 import { Outlet } from "@tanstack/react-router";
 import { createContext, use } from "react";
-import type { ReactNode } from "react";
+import type { ReactNode, ReactElement } from "react";
 
 import type { LinkTarget } from "#/features/layout/lib/sidebar-link.tsx";
 import { Sidebar } from "#/features/layout/lib/sidebar.tsx";
@@ -11,7 +11,7 @@ import { useSidebarFrame } from "#/features/layout/lib/sidebar-frame.tsx";
 const MobileHeader = createContext<{ readonly actions: ReactNode } | null>(null);
 
 /** What the top bar of a page shows on a phone, when a tab bar takes the place of the sidebar there. */
-export const useMobileHeader = () => use(MobileHeader);
+export const useMobileHeader = (): { readonly actions: ReactNode } | null => use(MobileHeader);
 
 /**
  * The pages under a sidebar, which links to `home` from its logo and lists `nav`. With a `tabBar`, a phone shows it in
@@ -27,7 +27,7 @@ export function SidebarLayout({
   nav: ReactNode;
   tabBar?: ReactNode;
   headerActions?: ReactNode;
-}) {
+}): ReactElement {
   const { defaultOpen, side } = useSidebarFrame();
   const sidebar = <Sidebar home={home}>{nav}</Sidebar>;
 

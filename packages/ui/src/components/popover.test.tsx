@@ -1,5 +1,5 @@
 import { checkPattern } from "@ui-sdk/core/testing";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
@@ -13,6 +13,8 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@quack/ui/components/popover";
+
+vi.setConfig({ testTimeout: 15_000 });
 
 const trigger = () => page.getByRole("button", { name: "Share" });
 const popover = () => page.getByRole("dialog", { name: "Share the board" });
@@ -40,6 +42,8 @@ const open = async () => {
 
 describe("the Popover", () => {
   it("is a dialog named and described by its title and description", async () => {
+    expect.hasAssertions();
+
     await open();
 
     await expect.element(popover()).toHaveAccessibleDescription("Anyone with the link can see it.");
@@ -47,6 +51,8 @@ describe("the Popover", () => {
   });
 
   it("closes on Escape and gives the focus back to its trigger", async () => {
+    expect.hasAssertions();
+
     await open();
 
     await userEvent.keyboard("{Escape}");
@@ -56,6 +62,8 @@ describe("the Popover", () => {
   });
 
   it("closes on its Close part and gives the focus back to its trigger", async () => {
+    expect.hasAssertions();
+
     await open();
 
     await page.getByRole("button", { name: "Done" }).click();

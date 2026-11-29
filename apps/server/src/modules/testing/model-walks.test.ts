@@ -1,18 +1,20 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import type { MachineContext } from "xstate";
 import { createFSM } from "xstate/fsm";
 import { adjacencyMapToArray, getAdjacencyMap } from "xstate/graph";
 
 import { coveringWalks, takesEvent } from "#/modules/testing/index.ts";
 
+vi.setConfig({ testTimeout: 5000 });
+
 type Event = { readonly type: "open" } | { readonly type: "close" } | { readonly type: "lock" };
 
 const door = createFSM<MachineContext, Event>({
   initial: "closed",
   states: {
-    closed: { on: { open: { target: "opened" }, lock: { target: "locked" } } },
-    opened: { on: { close: { target: "closed" } } },
+    closed: { on: { lock: { target: "locked" }, open: { target: "opened" } } },
     locked: {},
+    opened: { on: { close: { target: "closed" } } },
   },
 });
 
@@ -28,6 +30,8 @@ describe("coveringWalks()", () => {
   const walks = coveringWalks(adjacency, door.initialState, keyOf);
 
   it("takes every transition, each walk from the initial state", () => {
+    expect.hasAssertions();
+
     const taken = new Set<string>();
 
     for (const walk of walks) {
@@ -48,6 +52,8 @@ describe("coveringWalks()", () => {
   });
 
   it("starts a walk again only when no transition left is within reach", () => {
+    expect.hasAssertions();
+
     expect(walks.map((walk) => walk.map(({ event }) => event.type))).toStrictEqual([
       ["open", "close", "lock"],
     ]);
@@ -56,6 +62,8 @@ describe("coveringWalks()", () => {
 
 describe("takesEvent()", () => {
   it("leaves out the events a state does not take, which the FSM would answer with itself", () => {
+    expect.hasAssertions();
+
     expect(
       adjacencyMapToArray(adjacency).map(({ state, event }) => `${state.value} ${event.type}`),
     ).toStrictEqual(["closed open", "closed lock", "opened close"]);

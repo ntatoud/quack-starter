@@ -1,6 +1,103 @@
 import type { MouseEvent } from "react";
 import { isFunction } from "#/lib/guards.ts";
 
+const without = <S extends DataTableStateValue>(state: S, ...keys: readonly string[]): S =>
+  Object.fromEntries(Object.entries(state).filter(([key]) => !keys.includes(key))) as S;
+
+const isPlainObject = (
+  value: DataTableValue,
+): value is { readonly [field: string]: DataTableValue } => {
+  // `Object(value) === value` holds for any object and no primitive, `null` included.
+  if (Object(value) !== value) return false;
+  const prototype: unknown = Object.getPrototypeOf(value);
+
+  return prototype === Object.prototype || prototype === null;
+};
+
+// The same state gives the same text, whatever the order of its keys and with its empty keys left out: a router
+// hands the state back in the order of its schema. A `Set` or a `Map` counts by what it holds.
+const fingerprint = (value: DataTableValue): string =>
+  JSON.stringify(value, (_key, inner: DataTableValue) => {
+    if (inner instanceof Set)
+      return { set: [...inner].map((item: DataTableValue) => fingerprint(item)).sort() };
+
+    if (inner instanceof Map) return { map: [...inner].map((entry) => fingerprint(entry)).sort() };
+
+    return isPlainObject(inner)
+      ? Object.fromEntries(Object.entries(inner).sort(([a], [b]) => a.localeCompare(b)))
+      : inner;
+  });
+
+type HistoryEntry = NonNullable<DataTableHistory["current"]>;
+
+const withField = <S extends DataTableStateValue>(
+  state: S,
+  key: string,
+  value: DataTableValue,
+): S => (value === undefined ? without(state, key) : { ...state, [key]: value });
+
+// `id` in the list of ids when `on`, out of it otherwise; an empty list is no list.
+const toggled = (list: readonly string[] | undefined, id: string, on: boolean) => {
+  const others = (list ?? []).filter((other) => other !== id);
+  const next = on ? [...others, id] : others;
+
+  return next.length === 0 ? undefined : next;
+};
+
+// A column sorted by is a column shown: one hidden would sort rows by an order nothing shows.
+const shownForSort = <S extends DataTableStateValue>(state: S, column: string): S =>
+  withField(state, "hidden", toggled(state.hidden, column, false));
+
+// A column hidden is unpinned: its pin would come back with it unasked.
+const unpinnedWith = <S extends DataTableStateValue>(state: S, id: string, visible: boolean): S =>
+  visible ? state : withField(state, "pinned", toggled(state.pinned, id, false));
+
+// Rows sorted by a column out of sight show no order: hiding it goes back to the default sorting, from the first page
+// as any other sorting does. (Hiding the default column itself keeps it: the rows need some order.)
+const withoutSortedBy = <S extends DataTableStateValue>(
+  state: S,
+  id: string,
+  defaultColumn: string,
+): S =>
+  state.orderBy === id && id !== defaultColumn ? without(state, "orderBy", "dir", "page") : state;
+
+// A URL may sort by a column it also hides: rows in an order nothing shows take the default sorting instead.
+const resolveSorting = <S extends DataTableStateValue>(
+  state: S,
+  defaultSorting: DataTableSorting<Column<S>>,
+) => {
+  const hidden =
+    state.orderBy !== undefined &&
+    state.orderBy !== defaultSorting.column &&
+    (state.hidden ?? []).includes(state.orderBy);
+
+  const sorting: DataTableSorting<Column<S>> = hidden
+    ? defaultSorting
+    : {
+        column: state.orderBy ?? defaultSorting.column,
+        direction: state.dir ?? defaultSorting.direction,
+      };
+
+  return { hidden, sorting };
+};
+
+const pending = (entry: HistoryEntry | null, found: string) =>
+  entry !== null && !entry.landed && entry.from === found;
+
+// The last change, when this one is one more of its run: the same field, from the state it left (or still on its way
+// there). A run that comes back to where it started (a search typed, then cleared) pushes: Back then brings back what
+// was cleared, rather than doing nothing.
+const runOf = (
+  entry: HistoryEntry | null,
+  { field, found, left }: { readonly field: string; readonly found: string; readonly left: string },
+) =>
+  entry !== null &&
+  entry.field === field &&
+  (entry.state === found || pending(entry, found)) &&
+  left !== entry.origin
+    ? entry
+    : undefined;
+
 export type SortDirection = "asc" | "desc";
 
 /** The column the rows are sorted by, and in which direction. */
@@ -91,33 +188,6 @@ export type DataTableFilterUpdate<Value> =
   | undefined
   | ((current: Value | undefined) => Value | undefined);
 
-const without = <S extends DataTableStateValue>(state: S, ...keys: readonly string[]): S =>
-  Object.fromEntries(Object.entries(state).filter(([key]) => !keys.includes(key))) as S;
-
-const isPlainObject = (
-  value: DataTableValue,
-): value is { readonly [field: string]: DataTableValue } => {
-  // `Object(value) === value` holds for any object and no primitive, `null` included.
-  if (Object(value) !== value) return false;
-  const prototype: unknown = Object.getPrototypeOf(value);
-
-  return prototype === Object.prototype || prototype === null;
-};
-
-// The same state gives the same text, whatever the order of its keys and with its empty keys left out: a router
-// hands the state back in the order of its schema. A `Set` or a `Map` counts by what it holds.
-const fingerprint = (value: DataTableValue): string =>
-  JSON.stringify(value, (_key, inner: DataTableValue) => {
-    if (inner instanceof Set)
-      return { set: [...inner].map((item: DataTableValue) => fingerprint(item)).sort() };
-
-    if (inner instanceof Map) return { map: [...inner].map((entry) => fingerprint(entry)).sort() };
-
-    return isPlainObject(inner)
-      ? Object.fromEntries(Object.entries(inner).sort(([a], [b]) => a.localeCompare(b)))
-      : inner;
-  });
-
 /**
  * Empty: nothing, `""`, `[]`, an empty set or map, or a plain object whose fields are all empty, such as a range
  * with neither end. A `Date` or any other instance is a value.
@@ -130,75 +200,62 @@ export const isEmptyValue = (value: DataTableValue): boolean =>
   ((value instanceof Set || value instanceof Map) && value.size === 0) ||
   (isPlainObject(value) && Object.values(value).every((item) => isEmptyValue(item)));
 
-type HistoryEntry = NonNullable<DataTableHistory["current"]>;
-
-const withField = <S extends DataTableStateValue>(
-  state: S,
-  key: string,
-  value: DataTableValue,
-): S => (value === undefined ? without(state, key) : { ...state, [key]: value });
-
-// `id` in the list of ids when `on`, out of it otherwise; an empty list is no list.
-const toggled = (list: readonly string[] | undefined, id: string, on: boolean) => {
-  const others = (list ?? []).filter((other) => other !== id);
-  const next = on ? [...others, id] : others;
-
-  return next.length === 0 ? undefined : next;
-};
-
-// A column sorted by is a column shown: one hidden would sort rows by an order nothing shows.
-const shownForSort = <S extends DataTableStateValue>(state: S, column: string): S =>
-  withField(state, "hidden", toggled(state.hidden, column, false));
-
-// A column hidden is unpinned: its pin would come back with it unasked.
-const unpinnedWith = <S extends DataTableStateValue>(state: S, id: string, visible: boolean): S =>
-  visible ? state : withField(state, "pinned", toggled(state.pinned, id, false));
-
-// Rows sorted by a column out of sight show no order: hiding it goes back to the default sorting, from the first page
-// as any other sorting does. (Hiding the default column itself keeps it: the rows need some order.)
-const withoutSortedBy = <S extends DataTableStateValue>(
-  state: S,
-  id: string,
-  defaultColumn: string,
-): S =>
-  state.orderBy === id && id !== defaultColumn ? without(state, "orderBy", "dir", "page") : state;
-
-// A URL may sort by a column it also hides: rows in an order nothing shows take the default sorting instead.
-const resolveSorting = <S extends DataTableStateValue>(
-  state: S,
-  defaultSorting: DataTableSorting<Column<S>>,
-) => {
-  const hidden =
-    state.orderBy !== undefined &&
-    state.orderBy !== defaultSorting.column &&
-    (state.hidden ?? []).includes(state.orderBy);
-
-  const sorting: DataTableSorting<Column<S>> = hidden
-    ? defaultSorting
-    : {
-        column: state.orderBy ?? defaultSorting.column,
-        direction: state.dir ?? defaultSorting.direction,
-      };
-
-  return { sorting, hidden };
-};
-
-const pending = (entry: HistoryEntry | null, found: string) =>
-  entry !== null && !entry.landed && entry.from === found;
-
-// The last change, when this one is one more of its run: the same field, from the state it left (or still on its way
-// there). A run that comes back to where it started (a search typed, then cleared) pushes: Back then brings back what
-// was cleared, rather than doing nothing.
-const runOf = (
-  entry: HistoryEntry | null,
-  { field, found, left }: { readonly field: string; readonly found: string; readonly left: string },
-) =>
-  entry !== null &&
-  entry.field === field &&
-  (entry.state === found || pending(entry, found)) &&
-  left !== entry.origin
-    ? entry
-    : undefined;
+export interface DataTableStateResult<TState extends DataTableStateValue> {
+  /**
+   * Sets a filter, or empties it with `undefined`. Given a function, it computes the value from the current one, as
+   * the store holds it once earlier changes land: two ticks in a row both count.
+   */
+  readonly filter: <Key extends DataTableFilterKey<TState>>(
+    key: Key,
+    value?: DataTableFilterUpdate<TState[Key]>,
+    /** Called with the value the store wrote, once it applies the change: maybe not the one `store.state` gives. */
+    onResolved?: (value: TState[Key] | undefined) => void,
+  ) => void;
+  /**
+   * Changes with the search or a filter, and only with them, not the page, the sorting or the hidden columns: give
+   * it to `useDataTableSelection` as `resetOn` to clear the selection when the rows that match change.
+   */
+  readonly filtersKey: string;
+  readonly goToPage: (page: number, options?: { readonly replace?: boolean }) => void;
+  /** The ids of the columns hidden, for the `table` of `DataTable`. */
+  readonly hiddenColumns: readonly string[];
+  /** Whether the search or a filter narrows the rows. */
+  readonly isFiltered: boolean;
+  readonly page: number;
+  /** `undefined` when the store has no addresses: offer `goToPage` instead. */
+  readonly pageLink: (page: number) => DataTableLink | undefined;
+  /** How many rows a page holds: slice the rows, or ask the API, with it. */
+  readonly pageSize: number;
+  /** The ids of the columns pinned at the start, in order, for the `table` of `DataTable`. */
+  readonly pinnedColumns: readonly string[];
+  /** Clears the search and every filter, and keeps the sorting. */
+  readonly reset: () => void;
+  /** Changes whenever other rows show: another page, size, sorting, search or filter. */
+  readonly rowsKey: string;
+  readonly searchText: (text: string) => void;
+  /**
+   * Pins a column at the start of the rows, after those pinned before it, or unpins it: it stays while the others
+   * scroll. A column pinned shows. Pins in a row make one history entry.
+   */
+  readonly setColumnPinned: (id: string, pinned: boolean) => void;
+  /** Shows or hides a column, on the page it is on: the rows stay the same. */
+  // Columns shown or hidden in a row make one history entry, as the ticks of a filter.
+  readonly setColumnVisible: (id: string, visible: boolean) => void;
+  /**
+   * Changes how many rows a page holds, and goes back to the first page: the rows of page 3 at another size are
+   * other rows. The default size leaves the state.
+   */
+  readonly setPageSize: (size: number) => void;
+  readonly sort: (sorting: DataTableSorting<Column<TState>>) => void;
+  /** The `sorted` and `onSort` of the `DataTableColumnHeader` of a column. */
+  readonly sortHeader: (column: Column<TState>) => {
+    readonly onSort: (direction: SortDirection) => void;
+    readonly sorted: SortDirection | undefined;
+  };
+  readonly sorting: DataTableSorting<Column<TState>>;
+  /** What the rows shown depend on: the query to the API, or the filtering in memory. */
+  readonly state: TState;
+}
 
 /**
  * What a table does to its state. Any change of the rows shown starts again from the first page, and a value left
@@ -224,7 +281,7 @@ export const dataTableState = <S extends DataTableStateValue>(
     isEmpty?: (key: DataTableFilterKey<S>, value: DataTableValue) => boolean;
     history?: DataTableHistory;
   } = {},
-) => {
+): DataTableStateResult<S> => {
   // The fields of the table only: a router hands `next` the search of the whole route, a child route's keys
   // included, which the table's own search lacks.
   const ownKeys = new Set<string>([
@@ -281,7 +338,7 @@ export const dataTableState = <S extends DataTableStateValue>(
 
     const left = fingerprintOwn(change(store.state));
     const run = runOf(history.current, { field, found, left });
-    const entry = { field, state: left, from: found, origin: run?.origin ?? found, landed: false };
+    const entry = { field, from: found, landed: false, origin: run?.origin ?? found, state: left };
     history.current = entry;
     // The store applies `change` to the state it holds, which may be newer than `store.state`: the entry records what
     // it left, so the store is seen to land it.
@@ -293,7 +350,9 @@ export const dataTableState = <S extends DataTableStateValue>(
         // After the store's update, which may run while React renders: the callback may set state.
         if (onResolved !== undefined) {
           const value = result[field];
-          queueMicrotask(() => onResolved(value));
+          queueMicrotask(() => {
+            onResolved(value);
+          });
         }
 
         return result;
@@ -309,14 +368,15 @@ export const dataTableState = <S extends DataTableStateValue>(
     store.update(change);
   };
 
-  const sort = ({ column, direction }: DataTableSorting<Column<S>>) =>
+  const sort = ({ column, direction }: DataTableSorting<Column<S>>) => {
     push((state) => {
       const shown = shownForSort(state, column);
 
       return column === defaultSorting.column && direction === defaultSorting.direction
         ? without(shown, "page", "orderBy", "dir")
-        : { ...without(shown, "page"), orderBy: column, dir: direction };
+        : { ...without(shown, "page"), dir: direction, orderBy: column };
     });
+  };
 
   const onPage = (page: number) => (state: S) =>
     page === 1 ? without(state, "page") : { ...state, page };
@@ -334,50 +394,9 @@ export const dataTableState = <S extends DataTableStateValue>(
     (store.state.q ?? "") !== "" || filterKeys.some((key) => filterValueOf(key) !== undefined);
 
   return {
-    /** What the rows shown depend on: the query to the API, or the filtering in memory. */
-    state: sortedHidden ? without(store.state, "orderBy", "dir") : store.state,
-    page: store.state.page ?? 1,
-    /** How many rows a page holds: slice the rows, or ask the API, with it. */
-    pageSize: store.state.size ?? defaultPageSize,
-    /**
-     * Changes how many rows a page holds, and goes back to the first page: the rows of page 3 at another size are
-     * other rows. The default size leaves the state.
-     */
-    setPageSize: (size: number) =>
-      push((state) =>
-        size === defaultPageSize
-          ? without(state, "page", "size")
-          : { ...without(state, "page"), size },
-      ),
-    goToPage: (page: number, options?: { readonly replace?: boolean }) => {
-      if (options?.replace === true) {
-        history.current = null;
-        store.update(onPage(page), { replace: true });
-      } else push(onPage(page));
-    },
-    /** `undefined` when the store has no addresses: offer `goToPage` instead. */
-    pageLink: (page: number): DataTableLink | undefined => store.link?.(onPage(page)),
-    /** For the `sorting` of `DataTable`. */
-    sorting,
-    sort,
-    /** The `sorted` and `onSort` of the `DataTableColumnHeader` of a column. */
-    sortHeader: (column: Column<S>) => ({
-      sorted: sorting.column === column ? sorting.direction : undefined,
-      onSort: (direction: SortDirection) => sort({ column, direction }),
-    }),
-    searchText: (text: string) =>
-      set("q", {
-        change: (state) => withField(without(state, "page"), "q", text === "" ? undefined : text),
-        valueOf: () => (text === "" ? undefined : text),
-      }),
-    /**
-     * Sets a filter, or empties it with `undefined`. Given a function, it computes the value from the current one, as
-     * the store holds it once earlier changes land: two ticks in a row both count.
-     */
     filter: <Key extends DataTableFilterKey<S>>(
       key: Key,
       value?: DataTableFilterUpdate<S[Key]>,
-      /** Called with the value the store wrote, once it applies the change: maybe not the one `store.state` gives. */
       onResolved?: (value: S[Key] | undefined) => void,
     ) => {
       const valueOf = (state: S): S[Key] | undefined => {
@@ -392,10 +411,44 @@ export const dataTableState = <S extends DataTableStateValue>(
         valueOf,
       });
     },
-    /** The ids of the columns hidden, for the `table` of `DataTable`. */
+    filtersKey: fingerprint([store.state.q ?? null, ...filterValues]),
+    goToPage: (page: number, options?: { readonly replace?: boolean }) => {
+      if (options?.replace === true) {
+        history.current = null;
+        store.update(onPage(page), { replace: true });
+      } else push(onPage(page));
+    },
     hiddenColumns: store.state.hidden ?? [],
-    /** Shows or hides a column, on the page it is on: the rows stay the same. */
-    // Columns shown or hidden in a row make one history entry, as the ticks of a filter.
+    isFiltered,
+    page: store.state.page ?? 1,
+    pageLink: (page: number): DataTableLink | undefined => store.link?.(onPage(page)),
+    pageSize: store.state.size ?? defaultPageSize,
+    pinnedColumns: store.state.pinned ?? [],
+    reset: () => {
+      push((state) => without(state, "page", "q", ...filterKeys));
+    },
+    rowsKey: fingerprint([
+      store.state.page ?? 1,
+      store.state.size ?? defaultPageSize,
+      sorting.column,
+      sorting.direction,
+      store.state.q ?? null,
+      ...filterValues,
+    ]),
+    searchText: (text: string) => {
+      set("q", {
+        change: (state) => withField(without(state, "page"), "q", text === "" ? undefined : text),
+        valueOf: () => (text === "" ? undefined : text),
+      });
+    },
+    setColumnPinned: (id: string, pinned: boolean) => {
+      const pinnedOf = (state: S) => toggled(state.pinned, id, pinned);
+      set("pinned", {
+        change: (state) =>
+          withField(pinned ? shownForSort(state, id) : state, "pinned", pinnedOf(state)),
+        valueOf: pinnedOf,
+      });
+    },
     setColumnVisible: (id: string, visible: boolean) => {
       const hiddenOf = (state: S) => toggled(state.hidden, id, !visible);
       set("hidden", {
@@ -408,37 +461,21 @@ export const dataTableState = <S extends DataTableStateValue>(
         valueOf: hiddenOf,
       });
     },
-    /** The ids of the columns pinned at the start, in order, for the `table` of `DataTable`. */
-    pinnedColumns: store.state.pinned ?? [],
-    /**
-     * Pins a column at the start of the rows, after those pinned before it, or unpins it: it stays while the others
-     * scroll. A column pinned shows. Pins in a row make one history entry.
-     */
-    setColumnPinned: (id: string, pinned: boolean) => {
-      const pinnedOf = (state: S) => toggled(state.pinned, id, pinned);
-      set("pinned", {
-        change: (state) =>
-          withField(pinned ? shownForSort(state, id) : state, "pinned", pinnedOf(state)),
-        valueOf: pinnedOf,
-      });
+    setPageSize: (size: number) => {
+      push((state) =>
+        size === defaultPageSize
+          ? without(state, "page", "size")
+          : { ...without(state, "page"), size },
+      );
     },
-    /** Whether the search or a filter narrows the rows. */
-    isFiltered,
-    /**
-     * Changes with the search or a filter, and only with them, not the page, the sorting or the hidden columns: give
-     * it to `useDataTableSelection` as `resetOn` to clear the selection when the rows that match change.
-     */
-    filtersKey: fingerprint([store.state.q ?? null, ...filterValues]),
-    /** Changes whenever other rows show: another page, size, sorting, search or filter. */
-    rowsKey: fingerprint([
-      store.state.page ?? 1,
-      store.state.size ?? defaultPageSize,
-      sorting.column,
-      sorting.direction,
-      store.state.q ?? null,
-      ...filterValues,
-    ]),
-    /** Clears the search and every filter, and keeps the sorting. */
-    reset: () => push((state) => without(state, "page", "q", ...filterKeys)),
+    sort,
+    sortHeader: (column: Column<S>) => ({
+      onSort: (direction: SortDirection) => {
+        sort({ column, direction });
+      },
+      sorted: sorting.column === column ? sorting.direction : undefined,
+    }),
+    sorting,
+    state: sortedHidden ? without(store.state, "orderBy", "dir") : store.state,
   };
 };

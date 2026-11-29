@@ -13,13 +13,19 @@ import {
   useSidebar,
 } from "@quack/ui/components/sidebar";
 import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import type { ReactNode, ReactElement } from "react";
 
 import { useSidebarFrame } from "#/features/layout/lib/sidebar-frame.tsx";
 import type { LinkTarget } from "#/features/layout/lib/sidebar-link.tsx";
 import { SidebarContentWithMenu } from "#/features/layout/lib/sidebar-menu.tsx";
 
-export function Sidebar({ home, children }: { home: LinkTarget; children: ReactNode }) {
+export function Sidebar({
+  home,
+  children,
+}: {
+  home: LinkTarget;
+  children: ReactNode;
+}): ReactElement {
   const { state, isMobile, setOpenMobile } = useSidebar();
   const { side, footer } = useSidebarFrame();
   const collapsed = state === "collapsed" && !isMobile;
@@ -33,7 +39,9 @@ export function Sidebar({ home, children }: { home: LinkTarget; children: ReactN
           aria-label={`${brand.name}, home`}
           className="rounded-md px-1 transition-opacity duration-200 ease-out outline-hidden focus-visible:ring-2 focus-visible:ring-sidebar-ring group-data-[collapsible=icon]:opacity-0"
           inert={collapsed}
-          onClick={() => setOpenMobile(false)}
+          onClick={() => {
+            setOpenMobile(false);
+          }}
         >
           <Logo />
         </Link>
@@ -53,7 +61,7 @@ export function SidebarSection({
   label?: string;
   className?: string;
   children: ReactNode;
-}) {
+}): ReactElement {
   return (
     <SidebarGroup className={className}>
       {label !== undefined && <SidebarGroupLabel>{label}</SidebarGroupLabel>}

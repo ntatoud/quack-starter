@@ -20,4 +20,4 @@ export const redirectTarget = (redirect: string | undefined): string => {
 };
 
 export const signInLocation = (href: string) =>
-  ({ to: "/sign-in", search: { redirect: href } }) as const;
+  ({ search: { redirect: href }, to: "/sign-in" }) as const;

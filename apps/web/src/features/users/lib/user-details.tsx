@@ -22,7 +22,7 @@ import {
 import { Skeleton } from "@quack/ui/components/skeleton";
 import { matchQuery } from "@quack/ui-state/ui-state";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import type { ReactNode, ReactElement } from "react";
 
 import { ButtonLink } from "#/components/button-link.tsx";
 import { useDeleteUser } from "#/features/users/lib/use-delete-user.ts";
@@ -116,8 +116,8 @@ function UserActions({ user }: { user: User }) {
   const busy = state.value === "changing" || state.value === "confirming";
 
   const settled = {
-    onSuccess: () => send({ type: "succeeded" }),
     onError: () => send({ type: "failed" }),
+    onSuccess: () => send({ type: "succeeded" }),
   };
 
   const applyNow = (payload: UserChanges) => {
@@ -127,17 +127,18 @@ function UserActions({ user }: { user: User }) {
   const asked = state.context.which ?? null;
 
   const confirmed = (which: Confirmed, failure: string, run: () => void) => ({
-    open: asked === which,
-    onOpenChange: (open: boolean) => send(open ? { type: "ask", which } : { type: "dismiss" }),
     busy,
     failure: state.value === "confirmFailed" ? failure : undefined,
     onConfirm: () => {
       if (send({ type: "confirm" })) run();
     },
+    onOpenChange: (open: boolean) => send(open ? { type: "ask", which } : { type: "dismiss" }),
+    open: asked === which,
   });
 
-  const confirmedChange = (payload: UserChanges) => () =>
+  const confirmedChange = (payload: UserChanges) => () => {
     change.mutate({ params: { id: user.id }, payload }, settled);
+  };
 
   const name = userLabel(user);
 
@@ -149,7 +150,9 @@ function UserActions({ user }: { user: User }) {
             variant="outline"
             size="sm"
             disabled={busy}
-            onClick={() => applyNow({ role: "user" })}
+            onClick={() => {
+              applyNow({ role: "user" });
+            }}
           >
             Remove admin
           </Button>
@@ -176,7 +179,9 @@ function UserActions({ user }: { user: User }) {
             variant="outline"
             size="sm"
             disabled={busy}
-            onClick={() => applyNow({ status: "active" })}
+            onClick={() => {
+              applyNow({ status: "active" });
+            }}
           >
             Reactivate
           </Button>
@@ -187,9 +192,9 @@ function UserActions({ user }: { user: User }) {
           description="Their profile, their todos, and their sessions go with them. This cannot be undone."
           confirmLabel="Delete user"
           destructive
-          dialog={confirmed("delete", "Could not delete the user. Try again.", () =>
-            remove.mutate({ params: { id: user.id } }, settled),
-          )}
+          dialog={confirmed("delete", "Could not delete the user. Try again.", () => {
+            remove.mutate({ params: { id: user.id } }, settled);
+          })}
         />
       </div>
       {/* A change confirmed in a dialog says it failed there. */}
@@ -278,31 +283,10 @@ function UserOverview({ user, now, canChange }: { user: User; now: Date; canChan
 }
 
 /** `canChange` is false on the Admin's own page: they cannot change their own access. */
-export function UserDetails({ id, canChange }: { id: UserId; canChange: boolean }) {
+export function UserDetails({ id, canChange }: { id: UserId; canChange: boolean }): ReactElement {
   const user = useQuery(userQueryOptions(id));
 
   return matchQuery(user, {
-    Pending: () => (
-      <>
-        <output className="sr-only">Loading the user…</output>
-        {/* As tall as a User with a profile at every width, so the page does not jump when they arrive. */}
-        <div aria-hidden="true" className="flex flex-col gap-4 sm:flex-row sm:items-center">
-          <Skeleton className="size-16 rounded-full" />
-          <div className="flex flex-col gap-1">
-            <Skeleton className="h-7 w-40" />
-            <Skeleton className="h-5 w-56" />
-            <Skeleton className="mt-1 h-5 w-28" />
-          </div>
-          {canChange && <Skeleton className="h-7 w-44 sm:hidden" />}
-        </div>
-        {[0, 1].map((section) => (
-          <div key={section} aria-hidden="true" className="flex flex-col gap-2">
-            <Skeleton className="h-5 w-16" />
-            <Skeleton className="h-52 rounded-xl sm:h-34" />
-          </div>
-        ))}
-      </>
-    ),
     Error: ({ error }) =>
       error._tag === "UserNotFound" ? (
         <Empty className="border border-dashed">
@@ -337,6 +321,27 @@ export function UserDetails({ id, canChange }: { id: UserId; canChange: boolean 
         </Empty>
       ),
     // Relative dates count from when the User was fetched, so the render stays pure.
+    Pending: () => (
+      <>
+        <output className="sr-only">Loading the user…</output>
+        {/* As tall as a User with a profile at every width, so the page does not jump when they arrive. */}
+        <div aria-hidden="true" className="flex flex-col gap-4 sm:flex-row sm:items-center">
+          <Skeleton className="size-16 rounded-full" />
+          <div className="flex flex-col gap-1">
+            <Skeleton className="h-7 w-40" />
+            <Skeleton className="h-5 w-56" />
+            <Skeleton className="mt-1 h-5 w-28" />
+          </div>
+          {canChange && <Skeleton className="h-7 w-44 sm:hidden" />}
+        </div>
+        {[0, 1].map((section) => (
+          <div key={section} aria-hidden="true" className="flex flex-col gap-2">
+            <Skeleton className="h-5 w-16" />
+            <Skeleton className="h-52 rounded-xl sm:h-34" />
+          </div>
+        ))}
+      </>
+    ),
     Success: ({ data }) => (
       <UserOverview user={data} now={new Date(user.dataUpdatedAt)} canChange={canChange} />
     ),

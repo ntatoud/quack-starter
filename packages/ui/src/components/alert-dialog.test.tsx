@@ -17,6 +17,8 @@ import {
 } from "@quack/ui/components/alert-dialog";
 import { Button } from "@quack/ui/components/button";
 
+vi.setConfig({ testTimeout: 15_000 });
+
 function DeleteUser(props: { onDelete: () => void }) {
   const [open, setOpen] = useState(false);
 
@@ -33,7 +35,13 @@ function DeleteUser(props: { onDelete: () => void }) {
           <AlertDialogAction variant="destructive" onClick={props.onDelete}>
             Delete
           </AlertDialogAction>
-          <AlertDialogAction onClick={() => setOpen(false)}>Done</AlertDialogAction>
+          <AlertDialogAction
+            onClick={() => {
+              setOpen(false);
+            }}
+          >
+            Done
+          </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
@@ -54,6 +62,8 @@ const open = async () => {
 
 describe("the AlertDialog", () => {
   it("follows the alert dialog pattern, described by its description", async () => {
+    expect.hasAssertions();
+
     await open();
 
     await checkPattern(dialog().element(), "alertdialog");
@@ -61,6 +71,8 @@ describe("the AlertDialog", () => {
   });
 
   it("closes on Cancel, without acting, and gives the focus back to its trigger", async () => {
+    expect.hasAssertions();
+
     const onDelete = await open();
 
     await page.getByRole("button", { name: "Cancel" }).click();
@@ -71,9 +83,11 @@ describe("the AlertDialog", () => {
   });
 
   it("stays open on its action, which the caller closes", async () => {
+    expect.hasAssertions();
+
     const onDelete = await open();
 
-    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await page.getByRole("button", { exact: true, name: "Delete" }).click();
     expect(onDelete).toHaveBeenCalledOnce();
     await expect.element(dialog()).toBeVisible();
 
@@ -83,6 +97,8 @@ describe("the AlertDialog", () => {
   });
 
   it("closes on Escape", async () => {
+    expect.hasAssertions();
+
     await open();
 
     await userEvent.keyboard("{Escape}");

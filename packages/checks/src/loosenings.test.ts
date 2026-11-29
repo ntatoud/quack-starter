@@ -1,20 +1,22 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { parseJsonc } from "#/jsonc.ts";
 import type { Json } from "#/jsonc.ts";
 import { fallowLoosenings, lintLoosenings } from "#/loosenings.ts";
 
+vi.setConfig({ testTimeout: 5000 });
+
 const lint = {
-  plugins: ["eslint", "react"],
-  jsPlugins: ["@quack/oxlint-plugin"],
-  ignorePatterns: ["dist"],
-  options: { denyWarnings: true, reportUnusedDisableDirectives: "error" },
   categories: { correctness: "error", perf: "error" },
+  ignorePatterns: ["dist"],
+  jsPlugins: ["@quack/oxlint-plugin"],
+  options: { denyWarnings: true, reportUnusedDisableDirectives: "error" },
+  overrides: [{ files: ["**/*.test.ts"], rules: { "eslint/no-await-in-loop": "off" } }],
+  plugins: ["eslint", "react"],
   rules: {
     "eslint/no-console": "error",
     "quack/test-placement": ["error", { allow: ["a/*.test.ts"] }],
   },
-  overrides: [{ files: ["**/*.test.ts"], rules: { "eslint/no-await-in-loop": "off" } }],
   settings: { shadcn: { themeImports: ["^@quack/ui/"] } },
 };
 
@@ -23,36 +25,42 @@ const changed = (change: (config: typeof lint) => Json) =>
 
 describe("lintLoosenings()", () => {
   it("passes the same config", () => {
+    expect.hasAssertions();
+
     expect(lintLoosenings(lint, structuredClone(lint))).toStrictEqual([]);
   });
 
   it("passes what only tightens", () => {
+    expect.hasAssertions();
+
     expect(
       changed((config) => ({
         ...config,
-        plugins: [...config.plugins, "unicorn"],
-        ignorePatterns: [],
         categories: { ...config.categories, suspicious: "warn" },
-        rules: {
-          ...config.rules,
-          "eslint/no-debugger": "error",
-        },
+        ignorePatterns: [],
         overrides: [
           ...config.overrides,
           { files: ["apps/server/**"], rules: { "quack/no-sql-unsafe": "error" } },
         ],
+        plugins: [...config.plugins, "unicorn"],
+        rules: {
+          ...config.rules,
+          "eslint/no-debugger": "error",
+        },
         settings: { shadcn: { themeImports: [] } },
       })),
     ).toStrictEqual([]);
   });
 
   it("refuses a rule turned down, removed, or set below error", () => {
+    expect.hasAssertions();
+
     expect(
       changed((config) => ({
         ...config,
         rules: {
-          "quack/test-placement": config.rules["quack/test-placement"],
           "eslint/eqeqeq": "warn",
+          "quack/test-placement": config.rules["quack/test-placement"],
         },
       })),
     ).toStrictEqual([
@@ -69,6 +77,8 @@ describe("lintLoosenings()", () => {
   });
 
   it("names what a rule's options add", () => {
+    expect.hasAssertions();
+
     expect(
       changed((config) => ({
         ...config,
@@ -81,6 +91,8 @@ describe("lintLoosenings()", () => {
   });
 
   it("counts options it cannot judge as loosened", () => {
+    expect.hasAssertions();
+
     // An entry gone from `allow` tightens, one gone from a `never` list loosens: only the rule knows.
     expect(
       changed((config) => ({
@@ -91,6 +103,8 @@ describe("lintLoosenings()", () => {
   });
 
   it("refuses a category turned down, and warnings or stale directives let through", () => {
+    expect.hasAssertions();
+
     expect(
       changed((config) => ({
         ...config,
@@ -105,16 +119,20 @@ describe("lintLoosenings()", () => {
   });
 
   it("refuses a plugin removed and an ignore added", () => {
+    expect.hasAssertions();
+
     expect(
       changed((config) => ({
         ...config,
-        plugins: ["eslint"],
         ignorePatterns: ["dist", "src/legacy"],
+        plugins: ["eslint"],
       })),
     ).toStrictEqual(['lint.plugins: removes "react"', 'lint.ignorePatterns: adds "src/legacy"']);
   });
 
   it("judges an override against the rule it overrides", () => {
+    expect.hasAssertions();
+
     expect(
       changed((config) => ({
         ...config,
@@ -132,6 +150,8 @@ describe("lintLoosenings()", () => {
   });
 
   it("refuses an override widened to more files", () => {
+    expect.hasAssertions();
+
     expect(
       changed((config) => ({
         ...config,
@@ -145,6 +165,8 @@ describe("lintLoosenings()", () => {
   });
 
   it("refuses a removed override that turned a rule on", () => {
+    expect.hasAssertions();
+
     const strict = {
       ...lint,
       overrides: [
@@ -159,6 +181,8 @@ describe("lintLoosenings()", () => {
   });
 
   it("refuses settings that allow more", () => {
+    expect.hasAssertions();
+
     expect(
       changed((config) => ({
         ...config,
@@ -178,36 +202,42 @@ const fallow = parseJsonc(`{
 
 describe("fallowLoosenings()", () => {
   it("reads comments and trailing commas", () => {
+    expect.hasAssertions();
+
     expect(fallow).toStrictEqual({
       entry: ["src/main.ts"],
       ignoreExportsUsedInFile: false,
-      rules: { "unused-files": "error", "coverage-gaps": "off" },
+      rules: { "coverage-gaps": "off", "unused-files": "error" },
     });
   });
 
   it("passes a rule turned up and an entry removed", () => {
+    expect.hasAssertions();
+
     expect(
       fallowLoosenings(fallow, {
         entry: [],
         ignoreExportsUsedInFile: false,
-        rules: { "unused-files": "error", "coverage-gaps": "warn" },
+        rules: { "coverage-gaps": "warn", "unused-files": "error" },
       }),
     ).toStrictEqual([]);
   });
 
   it("refuses a rule turned down, an entry or an ignore added, and a setting changed", () => {
+    expect.hasAssertions();
+
     expect(
       fallowLoosenings(fallow, {
         entry: ["src/main.ts", "src/**"],
-        ignoreExportsUsedInFile: true,
         ignoreDependencies: ["left-pad"],
-        rules: { "unused-files": "warn", "coverage-gaps": "off" },
+        ignoreExportsUsedInFile: true,
+        rules: { "coverage-gaps": "off", "unused-files": "warn" },
       }),
     ).toStrictEqual([
       'fallow.rules.unused-files: "error" → "warn"',
       'fallow.entry: adds "src/**"',
-      "fallow.ignoreExportsUsedInFile: false → true",
       'fallow.ignoreDependencies: adds "left-pad"',
+      "fallow.ignoreExportsUsedInFile: false → true",
     ]);
   });
 });

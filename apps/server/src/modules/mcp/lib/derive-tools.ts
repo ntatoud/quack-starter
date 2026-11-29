@@ -8,44 +8,19 @@ import type { HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware } from "effect/ht
 
 import { McpCaller } from "#/modules/permissions/index.ts";
 
-/** The endpoint each tool calls, by the tool's name. */
-export const endpointsByTool = (tools: readonly DerivedTool[]) =>
-  new Map(tools.map(({ tool, endpoint }) => [tool.name, endpoint]));
-
 /** What a tool answers when its endpoint fails with an error of its own, or a Permission is missing. */
-export const ToolFailure = Schema.Struct({ _tag: Schema.String, message: Schema.String });
-
-/** What a tool is called with: the fields of its endpoint's params, query, and payload, in one record. */
-export type ToolInput = Readonly<Record<string, Schema.Json>>;
-
-/** What an endpoint answers a tool with: nothing for a `NoContent`. */
-export type ToolSuccess = Schema.Json | undefined;
-
-/** The parts of a request an endpoint reads its input from, each a record of its fields. */
-export type EndpointRequest = Partial<Record<"params" | "query" | "payload", ToolInput>>;
-
-export interface DerivedTool {
-  readonly tool: Tool.Any;
-  readonly group: HttpApiGroup.Top;
-  readonly endpoint: HttpApiEndpoint.Top;
-  /** What the endpoint and its middleware declare they fail with. */
-  readonly errors: readonly Schema.Top[];
-  /** Splits the tool's input between the parts of the endpoint's request. */
-  readonly toRequest: (input: ToolInput) => EndpointRequest;
-  /** Turns the endpoint's success into the tool's. */
-  readonly toResult: (success: Schema.Json) => ToolSuccess;
-}
+const ToolFailure = Schema.Struct({ _tag: Schema.String, message: Schema.String });
 
 type Fields = Readonly<Record<string, Schema.Top>>;
 
 // MCP wants an object as structured content.
 const successWrappers = {
-  object: { schema: (success: Schema.Top) => success, toResult: identity },
   items: {
     schema: (success: Schema.Top) => Schema.Struct({ items: success }),
     toResult: (items: Schema.Json) => ({ items }),
   },
   none: { schema: (_: Schema.Top) => Schema.Void, toResult: constUndefined },
+  object: { schema: (success: Schema.Top) => success, toResult: identity },
 };
 
 type SuccessWrapper = (typeof successWrappers)[keyof typeof successWrappers];
@@ -133,9 +108,9 @@ const toolBehavior = (group: HttpApiGroup.Top, endpoint: HttpApiEndpoint.Top) =>
   const { method } = endpoint;
 
   return {
-    readOnly: hints.readOnly ?? method === "GET",
     destructive: hints.destructive ?? method === "DELETE",
     idempotent: hints.idempotent ?? (method === "PUT" || method === "DELETE"),
+    readOnly: hints.readOnly ?? method === "GET",
   };
 };
 
@@ -194,25 +169,50 @@ const deriveTool = (options: {
   const behavior = toolBehavior(group, endpoint);
 
   return Result.succeed({
+    endpoint,
+    errors: [...options.errors.values()].flat(),
+    group,
+    toRequest: (args) => requestOf(parts, args),
+    toResult: wrapper.value.toResult,
     tool: Tool.make(name, {
+      dependencies: [McpCaller],
       description: description.value,
+      failure: ToolFailure,
       // An empty Struct accepts arrays too, so its JSON Schema has no object root.
       parameters: Object.keys(input).length === 0 ? Tool.EmptyParams : Schema.Struct(input),
       success: wrapper.value.schema(successSchemas[0]),
-      failure: ToolFailure,
-      dependencies: [McpCaller],
     })
       .annotate(Tool.Readonly, behavior.readOnly)
       .annotate(Tool.Destructive, behavior.destructive)
       .annotate(Tool.Idempotent, behavior.idempotent)
       .annotate(Tool.OpenWorld, false),
-    group,
-    endpoint,
-    errors: [...options.errors.values()].flat(),
-    toRequest: (args) => requestOf(parts, args),
-    toResult: wrapper.value.toResult,
   });
 };
+
+/** The endpoint each tool calls, by the tool's name. */
+export const endpointsByTool = (tools: readonly DerivedTool[]): Map<string, HttpApiEndpoint.Top> =>
+  new Map<string, HttpApiEndpoint.Top>(tools.map(({ tool, endpoint }) => [tool.name, endpoint]));
+
+/** What a tool is called with: the fields of its endpoint's params, query, and payload, in one record. */
+export type ToolInput = Readonly<Record<string, Schema.Json>>;
+
+/** What an endpoint answers a tool with: nothing for a `NoContent`. */
+export type ToolSuccess = Schema.Json | undefined;
+
+/** The parts of a request an endpoint reads its input from, each a record of its fields. */
+export type EndpointRequest = Partial<Record<"params" | "query" | "payload", ToolInput>>;
+
+export interface DerivedTool {
+  readonly tool: Tool.Any;
+  readonly group: HttpApiGroup.Top;
+  readonly endpoint: HttpApiEndpoint.Top;
+  /** What the endpoint and its middleware declare they fail with. */
+  readonly errors: readonly Schema.Top[];
+  /** Splits the tool's input between the parts of the endpoint's request. */
+  readonly toRequest: (input: ToolInput) => EndpointRequest;
+  /** Turns the endpoint's success into the tool's. */
+  readonly toResult: (success: Schema.Json) => ToolSuccess;
+}
 
 /**
  * Derives a tool from each endpoint that opts in with `McpTool`. Dies, so the server does not start,
@@ -220,20 +220,20 @@ const deriveTool = (options: {
  */
 export const deriveTools = <Id extends string, Groups extends HttpApiGroup.Constraint>(
   api: HttpApi.HttpApi<Id, Groups>,
-) =>
+): Effect.Effect<DerivedTool[]> =>
   Effect.suspend(() => {
     const tools: DerivedTool[] = [];
     const problems: string[] = [];
     HttpApi.reflect(api, {
-      onGroup: () => {
-        // A group stands for no tool: only its endpoints do.
-      },
       onEndpoint: (endpoint) => {
         if (Option.isNone(Context.getOption(endpoint.mergedAnnotations, McpTool))) return;
         Result.match(deriveTool(endpoint), {
-          onSuccess: (tool) => tools.push(tool),
           onFailure: (endpointProblems) => problems.push(...endpointProblems),
+          onSuccess: (tool) => tools.push(tool),
         });
+      },
+      onGroup: () => {
+        // A group stands for no tool: only its endpoints do.
       },
     });
 
@@ -241,3 +241,5 @@ export const deriveTools = <Id extends string, Groups extends HttpApiGroup.Const
       ? Effect.succeed(tools)
       : Effect.die(new Error(`No MCP tool can stand for:\n${problems.join("\n")}`));
   });
+
+export { ToolFailure };

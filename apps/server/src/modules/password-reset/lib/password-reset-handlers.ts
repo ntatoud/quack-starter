@@ -8,15 +8,15 @@ import { clientIp } from "#/modules/sessions/index.ts";
 export const PasswordResetHandlers = HttpApiBuilder.group(
   Api,
   "passwordReset",
-  Effect.fn(function* (handlers) {
+  Effect.fn(function* PasswordResetHandlers(handlers) {
     const passwordResets = yield* PasswordResets;
 
     return handlers.handleAll({
-      requestPasswordReset: Effect.fn(function* ({ payload }) {
-        yield* passwordResets.request(payload.email, yield* clientIp);
-      }),
       confirmPasswordReset: ({ payload }) =>
         passwordResets.confirm(payload.token, payload.password),
+      requestPasswordReset: Effect.fn(function* requestPasswordReset({ payload }) {
+        yield* passwordResets.request(payload.email, yield* clientIp);
+      }),
     });
   }),
 );

@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronRightIcon } from "lucide-react";
 import { useEffect } from "react";
@@ -10,13 +11,13 @@ import { inBackground } from "#/lib/in-background.ts";
  * The sections of the settings on a phone, where the tab bar leads, and a way to sign out, which a wider screen does
  * from the user menu. A wider screen shows the menu of the sections next to the first one instead.
  */
-export function SettingsHome() {
+export function SettingsHome(): ReactElement {
   const navigate = useNavigate();
 
   // Read in an effect, not with `useIsMobile`: the server render, which knows no width, would take every screen for a wide one.
   useEffect(() => {
     if (globalThis.matchMedia("(min-width: 768px)").matches) {
-      inBackground(navigate({ to: "/app/settings/profile", replace: true }));
+      inBackground(navigate({ replace: true, to: "/app/settings/profile" }));
     }
   }, [navigate]);
 

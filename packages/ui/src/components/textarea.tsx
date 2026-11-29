@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactElement } from "react";
 import { Textarea as TextareaPrimitive } from "@ui-sdk/react/textarea";
 import { cn } from "cn";
 
@@ -7,7 +7,7 @@ function Textarea({
   ...props
 }: Omit<ComponentProps<typeof TextareaPrimitive>, "className"> & {
   className?: string | undefined;
-}) {
+}): ReactElement {
   return (
     <TextareaPrimitive
       className={cn(

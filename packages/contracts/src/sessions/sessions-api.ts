@@ -20,20 +20,20 @@ export const SignUpPayload = Schema.Struct({ ...Credentials.fields, timeZone: Ti
 
 export class SessionsApi extends HttpApiGroup.make("sessions").add(
   HttpApiEndpoint.post("signUp", "/sign-up", {
-    payload: SignUpPayload,
-    success: User,
     error: [
       EmailAlreadyTaken.pipe(HttpApiSchema.status(409)),
       TooManyAttempts.pipe(HttpApiSchema.status(429)),
     ],
+    payload: SignUpPayload,
+    success: User,
   }),
   HttpApiEndpoint.post("signIn", "/sign-in", {
-    payload: SignInPayload,
-    success: User,
     error: [
       InvalidCredentials.pipe(HttpApiSchema.status(401)),
       TooManyAttempts.pipe(HttpApiSchema.status(429)),
     ],
+    payload: SignInPayload,
+    success: User,
   }),
   HttpApiEndpoint.post("signOut", "/sign-out"),
   HttpApiEndpoint.get("me", "/me", {

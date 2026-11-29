@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { schemaFormOptions } from "@quack/form/schema-form-options";
 import { orSubmitFailed } from "@quack/form/submit-failed";
 import { useAppForm } from "@quack/form/use-app-form";
@@ -16,7 +17,7 @@ const TodoDraft = Schema.Struct({
 const decodeTodoDraft = Schema.decodeSync(TodoDraft);
 const emptyTodoDraft: typeof TodoDraft.Encoded = { title: "" };
 
-export function TodosForm() {
+export function TodosForm(): ReactElement {
   const createTodo = useMutation(api.todos.create.mutationOptions(invalidating(api.todos.key())));
 
   const form = useAppForm({

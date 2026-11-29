@@ -1,6 +1,6 @@
 import { checkPattern } from "@ui-sdk/core/testing";
 import { useState } from "react";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
@@ -12,6 +12,8 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "@quack/ui/components/combobox";
+
+vi.setConfig({ testTimeout: 15_000 });
 
 const fruits = ["Apple", "Banana", "Cherry"];
 
@@ -45,12 +47,16 @@ const clear = () => page.getByRole("button", { name: "Clear" });
 
 describe("the Combobox", () => {
   it("follows the combobox pattern", async () => {
+    expect.hasAssertions();
+
     const screen = await render(<Fruit />);
 
     await expect(checkPattern(screen.container, "combobox")).resolves.toBeUndefined();
   });
 
   it("filters its options as one types, and says when none matches", async () => {
+    expect.hasAssertions();
+
     await render(<Fruit />);
 
     await userEvent.type(input(), "an");
@@ -62,6 +68,8 @@ describe("the Combobox", () => {
   });
 
   it("opens its list from its Show options button", async () => {
+    expect.hasAssertions();
+
     await render(<Fruit />);
 
     await showOptions().click();
@@ -71,6 +79,8 @@ describe("the Combobox", () => {
   });
 
   it("swaps Show options for Clear once chosen, which empties the input", async () => {
+    expect.hasAssertions();
+
     await render(<Fruit showClear />);
     await expect.element(clear()).not.toBeInTheDocument();
 
@@ -85,6 +95,8 @@ describe("the Combobox", () => {
   });
 
   it("scrolls a list longer than its popup down to the last option", async () => {
+    expect.hasAssertions();
+
     const many = Array.from({ length: 100 }, (_, index) => `Fruit ${index + 1}`);
     await render(<Fruit options={many} />);
 
@@ -96,6 +108,8 @@ describe("the Combobox", () => {
   });
 
   it("once disabled, disables its input and its button", async () => {
+    expect.hasAssertions();
+
     await render(<Fruit disabled />);
 
     await expect.element(input()).toBeDisabled();

@@ -9,11 +9,11 @@ import { PasswordChanges } from "#/modules/identity/lib/password-changes.ts";
 export const IdentityHandlers = HttpApiBuilder.group(
   Api,
   "identity",
-  Effect.fn(function* (handlers) {
+  Effect.fn(function* IdentityHandlers(handlers) {
     const passwordChanges = yield* PasswordChanges;
 
     return handlers.handleAll({
-      changePassword: Effect.fn(function* ({ payload }) {
+      changePassword: Effect.fn(function* changePassword({ payload }) {
         const currentUser = yield* CurrentUser;
 
         yield* passwordChanges.change(

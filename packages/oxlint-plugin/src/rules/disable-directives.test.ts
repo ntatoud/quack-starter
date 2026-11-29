@@ -29,76 +29,76 @@ const forbidden = (rules: string) => ({
 });
 
 new ConfiguredRuleTester().run("disable-directives", rule, {
-  valid: [
-    {
-      filename,
-      options,
-      code: `// oxlint-disable-next-line no-console -- the CLI prints to stdout\nconsole.log(1);`,
-    },
-    {
-      filename,
-      options,
-      code: `console.log(1); // eslint-disable-line no-console, no-debugger -- the CLI prints`,
-    },
-    {
-      filename,
-      options,
-      code: `/* oxlint-disable-next-line no-console -- the CLI prints */\nconsole.log(1);`,
-    },
-    // A comment that only mentions a directive is prose.
-    { filename, options, code: `// Never write oxlint-disable here.\nconst x = 1;` },
-    { filename, options, code: `// oxlint-disabled is not a directive\nconst x = 1;` },
-  ],
   invalid: [
     {
-      filename,
-      options,
       code: `/* oxlint-disable no-console */\nconst x = 1;`,
       errors: [ONE_LINE],
-    },
-    {
       filename,
       options,
+    },
+    {
       code: `/* eslint-disable no-console -- the whole file prints */\nconst x = 1;`,
       errors: [ONE_LINE],
-    },
-    { filename, options, code: `/* oxlint-enable no-console */\nconst x = 1;`, errors: [ONE_LINE] },
-    { filename, options, code: `// oxlint-disable-next-line\nconst x = 1;`, errors: [NO_RULE] },
-    {
       filename,
       options,
+    },
+    { code: `/* oxlint-enable no-console */\nconst x = 1;`, errors: [ONE_LINE], filename, options },
+    { code: `// oxlint-disable-next-line\nconst x = 1;`, errors: [NO_RULE], filename, options },
+    {
       code: `// oxlint-disable-next-line -- because\nconst x = 1;`,
       errors: [NO_RULE],
-    },
-    {
       filename,
       options,
+    },
+    {
       code: `// oxlint-disable-next-line no-console\nconsole.log(1);`,
       errors: [NO_REASON],
-    },
-    {
       filename,
       options,
+    },
+    {
       code: `// oxlint-disable-next-line no-console --\nconsole.log(1);`,
       errors: [NO_REASON],
-    },
-    {
       filename,
       options,
+    },
+    {
       code: `// oxlint-disable-next-line quack/module-boundaries -- it is quicker\nimport x from "a";`,
       errors: [forbidden("quack/module-boundaries")],
-    },
-    {
       filename,
       options,
+    },
+    {
       code: `const x = 1; // oxlint-disable-line no-console, quack/disable-directives -- quiet`,
       errors: [forbidden("quack/disable-directives")],
-    },
-    {
       filename,
       options,
+    },
+    {
       code: `// oxlint-disable-next-line no-restricted-imports -- needed\nimport x from "a";`,
       errors: [forbidden("no-restricted-imports")],
+      filename,
+      options,
     },
+  ],
+  valid: [
+    {
+      code: `// oxlint-disable-next-line no-console -- the CLI prints to stdout\nconsole.log(1);`,
+      filename,
+      options,
+    },
+    {
+      code: `console.log(1); // eslint-disable-line no-console, no-debugger -- the CLI prints`,
+      filename,
+      options,
+    },
+    {
+      code: `/* oxlint-disable-next-line no-console -- the CLI prints */\nconsole.log(1);`,
+      filename,
+      options,
+    },
+    // A comment that only mentions a directive is prose.
+    { code: `// Never write oxlint-disable here.\nconst x = 1;`, filename, options },
+    { code: `// oxlint-disabled is not a directive\nconst x = 1;`, filename, options },
   ],
 });

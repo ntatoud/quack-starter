@@ -8,20 +8,20 @@ import { EmailChanges } from "#/modules/email-change/lib/email-changes.ts";
 export const EmailChangeHandlers = HttpApiBuilder.group(
   Api,
   "emailChange",
-  Effect.fn(function* (handlers) {
+  Effect.fn(function* EmailChangeHandlers(handlers) {
     const emailChanges = yield* EmailChanges;
 
     return handlers.handleAll({
-      confirmEmailChange: ({ payload }) => emailChanges.confirm(payload.token),
-      requestEmailChange: Effect.fn(function* ({ payload }) {
-        const currentUser = yield* CurrentUser;
-
-        yield* emailChanges.request(currentUser.id, payload.newEmail, payload.password);
-      }),
-      cancelEmailChange: Effect.fn(function* () {
+      cancelEmailChange: Effect.fn(function* cancelEmailChange() {
         const currentUser = yield* CurrentUser;
 
         yield* emailChanges.cancel(currentUser.id);
+      }),
+      confirmEmailChange: ({ payload }) => emailChanges.confirm(payload.token),
+      requestEmailChange: Effect.fn(function* requestEmailChange({ payload }) {
+        const currentUser = yield* CurrentUser;
+
+        yield* emailChanges.request(currentUser.id, payload.newEmail, payload.password);
       }),
     });
   }),

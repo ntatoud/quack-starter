@@ -18,13 +18,15 @@ export const authorizationParamsOf = (searchStr: string): AuthorizationRequestPa
   );
 };
 
-export const authorizationCheckOptions = (params: AuthorizationRequestParams) =>
+export const authorizationCheckOptions = (
+  params: AuthorizationRequestParams,
+): ReturnType<typeof api.oauth.checkAuthorization.queryOptions> =>
   api.oauth.checkAuthorization.queryOptions({
     input: { payload: params },
+    refetchOnWindowFocus: false,
     // A refused request is refused again; the CSRF token lasts as long as the Session.
     retry: false,
     staleTime: Infinity,
-    refetchOnWindowFocus: false,
   });
 
 /**
@@ -35,7 +37,7 @@ export const authorizationCheckOptions = (params: AuthorizationRequestParams) =>
 export const rememberedConsentRedirect = async (
   queryClient: QueryClient,
   params: AuthorizationRequestParams,
-) => {
+): Promise<Option.Option<string>> => {
   try {
     const request = await queryClient.query({
       ...authorizationCheckOptions(params),

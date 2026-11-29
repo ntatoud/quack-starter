@@ -52,39 +52,39 @@ const userOf = (
     profile: { lastName: string; team: Team; country: string } | null;
   },
 ) => ({
-  email: Email.make(`${name}@example.com`),
-  role,
-  status,
   createdAt: day(createdOn),
+  email: Email.make(`${name}@example.com`),
   lastSignInAt: dayOrNull(lastSignInOn),
   onboardedAt: dayOrNull(onboardedOn),
   profile:
     profile === null
       ? null
       : Profile.make({
-          firstName: name[0]?.toUpperCase() + name.slice(1),
-          lastName: profile.lastName,
           avatarUrl: null,
-          jobTitle: "",
-          team: profile.team,
           country: CountryCode.make(profile.country),
+          firstName: name[0]?.toUpperCase() + name.slice(1),
+          jobTitle: "",
+          lastName: profile.lastName,
+          team: profile.team,
         }),
+  role,
+  status,
 });
 
 // Grace signs in after every date of the others: her last sign-in stays the latest.
 const signInDay = day(20);
 
 /** Five Users of every Status, and a client of Grace, their Admin, who signs in on `signInDay`. */
-const fiveUsers = Effect.gen(function* () {
+const fiveUsers = Effect.gen(function* fiveUsers() {
   yield* TestClock.setTime(DateTime.toEpochMillis(signInDay));
 
   const grace = yield* aUser(
     userOf("grace", {
-      role: "admin",
       createdOn: 1,
       lastSignInOn: 10,
       onboardedOn: 1,
-      profile: { lastName: "Hopper", team: "engineering", country: "US" },
+      profile: { country: "US", lastName: "Hopper", team: "engineering" },
+      role: "admin",
     }),
   );
 
@@ -93,40 +93,40 @@ const fiveUsers = Effect.gen(function* () {
       createdOn: 2,
       lastSignInOn: 9,
       onboardedOn: 3,
-      profile: { lastName: "Lovelace", team: "product", country: "GB" },
+      profile: { country: "GB", lastName: "Lovelace", team: "product" },
     }),
   );
 
   const linus = yield* aUser(
     userOf("linus", {
-      status: "suspended",
       createdOn: 3,
       lastSignInOn: 5,
-      profile: { lastName: "Torvalds", team: "engineering", country: "FI" },
+      profile: { country: "FI", lastName: "Torvalds", team: "engineering" },
+      status: "suspended",
     }),
   );
 
   const edsger = yield* aUser(
-    userOf("edsger", { status: "invited", createdOn: 5, lastSignInOn: null, profile: null }),
+    userOf("edsger", { createdOn: 5, lastSignInOn: null, profile: null, status: "invited" }),
   );
 
   const barbara = yield* aUser(
     userOf("barbara", {
       createdOn: 4,
       lastSignInOn: 8,
-      profile: { lastName: "Liskov", team: "design", country: "US" },
+      profile: { country: "US", lastName: "Liskov", team: "design" },
     }),
   );
 
   const client = yield* signedIn(grace, ["users"]);
 
-  return { grace, ada, linus, edsger, barbara, client };
+  return { ada, barbara, client, edsger, grace, linus };
 });
 
-const firstPage = { page: 1, pageSize: 20, orderBy: "email", dir: "asc" } as const;
+const firstPage = { dir: "asc", orderBy: "email", page: 1, pageSize: 20 } as const;
 
 const aSignedInUser = Effect.flatMap(aUser(), (user) =>
-  Effect.map(signedIn(user, ["users", "sessions"]), (client) => ({ user, client })),
+  Effect.map(signedIn(user, ["users", "sessions"]), (client) => ({ client, user })),
 );
 
 const visitor = HttpApiTest.groups(Api, ["users"]).pipe(
@@ -140,7 +140,7 @@ const emailsOf = (...list: readonly User[]) => list.map(({ email }) => email);
 const emailsSortedOf = (...list: readonly User[]) => emailsOf(...list).toSorted();
 
 it.effect("lists every User for an admin, sorted by email, with their total", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* listsEveryUserAdmin() {
     const { client, ...users } = yield* fiveUsers;
 
     const page = yield* client.users.list({ query: firstPage });
@@ -154,7 +154,7 @@ it.effect("lists every User for an admin, sorted by email, with their total", ()
 );
 
 it.effect("pages the Users: the last page is partial, a page beyond it is empty", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* pagesUsersLastPage() {
     const { client, ...users } = yield* fiveUsers;
     const sorted = emailsSortedOf(...Object.values(users));
 
@@ -173,14 +173,14 @@ it.effect("pages the Users: the last page is partial, a page beyond it is empty"
 );
 
 it.effect("sorts by the field and in the direction asked, ties by email, ascending", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* sortsFieldDirectionAsked() {
     const { client, grace, ...others } = yield* fiveUsers;
     const sorted = emailsSortedOf(grace, ...Object.values(others));
     const userEmails = emailsSortedOf(...Object.values(others));
 
     const emailsBy = (orderBy: "email" | "role", dir: "asc" | "desc") =>
       client.users
-        .list({ query: { ...firstPage, orderBy, dir } })
+        .list({ query: { ...firstPage, dir, orderBy } })
         .pipe(Effect.map(({ items }) => items.map(({ email }) => email)));
 
     assert.deepStrictEqual(yield* emailsBy("email", "desc"), sorted.toReversed());
@@ -190,7 +190,7 @@ it.effect("sorts by the field and in the direction asked, ties by email, ascendi
 );
 
 it.effect("keeps the Users whose email or full name contains the search, whatever its case", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* keepsUsersWhoseEmail() {
     const { client, ada, barbara, edsger, linus } = yield* fiveUsers;
 
     const search = (text: string, page = 1) =>
@@ -211,7 +211,7 @@ it.effect("keeps the Users whose email or full name contains the search, whateve
 );
 
 it.effect("keeps the Users of the Role asked, along with the search", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* keepsUsersRoleAsked() {
     const { client, grace, ada, edsger, linus } = yield* fiveUsers;
 
     const filter = (query: { role: Role; search?: string }) =>
@@ -234,11 +234,11 @@ it.effect("keeps the Users of the Role asked, along with the search", () =>
 );
 
 it.effect("sorts by status, then by email", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* sortsStatusThenEmail() {
     const { client, grace, ada, edsger, linus, barbara } = yield* fiveUsers;
 
     const page = yield* client.users.list({
-      query: { ...firstPage, orderBy: "status", dir: "desc" },
+      query: { ...firstPage, dir: "desc", orderBy: "status" },
     });
 
     assert.deepStrictEqual(
@@ -249,12 +249,12 @@ it.effect("sorts by status, then by email", () =>
 );
 
 it.effect("sorts by a date, and puts the Users who have none last in either direction", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* sortsDatePutsUsers() {
     const { client, grace, ada, edsger, linus, barbara } = yield* fiveUsers;
 
     const emailsBy = (orderBy: "createdAt" | "lastSignInAt", dir: "asc" | "desc") =>
       client.users
-        .list({ query: { ...firstPage, orderBy, dir } })
+        .list({ query: { ...firstPage, dir, orderBy } })
         .pipe(Effect.map(({ items }) => items.map(({ email }) => email)));
 
     assert.deepStrictEqual(
@@ -273,7 +273,7 @@ it.effect("sorts by a date, and puts the Users who have none last in either dire
 );
 
 it.effect("keeps the Users of the status asked", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* keepsUsersStatusAsked() {
     const { client, grace, ada, linus, barbara } = yield* fiveUsers;
 
     const emailsWith = (status: UserStatus) =>
@@ -287,12 +287,12 @@ it.effect("keeps the Users of the status asked", () =>
 );
 
 it.effect("sorts by name, last name first, and by country, those with no Profile last", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* sortsNameLastName() {
     const { client, grace, ada, edsger, linus, barbara } = yield* fiveUsers;
 
     const emailsBy = (orderBy: UserOrder, dir: "asc" | "desc") =>
       client.users
-        .list({ query: { ...firstPage, orderBy, dir } })
+        .list({ query: { ...firstPage, dir, orderBy } })
         .pipe(Effect.map(({ items }) => items.map(({ email }) => email)));
 
     assert.deepStrictEqual(
@@ -311,7 +311,7 @@ it.effect("sorts by name, last name first, and by country, those with no Profile
 );
 
 it.effect("keeps the Users of the team asked, along with the status", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* keepsUsersTeamAsked() {
     const { client, grace, linus } = yield* fiveUsers;
 
     const emailsWhere = (filters: { status?: UserStatus; team: Team }) =>
@@ -327,7 +327,7 @@ it.effect("keeps the Users of the team asked, along with the status", () =>
 );
 
 it.effect("keeps the Users onboarded, or those not yet", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* keepsUsersOnboardedOr() {
     const { client, grace, ada, edsger, linus, barbara } = yield* fiveUsers;
 
     const emailsWhere = (onboarded: boolean) =>
@@ -345,7 +345,7 @@ const anAdmin = Effect.flatMap(aUser({ role: "admin" }), (admin) =>
 );
 
 it.effect("gives an admin a User by their id, with their Profile", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* givesAdminUserTheir() {
     const { client, ada } = yield* fiveUsers;
 
     assert.deepStrictEqual(yield* client.users.get({ params: { id: ada.id } }), ada);
@@ -353,7 +353,7 @@ it.effect("gives an admin a User by their id, with their Profile", () =>
 );
 
 it.effect("answers UserNotFound, 404, for an id no User has", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* answersUserNotFound404Id() {
     const { client } = yield* anAdmin;
     const id = UserId.make(crypto.randomUUID());
 
@@ -366,7 +366,7 @@ it.effect("answers UserNotFound, 404, for an id no User has", () =>
 );
 
 it.effect("answers UserNotFound for an id that is no uuid", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* answersUserNotFoundIdNo() {
     const { client } = yield* anAdmin;
     const id = UserId.make("not-a-uuid");
 
@@ -377,7 +377,7 @@ it.effect("answers UserNotFound for an id that is no uuid", () =>
 );
 
 it.effect("refuses a user every Users endpoint with Forbidden, 403, and its Permission", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* refusesUserEveryUsers() {
     const { client } = yield* aSignedInUser;
     const target = yield* aUser();
     const params = { id: target.id };
@@ -402,7 +402,7 @@ it.effect("refuses a user every Users endpoint with Forbidden, 403, and its Perm
 );
 
 it.effect("refuses a visitor with Unauthenticated, 401", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* refusesVisitorUnauthenticated401() {
     const client = yield* visitor;
 
     const error = yield* client.users.list({ query: firstPage }).pipe(Effect.flip);
@@ -423,7 +423,7 @@ it.effect.each([
   ["active", "active"],
   ["suspended", "suspended"],
 ] as const)("moves a User from %s to %s", ([from, to]) =>
-  Effect.gen(function* () {
+  Effect.gen(function* moveUserBetweenStatuses() {
     const { client } = yield* anAdmin;
     const target = yield* aUser({ status: from });
     const params = { id: target.id };
@@ -436,7 +436,7 @@ it.effect.each([
 );
 
 it.effect("changes the Role of a User, and nothing else", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* changesRoleUserNothing() {
     const { client } = yield* anAdmin;
     const target = yield* aUser();
     const role: Role = "admin";
@@ -453,7 +453,7 @@ it.effect("changes the Role of a User, and nothing else", () =>
 it.effect.each(["active", "suspended"] as const)(
   "refuses to set %s on an invited User, 409, and changes nothing",
   (status) =>
-    Effect.gen(function* () {
+    Effect.gen(function* refusesSetInvitedUser() {
       const { client } = yield* anAdmin;
       const target = yield* aUser({ status: "invited" });
       const params = { id: target.id };
@@ -475,7 +475,7 @@ it.effect.each(["active", "suspended"] as const)(
 );
 
 it.effect("changes the Role of an invited User", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* changesRoleInvitedUser() {
     const { client } = yield* anAdmin;
     const target = yield* aUser({ status: "invited" });
 
@@ -489,7 +489,7 @@ it.effect("changes the Role of an invited User", () =>
 );
 
 it.effect("refuses an admin a change of their own access, 403", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* refusesAdminChangeTheir() {
     const { admin, client } = yield* anAdmin;
     const params = { id: admin.id };
 
@@ -512,7 +512,7 @@ it.effect("refuses an admin a change of their own access, 403", () =>
 );
 
 it.effect("answers UserNotFound, 404, for a change to an id no User has", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* answersUserNotFound404Change() {
     const { client } = yield* anAdmin;
     const id = UserId.make(crypto.randomUUID());
 
@@ -525,7 +525,7 @@ it.effect("answers UserNotFound, 404, for a change to an id no User has", () =>
 );
 
 it.effect("deletes a User, who is then found no more", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* deletesUserWhoThen() {
     const { client } = yield* anAdmin;
     const target = yield* aUser();
     const params = { id: target.id };
@@ -539,7 +539,7 @@ it.effect("deletes a User, who is then found no more", () =>
 );
 
 it.effect("refuses an admin to delete themself, 403, and deletes nothing", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* refusesAdminDeleteThemself() {
     const { admin, client } = yield* anAdmin;
     const params = { id: admin.id };
 
@@ -553,7 +553,7 @@ it.effect("refuses an admin to delete themself, 403, and deletes nothing", () =>
 );
 
 it.effect("answers UserNotFound, 404, to delete an id no User has", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* answersUserNotFound404Delete() {
     const { client } = yield* anAdmin;
     const id = UserId.make(crypto.randomUUID());
 
@@ -575,12 +575,12 @@ const currentUserOf = (client: SignedInClient) =>
 
 const aProfile = (firstName: string) =>
   Profile.make({
-    firstName,
-    lastName: "Lovelace",
     avatarUrl: null,
-    jobTitle: "Analyst",
-    team: "engineering",
     country: CountryCode.make("GB"),
+    firstName,
+    jobTitle: "Analyst",
+    lastName: "Lovelace",
+    team: "engineering",
   });
 
 const nameOfAda = Schema.decodeSync(OnboardingPayload)({
@@ -622,7 +622,7 @@ const hashOfOtherCosts =
   "$argon2id$v=19$m=8192,t=3,p=1$AAECAwQFBgcICQoLDA0ODw$lHMS9i5KyG9jybYi8UewBhhGc59T3QDy0iNs0D20E6w";
 
 it.effect("updates the Profile of the Current User: me answers with it from then on", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* updatesProfileCurrentUser() {
     const { client } = yield* aSignedInUser;
     const before = yield* currentUserOf(client);
 
@@ -636,9 +636,9 @@ it.effect("updates the Profile of the Current User: me answers with it from then
 );
 
 it.effect("replaces the whole Profile at each update", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* replacesWholeProfileEach() {
     const { client } = yield* aSignedInUser;
-    const augusta = Profile.make(Struct.assign(aProfile("Augusta"), { team: null, country: null }));
+    const augusta = Profile.make(Struct.assign(aProfile("Augusta"), { country: null, team: null }));
     yield* client.users.updateProfile({ payload: aProfile("Ada") });
 
     yield* client.users.updateProfile({ payload: augusta });
@@ -648,7 +648,7 @@ it.effect("replaces the whole Profile at each update", () =>
 );
 
 it.effect("updates the Profile and the time zone of the Current User only", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* updatesProfileTimeZone() {
     const { client: ada } = yield* aSignedInUser;
     const { client: charles } = yield* aSignedInUser;
 
@@ -664,7 +664,7 @@ it.effect("updates the Profile and the time zone of the Current User only", () =
 );
 
 it.effect("changes the time zone of the Current User: me answers with it from then on", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* changesTimeZoneCurrent() {
     const { client } = yield* aSignedInUser;
     const newYork = zone("America/New_York");
 
@@ -681,7 +681,7 @@ it.effect("changes the time zone of the Current User: me answers with it from th
 it.effect(
   "completes the onboarding: the name makes the Profile, nothing else filled in, and the date is set",
   () =>
-    Effect.gen(function* () {
+    Effect.gen(function* completesOnboardingNameMakes() {
       const { client } = yield* aSignedInUser;
       const before = yield* currentUserOf(client);
       const now = yield* DateTime.now;
@@ -691,15 +691,15 @@ it.effect(
       const expected = User.make(
         Struct.assign(before, {
           onboardedAt: now,
-          timeZone: paris,
           profile: Profile.make({
-            firstName: "Ada",
-            lastName: "Lovelace",
-            jobTitle: "",
-            team: null,
-            country: null,
             avatarUrl: null,
+            country: null,
+            firstName: "Ada",
+            jobTitle: "",
+            lastName: "Lovelace",
+            team: null,
           }),
+          timeZone: paris,
         }),
       );
 
@@ -711,7 +711,7 @@ it.effect(
 it.effect(
   "completes the onboarding again: changes the name, keeps the rest and the first date",
   () =>
-    Effect.gen(function* () {
+    Effect.gen(function* completesOnboardingAgainChanges() {
       const { client } = yield* aSignedInUser;
       yield* client.users.updateProfile({ payload: aProfile("Ada") });
       const first = yield* client.users.completeOnboarding({ payload: nameOfAda });
@@ -729,7 +729,7 @@ it.effect(
 );
 
 it.effect("refuses the Current User's endpoints to a visitor with Unauthenticated, 401", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* refusesCurrentUserS() {
     const client = yield* visitor;
 
     const errors = [
@@ -761,7 +761,7 @@ it.effect.each([
 ] as const)(
   "gives a %s the Permissions of their Role, and refuses the others",
   ([role, expected]) =>
-    Effect.gen(function* () {
+    Effect.gen(function* givesPermissionsTheirRole() {
       const client = yield* signedIn(yield* aUser({ role }), ["todos", "users"]);
       const params = { id: (yield* aUser()).id };
 
@@ -786,7 +786,7 @@ it.effect.each([
 it.effect(
   "stores a password as argon2id at m=19456, t=2, p=1, salted for each User, with a 16 byte salt and a 32 byte tag",
   () =>
-    Effect.gen(function* () {
+    Effect.gen(function* storesPasswordArgon2idM() {
       const client = yield* sessionsVisitor;
       const ada = Email.make("ada.hash@example.com");
       const grace = Email.make("grace.hash@example.com");
@@ -816,7 +816,7 @@ it.effect.each([
   ["made by another argon2id implementation", hashOfAnotherImplementation],
   ["of costs other than the current ones", hashOfOtherCosts],
 ] as const)("signs a User in with a stored hash %s, and refuses another password", ([, hash]) =>
-  Effect.gen(function* () {
+  Effect.gen(function* signInWithStoredHash() {
     const user = yield* aUser({}, hash);
 
     assert.strictEqual(yield* signInWith(user.email, knownPassword), user.id);
@@ -835,7 +835,7 @@ it.effect.each([
 ])(
   "refuses the sign-in of a User whose stored hash %j cannot be read, as a wrong password",
   (hash) =>
-    Effect.gen(function* () {
+    Effect.gen(function* refusesSignUserWhose() {
       const user = yield* aUser({}, hash);
 
       assert.strictEqual(yield* signInWith(user.email, knownPassword), "InvalidCredentials");

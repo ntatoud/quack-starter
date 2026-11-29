@@ -9,11 +9,11 @@ import { seedTodos } from "#/modules/todos/index.ts";
 const TodosApi = testApi();
 
 const signedInUser = Effect.flatMap(aUser(), (user) =>
-  Effect.map(signedIn(user, ["todos"]), (client) => ({ user, client })),
+  Effect.map(signedIn(user, ["todos"]), (client) => ({ client, user })),
 );
 
 it.effect("creates a todo that the Current User owns", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* createsTodoCurrentUser() {
     const { user, client } = yield* signedInUser;
 
     const created = yield* client.todos.create({ payload: { title: TodoTitle.make("Ship it") } });
@@ -23,7 +23,7 @@ it.effect("creates a todo that the Current User owns", () =>
 );
 
 it.effect("lists the todos of the Current User only", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* listsTodosCurrentUser() {
     const { client: asAda } = yield* signedInUser;
     const { client: asGrace } = yield* signedInUser;
 
@@ -41,7 +41,7 @@ it.effect("lists the todos of the Current User only", () =>
 );
 
 it.effect("lets another User neither see, complete, nor remove a todo: it is not found", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* letsAnotherUserNeither() {
     const { client: asAda } = yield* signedInUser;
     const { client: asGrace } = yield* signedInUser;
 
@@ -74,7 +74,7 @@ it.effect("lets another User neither see, complete, nor remove a todo: it is not
 );
 
 it.effect("creates, completes (twice without harm), and removes a todo", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* createsCompletesTwiceWithout() {
     const { client } = yield* signedInUser;
 
     const created = yield* client.todos.create({ payload: { title: TodoTitle.make("Ship it") } });
@@ -91,7 +91,7 @@ it.effect("creates, completes (twice without harm), and removes a todo", () =>
 );
 
 it.effect("fails with TodoNotFound for an unknown id", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* failsTodoNotFoundUnknownId() {
     const { client } = yield* signedInUser;
 
     const error = yield* client.todos
@@ -104,7 +104,7 @@ it.effect("fails with TodoNotFound for an unknown id", () =>
 
 // The seed spaces its Todos on the real clock.
 it.live("seeds a few todos of the signed-in User, some completed, some not", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* seedsFewTodosSigned() {
     const { user, client } = yield* signedInUser;
 
     yield* seedTodos(client.todos);

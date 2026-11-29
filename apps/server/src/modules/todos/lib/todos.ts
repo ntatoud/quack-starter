@@ -9,11 +9,11 @@ import { SqlSchema } from "effect/sql";
 import { db, isStorableId } from "#/database/db.ts";
 
 const TodoRow = Schema.Struct({
+  completed: Schema.Boolean,
+  createdAt: Schema.DateTimeUtcFromDate,
   id: TodoId,
   ownerId: UserId,
   title: Todo.fields.title,
-  completed: Schema.Boolean,
-  createdAt: Schema.DateTimeUtcFromDate,
 }).pipe(
   Schema.decodeTo(
     Schema.toType(Todo),
@@ -21,7 +21,7 @@ const TodoRow = Schema.Struct({
   ),
 );
 
-const OwnedTodo = Schema.Struct({ ownerId: UserId, id: TodoId });
+const OwnedTodo = Schema.Struct({ id: TodoId, ownerId: UserId });
 
 // A service rather than plain query functions: its Layer takes the database once, so the handlers do not
 // require `SqlClient` on every request.
@@ -36,7 +36,7 @@ export class Todos extends Context.Service<
 >()("@quack/server/todos/Todos") {
   public static readonly layer = Layer.effect(
     Todos,
-    Effect.gen(function* () {
+    Effect.gen(function* layer() {
       const execute = yield* executor;
 
       const list = SqlSchema.findAll({
@@ -87,31 +87,31 @@ export class Todos extends Context.Service<
       });
 
       return Todos.of({
-        list: Effect.fn("Todos.list")((ownerId) => list(ownerId).pipe(Effect.orDie)),
-        create: Effect.fn("Todos.create")(function* (ownerId, title) {
-          const todo = Todo.make({
-            id: TodoId.make(crypto.randomUUID()),
-            ownerId,
-            title,
-            completed: false,
-            createdAt: yield* DateTime.now,
-          });
-
-          yield* insert(todo).pipe(Effect.orDie);
-
-          return todo;
-        }),
-        complete: Effect.fn("Todos.complete")(function* (ownerId, id) {
+        complete: Effect.fn("Todos.complete")(function* completeTodo(ownerId, id) {
           const completed = isStorableId(id)
-            ? yield* complete({ ownerId, id }).pipe(Effect.orDie)
+            ? yield* complete({ id, ownerId }).pipe(Effect.orDie)
             : Option.none();
 
           return yield* Effect.fromOption(completed).pipe(
             Effect.mapError(() => TodoNotFound.make({ id })),
           );
         }),
-        remove: Effect.fn("Todos.remove")(function* (ownerId, id) {
-          const removed = isStorableId(id) ? yield* remove({ ownerId, id }).pipe(Effect.orDie) : [];
+        create: Effect.fn("Todos.create")(function* create(ownerId, title) {
+          const todo = Todo.make({
+            completed: false,
+            createdAt: yield* DateTime.now,
+            id: TodoId.make(crypto.randomUUID()),
+            ownerId,
+            title,
+          });
+
+          yield* insert(todo).pipe(Effect.orDie);
+
+          return todo;
+        }),
+        list: Effect.fn("Todos.list")((ownerId) => list(ownerId).pipe(Effect.orDie)),
+        remove: Effect.fn("Todos.remove")(function* removeTodo(ownerId, id) {
+          const removed = isStorableId(id) ? yield* remove({ id, ownerId }).pipe(Effect.orDie) : [];
 
           if (removed.length === 0) {
             return yield* Effect.fail(TodoNotFound.make({ id }));

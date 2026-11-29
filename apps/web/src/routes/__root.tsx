@@ -29,19 +29,19 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       staleTime: "static",
     }),
   }),
+  head: () => ({
+    links: [
+      { href: appCss, rel: "stylesheet" },
+      { href: iconHref, rel: "icon", type: "image/svg+xml" },
+    ],
+    meta: [
+      { content: "width=device-width, initial-scale=1, viewport-fit=cover", name: "viewport" },
+      { title: pageTitle() },
+    ],
+  }),
   // On every page, not the consent page alone: a framed sign-in page would lead to it with no new response,
   // and the User would approve under a decoy what they cannot see.
   headers: () => ({ "Content-Security-Policy": "frame-ancestors 'none'" }),
-  head: () => ({
-    meta: [
-      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
-      { title: pageTitle() },
-    ],
-    links: [
-      { rel: "stylesheet", href: appCss },
-      { rel: "icon", href: iconHref, type: "image/svg+xml" },
-    ],
-  }),
   notFoundComponent: NotFound,
   shellComponent: Document,
 });

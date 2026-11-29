@@ -27,7 +27,7 @@ export class PasswordChanges extends Context.Service<
 >()("@quack/server/identity/PasswordChanges") {
   public static readonly layer = Layer.effect(
     PasswordChanges,
-    Effect.gen(function* () {
+    Effect.gen(function* layer() {
       const users = yield* Users;
       const sessions = yield* Sessions;
       const limiter = yield* makeAttemptLimiter;
@@ -36,7 +36,7 @@ export class PasswordChanges extends Context.Service<
       const publicOrigin = yield* ServerConfig.publicOrigin;
 
       return PasswordChanges.of({
-        change: Effect.fn("PasswordChanges.change")(function* (
+        change: Effect.fn("PasswordChanges.change")(function* change(
           userId,
           session,
           { currentPassword, newPassword },
@@ -56,7 +56,7 @@ export class PasswordChanges extends Context.Service<
           // In one transaction: the old password never goes with the other Sessions left open.
           yield* sql
             .withTransaction(
-              Effect.gen(function* () {
+              Effect.gen(function* runChange() {
                 yield* users.changePassword(userId, newPassword);
                 // Whoever holds a Session opened with the old password is shut out; the User's own device stays in.
                 yield* sessions.endOthersOf(userId, session);

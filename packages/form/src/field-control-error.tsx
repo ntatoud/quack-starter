@@ -1,7 +1,7 @@
 import { fieldErrorClassName } from "@quack/ui/components/field";
 import { cn } from "cn";
 
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactElement, ReactNode } from "react";
 
 import type { Message } from "#/messages.ts";
 import { textSize } from "#/size.ts";
@@ -13,7 +13,7 @@ export type Control = Pick<
 >;
 
 /** One message as text, several as a list; the same message twice is said once. */
-export function ErrorMessages({ errors }: { errors: readonly (Message | undefined)[] }) {
+export function ErrorMessages({ errors }: { errors: readonly (Message | undefined)[] }): ReactNode {
   const messages = [...new Set(errors.flatMap((issue) => issue?.message ?? []))];
 
   if (messages.length === 1) return messages[0];
@@ -35,7 +35,7 @@ export function ErrorText({
   className,
   children,
   id,
-}: Pick<ComponentProps<"div">, "className" | "children" | "id">) {
+}: Pick<ComponentProps<"div">, "className" | "children" | "id">): ReactElement {
   return (
     <div id={id} className={cn(fieldErrorClassName, className)}>
       {children}
@@ -43,7 +43,7 @@ export function ErrorText({
   );
 }
 
-export function FieldControlError({ control }: { control: Control }) {
+export function FieldControlError({ control }: { control: Control }): ReactNode {
   const { errorId, invalid, size, errors } = control;
 
   if (!invalid) return null;

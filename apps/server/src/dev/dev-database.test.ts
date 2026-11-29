@@ -37,7 +37,7 @@ describe("devDatabaseUrl()", () => {
   it.effect("answers a DATABASE_URL set by hand as given, with no Docker", () => {
     const docker = spawnerAnswering(() => 0);
 
-    return Effect.gen(function* () {
+    return Effect.gen(function* answersDATABASEURLSet() {
       const url = yield* devDatabaseUrl(
         { DATABASE_URL: "postgres://me:pw@db.example/mine" },
         { seed: true },
@@ -51,7 +51,7 @@ describe("devDatabaseUrl()", () => {
   it.effect("fails with a message to start Docker when Docker does not run", () => {
     const docker = spawnerAnswering(() => 1);
 
-    return Effect.gen(function* () {
+    return Effect.gen(function* failsMessageStartDocker() {
       const error = yield* Effect.flip(devDatabaseUrl({}, { seed: true }));
 
       assert.deepStrictEqual(error, { _tag: "DockerNotRunning" });
@@ -65,7 +65,7 @@ describe("devDatabaseUrl()", () => {
   it.effect("fails with the exit code of compose up when Docker runs", () => {
     const docker = spawnerAnswering(composeFails);
 
-    return Effect.gen(function* () {
+    return Effect.gen(function* failsExitCodeCompose() {
       const error = yield* Effect.flip(devDatabaseUrl({}, { seed: true }));
 
       assert.deepStrictEqual(error, { _tag: "PostgresDidNotStart", exitCode: 17 });
@@ -80,7 +80,7 @@ describe("devDatabaseUrl()", () => {
     const portless = spawnerAnswering(composeFails);
     const docker = spawnerAnswering(composeFails);
 
-    return Effect.gen(function* () {
+    return Effect.gen(function* startsContainersThroughPortless() {
       yield* Effect.flip(devDatabaseUrl({}, { seed: true })).pipe(Effect.provide(portless.layer));
       yield* Effect.flip(devDatabaseUrl({ PORTLESS: "0" }, { seed: true })).pipe(
         Effect.provide(docker.layer),

@@ -1,12 +1,12 @@
 import { Button } from "@quack/ui/components/button";
 import { cn } from "cn";
 import { useSelector } from "@tanstack/react-form";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactElement } from "react";
 
 import { useFormContext } from "#/context.ts";
 import type { Size } from "#/size.ts";
 
-const buttonSize = { sm: "sm", md: "default", lg: "lg" } as const satisfies Record<Size, string>;
+const buttonSize = { lg: "lg", md: "default", sm: "sm" } as const satisfies Record<Size, string>;
 
 /** Stays enabled while the form is invalid: a disabled button is skipped by the keyboard and explains nothing. */
 export function FormSubmitButton({
@@ -14,7 +14,10 @@ export function FormSubmitButton({
   className,
   children,
   form: formId,
-}: { size?: Size } & Pick<ComponentProps<typeof Button>, "children" | "className" | "form">) {
+}: { size?: Size } & Pick<
+  ComponentProps<typeof Button>,
+  "children" | "className" | "form"
+>): ReactElement {
   const form = useFormContext();
   const isSubmitting = useSelector(form.store, (state) => state.isSubmitting);
 

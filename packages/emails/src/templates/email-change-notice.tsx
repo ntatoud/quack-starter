@@ -1,8 +1,10 @@
+import type { ReactElement } from "react";
 import { brand } from "@quack/brand/brand";
 import { EmailLayout } from "#/components/email-layout.tsx";
 import { Heading } from "#/components/heading.tsx";
 import { Text } from "#/components/text.tsx";
 import { renderEmail } from "#/render-email.ts";
+import type { RenderedEmail } from "#/render-email.ts";
 
 interface EmailChangeNoticeProps {
   readonly newEmail: string;
@@ -12,7 +14,7 @@ interface EmailChangeNoticeProps {
 // The stars are as many whatever the length, which they would otherwise tell.
 const mask = (email: string) => `${email.slice(0, 1)}***${email.slice(email.lastIndexOf("@"))}`;
 
-export default function EmailChangeNoticeEmail({ newEmail }: EmailChangeNoticeProps) {
+function EmailChangeNoticeEmail({ newEmail }: EmailChangeNoticeProps): ReactElement {
   return (
     <EmailLayout
       preview="If it was not you, reset your password."
@@ -34,7 +36,9 @@ EmailChangeNoticeEmail.PreviewProps = {
   newEmail: "jane.doe@example.com",
 } satisfies EmailChangeNoticeProps;
 
-export const emailChangeNotice = async (props: EmailChangeNoticeProps) =>
+export default EmailChangeNoticeEmail;
+
+export const emailChangeNotice = async (props: EmailChangeNoticeProps): Promise<RenderedEmail> =>
   await renderEmail(
     `Your ${brand.name} email is changing`,
     <EmailChangeNoticeEmail newEmail={props.newEmail} />,

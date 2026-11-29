@@ -1,10 +1,10 @@
 import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import type { ReactNode, ReactElement } from "react";
 
 import type { LinkTarget } from "#/features/layout/lib/sidebar-link.tsx";
 
 /** The pages of the app at the bottom of a phone's screen, where the sidebar is on a wider one: a `Tab` each. */
-export function TabBar({ children }: { children: ReactNode }) {
+export function TabBar({ children }: { children: ReactNode }): ReactElement {
   return (
     <nav
       aria-label="Main"
@@ -29,7 +29,7 @@ export function Tab({
   exact?: boolean;
   icon: ReactNode;
   label: string;
-}) {
+}): ReactElement {
   return (
     <li className="flex-1">
       <Link

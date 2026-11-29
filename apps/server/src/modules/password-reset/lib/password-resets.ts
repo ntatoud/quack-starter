@@ -22,7 +22,7 @@ export class PasswordResets extends Context.Service<
 >()("@quack/server/password-reset/PasswordResets") {
   public static readonly layer = Layer.effect(
     PasswordResets,
-    Effect.gen(function* () {
+    Effect.gen(function* layer() {
       const users = yield* Users;
       const sessions = yield* Sessions;
       const links = yield* LinkTokens;
@@ -32,7 +32,7 @@ export class PasswordResets extends Context.Service<
       // The fibers live as long as the server, not the request that asked for the link.
       const scope = yield* Effect.scope;
 
-      const sendLink = Effect.fn("PasswordResets.sendLink")(function* (email: Email) {
+      const sendLink = Effect.fn("PasswordResets.sendLink")(function* sendLink(email: Email) {
         const found = yield* users.find({ email });
 
         if (Option.isNone(found)) return;
@@ -43,33 +43,17 @@ export class PasswordResets extends Context.Service<
         yield* sendTemplate(mailer, user.email, async () => {
           const { passwordReset } = await import("@quack/emails/templates/password-reset");
 
-          return await passwordReset({ url, lifetime: linkLifetime.password_reset });
+          return await passwordReset({ lifetime: linkLifetime.password_reset, url });
         });
       });
 
       return PasswordResets.of({
-        request: Effect.fn("PasswordResets.request")(function* (email, ip) {
-          // Counted whether a User has the email or not, so the refusal says nothing of it either.
-          yield* limiter.take([
-            { limit: "passwordResetsPerEmail", subject: email },
-            { limit: "passwordResetsPerIp", subject: ip },
-          ]);
-
-          // In the background: the answer would otherwise take longer for a User who gets the mail, and its
-          // timing would tell who has an account.
-          yield* sendLink(email).pipe(
-            Effect.catchCause((cause) =>
-              Effect.logError("A Password Reset link could not be sent", cause),
-            ),
-            Effect.forkIn(scope),
-          );
-        }),
-        confirm: Effect.fn("PasswordResets.confirm")(function* (token, password) {
+        confirm: Effect.fn("PasswordResets.confirm")(function* confirm(token, password) {
           // In one transaction: a failure halfway never spends the link with the old password kept, nor
           // changes the password with the old Sessions open. A refused link stays spent: it ends committed.
           const changed = yield* sql
             .withTransaction(
-              Effect.gen(function* () {
+              Effect.gen(function* changed() {
                 const link = yield* links.redeem(token, "password_reset");
 
                 if (Option.isNone(link)) return false;
@@ -91,6 +75,22 @@ export class PasswordResets extends Context.Service<
           if (!changed) return yield* Effect.fail(ExpiredLink.make({}));
 
           return yield* Effect.void;
+        }),
+        request: Effect.fn("PasswordResets.request")(function* request(email, ip) {
+          // Counted whether a User has the email or not, so the refusal says nothing of it either.
+          yield* limiter.take([
+            { limit: "passwordResetsPerEmail", subject: email },
+            { limit: "passwordResetsPerIp", subject: ip },
+          ]);
+
+          // In the background: the answer would otherwise take longer for a User who gets the mail, and its
+          // timing would tell who has an account.
+          yield* sendLink(email).pipe(
+            Effect.catchCause((cause) =>
+              Effect.logError("A Password Reset link could not be sent", cause),
+            ),
+            Effect.forkIn(scope),
+          );
         }),
       });
     }),

@@ -14,7 +14,7 @@ import { matchQuery } from "@quack/ui-state/ui-state";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Option } from "effect";
-import type { ReactNode } from "react";
+import type { ReactNode, ReactElement } from "react";
 
 import { usersColumns } from "#/features/users/lib/users-columns.tsx";
 import { userLabel } from "#/features/users/lib/full-name.ts";
@@ -113,17 +113,6 @@ function UsersTableOf({
   };
 
   return matchQuery(users, {
-    Pending: () => (
-      <UsersRows
-        table={table}
-        columns={columns}
-        busy={users.isPlaceholderData}
-        refreshing={users.isFetching}
-        onRefresh={retry}
-        data={[]}
-        empty={<DataTableLoadingState />}
-      />
-    ),
     Error: () => (
       <UsersRows
         table={table}
@@ -142,6 +131,17 @@ function UsersTableOf({
             Check your connection and try again.
           </DataTableErrorState>
         }
+      />
+    ),
+    Pending: () => (
+      <UsersRows
+        table={table}
+        columns={columns}
+        busy={users.isPlaceholderData}
+        refreshing={users.isFetching}
+        onRefresh={retry}
+        data={[]}
+        empty={<DataTableLoadingState />}
       />
     ),
     Success: ({ data: { items, total }, refreshError }) => (
@@ -170,7 +170,7 @@ function UsersTableOf({
   });
 }
 
-export function UsersList({ table }: { table: UsersTable }) {
+export function UsersList({ table }: { table: UsersTable }): ReactElement {
   const users = useQuery(usersQueryOptions(table));
   // Relative dates count from when the page was fetched: the render stays pure, and they read the same until the next fetch.
   const columns = usersColumns(new Date(users.dataUpdatedAt));
@@ -181,8 +181,8 @@ export function UsersList({ table }: { table: UsersTable }) {
         table={table}
         search={{
           "aria-label": "Search users by name or email",
-          placeholder: "Search by name or email",
           maxLength: 254,
+          placeholder: "Search by name or email",
         }}
       >
         <DataTableColumnVisibility table={table} columns={columns} />

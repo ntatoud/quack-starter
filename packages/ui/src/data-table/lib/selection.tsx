@@ -1,5 +1,5 @@
 import { use, useState } from "react";
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { XIcon } from "lucide-react";
 
 import { Button } from "@quack/ui/components/button";
@@ -16,6 +16,25 @@ import {
 } from "#/data-table/lib/selection-bar-parts.tsx";
 import { TableRow } from "@quack/ui/components/table";
 
+// `stored` itself while every id stays among the rows kept, so the selection keeps its identity.
+function narrow(stored: ReadonlySet<string>, matching: Iterable<string> | undefined) {
+  if (matching === undefined) return stored;
+
+  const kept = new Set(matching);
+
+  return [...stored].every((id) => kept.has(id))
+    ? stored
+    : new Set([...stored].filter((id) => kept.has(id)));
+}
+
+const useSelectionModel = () => {
+  const model = use(SelectionContext);
+
+  if (model === null) throw new Error("A selection cell renders inside a DataTable.");
+
+  return model;
+};
+
 /**
  * The rows selected in a table, by id (`getRowId`): what `DataTable` takes as `selection`. The selection is the
  * app's: it holds ids, so it lasts across pages, a sort or a filter, until the app clears it.
@@ -29,15 +48,13 @@ export interface DataTableSelection<TData> {
   readonly canSelect?: (row: TData) => boolean;
 }
 
-// `stored` itself while every id stays among the rows kept, so the selection keeps its identity.
-function narrow(stored: ReadonlySet<string>, matching: Iterable<string> | undefined) {
-  if (matching === undefined) return stored;
-
-  const kept = new Set(matching);
-
-  return [...stored].every((id) => kept.has(id))
-    ? stored
-    : new Set([...stored].filter((id) => kept.has(id)));
+export interface DataTableSelectionState<TData> extends DataTableSelection<TData> {
+  readonly clear: () => void;
+  /** How many rows are selected. */
+  readonly count: number;
+  /** The ids selected, in the order they were selected. */
+  readonly ids: readonly string[];
+  readonly isSelected: (id: string) => boolean;
 }
 
 /**
@@ -56,7 +73,7 @@ export function useDataTableSelection<TData>(
     /** Clears the selection whenever it changes: `table.filtersKey`. */
     readonly resetOn?: unknown;
   } = {},
-) {
+): DataTableSelectionState<TData> {
   const { initial, matching, resetOn, ...rest } = options;
   const [stored, setStored] = useState<ReadonlySet<string>>(() => new Set(initial));
   const [lastReset, setLastReset] = useState(resetOn);
@@ -79,14 +96,14 @@ export function useDataTableSelection<TData>(
   return {
     ...(rowLabel !== undefined && { rowLabel }),
     ...(canSelect !== undefined && { canSelect }),
-    selected,
-    onSelectedChange: setStored,
-    /** How many rows are selected. */
+    clear: (): void => {
+      setStored(new Set());
+    },
     count: selected.size,
-    /** The ids selected, in the order they were selected. */
     ids: [...selected],
-    isSelected: (id: string) => selected.has(id),
-    clear: () => setStored(new Set()),
+    isSelected: (id: string): boolean => selected.has(id),
+    onSelectedChange: setStored,
+    selected,
   };
 }
 
@@ -98,7 +115,7 @@ export function SelectableRow({
   rowId,
   interactive,
   ...props
-}: Omit<ComponentProps<typeof TableRow>, "id"> & { rowId?: string | undefined }) {
+}: Omit<ComponentProps<typeof TableRow>, "id"> & { rowId?: string | undefined }): ReactElement {
   if (rowId === undefined) return <TableRow interactive={interactive} {...props} />;
 
   return (
@@ -111,16 +128,8 @@ export function SelectableRow({
   );
 }
 
-const useSelectionModel = () => {
-  const model = use(SelectionContext);
-
-  if (model === null) throw new Error("A selection cell renders inside a DataTable.");
-
-  return model;
-};
-
 /** The checkbox in the header: selects or clears every row of the table that can be selected. */
-export function SelectAllCheckbox() {
+export function SelectAllCheckbox(): ReactElement {
   const { selectable, selected, allRows, api } = useSelectionModel();
   const count = [...selectable].filter((id) => selected.has(id)).length;
   const all = count > 0 && count === selectable.size;
@@ -130,7 +139,9 @@ export function SelectAllCheckbox() {
       aria-label={allRows ? "Select all rows" : "Select all rows shown"}
       checked={count > 0 && !all ? "indeterminate" : all}
       disabled={selectable.size === 0}
-      onCheckedChange={() => api.toggleAll()}
+      onCheckedChange={() => {
+        api.toggleAll();
+      }}
     />
   );
 }
@@ -139,7 +150,7 @@ export function SelectAllCheckbox() {
  * The checkbox of a row. Shift + click selects or clears every row between it and the last one ticked, as a file
  * list does.
  */
-export function SelectRowCheckbox({ rowId }: { rowId: string }) {
+export function SelectRowCheckbox({ rowId }: { rowId: string }): ReactElement {
   const { api, selectable, selected, label } = useSelectionModel();
 
   return (
@@ -149,7 +160,9 @@ export function SelectRowCheckbox({ rowId }: { rowId: string }) {
         aria-label={label(rowId) ?? "Select row"}
         checked={selected.has(rowId)}
         disabled={!selectable.has(rowId)}
-        onCheckedChange={() => api.press(rowId, { range: api.takeShift() })}
+        onCheckedChange={() => {
+          api.press(rowId, { range: api.takeShift() });
+        }}
       />
     </RowSelectionBox>
   );
@@ -175,7 +188,7 @@ export function DataTableSelectionBar({
   focusOnEmpty?: () => HTMLElement | null | undefined;
   /** The actions on the rows selected. */
   children?: ReactNode;
-}) {
+}): ReactElement {
   const label = `${count} selected`;
 
   return (

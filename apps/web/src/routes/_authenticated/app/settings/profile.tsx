@@ -4,6 +4,6 @@ import { pageTitle } from "#/features/layout/index.ts";
 import { ProfileSettingsPage } from "#/features/profile/index.ts";
 
 export const Route = createFileRoute("/_authenticated/app/settings/profile")({
-  head: () => ({ meta: [{ title: pageTitle("Profile", "Settings") }] }),
   component: ProfileSettingsPage,
+  head: () => ({ meta: [{ title: pageTitle("Profile", "Settings") }] }),
 });

@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { brand } from "@quack/brand/brand";
 import { OnboardingPayload } from "@quack/contracts/users/users-api";
 import type { User } from "@quack/contracts/identity/user";
@@ -30,7 +31,7 @@ export function OnboardingDialog({
 }: {
   email: string;
   onOnboarded: (user: User) => void | Promise<void>;
-}) {
+}): ReactElement {
   const formId = useId();
   const signOut = useSignOut();
   const completeOnboarding = useMutation(api.users.completeOnboarding.mutationOptions());
@@ -88,7 +89,9 @@ export function OnboardingDialog({
               type="button"
               variant="outline"
               disabled={signOut.isPending}
-              onClick={() => signOut.mutate()}
+              onClick={() => {
+                signOut.mutate();
+              }}
             >
               {signOutLabel(signOut)}
             </Button>

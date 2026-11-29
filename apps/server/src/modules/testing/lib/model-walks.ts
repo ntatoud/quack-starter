@@ -15,7 +15,7 @@ export const takesEvent = (
   fsm: { readonly config: { readonly states: Readonly<Record<string, { readonly on?: object }>> } },
   snapshot: { readonly value: string },
   event: { readonly type: string },
-) => Object.hasOwn(fsm.config.states[snapshot.value]?.on ?? {}, event.type);
+): boolean => Object.hasOwn(fsm.config.states[snapshot.value]?.on ?? {}, event.type);
 
 /**
  * Walks from the initial state of a model that together take each of its transitions once at least. A walk goes on to
@@ -93,7 +93,7 @@ export const coveringWalks = <TSnapshot, TEvent>(
 /** "ok" when the request succeeds, "refused" when it fails as a wrong password or a dead link does, the tag otherwise. */
 export const answerOf = <A, E extends { readonly _tag: string }, R>(
   request: Effect.Effect<A, E, R>,
-) =>
+): Effect.Effect<string, never, R> =>
   request.pipe(
     Effect.match({
       onFailure: (failure) =>

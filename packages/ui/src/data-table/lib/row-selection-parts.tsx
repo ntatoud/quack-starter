@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext } from "react";
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, ReactElement, ReactNode } from "react";
 
 import { createParts, usePart, usePrimitive } from "@ui-sdk/react/primitive";
 import type { PartProps } from "@ui-sdk/react/primitive";
@@ -12,7 +12,7 @@ import type {
   RowSelectionRow as RowOfTable,
 } from "#/data-table/lib/row-selection.ts";
 
-const parts = createParts(rowSelection, { root: "div", row: "tr", box: "span" });
+const parts = createParts(rowSelection, { box: "span", root: "div", row: "tr" });
 
 export const RowSelectionRow = parts.Row;
 export const RowSelectionBox = parts.Box;
@@ -51,13 +51,15 @@ export function RowSelectionRoot({
   allRows: boolean;
 } & Omit<ComponentProps<"div">, "defaultValue" | "children"> & {
     children?: ReactNode;
-  }) {
+  }): ReactElement {
   const ids = [...selected];
 
   const options: RowSelectionOptions = {
-    selected: ids,
+    onSelectedChange: (next) => {
+      onSelectedChange(new Set(next));
+    },
     rows,
-    onSelectedChange: (next) => onSelectedChange(new Set(next)),
+    selected: ids,
   };
 
   const handle = usePrimitive(rowSelection, options);
@@ -68,12 +70,12 @@ export function RowSelectionRoot({
   );
 
   const model: SelectionModel = {
-    api,
-    selected,
-    selectable: new Set(rows.flatMap((row) => (row.selectable ? [row.value] : []))),
-    rows,
-    label: (rowId) => labelOf.get(rowId),
     allRows,
+    api,
+    label: (rowId) => labelOf.get(rowId),
+    rows,
+    selectable: new Set(rows.flatMap((row) => (row.selectable ? [row.value] : []))),
+    selected,
   };
 
   // `ComponentProps` allows an explicit `undefined` where `PartProps` does not: the props are the table's, a div's.

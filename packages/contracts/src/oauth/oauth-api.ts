@@ -57,28 +57,28 @@ export class OAuthApi extends HttpApiGroup.make("oauth")
      * Quack fetch an address.
      */
     HttpApiEndpoint.post("checkAuthorization", "/authorize/check", {
-      payload: AuthorizationRequestParams,
-      success: AuthorizationRequest,
       error: [
         AuthorizationRequestRefused.pipe(HttpApiSchema.status(400)),
         // Past the fetches of documents a User may cause: the cached ones do not count.
         TooManyAttempts.pipe(HttpApiSchema.status(429)),
       ],
+      payload: AuthorizationRequestParams,
+      success: AuthorizationRequest,
     }).annotate(RequiredPermission, "none"),
     /**
      * The User approves the request with the Permissions they chose: answers with its redirect URI,
      * carrying a single-use authorization code, the `state`, and `iss`.
      */
     HttpApiEndpoint.post("approveAuthorization", "/authorize/approve", {
+      error: decisionErrors,
       payload: AuthorizationApproval,
       success: AuthorizationRedirect,
-      error: decisionErrors,
     }).annotate(RequiredPermission, "none"),
     /** The User denies the request: answers with its redirect URI, carrying `error=access_denied`. */
     HttpApiEndpoint.post("denyAuthorization", "/authorize/deny", {
+      error: decisionErrors,
       payload: AuthorizationDecision,
       success: AuthorizationRedirect,
-      error: decisionErrors,
     }).annotate(RequiredPermission, "none"),
   )
   .middleware(Authentication)
@@ -88,9 +88,9 @@ export class OAuthApi extends HttpApiGroup.make("oauth")
      * it skips: the AI Client has no Session, and proves itself by the code and its PKCE verifier.
      */
     HttpApiEndpoint.post("token", "/token", {
+      error: [TokenRequestRefused.pipe(HttpApiSchema.status(400)), TokenRequestThrottled],
       payload: TokenRequestParams,
       success: TokenResponse,
-      error: [TokenRequestRefused.pipe(HttpApiSchema.status(400)), TokenRequestThrottled],
     }),
   )
   .prefix("/oauth") {}

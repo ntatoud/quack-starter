@@ -1,5 +1,5 @@
 import { setPlatform } from "@ui-sdk/core/testing";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
@@ -9,6 +9,8 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@quack/ui/components/sidebar";
+
+vi.setConfig({ testTimeout: 15_000 });
 
 const renderSidebar = async (
   props: Pick<React.ComponentProps<typeof Sidebar>, "side" | "collapsible">,
@@ -24,10 +26,14 @@ const renderSidebar = async (
     </SidebarProvider>,
   );
 
+const sidebar = () => document.querySelector<HTMLElement>("[data-slot=sidebar][data-state]");
+
 describe("the Sidebar on a narrow screen", () => {
   it.each(["left", "right"] as const)(
     "opens as a sheet from the %s and closes with Escape",
     async (side) => {
+      expect.hasAssertions();
+
       await page.viewport(400, 700);
       await renderSidebar({ side });
       expect(page.getByRole("dialog").elements()).toHaveLength(0);
@@ -60,13 +66,12 @@ describe("the Sidebar on a wide screen", () => {
   ] as const)(
     "collapses and expands, on %s, with %s+B, which its trigger tells assistive tech",
     async (platform, mod) => {
+      expect.hasAssertions();
+
       setPlatform(platform);
       await page.viewport(1200, 700);
 
-      const screen = await renderSidebar({ collapsible: "icon" });
-
-      const sidebar = () =>
-        screen.container.querySelector<HTMLElement>("[data-slot=sidebar][data-state]");
+      await renderSidebar({ collapsible: "icon" });
 
       await expect
         .element(page.getByRole("button", { name: "Toggle Sidebar" }))

@@ -1,20 +1,19 @@
 import { createServer } from "node:http";
-import type { IncomingHttpHeaders, ServerResponse } from "node:http";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { gzipSync } from "node:zlib";
 
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { ApiRelayHandler } from "#/lib/api-relay.ts";
+
+vi.setConfig({ testTimeout: 5000 });
 
 function ok(response: ServerResponse): void {
   response.end("ok");
 }
 
-interface Received {
-  readonly method: string | undefined;
-  readonly url: string | undefined;
-  readonly headers: IncomingHttpHeaders;
+interface Received extends Pick<IncomingMessage, "headers" | "method" | "url"> {
   readonly body: string;
 }
 
@@ -28,10 +27,10 @@ const upstream = createServer((request, response) => {
   });
   request.on("end", () => {
     received.push({
+      body: Buffer.concat(chunks).toString(),
+      headers: request.headers,
       method: request.method,
       url: request.url,
-      headers: request.headers,
-      body: Buffer.concat(chunks).toString(),
     });
     reply.current(response);
   });
@@ -61,7 +60,7 @@ const handle = async (
 ) =>
   await new ApiRelayHandler({ url }).handle(
     new Request(new URL(path, "http://web.test"), request.init),
-    { prefix: "/api", context: { clientIp: request.clientIp } },
+    { context: { clientIp: request.clientIp }, prefix: "/api" },
   );
 
 const relay = async (
@@ -78,8 +77,9 @@ const relay = async (
 
 describe("the ApiRelayHandler", () => {
   it("sends the path and the query to the upstream as they came", async () => {
-    await startUpstream();
+    expect.hasAssertions();
 
+    await startUpstream();
     await relay("/api/todos/42?filter=open&sort=a%20b");
 
     expect(received).toHaveLength(1);
@@ -87,28 +87,32 @@ describe("the ApiRelayHandler", () => {
     expect(received[0]?.url).toBe("/api/todos/42?filter=open&sort=a%20b");
   });
 
-  it("sends the method, the body, and its content type", async () => {
-    await startUpstream();
+  it("sends the method, the body, its content type, and the Cookie header", async () => {
+    expect.hasAssertions();
 
+    await startUpstream();
     await relay("/api/todos", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
       body: JSON.stringify({ title: "Ship it" }),
+      headers: { "content-type": "application/json", cookie: "session=abc; theme=dark" },
+      method: "POST",
     });
 
     expect(received[0]?.method).toBe("POST");
     expect(received[0]?.headers["content-type"]).toBe("application/json");
+    expect(received[0]?.headers.cookie).toBe("session=abc; theme=dark");
     expect(received[0]?.body).toBe('{"title":"Ship it"}');
   });
 
   it("sends a body whose client asked for 100 Continue first", async () => {
+    expect.hasAssertions();
+
     await startUpstream();
 
     // `curl` sends `Expect: 100-continue` with a large body, and `fetch` refuses to send that header.
     const response = await relay("/api/todos", {
-      method: "POST",
-      headers: { "content-type": "application/json", expect: "100-continue" },
       body: '{"title":"Ship it"}',
+      headers: { "content-type": "application/json", expect: "100-continue" },
+      method: "POST",
     });
 
     expect(response.status).toBe(200);
@@ -116,15 +120,9 @@ describe("the ApiRelayHandler", () => {
     expect(received[0]?.headers.expect).toBeUndefined();
   });
 
-  it("sends the Cookie header", async () => {
-    await startUpstream();
-
-    await relay("/api/todos", { headers: { cookie: "session=abc; theme=dark" } });
-
-    expect(received[0]?.headers.cookie).toBe("session=abc; theme=dark");
-  });
-
   it("returns every Set-Cookie header of the upstream, each as its own header", async () => {
+    expect.hasAssertions();
+
     await startUpstream();
 
     reply.current = (response) => {
@@ -144,24 +142,27 @@ describe("the ApiRelayHandler", () => {
   });
 
   it("replaces the client's X-Forwarded-For with the address it sees", async () => {
-    await startUpstream();
+    expect.hasAssertions();
 
+    await startUpstream();
     await relay("/api/todos", { headers: { "x-forwarded-for": "1.2.3.4, 5.6.7.8" } });
 
     expect(received[0]?.headers["x-forwarded-for"]).toBe("203.0.113.7");
   });
 
   it("sets X-Forwarded-For when the client sent none", async () => {
-    await startUpstream();
+    expect.hasAssertions();
 
+    await startUpstream();
     await relay("/api/todos");
 
     expect(received[0]?.headers["x-forwarded-for"]).toBe("203.0.113.7");
   });
 
   it("drops the client's X-Forwarded-For when it sees no address", async () => {
-    await startUpstream();
+    expect.hasAssertions();
 
+    await startUpstream();
     await handle(await listening, "/api/todos", {
       init: { headers: { "x-forwarded-for": "1.2.3.4" } },
     });
@@ -169,7 +170,9 @@ describe("the ApiRelayHandler", () => {
     expect(received[0]?.headers["x-forwarded-for"]).toBeUndefined();
   });
 
-  it("returns the status, the headers, and the body of the upstream", async () => {
+  it("returns the status, the headers, and the body of the upstream, not those of its connection", async () => {
+    expect.hasAssertions();
+
     await startUpstream();
 
     reply.current = (response) => {
@@ -181,19 +184,14 @@ describe("the ApiRelayHandler", () => {
 
     expect(response.status).toBe(404);
     expect(response.headers.get("content-type")).toBe("application/json");
+    expect(response.headers.get("connection")).toBeNull();
+    expect(response.headers.get("keep-alive")).toBeNull();
     await expect(response.json()).resolves.toStrictEqual({ _tag: "TodoNotFound" });
   });
 
-  it("keeps the headers of its connection to the upstream to itself", async () => {
-    await startUpstream();
-
-    const response = await relay("/api/todos");
-
-    expect(response.headers.get("connection")).toBeNull();
-    expect(response.headers.get("keep-alive")).toBeNull();
-  });
-
   it("returns a response with no body as it is", async () => {
+    expect.hasAssertions();
+
     await startUpstream();
 
     reply.current = (response) => {
@@ -208,10 +206,12 @@ describe("the ApiRelayHandler", () => {
   });
 
   it("returns the length of a body it did not decode", async () => {
+    expect.hasAssertions();
+
     await startUpstream();
 
     reply.current = (response) => {
-      response.writeHead(200, { "content-type": "application/json", "content-length": 19 });
+      response.writeHead(200, { "content-length": 19, "content-type": "application/json" });
       response.end();
     };
 
@@ -221,6 +221,8 @@ describe("the ApiRelayHandler", () => {
   });
 
   it("returns a redirect to the client and does not follow it", async () => {
+    expect.hasAssertions();
+
     await startUpstream();
 
     reply.current = (response) => {
@@ -236,14 +238,15 @@ describe("the ApiRelayHandler", () => {
   });
 
   it("returns a compressed body decoded, without the headers of its encoding", async () => {
-    await startUpstream();
+    expect.hasAssertions();
 
+    await startUpstream();
     const body = gzipSync('{"compressed":true}');
     reply.current = (response) => {
       response.writeHead(200, {
-        "content-type": "application/json",
         "content-encoding": "gzip",
         "content-length": body.length,
+        "content-type": "application/json",
       });
       response.end(body);
     };
@@ -256,6 +259,8 @@ describe("the ApiRelayHandler", () => {
   });
 
   it("answers 502 when the upstream cannot be reached", async () => {
+    expect.hasAssertions();
+
     await startUpstream();
 
     // Port 1 is reserved: nothing listens there.
@@ -267,11 +272,13 @@ describe("the ApiRelayHandler", () => {
   });
 
   it("relays the paths under the prefix it is given", async () => {
+    expect.hasAssertions();
+
     await startUpstream();
 
     const { response } = await new ApiRelayHandler({ url: await listening }).handle(
       new Request("http://web.test/.well-known/oauth-authorization-server"),
-      { prefix: "/.well-known", context: { clientIp: "203.0.113.7" } },
+      { context: { clientIp: "203.0.113.7" }, prefix: "/.well-known" },
     );
 
     expect(response?.status).toBe(200);
@@ -279,8 +286,9 @@ describe("the ApiRelayHandler", () => {
   });
 
   it.each(["/", "/todos", "/apionly"])("does not relay %s, outside its prefix", async (path) => {
-    await startUpstream();
+    expect.hasAssertions();
 
+    await startUpstream();
     const result = await handle(await listening, path, { clientIp: "203.0.113.7" });
 
     expect(result).toStrictEqual({ matched: false, response: undefined });

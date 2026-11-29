@@ -29,7 +29,7 @@ export class EmailChanges extends Context.Service<
 >()("@quack/server/email-change/EmailChanges") {
   public static readonly layer = Layer.effect(
     EmailChanges,
-    Effect.gen(function* () {
+    Effect.gen(function* layer() {
       const users = yield* Users;
       const links = yield* LinkTokens;
       const limiter = yield* makeAttemptLimiter;
@@ -37,43 +37,13 @@ export class EmailChanges extends Context.Service<
       const sql = yield* SqlClient.SqlClient;
 
       return EmailChanges.of({
-        request: Effect.fn("EmailChanges.request")(function* (userId, newEmail, password) {
-          // Counted before the password is checked: it also bounds how many passwords a stolen Session can try.
-          yield* limiter.take([{ limit: "emailChangesPerUser", subject: userId }]);
-
-          const user = yield* users.proveCurrentPassword(userId, password);
-
-          // The User's own email included: there would be nothing to change.
-          if (yield* users.isEmailTaken(newEmail))
-            return yield* Effect.fail(EmailAlreadyTaken.make({}));
-
-          const url = yield* links.issue(
-            userId,
-            { newEmail, purpose: "email_change" },
-            "/confirm-email",
-          );
-
-          yield* sendTemplate(mailer, newEmail, async () => {
-            const { emailChangeConfirmation } =
-              await import("@quack/emails/templates/email-change-confirmation");
-
-            return await emailChangeConfirmation({ url, lifetime: linkLifetime.email_change });
-          });
-
-          return yield* sendTemplate(mailer, user.email, async () => {
-            const { emailChangeNotice } =
-              await import("@quack/emails/templates/email-change-notice");
-
-            return await emailChangeNotice({ newEmail });
-          });
-        }),
         cancel: Effect.fn("EmailChanges.cancel")((userId) => links.cancel(userId, "email_change")),
-        confirm: Effect.fn("EmailChanges.confirm")(function* (token) {
+        confirm: Effect.fn("EmailChanges.confirm")(function* confirm(token) {
           // In one transaction, so the link is spent only with the email changed, or refused. A refused link stays
           // spent: it ends committed.
           const outcome = yield* sql
             .withTransaction(
-              Effect.gen(function* () {
+              Effect.gen(function* outcome() {
                 const link = yield* links.redeem(token, "email_change");
 
                 if (Option.isNone(link) || link.value.newEmail === null) return "expired";
@@ -97,6 +67,36 @@ export class EmailChanges extends Context.Service<
 
           return yield* Effect.void;
         }),
+        request: Effect.fn("EmailChanges.request")(function* request(userId, newEmail, password) {
+          // Counted before the password is checked: it also bounds how many passwords a stolen Session can try.
+          yield* limiter.take([{ limit: "emailChangesPerUser", subject: userId }]);
+
+          const user = yield* users.proveCurrentPassword(userId, password);
+
+          // The User's own email included: there would be nothing to change.
+          if (yield* users.isEmailTaken(newEmail))
+            return yield* Effect.fail(EmailAlreadyTaken.make({}));
+
+          const url = yield* links.issue(
+            userId,
+            { newEmail, purpose: "email_change" },
+            "/confirm-email",
+          );
+
+          yield* sendTemplate(mailer, newEmail, async () => {
+            const { emailChangeConfirmation } =
+              await import("@quack/emails/templates/email-change-confirmation");
+
+            return await emailChangeConfirmation({ lifetime: linkLifetime.email_change, url });
+          });
+
+          return yield* sendTemplate(mailer, user.email, async () => {
+            const { emailChangeNotice } =
+              await import("@quack/emails/templates/email-change-notice");
+
+            return await emailChangeNotice({ newEmail });
+          });
+        }),
       });
     }),
   );
@@ -105,11 +105,11 @@ export class EmailChanges extends Context.Service<
 /** The email of the User's Email Change whose link still works, for `me`. */
 export const PendingEmailOfLinks = Layer.effect(
   PendingEmail,
-  Effect.gen(function* () {
+  Effect.gen(function* PendingEmailOfLinks() {
     const links = yield* LinkTokens;
 
     return PendingEmail.of({
-      of: Effect.fn("PendingEmail.of")(function* (userId) {
+      of: Effect.fn("PendingEmail.of")(function* of(userId) {
         const link = yield* links.pending(userId, "email_change");
 
         return Option.flatMapNullishOr(link, (found) => found.newEmail);

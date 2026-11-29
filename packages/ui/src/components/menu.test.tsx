@@ -19,6 +19,8 @@ import {
   MenuTrigger,
 } from "@quack/ui/components/menu";
 
+vi.setConfig({ testTimeout: 15_000 });
+
 const setup = async (onRename = vi.fn<() => void>()) =>
   await render(
     <Menu>
@@ -54,6 +56,8 @@ const menu = () => page.getByRole("menu", { name: "Actions" });
 
 describe("the Menu", () => {
   it("follows the menu pattern", async () => {
+    expect.hasAssertions();
+
     await setup();
     await trigger().click();
     await expect.element(menu()).toBeVisible();
@@ -62,6 +66,8 @@ describe("the Menu", () => {
   });
 
   it("opens on Enter onto its first item, runs an item, and gives the focus back", async () => {
+    expect.hasAssertions();
+
     const onRename = vi.fn<() => void>();
     await setup(onRename);
 
@@ -75,6 +81,8 @@ describe("the Menu", () => {
   });
 
   it("names its items without their decorations, and checks a checkbox item", async () => {
+    expect.hasAssertions();
+
     await setup();
     await trigger().click();
 
@@ -93,6 +101,8 @@ describe("the Menu", () => {
   });
 
   it("opens its submenu with ArrowRight and closes it with ArrowLeft", async () => {
+    expect.hasAssertions();
+
     await setup();
     await trigger().click();
     const sub = page.getByRole("menuitem", { name: "Move to" });

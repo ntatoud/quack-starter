@@ -4,7 +4,7 @@ import {
   PasswordInputToggle,
 } from "@quack/ui/components/password-input";
 import { EyeIcon, EyeOffIcon } from "lucide-react";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactElement } from "react";
 
 import { FieldControlError } from "#/field-control-error.tsx";
 import { useFieldControl } from "#/use-field-control.ts";
@@ -12,7 +12,7 @@ import { useFieldControl } from "#/use-field-control.ts";
 /** The toggle keeps its name, "Show password", and says whether the password shows by being pressed. */
 export function FormPasswordField({
   autoComplete,
-}: Required<Pick<ComponentProps<typeof PasswordInput>, "autoComplete">>) {
+}: Required<Pick<ComponentProps<typeof PasswordInput>, "autoComplete">>): ReactElement {
   const control = useFieldControl();
   const { field, id, size, invalid, describedBy } = control;
 

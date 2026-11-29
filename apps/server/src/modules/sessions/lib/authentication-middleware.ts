@@ -7,12 +7,12 @@ import { Sessions } from "#/modules/sessions/lib/sessions.ts";
 
 export const AuthenticationMiddleware = Layer.effect(
   Authentication,
-  Effect.gen(function* () {
+  Effect.gen(function* AuthenticationMiddleware() {
     const sessions = yield* Sessions;
     const cookie = yield* SessionCookie;
 
     return Authentication.of({
-      session: Effect.fn(function* (httpEffect, { credential, endpoint }) {
+      session: Effect.fn(function* session(httpEffect, { credential, endpoint }) {
         // Only the MCP transport calls the `Api` in process with a caller; no request from the network
         // can put one in the context.
         const mcpCaller = yield* Effect.serviceOption(McpCaller);
@@ -26,7 +26,7 @@ export const AuthenticationMiddleware = Layer.effect(
           .pipe(Effect.tapError(() => cookie.clear));
 
         if (Option.isSome(extendedUntil)) {
-          yield* cookie.set({ token: credential, expiresAt: extendedUntil.value });
+          yield* cookie.set({ expiresAt: extendedUntil.value, token: credential });
         }
 
         return yield* callAs(httpEffect, endpoint, sessionCaller(user));

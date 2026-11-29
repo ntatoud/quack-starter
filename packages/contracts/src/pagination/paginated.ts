@@ -6,7 +6,7 @@ export const defaultPageSize = 20;
 
 export const PaginationQuery = Schema.Struct({
   page: PageNumber.pipe(Schema.withDecodingDefaultKey(Effect.succeed(1))),
-  pageSize: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 })).pipe(
+  pageSize: Schema.Int.check(Schema.isBetween({ maximum: 100, minimum: 1 })).pipe(
     Schema.withDecodingDefaultKey(Effect.succeed(defaultPageSize)),
   ),
 });
@@ -14,7 +14,9 @@ export const PaginationQuery = Schema.Struct({
 export type PaginationQuery = typeof PaginationQuery.Type;
 
 /** `total` counts every item, not only those of the page. */
-export const paginated = <Item extends Schema.Top>(item: Item) =>
+export const paginated = <Item extends Schema.Top>(
+  item: Item,
+): Schema.Struct<{ readonly items: Schema.$Array<Item>; readonly total: typeof Schema.Int }> =>
   Schema.Struct({ items: Schema.Array(item), total: Schema.Int });
 
 export interface Paginated<A> {

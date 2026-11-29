@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import {
   EmailAlreadyTaken,
   TooManyAttempts,
@@ -41,7 +42,7 @@ const failure = (cause: unknown) => {
 };
 
 /** Asks for an Email Change: the new email takes effect once the link mailed to it is opened. */
-export function EmailChangeForm({ currentEmail }: { currentEmail: string }) {
+export function EmailChangeForm({ currentEmail }: { currentEmail: string }): ReactElement {
   const queryClient = useQueryClient();
   const requestEmailChange = useMutation(api.emailChange.requestEmailChange.mutationOptions());
 

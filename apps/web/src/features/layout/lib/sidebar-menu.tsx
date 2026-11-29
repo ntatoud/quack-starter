@@ -2,13 +2,13 @@ import { Menu, MenuContent, MenuItem, createMenuController } from "@quack/ui/com
 import { SidebarContent } from "@quack/ui/components/sidebar";
 import { PanelLeftIcon, PanelRightIcon } from "lucide-react";
 import { useMemo } from "react";
-import type { ReactNode } from "react";
+import type { ReactNode, ReactElement } from "react";
 
 import { useSidebarFrame } from "#/features/layout/lib/sidebar-frame.tsx";
 import { inBackground } from "#/lib/in-background.ts";
 
 /** The content of the sidebar, whose empty space opens a menu to move the sidebar to the other side. */
-export function SidebarContentWithMenu({ children }: { children: ReactNode }) {
+export function SidebarContentWithMenu({ children }: { children: ReactNode }): ReactElement {
   const { side, onSideChange } = useSidebarFrame();
   const isRightSidebar = side === "right";
   const controller = useMemo(() => createMenuController(), []);
@@ -27,7 +27,11 @@ export function SidebarContentWithMenu({ children }: { children: ReactNode }) {
         {children}
       </SidebarContent>
       <MenuContent align="start" alignOffset={4} side="right">
-        <MenuItem onSelect={() => onSideChange(isRightSidebar ? "left" : "right")}>
+        <MenuItem
+          onSelect={() => {
+            onSideChange(isRightSidebar ? "left" : "right");
+          }}
+        >
           {isRightSidebar ? <PanelLeftIcon /> : <PanelRightIcon />}
           {isRightSidebar ? "Move left" : "Move right"}
         </MenuItem>

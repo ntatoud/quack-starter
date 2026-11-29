@@ -4,7 +4,7 @@ import { schemaFormOptions } from "@quack/form/schema-form-options";
 import { SubmitFailedError } from "@quack/form/submit-failed";
 import { useAppForm } from "@quack/form/use-app-form";
 import { Schema } from "effect";
-import type { ReactNode } from "react";
+import type { ReactNode, ReactElement } from "react";
 
 const emptyCredentials: typeof Credentials.Encoded = { email: "", password: "" };
 
@@ -25,7 +25,7 @@ export function CredentialsForm({
   submitLabel: string;
   passwordAction?: ReactNode;
   onDone: (user: User) => void | Promise<void>;
-}) {
+}): ReactElement {
   async function submitted(payload: typeof Credentials.Type): Promise<User> {
     try {
       return await submit(payload);

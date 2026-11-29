@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { XIcon } from "lucide-react";
 
 import { cn } from "cn";
@@ -14,14 +14,14 @@ import { SearchInput } from "@quack/ui/components/search-input";
 // A filter asked for from a column header shows the toolbar again, until the selection changes.
 function useSelecting(count: number, revealRequests: number): boolean {
   const [reveal, setReveal] = useState({
-    request: revealRequests,
-    count,
     active: false,
+    count,
+    request: revealRequests,
   });
 
   if (revealRequests !== reveal.request)
-    setReveal({ request: revealRequests, count, active: true });
-  else if (reveal.active && count !== reveal.count) setReveal({ ...reveal, count, active: false });
+    setReveal({ active: true, count, request: revealRequests });
+  else if (reveal.active && count !== reveal.count) setReveal({ ...reveal, active: false, count });
 
   return count > 0 && !(reveal.active && reveal.count === count);
 }
@@ -49,7 +49,7 @@ export function DataTableToolbar({
   /** The actions on the rows selected. */
   selectionActions?: ReactNode;
   children?: ReactNode;
-}) {
+}): ReactElement {
   const {
     searchRef,
     attachAddFilter,
@@ -67,7 +67,9 @@ export function DataTableToolbar({
   useLayoutEffect(() => {
     onSearchShown(searchShown);
 
-    return () => onSearchShown(false);
+    return () => {
+      onSearchShown(false);
+    };
   }, [onSearchShown, searchShown]);
   const count = selection?.count ?? 0;
   const selecting = useSelecting(count, revealRequests);

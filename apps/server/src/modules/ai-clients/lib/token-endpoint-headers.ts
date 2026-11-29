@@ -22,7 +22,7 @@ const withoutCaching = HttpServerResponse.setHeaders({
  */
 export const TokenEndpointHeaders = HttpRouter.middleware(
   (httpEffect) =>
-    Effect.gen(function* () {
+    Effect.gen(function* runTokenEndpointHeaders() {
       const request = yield* HttpServerRequest.HttpServerRequest;
 
       if (new URL(request.url, "http://base").pathname !== tokenPath) return yield* httpEffect;

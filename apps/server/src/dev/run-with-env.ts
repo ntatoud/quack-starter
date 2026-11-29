@@ -10,9 +10,9 @@ export const runWithEnv = <E>(
   usage: string,
   argv: readonly string[],
   env: Effect.Effect<Record<string, string>, E, NodeServices.NodeServices>,
-) =>
+): void => {
   NodeRuntime.runMain(
-    Effect.gen(function* () {
+    Effect.gen(function* runRunWithEnv() {
       const [first, ...args] = argv;
 
       const command = yield* Effect.fromNullishOr(first).pipe(
@@ -25,10 +25,11 @@ export const runWithEnv = <E>(
         ChildProcess.make(command, args, {
           env: yield* env,
           extendEnv: true,
+          stderr: "inherit",
           stdin: "inherit",
           stdout: "inherit",
-          stderr: "inherit",
         }),
       );
     }).pipe(Effect.provide(NodeServices.layer)),
   );
+};

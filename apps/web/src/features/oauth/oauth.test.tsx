@@ -1,37 +1,39 @@
 import type { AuthorizationRequest } from "@quack/contracts/oauth/authorization-request";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import { renderApp, testUser } from "#/testing/render-app.tsx";
 import type { ApiHandler } from "#/testing/render-app.tsx";
 
-const ada = testUser({ id: "user-ada", email: "ada@quack.dev" });
+vi.setConfig({ testTimeout: 15_000 });
+
+const ada = testUser({ email: "ada@quack.dev", id: "user-ada" });
 
 const clientId = "https://claude.ai/oauth/client.json";
 
 const params = {
   client_id: clientId,
-  state: "00123",
   scope: "todos:list todos:write todos:delete",
+  state: "00123",
 };
 
 const url = `/oauth/authorize?${new URLSearchParams(params)}`;
 
 const checked = (fields: Partial<typeof AuthorizationRequest.Encoded> = {}) => ({
-  aiClient: { id: clientId, host: "claude.ai", name: "Claude" },
-  redirectHost: "claude.ai",
-  loopbackOnly: false,
-  permissions: ["todos:list", "todos:write", "todos:delete"],
-  grantablePermissions: ["todos:list", "todos:write", "todos:delete"],
-  grantedPermissions: null,
+  aiClient: { host: "claude.ai", id: clientId, name: "Claude" },
   consentRemembered: false,
   csrfToken: "the-csrf-token",
+  grantablePermissions: ["todos:list", "todos:write", "todos:delete"],
+  grantedPermissions: null,
+  loopbackOnly: false,
+  permissions: ["todos:list", "todos:write", "todos:delete"],
+  redirectHost: "claude.ai",
   ...fields,
 });
 
 const endpoints = {
-  "/api/oauth/authorize/check": "check",
   "/api/oauth/authorize/approve": "approve",
+  "/api/oauth/authorize/check": "check",
   "/api/oauth/authorize/deny": "deny",
   "/api/sign-out": "signOut",
 } as const;
@@ -54,8 +56,8 @@ const oauthApi = (request: ReturnType<typeof checked> = checked()) => {
     `${location.origin}${location.pathname}${location.search}#${outcome}`;
 
   const answer: Record<Endpoint, ApiHandler> = {
-    check: () => Response.json(request),
     approve: () => Response.json({ redirectTo: returnUrl("approved") }),
+    check: () => Response.json(request),
     deny: () => Response.json({ redirectTo: returnUrl("denied") }),
     signOut: () => new Response(null, { status: 204 }),
   };
@@ -66,7 +68,7 @@ const oauthApi = (request: ReturnType<typeof checked> = checked()) => {
     if (endpoint === undefined) return new Response(null, { status: 404 });
 
     const body = incoming.method === "POST" ? await incoming.clone().text() : "";
-    requests.push({ endpoint, body: body === "" ? undefined : JSON.parse(body) });
+    requests.push({ body: body === "" ? undefined : JSON.parse(body), endpoint });
 
     return await (overrides[endpoint] ?? answer[endpoint])(incoming);
   };
@@ -88,7 +90,7 @@ const visit = async (api: OauthApi, at = url) => {
 
 const failed: ApiHandler = () => new Response(null, { status: 500 });
 
-const permission = (name: string) => page.getByRole("checkbox", { name, exact: true });
+const permission = (name: string) => page.getByRole("checkbox", { exact: true, name });
 
 const approve = () => page.getByRole("button", { name: "Approve" });
 
@@ -100,6 +102,8 @@ const alert = () => page.getByRole("alert").filter({ hasText: /\S/u });
 
 describe("the authorization page", () => {
   it("says in one sentence who asks for what, and focuses it", async () => {
+    expect.hasAssertions();
+
     const api = oauthApi();
     await visit(api);
 
@@ -111,6 +115,8 @@ describe("the authorization page", () => {
   });
 
   it("keeps only the parameters of an authorization request, as written", async () => {
+    expect.hasAssertions();
+
     const api = oauthApi();
     await visit(api, `${url}&other=x`);
 
@@ -119,12 +125,16 @@ describe("the authorization page", () => {
   });
 
   it("names a single Permission with no list", async () => {
+    expect.hasAssertions();
+
     await visit(oauthApi(checked({ permissions: ["todos:write"] })));
 
     await expect.element(sentence()).toHaveTextContent("Claude, from claude.ai, wants todos:write");
   });
 
   it("names only what is new to an AI Client the User already gave a Grant", async () => {
+    expect.hasAssertions();
+
     await visit(oauthApi(checked({ grantedPermissions: ["todos:list"] })));
 
     await expect
@@ -133,9 +143,11 @@ describe("the authorization page", () => {
   });
 
   it("names everything again when the request asks for nothing the Grant lacks", async () => {
+    expect.hasAssertions();
+
     await visit(
       oauthApi(
-        checked({ permissions: ["todos:list"], grantedPermissions: ["todos:list", "todos:write"] }),
+        checked({ grantedPermissions: ["todos:list", "todos:write"], permissions: ["todos:list"] }),
       ),
     );
 
@@ -143,6 +155,8 @@ describe("the authorization page", () => {
   });
 
   it("offers each Permission a Grant may hold by name, those asked for ticked", async () => {
+    expect.hasAssertions();
+
     await visit(oauthApi(checked({ permissions: ["todos:list", "todos:write"] })));
 
     await expect.element(page.getByRole("group", { name: "Permissions" })).toBeVisible();
@@ -153,8 +167,10 @@ describe("the authorization page", () => {
   });
 
   it("ticks what the Grant already holds too, and says which ones it holds", async () => {
+    expect.hasAssertions();
+
     await visit(
-      oauthApi(checked({ permissions: ["todos:list"], grantedPermissions: ["todos:delete"] })),
+      oauthApi(checked({ grantedPermissions: ["todos:delete"], permissions: ["todos:list"] })),
     );
 
     await expect.element(permission("todos:list")).toBeChecked();
@@ -166,6 +182,8 @@ describe("the authorization page", () => {
   });
 
   it("approves the Permissions the User ticked, fewer or more than asked", async () => {
+    expect.hasAssertions();
+
     const api = oauthApi(checked({ permissions: ["todos:list", "todos:write"] }));
     await visit(api);
 
@@ -180,6 +198,8 @@ describe("the authorization page", () => {
   });
 
   it("cannot approve nothing, but can still deny", async () => {
+    expect.hasAssertions();
+
     await visit(oauthApi(checked({ permissions: ["todos:list"] })));
 
     await permission("todos:list").click();
@@ -191,6 +211,8 @@ describe("the authorization page", () => {
   });
 
   it("leads from the sentence to the Permissions, Approve, then Deny, by keyboard", async () => {
+    expect.hasAssertions();
+
     await visit(oauthApi());
     await expect.element(sentence()).toHaveFocus();
 
@@ -206,6 +228,8 @@ describe("the authorization page", () => {
   });
 
   it("folds the details: the redirect host and the unverified name", async () => {
+    expect.hasAssertions();
+
     await visit(oauthApi());
     const details = page.getByRole("group").filter({ hasText: /^Details/u });
 
@@ -221,6 +245,8 @@ describe("the authorization page", () => {
   });
 
   it("warns inline when the AI Client runs on this machine", async () => {
+    expect.hasAssertions();
+
     await visit(oauthApi(checked({ loopbackOnly: true, redirectHost: "localhost" })));
 
     await expect
@@ -231,6 +257,8 @@ describe("the authorization page", () => {
   });
 
   it("gives no warning for an AI Client on the web", async () => {
+    expect.hasAssertions();
+
     await visit(oauthApi());
 
     await expect.element(sentence()).toBeVisible();
@@ -238,6 +266,8 @@ describe("the authorization page", () => {
   });
 
   it("approving sends the decision with the CSRF token and goes back to the AI Client", async () => {
+    expect.hasAssertions();
+
     const api = oauthApi();
     await visit(api);
 
@@ -257,6 +287,8 @@ describe("the authorization page", () => {
   });
 
   it("denying goes back to the AI Client with the refusal", async () => {
+    expect.hasAssertions();
+
     const api = oauthApi();
     await visit(api);
 
@@ -267,6 +299,8 @@ describe("the authorization page", () => {
   });
 
   it("answers once: nothing can be changed or sent again while the answer is on its way", async () => {
+    expect.hasAssertions();
+
     const api = oauthApi();
     api.overrides.approve = async () => await Promise.withResolvers<Response>().promise;
 
@@ -281,6 +315,8 @@ describe("the authorization page", () => {
   });
 
   it("leaves for good once the answer went through: nothing is left to approve or deny", async () => {
+    expect.hasAssertions();
+
     const api = oauthApi();
     await visit(api);
 
@@ -290,14 +326,17 @@ describe("the authorization page", () => {
     await expect
       .element(page.getByRole("status").filter({ hasText: /\S/u }))
       .toHaveTextContent("Going back to Claude…");
-    await expect.element(approve()).not.toBeInTheDocument();
-    await expect.element(deny()).not.toBeInTheDocument();
+    await expect
+      .element(page.getByRole("button", { name: /^(?:Approve|Deny)$/u }))
+      .not.toBeInTheDocument();
     await expect.element(permission("todos:list")).not.toBeInTheDocument();
     expect(api.sent("deny")).toStrictEqual([]);
     expect(api.sent("approve")).toHaveLength(1);
   });
 
-  it("says when a decision could not be sent, and lets the User try again, ticks included", async () => {
+  it("says when a decision could not be sent, and leaves it to send again", async () => {
+    expect.hasAssertions();
+
     const api = oauthApi(checked({ permissions: ["todos:list"] }));
     api.overrides.approve = failed;
     await visit(api);
@@ -307,6 +346,17 @@ describe("the authorization page", () => {
     await expect.element(alert()).toHaveTextContent("Could not send your answer. Try again.");
     await expect.element(approve()).toBeEnabled();
     expect(location.hash).toBe("");
+  });
+
+  it("lets the User change their answer after a decision could not be sent, ticks included", async () => {
+    expect.hasAssertions();
+
+    const api = oauthApi(checked({ permissions: ["todos:list"] }));
+    api.overrides.approve = failed;
+    await visit(api);
+
+    await approve().click();
+    await expect.element(alert()).toBeVisible();
 
     await permission("todos:list").click();
     await deny().click();
@@ -315,6 +365,8 @@ describe("the authorization page", () => {
   });
 
   it("shows who is signed in, with a way to switch account", async () => {
+    expect.hasAssertions();
+
     const api = oauthApi();
     const { router } = await visit(api);
 
@@ -328,6 +380,8 @@ describe("the authorization page", () => {
   });
 
   it("shows why Quack refuses the request, with nothing to approve", async () => {
+    expect.hasAssertions();
+
     const api = oauthApi();
     api.overrides.check = () =>
       Response.json(
@@ -349,6 +403,8 @@ describe("the authorization page", () => {
   });
 
   it("says how long to wait when the User made Quack fetch too many documents", async () => {
+    expect.hasAssertions();
+
     const api = oauthApi();
     api.overrides.check = () =>
       Response.json({ _tag: "TooManyAttempts", retryAfter: 600 }, { status: 429 });
@@ -361,6 +417,8 @@ describe("the authorization page", () => {
   });
 
   it("says when the request could not be checked, and checks it again", async () => {
+    expect.hasAssertions();
+
     const api = oauthApi();
     api.overrides.check = failed;
     await visit(api);
@@ -375,11 +433,13 @@ describe("the authorization page", () => {
 
 describe("the authorization page, when Quack remembers the consent", () => {
   it("approves at once, with what the Grant holds, without asking", async () => {
+    expect.hasAssertions();
+
     const api = oauthApi(
       checked({
-        permissions: ["todos:list"],
-        grantedPermissions: ["todos:list", "todos:write"],
         consentRemembered: true,
+        grantedPermissions: ["todos:list", "todos:write"],
+        permissions: ["todos:list"],
       }),
     );
 
@@ -397,6 +457,8 @@ describe("the authorization page, when Quack remembers the consent", () => {
   });
 
   it("asks when Quack does not remember the consent", async () => {
+    expect.hasAssertions();
+
     const api = oauthApi();
     await visit(api);
 
@@ -405,6 +467,8 @@ describe("the authorization page, when Quack remembers the consent", () => {
   });
 
   it("asks when the approval fails", async () => {
+    expect.hasAssertions();
+
     const api = oauthApi(checked({ consentRemembered: true }));
     api.overrides.approve = failed;
     await visit(api);

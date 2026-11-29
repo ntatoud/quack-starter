@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { renderApp } from "#/testing/render-app.tsx";
 import type { ApiHandler, RenderAppOptions } from "#/testing/render-app.tsx";
+
+vi.setConfig({ testTimeout: 15_000 });
 
 const api: ApiHandler = () => new Response(null, { status: 404 });
 
@@ -14,6 +16,8 @@ const sidebar = () => page.getByRole("radiogroup", { name: "Sidebar" });
 
 describe("the preferences page", () => {
   it("follows the operating system's theme, with the sidebar on the left, by default", async () => {
+    expect.hasAssertions();
+
     await visit();
 
     await expect.element(theme().getByRole("radio", { name: "System" })).toBeChecked();
@@ -23,6 +27,8 @@ describe("the preferences page", () => {
   });
 
   it("starts from the Preferences of the device", async () => {
+    expect.hasAssertions();
+
     await visit({ preferences: { colorScheme: "dark", sidebarSide: "right" } });
 
     await expect.element(theme().getByRole("radio", { name: "Dark" })).toBeChecked();
@@ -30,6 +36,8 @@ describe("the preferences page", () => {
   });
 
   it("applies a choice as soon as it is made, with no button and no request", async () => {
+    expect.hasAssertions();
+
     const { preferences, fetch } = await visit();
     const requested = fetch.mock.calls.length;
 

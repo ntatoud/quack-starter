@@ -1,23 +1,25 @@
 import { brand } from "@quack/brand/brand";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { renderApp, testUser } from "#/testing/render-app.tsx";
 import type { ApiHandler, RenderAppOptions } from "#/testing/render-app.tsx";
 
+vi.setConfig({ testTimeout: 15_000 });
+
 const admin = testUser({ role: "admin" });
 
 // Long enough for the table of the Users to be wider than any window.
 const ada = testUser({
-  id: "user-2",
   email: `ada.${"lovelace".repeat(28)}@example.com`,
+  id: "user-2",
   profile: {
-    firstName: "Ada",
-    lastName: "Lovelace",
     avatarUrl: null,
-    jobTitle: "",
-    team: null,
     country: null,
+    firstName: "Ada",
+    jobTitle: "",
+    lastName: "Lovelace",
+    team: null,
   },
 });
 
@@ -63,6 +65,11 @@ const rightClickEmptySpace = async () => {
   await page.elementLocator(content).click({ button: "right", position: below });
 };
 
+async function chooseFromSidebarMenu(item: string): Promise<void> {
+  await rightClickEmptySpace();
+  await page.getByRole("menuitem", { name: item }).click();
+}
+
 function tableScroller(): HTMLElement {
   const scroller = page.getByRole("table").element().closest("[data-slot=scroll-area-viewport]");
 
@@ -76,6 +83,8 @@ const sidebarSide = () =>
 
 describe("the sidebar of the app", () => {
   it("links to the todos and to the administration, for an Admin", async () => {
+    expect.hasAssertions();
+
     await open("/app", { currentUser: admin });
 
     await expect.element(page.getByRole("link", { name: "Todos" })).toBeVisible();
@@ -85,6 +94,8 @@ describe("the sidebar of the app", () => {
   });
 
   it("does not link to the administration for a User of another Role", async () => {
+    expect.hasAssertions();
+
     await open("/app");
 
     await expect.element(page.getByRole("link", { name: "Todos" })).toBeVisible();
@@ -92,6 +103,8 @@ describe("the sidebar of the app", () => {
   });
 
   it("links to the settings from the menu of the Current User", async () => {
+    expect.hasAssertions();
+
     await open("/app");
 
     await page.getByRole("button", { name: "someone@quack.dev" }).click();
@@ -102,29 +115,33 @@ describe("the sidebar of the app", () => {
   });
 
   it.each(["left", "right"] as const)("sits on the %s when the device prefers it", async (side) => {
+    expect.hasAssertions();
+
     await open("/app", { preferences: { sidebarSide: side } });
 
     await expect.poll(() => edgeOf(side)).toBe(0);
   });
 
   it("moves to the right from a right click on its empty space, and back", async () => {
+    expect.hasAssertions();
+
     const { preferences } = await open("/app");
     await expect.element(page.getByRole("link", { name: "Todos" })).toBeVisible();
 
-    await rightClickEmptySpace();
-    await page.getByRole("menuitem", { name: "Move right" }).click();
+    await chooseFromSidebarMenu("Move right");
 
     await expect.poll(sidebarSide).toBe("right");
     expect(preferences.sidebarSide.get().value).toBe("right");
 
-    await rightClickEmptySpace();
-    await page.getByRole("menuitem", { name: "Move left" }).click();
+    await chooseFromSidebarMenu("Move left");
 
     await expect.poll(sidebarSide).toBe("left");
     expect(preferences.sidebarSide.get().value).toBe("left");
   });
 
   it("leaves a right click on a link to the browser", async () => {
+    expect.hasAssertions();
+
     await open("/app");
 
     await page.getByRole("link", { name: "Todos" }).click({ button: "right" });
@@ -135,6 +152,8 @@ describe("the sidebar of the app", () => {
 
 describe("the sidebar of the administration", () => {
   it("links to the users, to the API docs in a new tab, and back to the app", async () => {
+    expect.hasAssertions();
+
     await open("/admin/users", { currentUser: admin });
 
     await expect
@@ -154,6 +173,8 @@ describe("the tab bar of a phone", () => {
   const tabBar = () => page.getByRole("navigation", { name: "Main" });
 
   it("leads to the pages of the app from the bottom of the screen, with no sidebar to open", async () => {
+    expect.hasAssertions();
+
     await open("/app", { viewport: "phone" });
 
     await expect.element(tabBar().getByRole("link", { name: "Todos" })).toBeVisible();
@@ -166,7 +187,9 @@ describe("the tab bar of a phone", () => {
   });
 
   it("leads an Admin to the administration from the top bar, out of the tabs", async () => {
-    await open("/app", { viewport: "phone", currentUser: admin });
+    expect.hasAssertions();
+
+    await open("/app", { currentUser: admin, viewport: "phone" });
 
     const administration = page.getByRole("link", { name: "Administration" });
     await expect.element(administration).toHaveAttribute("href", "/admin");
@@ -178,6 +201,8 @@ describe("the tab bar of a phone", () => {
   });
 
   it("keeps the administration in the sidebar on a wider screen", async () => {
+    expect.hasAssertions();
+
     await open("/app", { currentUser: admin });
 
     await expect.element(page.getByRole("heading", { name: "Todos" })).toBeVisible();
@@ -194,6 +219,8 @@ describe("the tab bar of a phone", () => {
     ["/app", "Todos", "Settings"],
     ["/app/settings/profile", "Settings", "Todos"],
   ])("marks the tab of %s as the current page", async (url, current, other) => {
+    expect.hasAssertions();
+
     await open(url, { viewport: "phone" });
 
     await expect
@@ -205,6 +232,8 @@ describe("the tab bar of a phone", () => {
   });
 
   it("gives way to the sidebar on a wider screen", async () => {
+    expect.hasAssertions();
+
     await open("/app");
 
     await expect.element(page.getByRole("heading", { name: "Todos" })).toBeVisible();
@@ -212,7 +241,9 @@ describe("the tab bar of a phone", () => {
   });
 
   it("is not in the administration, whose sidebar opens from the top bar", async () => {
-    await open("/admin/users", { viewport: "phone", currentUser: admin });
+    expect.hasAssertions();
+
+    await open("/admin/users", { currentUser: admin, viewport: "phone" });
 
     await expect.element(page.getByRole("heading", { name: "Users" })).toBeVisible();
     expect(tabBar().elements()).toStrictEqual([]);
@@ -222,6 +253,8 @@ describe("the tab bar of a phone", () => {
 
 describe("the top bar of a page", () => {
   it("titles the page without a breadcrumb when no page leads to it", async () => {
+    expect.hasAssertions();
+
     await open("/app");
 
     await expect.element(page.getByRole("heading", { level: 1, name: "Todos" })).toBeVisible();
@@ -230,6 +263,8 @@ describe("the top bar of a page", () => {
   });
 
   it("puts the title of the page after its trail, as a heading that is no link", async () => {
+    expect.hasAssertions();
+
     await open("/app/settings/profile");
 
     const breadcrumb = page.getByRole("navigation", { name: "breadcrumb" });
@@ -241,6 +276,8 @@ describe("the top bar of a page", () => {
   });
 
   it("links a page of the trail that has a link", async () => {
+    expect.hasAssertions();
+
     await open(`/admin/users/${ada.id}`, { currentUser: admin });
 
     await expect
@@ -251,6 +288,8 @@ describe("the top bar of a page", () => {
   });
 
   it("goes back to the page before", async () => {
+    expect.hasAssertions();
+
     const { router } = await open("/app");
     await router.navigate({ to: "/app/settings/profile" });
 
@@ -260,6 +299,8 @@ describe("the top bar of a page", () => {
   });
 
   it("goes to the page it names when the app was opened on this one", async () => {
+    expect.hasAssertions();
+
     const { router } = await open(`/admin/users/${ada.id}`, { currentUser: admin });
 
     await page.getByRole("button", { name: "Back" }).click();
@@ -268,6 +309,8 @@ describe("the top bar of a page", () => {
   });
 
   it("goes to the app when it names no page and the app was opened on this one", async () => {
+    expect.hasAssertions();
+
     const { router } = await open("/app/settings/profile");
 
     await page.getByRole("button", { name: "Back" }).click();
@@ -278,12 +321,16 @@ describe("the top bar of a page", () => {
 
 describe("the title of a page", () => {
   it("names the page, then the app", async () => {
+    expect.hasAssertions();
+
     await open("/app");
 
     await expect.poll(() => document.title).toBe(`Todos | ${brand.pageTitleSuffix}`);
   });
 
   it("names what the data of the page tells once it is loaded, then the pages that lead to it", async () => {
+    expect.hasAssertions();
+
     await open(`/admin/users/${ada.id}`, { currentUser: admin });
 
     await expect.poll(() => document.title).toBe(`Ada Lovelace | Users | ${brand.pageTitleSuffix}`);
@@ -294,7 +341,9 @@ describe("a page wider than the window", () => {
   it.each(["desktop", "phone"] as const)(
     "stays inside it on a %s: the table scrolls, not the window",
     async (viewport) => {
-      await open("/admin/users", { viewport, currentUser: admin });
+      expect.hasAssertions();
+
+      await open("/admin/users", { currentUser: admin, viewport });
       await expect.element(page.getByRole("table")).toBeVisible();
 
       expect(document.documentElement.scrollWidth).toBe(window.innerWidth);
@@ -310,6 +359,8 @@ describe("a page wider than the window", () => {
     ["phone", "none"],
     ["desktop", "auto"],
   ] as const)("on a %s, gives the window a scrollbar of width %s", async (viewport, scrollbar) => {
+    expect.hasAssertions();
+
     await open("/app", { viewport });
     await expect.element(page.getByRole("heading", { name: "Todos" })).toBeVisible();
 

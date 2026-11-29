@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { grantablePermissions } from "@quack/contracts/grants/grant";
 import type { Grant } from "@quack/contracts/grants/grant";
 import type { Permission } from "@quack/contracts/permission";
@@ -74,7 +75,7 @@ function Badges({ permissions }: { permissions: readonly Permission[] }) {
  * The User chooses the Permissions of the Grant, fewer or more, then reviews what changes before it does: all at once,
  * on confirm. Never none, which revoking covers.
  */
-export function EditGrantPermissions({ grant }: { grant: Grant }) {
+export function EditGrantPermissions({ grant }: { grant: Grant }): ReactElement {
   const { name } = grant.aiClient;
   const [state, send, can] = useFsm(editGrantMachine);
   const { ticked } = state.context;
@@ -101,7 +102,7 @@ export function EditGrantPermissions({ grant }: { grant: Grant }) {
         // Closing while the request runs would hide whether it succeeded.
         if (change.isPending) return;
         change.reset();
-        send(next ? { type: "open", held: grant.permissions } : { type: "close" });
+        send(next ? { held: grant.permissions, type: "open" } : { type: "close" });
       }}
     >
       <DialogTrigger
@@ -175,7 +176,7 @@ export function EditGrantPermissions({ grant }: { grant: Grant }) {
                   <Checkbox
                     checked={ticked.has(permission)}
                     onCheckedChange={(checked) => {
-                      send({ type: "toggle", permission, on: checked === true });
+                      send({ on: checked === true, permission, type: "toggle" });
                     }}
                   />
                   <FieldLabel>
@@ -187,8 +188,8 @@ export function EditGrantPermissions({ grant }: { grant: Grant }) {
             <DialogFooter>
               <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
               <Button
-                disabled={!can({ type: "review", held: grant.permissions })}
-                onClick={() => send({ type: "review", held: grant.permissions })}
+                disabled={!can({ held: grant.permissions, type: "review" })}
+                onClick={() => send({ held: grant.permissions, type: "review" })}
               >
                 Review
               </Button>

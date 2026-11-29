@@ -4,19 +4,6 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { loadMigrationFiles } from "#/database/migration-files.ts";
 import type { MigrationFile } from "#/database/migration-files.ts";
 
-export const MIGRATIONS_TABLE = "effect_sql_migrations";
-
-export const RollbackFailed = Schema.TaggedStruct("RollbackFailed", { message: Schema.String });
-
-export interface AppliedMigration {
-  readonly id: number;
-  readonly name: string;
-}
-
-export interface RollbackStep extends AppliedMigration {
-  readonly down: Effect.Effect<unknown, unknown, SqlClient.SqlClient>;
-}
-
 const label = ({ id, name }: AppliedMigration) => `${id}_${name}`;
 
 const fileName = ({ id, name }: AppliedMigration) => `${String(id).padStart(4, "0")}_${name}.ts`;
@@ -43,6 +30,27 @@ const step = (
   return Result.succeed({ ...migration, down: down as RollbackStep["down"] });
 };
 
+const reason = (cause: Cause.Cause<unknown>) => {
+  const error = Cause.squash(cause);
+
+  return error instanceof Error ? error.message : String(error);
+};
+
+const AppliedRow = Schema.Struct({ migrationId: Schema.Int, name: Schema.String });
+
+export const MIGRATIONS_TABLE = "effect_sql_migrations";
+
+export const RollbackFailed = Schema.TaggedStruct("RollbackFailed", { message: Schema.String });
+
+export interface AppliedMigration {
+  readonly id: number;
+  readonly name: string;
+}
+
+export interface RollbackStep extends AppliedMigration {
+  readonly down: Effect.Effect<unknown, unknown, SqlClient.SqlClient>;
+}
+
 export const rollbackPlan = ({
   applied,
   files,
@@ -60,15 +68,7 @@ export const rollbackPlan = ({
   return Result.all(reverted.map((migration) => step(migration, files)));
 };
 
-const reason = (cause: Cause.Cause<unknown>) => {
-  const error = Cause.squash(cause);
-
-  return error instanceof Error ? error.message : String(error);
-};
-
-const AppliedRow = Schema.Struct({ migrationId: Schema.Int, name: Schema.String });
-
-export const migrationsTableExists = Effect.gen(function* () {
+export const migrationsTableExists = Effect.gen(function* migrationsTableExists() {
   const sql = yield* SqlClient.SqlClient;
 
   const found = yield* SqlSchema.findAll({
@@ -80,7 +80,7 @@ export const migrationsTableExists = Effect.gen(function* () {
   return found.length > 0;
 });
 
-export const appliedMigrations = Effect.gen(function* () {
+export const appliedMigrations = Effect.gen(function* appliedMigrations() {
   const sql = yield* SqlClient.SqlClient;
 
   const rows = yield* SqlSchema.findAll({
@@ -92,7 +92,7 @@ export const appliedMigrations = Effect.gen(function* () {
   return rows.map(({ migrationId, name }): AppliedMigration => ({ id: migrationId, name }));
 });
 
-export const rollback = Effect.fn("rollback")(function* ({
+export const rollback = Effect.fn("rollback")(function* rollback({
   directory,
   to,
 }: {
@@ -103,15 +103,15 @@ export const rollback = Effect.fn("rollback")(function* ({
   const files = yield* loadMigrationFiles(directory);
 
   return yield* sql.withTransaction(
-    Effect.gen(function* () {
+    Effect.gen(function* runRollback() {
       if (!(yield* migrationsTableExists)) return [];
       // The lock the Migrator takes: a server starting meanwhile waits for the rollback to end.
       yield* sql`LOCK TABLE ${sql(MIGRATIONS_TABLE)} IN ACCESS EXCLUSIVE MODE`;
       const applied = yield* appliedMigrations;
 
       const steps = yield* Result.match(rollbackPlan({ applied, files, to }), {
-        onSuccess: Effect.succeed,
         onFailure: (message) => Effect.fail(RollbackFailed.make({ message })),
+        onSuccess: Effect.succeed,
       });
 
       for (const migration of steps) {

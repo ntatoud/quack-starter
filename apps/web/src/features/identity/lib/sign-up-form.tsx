@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { EmailAlreadyTaken, TooManyAttempts } from "@quack/contracts/identity/identity-errors";
 import { Credentials } from "@quack/contracts/sessions/sessions-api";
 import type { User } from "@quack/contracts/identity/user";
@@ -17,7 +18,11 @@ const submitFailure = (cause: unknown) => {
   return "Could not sign up. Try again.";
 };
 
-export function SignUpForm({ onSignedUp }: { onSignedUp: (user: User) => void | Promise<void> }) {
+export function SignUpForm({
+  onSignedUp,
+}: {
+  onSignedUp: (user: User) => void | Promise<void>;
+}): ReactElement {
   const signUp = useMutation(api.sessions.signUp.mutationOptions());
 
   return (

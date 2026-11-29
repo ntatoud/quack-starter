@@ -15,6 +15,17 @@ import {
   UserNotFound,
 } from "#/users/user-errors.ts";
 
+const NotFound = UserNotFound.pipe(HttpApiSchema.status(404));
+const OwnAccess = CannotChangeOwnAccess.pipe(HttpApiSchema.status(403));
+const DeleteSelf = CannotDeleteSelf.pipe(HttpApiSchema.status(403));
+const Invited = UserInvited.pipe(HttpApiSchema.status(409));
+
+/** Trims what was typed, then decodes it with `schema`, whose `Schema.Trimmed` would only refuse the spaces. */
+const trimmed = <S extends Schema.Codec<string, string>>(schema: S) =>
+  Schema.String.pipe(Schema.decodeTo(schema, SchemaTransformation.trim()));
+
+const SignedOut = Unauthenticated.pipe(HttpApiSchema.status(401));
+
 /** `name` sorts by last name, then first name. A User with no value for the field comes last, in either direction. */
 export const UserOrder = Schema.Literals([
   "email",
@@ -38,20 +49,15 @@ export const UserSearch = Schema.String.pipe(
 
 export const UserListQuery = Schema.Struct({
   ...PaginationQuery.fields,
+  onboarded: Schema.optionalKey(Schema.Boolean),
+  role: Schema.optionalKey(Role),
   search: Schema.optionalKey(UserSearch),
   status: Schema.optionalKey(UserStatus),
-  role: Schema.optionalKey(Role),
   team: Schema.optionalKey(Team),
-  onboarded: Schema.optionalKey(Schema.Boolean),
   ...sortingFields(UserOrder.literals, "email"),
 });
 
 export type UserListQuery = typeof UserListQuery.Type;
-
-const NotFound = UserNotFound.pipe(HttpApiSchema.status(404));
-const OwnAccess = CannotChangeOwnAccess.pipe(HttpApiSchema.status(403));
-const DeleteSelf = CannotDeleteSelf.pipe(HttpApiSchema.status(403));
-const Invited = UserInvited.pipe(HttpApiSchema.status(409));
 
 /** What an Admin changes on a User, a field or more. `invited` is no choice: the User leaves it by choosing a password. */
 export const UserChanges = Schema.Struct({
@@ -63,10 +69,6 @@ export type UserChanges = typeof UserChanges.Type;
 
 export const TimeZonePayload = Schema.Struct({ timeZone: TimeZone });
 
-/** Trims what was typed, then decodes it with `schema`, whose `Schema.Trimmed` would only refuse the spaces. */
-const trimmed = <S extends Schema.Codec<string, string>>(schema: S) =>
-  Schema.String.pipe(Schema.decodeTo(schema, SchemaTransformation.trim()));
-
 /** What the onboarding asks for: the fields a Profile requires. */
 export const OnboardingPayload = Schema.Struct({
   firstName: trimmed(PersonName),
@@ -74,8 +76,6 @@ export const OnboardingPayload = Schema.Struct({
 });
 
 export type OnboardingPayload = typeof OnboardingPayload.Type;
-
-const SignedOut = Unauthenticated.pipe(HttpApiSchema.status(401));
 
 export const UserList = paginated(User);
 
@@ -90,40 +90,40 @@ export class UsersApi extends HttpApiGroup.make("users")
       success: UserList,
     }).annotate(RequiredPermission, "users:list"),
     HttpApiEndpoint.get("get", "/:id", {
+      error: NotFound,
       params: { id: UserId },
       success: User,
-      error: NotFound,
     }).annotate(RequiredPermission, "users:read"),
     /** Suspending ends the Sessions of the User at their next request. */
     HttpApiEndpoint.patch("update", "/:id", {
+      error: [NotFound, OwnAccess, Invited],
       params: { id: UserId },
       payload: UserChanges,
       success: User,
-      error: [NotFound, OwnAccess, Invited],
     }).annotate(RequiredPermission, "users:write"),
     HttpApiEndpoint.delete("remove", "/:id", {
+      error: [NotFound, DeleteSelf],
       params: { id: UserId },
       success: HttpApiSchema.NoContent,
-      error: [NotFound, DeleteSelf],
     }).annotate(RequiredPermission, "users:delete"),
   )
   .prefix("/users")
   .add(
     /** Replaces the whole Profile of the Current User, and answers with their User. */
     HttpApiEndpoint.put("updateProfile", "/me/profile", {
+      error: SignedOut,
       payload: Profile,
       success: User,
-      error: SignedOut,
     }).annotate(RequiredPermission, "none"),
     HttpApiEndpoint.put("updateTimeZone", "/me/time-zone", {
+      error: SignedOut,
       payload: TimeZonePayload,
       success: User,
-      error: SignedOut,
     }).annotate(RequiredPermission, "none"),
     HttpApiEndpoint.post("completeOnboarding", "/me/onboarding", {
+      error: SignedOut,
       payload: OnboardingPayload,
       success: User,
-      error: SignedOut,
     }).annotate(RequiredPermission, "none"),
   )
   .middleware(Authentication) {}

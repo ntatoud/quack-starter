@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
@@ -9,6 +9,8 @@ import {
 } from "@quack/ui/components/password-input";
 import { elementOf, slot } from "@quack/ui/testing/dom";
 import { EyeIcon } from "lucide-react";
+
+vi.setConfig({ testTimeout: 15_000 });
 
 const setup = async () =>
   await render(
@@ -25,6 +27,8 @@ const toggle = () => page.getByRole("button", { name: "Show password" });
 
 describe("the PasswordInput", () => {
   it("hides the password until its toggle shows it, and says which it does", async () => {
+    expect.hasAssertions();
+
     await setup();
     await userEvent.type(input(), "hunter2");
     await expect.element(input()).toHaveAttribute("type", "password");
@@ -38,6 +42,8 @@ describe("the PasswordInput", () => {
   });
 
   it("toggles from the keyboard, after the input in the tab order", async () => {
+    expect.hasAssertions();
+
     await setup();
 
     await userEvent.keyboard("{Tab}{Tab}");
@@ -48,6 +54,8 @@ describe("the PasswordInput", () => {
   });
 
   it("sits in one frame with the input", async () => {
+    expect.hasAssertions();
+
     await setup();
     const frame = slot("input-group");
 

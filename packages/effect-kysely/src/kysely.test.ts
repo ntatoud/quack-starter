@@ -1,11 +1,13 @@
 import { PgliteClient } from "@effect/sql-pglite";
-import { assert, it } from "@effect/vitest";
+import { assert, it, vi } from "@effect/vitest";
 import { Duration, Effect, Layer, String, Tracer } from "effect";
 import { SqlClient } from "effect/sql";
 import { CamelCasePlugin } from "kysely";
 import { expect, expectTypeOf } from "vite-plus/test";
 
 import { executor, postgres } from "#/kysely.ts";
+
+vi.setConfig({ testTimeout: 5000 });
 
 interface Database {
   readonly notes: { readonly id: string; readonly bodyText: string };
@@ -15,7 +17,7 @@ const db = postgres<Database>({ plugins: [new CamelCasePlugin()] });
 
 // The client the server configures: snake_case columns, camelCase rows.
 const Postgres = Layer.effectDiscard(
-  Effect.gen(function* () {
+  Effect.gen(function* createNotes() {
     const sql = yield* SqlClient.SqlClient;
 
     yield* sql`CREATE TABLE notes (id text CONSTRAINT notes_pkey PRIMARY KEY, body_text text NOT NULL)`;
@@ -31,9 +33,9 @@ const Postgres = Layer.effectDiscard(
 );
 
 const insert = (bodyText: string, id = crypto.randomUUID()) =>
-  Effect.gen(function* () {
+  Effect.gen(function* insertNote() {
     const execute = yield* executor;
-    yield* execute(db.insertInto("notes").values({ id, bodyText }));
+    yield* execute(db.insertInto("notes").values({ bodyText, id }));
 
     return id;
   });
@@ -46,24 +48,24 @@ const find = (id: string) =>
 // PGlite starts Postgres compiled to WebAssembly: seconds alone, more beside the test files of every package.
 it.layer(Postgres, { timeout: Duration.seconds(30) })("execute", (database) => {
   database.effect("runs the query on the SqlClient, with camelCase names on both sides", () =>
-    Effect.gen(function* () {
+    Effect.gen(function* runsOnSqlClient() {
       const id = yield* insert("milk");
 
-      assert.deepStrictEqual(yield* find(id), [{ id, bodyText: "milk" }]);
+      assert.deepStrictEqual(yield* find(id), [{ bodyText: "milk", id }]);
     }),
   );
 
   database.effect("binds a value as a parameter, never as SQL", () =>
-    Effect.gen(function* () {
+    Effect.gen(function* bindsParameter() {
       const bodyText = "'); DROP TABLE notes; --";
       const id = yield* insert(bodyText);
 
-      assert.deepStrictEqual(yield* find(id), [{ id, bodyText }]);
+      assert.deepStrictEqual(yield* find(id), [{ bodyText, id }]);
     }),
   );
 
   database.effect("joins the transaction of its fiber", () =>
-    Effect.gen(function* () {
+    Effect.gen(function* joinsTransaction() {
       const sql = yield* SqlClient.SqlClient;
       const id = crypto.randomUUID();
 
@@ -78,7 +80,7 @@ it.layer(Postgres, { timeout: Duration.seconds(30) })("execute", (database) => {
   );
 
   database.effect("is traced as a sql template, with the text Kysely compiled", () =>
-    Effect.gen(function* () {
+    Effect.gen(function* tracesSqlTemplate() {
       const tracer = yield* Effect.tracer;
       const queryTexts: unknown[] = [];
 
@@ -103,7 +105,7 @@ it.layer(Postgres, { timeout: Duration.seconds(30) })("execute", (database) => {
   );
 
   database.effect("types a write without returning as one that returns no rows", () =>
-    Effect.gen(function* () {
+    Effect.gen(function* typesWriteWithoutReturning() {
       const execute = yield* executor;
       const rows = yield* execute(db.deleteFrom("notes").where("id", "=", crypto.randomUUID()));
 
@@ -113,12 +115,12 @@ it.layer(Postgres, { timeout: Duration.seconds(30) })("execute", (database) => {
   );
 
   database.effect("fails with the SqlError of the client, naming the constraint", () =>
-    Effect.gen(function* () {
+    Effect.gen(function* namesConstraint() {
       const id = yield* insert("first");
 
       const execute = yield* executor;
 
-      const error = yield* execute(db.insertInto("notes").values({ id, bodyText: "second" })).pipe(
+      const error = yield* execute(db.insertInto("notes").values({ bodyText: "second", id })).pipe(
         Effect.flip,
       );
 
@@ -131,6 +133,8 @@ it.layer(Postgres, { timeout: Duration.seconds(30) })("execute", (database) => {
 
 // Every way Kysely runs a query asks its driver for a connection, which the compile-only driver refuses.
 it("refuses Kysely's own execute, stream, and transaction, which would answer no rows", async () => {
+  expect.hasAssertions();
+
   const query = db.selectFrom("notes").selectAll();
   const refused = /executor of @quack\/effect-kysely/u;
 

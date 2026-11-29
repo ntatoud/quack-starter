@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { addedSuppressions } from "#/suppressions.ts";
+
+vi.setConfig({ testTimeout: 5000 });
 
 const diffOf = (file: string, start: number, lines: readonly string[]) =>
   [
@@ -13,6 +15,8 @@ const diffOf = (file: string, start: number, lines: readonly string[]) =>
 
 describe("addedSuppressions()", () => {
   it("finds each kind of suppression an added line opens, on its line of the new file", () => {
+    expect.hasAssertions();
+
     const diff = diffOf("src/a.ts", 10, [
       "+// oxlint-disable-next-line no-console -- prints",
       "-const removed = 1;",
@@ -34,6 +38,8 @@ describe("addedSuppressions()", () => {
   });
 
   it("skips removed lines, prose that names a directive, and deleted files", () => {
+    expect.hasAssertions();
+
     const diff = [
       diffOf("src/a.ts", 1, [
         "-// oxlint-disable-next-line no-console -- prints",
@@ -51,6 +57,8 @@ describe("addedSuppressions()", () => {
   });
 
   it("lets a type test expect an error, and nothing else", () => {
+    expect.hasAssertions();
+
     const diff = diffOf("src/a.test.ts", 3, [
       "+// @ts-expect-error -- a query is never Idle.",
       "+// oxlint-disable-next-line no-console -- prints",
@@ -62,6 +70,8 @@ describe("addedSuppressions()", () => {
   });
 
   it("reads an added line that starts with ++ as content", () => {
+    expect.hasAssertions();
+
     const diff = diffOf("src/a.ts", 1, ["+++ counter", "+// @ts-ignore"]);
 
     expect(addedSuppressions(diff)).toStrictEqual([
@@ -70,6 +80,8 @@ describe("addedSuppressions()", () => {
   });
 
   it("skips docs, generated files and vendored skills, which quote directives", () => {
+    expect.hasAssertions();
+
     const diff = [
       diffOf("docs/lint.md", 1, ["+// oxlint-disable-next-line x -- y"]),
       diffOf("apps/web/src/routeTree.gen.ts", 1, ["+/* eslint-disable */"]),
@@ -80,6 +92,8 @@ describe("addedSuppressions()", () => {
   });
 
   it("lets the tests of the rules write directives as their input", () => {
+    expect.hasAssertions();
+
     const diff = diffOf("packages/oxlint-plugin/src/rules/x.test.ts", 1, [
       "+  code: `// oxlint-disable-next-line no-console`,",
     ]);

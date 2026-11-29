@@ -10,7 +10,9 @@ import type { Preferences } from "#/features/preferences/index.ts";
 import { routeTree } from "#/routeTree.gen.ts";
 import { inBackground } from "#/lib/in-background.ts";
 
-export interface RouterContext {
+type AppRouter = ReturnType<typeof createRouter<typeof routeTree>>;
+
+interface RouterContext {
   readonly queryClient: QueryClient;
 }
 
@@ -19,12 +21,12 @@ const retry = (failureCount: number, error: Error): boolean =>
   !Schema.is(Unauthenticated)(error) && failureCount < 3;
 
 /** A test passes its own history and Preferences, which then live in memory, not in the URL bar and the cookies. */
-export interface RouterOptions {
+interface RouterOptions {
   readonly history?: RouterHistory;
   readonly preferences?: Preferences;
 }
 
-export function getRouter({ history, preferences = cookiePreferences() }: RouterOptions = {}) {
+function getRouter({ history, preferences = cookiePreferences() }: RouterOptions = {}): AppRouter {
   const onError = (error: Error): void => {
     if (!Schema.is(Unauthenticated)(error)) return;
     setCurrentUserData(queryClient, null);
@@ -38,21 +40,21 @@ export function getRouter({ history, preferences = cookiePreferences() }: Router
 
   // One client per router: on the server that is one per request, so no cache is shared between users.
   const queryClient = new QueryClient({
-    queryCache: new QueryCache({ onError }),
-    mutationCache: new MutationCache({ onError }),
     defaultOptions: { queries: { retry } },
+    mutationCache: new MutationCache({ onError }),
+    queryCache: new QueryCache({ onError }),
   });
 
   const router = createRouter({
-    routeTree,
-    context: { queryClient },
-    scrollRestoration: true,
-    defaultPreload: "intent",
     Wrap: ({ children }) => (
       <QueryClientProvider client={queryClient}>
         <PreferencesContext value={preferences}>{children}</PreferencesContext>
       </QueryClientProvider>
     ),
+    context: { queryClient },
+    defaultPreload: "intent",
+    routeTree,
+    scrollRestoration: true,
   });
 
   if (history !== undefined) router.update({ ...router.options, history });
@@ -65,3 +67,7 @@ declare module "@tanstack/react-router" {
     router: ReturnType<typeof getRouter>;
   }
 }
+
+export { getRouter };
+
+export type { AppRouter, RouterContext, RouterOptions };

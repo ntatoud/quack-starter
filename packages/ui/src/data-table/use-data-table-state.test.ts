@@ -5,6 +5,8 @@ import type { DataTableFilter, DataTableStore, DataTableValue } from "@quack/ui/
 
 import { renderHook } from "vitest-browser-react";
 
+vi.setConfig({ testTimeout: 5000 });
+
 type State = {
   readonly page?: number;
   readonly size?: number;
@@ -30,9 +32,9 @@ const statesOf = (updates: readonly { state: State }[]) => updates.map((update) 
 const filterOf = <Value extends DataTableValue>(
   isEmpty?: (value: Value) => boolean,
 ): DataTableFilter<Value> => ({
-  title: "",
-  summary: () => null,
   editor: () => null,
+  summary: () => null,
+  title: "",
   ...(isEmpty !== undefined && { isEmpty }),
 });
 
@@ -49,16 +51,16 @@ const tableOf = async (
 ) => {
   const { result, rerender } = await renderHook(() =>
     useDataTable({
-      store,
       defaultSorting: defaults,
+      store,
       ...(defaultPageSize !== undefined && { defaultPageSize }),
       filters: {
+        ids: filterOf<ReadonlySet<string>>(),
         status: filterOf(statusIsEmpty),
         tags: filterOf<readonly string[]>(),
         total: filterOf<NonNullable<State["total"]>>(),
-        ids: filterOf<ReadonlySet<string>>(),
-        weights: filterOf<ReadonlyMap<string, number>>(),
         value: filterOf<NonNullable<DataTableValue>>(),
+        weights: filterOf<ReadonlyMap<string, number>>(),
       },
     }),
   );
@@ -88,7 +90,7 @@ const memoryStore = async (
     },
     update: (change, options) => {
       current = change(current);
-      updates.push({ state: current, replace: options?.replace ?? false });
+      updates.push({ replace: options?.replace ?? false, state: current });
     },
     ...(addresses && {
       link: (next: (state: State) => State) => ({
@@ -101,17 +103,19 @@ const memoryStore = async (
   const table = await (await tableOf(store, tableOptions))();
 
   return {
-    table,
-    updates,
     /** Another state arrives from outside, as on Back. */
     arrive: (state: State) => {
       current = state;
     },
+    table,
+    updates,
   };
 };
 
 describe("useDataTable()", () => {
   it("answers the sorting of the state, or the default", async () => {
+    expect.hasAssertions();
+
     await expect(memoryStore({})).resolves.toHaveProperty("table.sorting", defaults);
     await expect(memoryStore({ orderBy: "createdAt" })).resolves.toHaveProperty("table.sorting", {
       column: "createdAt",
@@ -120,31 +124,37 @@ describe("useDataTable()", () => {
   });
 
   it("sorts from the first page, and leaves the default sorting out of the state", async () => {
+    expect.hasAssertions();
+
     const { table, updates } = await memoryStore({ page: 3, status: "active" });
 
     table.sort({ column: "createdAt", direction: "desc" });
     table.sort(defaults);
 
     expect(statesOf(updates)).toStrictEqual([
-      { status: "active", orderBy: "createdAt", dir: "desc" },
+      { dir: "desc", orderBy: "createdAt", status: "active" },
       { status: "active" },
     ]);
   });
 
   it("gives a column header its sorting, and sorts by its column", async () => {
+    expect.hasAssertions();
+
     const { table, updates } = await memoryStore({
-      orderBy: "createdAt",
       dir: "desc",
+      orderBy: "createdAt",
     });
 
     expect(table.sortHeader("createdAt").sorted).toBe("desc");
     expect(table.sortHeader("name").sorted).toBeUndefined();
     table.sortHeader("name").onSort("desc");
 
-    expect(statesOf(updates)).toStrictEqual([{ orderBy: "name", dir: "desc" }]);
+    expect(statesOf(updates)).toStrictEqual([{ dir: "desc", orderBy: "name" }]);
   });
 
   it("links to a page, keeping the rest of the state, with no page for the first", async () => {
+    expect.hasAssertions();
+
     const { table } = await memoryStore({ page: 2, status: "active" });
 
     expect(table.page).toBe(2);
@@ -156,6 +166,8 @@ describe("useDataTable()", () => {
   });
 
   it("has no page links without addresses, and goes to a page all the same", async () => {
+    expect.hasAssertions();
+
     const { table, updates } = await memoryStore(
       { page: 3, status: "active" },
       { addresses: false },
@@ -169,14 +181,18 @@ describe("useDataTable()", () => {
   });
 
   it("goes to a page in place of the current history entry, on demand", async () => {
+    expect.hasAssertions();
+
     const { table, updates } = await memoryStore({ page: 3 });
 
     table.goToPage(4, { replace: true });
 
-    expect(updates).toStrictEqual([{ state: { page: 4 }, replace: true }]);
+    expect(updates).toStrictEqual([{ replace: true, state: { page: 4 } }]);
   });
 
   it("searches from the first page, in one history entry for the whole search, and drops an empty text", async () => {
+    expect.hasAssertions();
+
     const { table, updates } = await memoryStore({ page: 2, q: "ada" });
 
     table.searchText("grace");
@@ -184,13 +200,15 @@ describe("useDataTable()", () => {
     table.searchText("");
 
     expect(updates).toStrictEqual([
-      { state: { q: "grace" }, replace: false },
-      { state: { q: "grace h" }, replace: true },
-      { state: {}, replace: true },
+      { replace: false, state: { q: "grace" } },
+      { replace: true, state: { q: "grace h" } },
+      { replace: true, state: {} },
     ]);
   });
 
   it("starts a new history entry once the field is no longer as the table left it", async () => {
+    expect.hasAssertions();
+
     const { table, updates, arrive } = await memoryStore({});
 
     table.searchText("grace");
@@ -210,20 +228,24 @@ describe("useDataTable()", () => {
   });
 
   it("pushes a change that follows a move the table did not make, such as a page link", async () => {
+    expect.hasAssertions();
+
     const { table, updates, arrive } = await memoryStore({});
 
     table.filter("status", "active");
-    arrive({ status: "active", page: 2 });
+    arrive({ page: 2, status: "active" });
     table.filter("status", "invited");
 
     expect(updates.map((update) => update.replace)).toStrictEqual([false, false]);
   });
 
   it("does not write a value the state already holds", async () => {
+    expect.hasAssertions();
+
     const { table, updates } = await memoryStore({
+      q: "ada",
       status: "active",
       total: { min: 10 },
-      q: "ada",
     });
 
     table.filter("status", "active");
@@ -234,6 +256,8 @@ describe("useDataTable()", () => {
   });
 
   it("says whether the search or a filter narrows the rows, and resets them but the sorting", async () => {
+    expect.hasAssertions();
+
     await expect(memoryStore({ orderBy: "createdAt", page: 2 })).resolves.toHaveProperty(
       "table.isFiltered",
       false,
@@ -251,10 +275,12 @@ describe("useDataTable()", () => {
     expect(table.isFiltered).toBe(true);
     table.reset();
 
-    expect(updates).toStrictEqual([{ state: { orderBy: "createdAt" }, replace: false }]);
+    expect(updates).toStrictEqual([{ replace: false, state: { orderBy: "createdAt" } }]);
   });
 
   it("drops a range with neither end, as an empty filter", async () => {
+    expect.hasAssertions();
+
     const { table, updates } = await memoryStore({ total: { min: 10 } });
 
     table.filter("total", {});
@@ -263,14 +289,16 @@ describe("useDataTable()", () => {
   });
 
   it.each<{ value: DataTableValue; empty: boolean }>([
-    { value: { min: undefined }, empty: true },
-    { value: { from: undefined, to: undefined }, empty: true },
-    { value: new Set(), empty: true },
-    { value: { min: 0 }, empty: false },
-    { value: new Date(0), empty: false },
-    { value: { from: new Date(0) }, empty: false },
-    { value: new Set(["a"]), empty: false },
+    { empty: true, value: { min: undefined } },
+    { empty: true, value: { from: undefined, to: undefined } },
+    { empty: true, value: new Set() },
+    { empty: false, value: { min: 0 } },
+    { empty: false, value: new Date(0) },
+    { empty: false, value: { from: new Date(0) } },
+    { empty: false, value: new Set(["a"]) },
   ])("drops the filter set to $value when it is empty: $empty", async ({ value, empty }) => {
+    expect.hasAssertions();
+
     const { table, updates } = await memoryStore({ value: "before" });
 
     table.filter("value", value);
@@ -281,6 +309,8 @@ describe("useDataTable()", () => {
   });
 
   it("writes a set whose members change", async () => {
+    expect.hasAssertions();
+
     const { table, updates } = await memoryStore({ ids: new Set(["a"]) });
 
     table.filter("ids", new Set(["a", "b"]));
@@ -290,6 +320,8 @@ describe("useDataTable()", () => {
   });
 
   it("filters from the first page, and drops a filter with no value", async () => {
+    expect.hasAssertions();
+
     const { table, updates } = await memoryStore({ page: 2, tags: ["vip"] });
 
     table.filter("status", "invited");
@@ -297,7 +329,7 @@ describe("useDataTable()", () => {
     table.filter("status");
 
     expect(statesOf(updates)).toStrictEqual([
-      { tags: ["vip"], status: "invited" },
+      { status: "invited", tags: ["vip"] },
       { status: "invited" },
       {},
     ]);
@@ -306,15 +338,19 @@ describe("useDataTable()", () => {
 
 describe("useDataTable page size", () => {
   it("answers the size of the state, or the default", async () => {
+    expect.hasAssertions();
+
     await expect(memoryStore({})).resolves.toHaveProperty("table.pageSize", 10);
     await expect(memoryStore({ size: 25 })).resolves.toHaveProperty("table.pageSize", 25);
   });
 
   it("changes the size and goes back to the first page, leaving the default out", async () => {
+    expect.hasAssertions();
+
     const { table, updates } = await memoryStore({ page: 3, status: "active" });
 
     table.setPageSize(50);
-    expect(updates.at(-1)?.state).toStrictEqual({ status: "active", size: 50 });
+    expect(updates.at(-1)?.state).toStrictEqual({ size: 50, status: "active" });
 
     table.setPageSize(10);
     expect(updates.at(-1)?.state).toStrictEqual({ status: "active" });
@@ -323,6 +359,8 @@ describe("useDataTable page size", () => {
 
 describe("useDataTable filtersKey", () => {
   it("changes with the search or a filter, not with the page, the sorting or the size", async () => {
+    expect.hasAssertions();
+
     const key = async (state: State) => {
       const { table } = await memoryStore(state);
 
@@ -331,8 +369,8 @@ describe("useDataTable filtersKey", () => {
 
     const base = await key({ q: "ada", status: "active" });
 
-    await expect(key({ q: "ada", status: "active", page: 2, size: 50 })).resolves.toBe(base);
-    await expect(key({ q: "ada", status: "active", orderBy: "createdAt" })).resolves.toBe(base);
+    await expect(key({ page: 2, q: "ada", size: 50, status: "active" })).resolves.toBe(base);
+    await expect(key({ orderBy: "createdAt", q: "ada", status: "active" })).resolves.toBe(base);
     await expect(key({ q: "alan", status: "active" })).resolves.not.toBe(base);
     await expect(key({ q: "ada", status: "invited" })).resolves.not.toBe(base);
   });
@@ -351,41 +389,49 @@ describe("useDataTable history with a store that lags", () => {
       },
       update: (change, options) => {
         newest = change(newest);
-        updates.push({ state: newest, replace: options?.replace ?? false });
+        updates.push({ replace: options?.replace ?? false, state: newest });
       },
     };
 
+    const table = await tableOf(store);
+
     return {
-      updates,
-      /** A render: the table as the store shows it now. */
-      table: await tableOf(store),
       /** The store shows the newest state at last. */
       land: () => {
         shown = newest;
       },
+      /** A render, then a change of one column's visibility on the table it shows. */
+      setVisible: async (name: string, visible: boolean): Promise<void> => {
+        const current = await table();
+        current.setColumnVisible(name, visible);
+      },
+      /** A render: the table as the store shows it now. */
+      table,
+      updates,
     };
   };
 
   it("shows and hides columns in one history entry, though the store has not shown the first change yet", async () => {
-    const { table, updates, land } = await laggingStore();
+    expect.hasAssertions();
 
-    const first = await table();
-    first.setColumnVisible("name", false);
-    const second = await table();
-    second.setColumnVisible("total", false);
+    const { table, updates, land, setVisible } = await laggingStore();
+
+    await setVisible("name", false);
+    await setVisible("total", false);
     land();
     await table();
-    const landed = await table();
-    landed.setColumnVisible("name", true);
+    await setVisible("name", true);
 
     expect(updates).toStrictEqual([
-      { state: { hidden: ["name"] }, replace: false },
-      { state: { hidden: ["name", "total"] }, replace: true },
-      { state: { hidden: ["total"] }, replace: true },
+      { replace: false, state: { hidden: ["name"] } },
+      { replace: true, state: { hidden: ["name", "total"] } },
+      { replace: true, state: { hidden: ["total"] } },
     ]);
   });
 
   it("pushes a column toggle that follows another change", async () => {
+    expect.hasAssertions();
+
     const { table, updates } = await laggingStore();
 
     const first = await table();
@@ -399,32 +445,30 @@ describe("useDataTable history with a store that lags", () => {
 
 describe("useDataTable columns and sorting", () => {
   it("drops the sorting with the column it sorts by, and goes back to the first page, in the same entry", async () => {
-    const { table, updates } = await memoryStore({
-      page: 2,
-      orderBy: "createdAt",
-      dir: "desc",
-    });
+    expect.hasAssertions();
+
+    const { table, updates } = await memoryStore({ dir: "desc", orderBy: "createdAt", page: 2 });
 
     table.setColumnVisible("createdAt", false);
 
-    expect(updates).toStrictEqual([{ state: { hidden: ["createdAt"] }, replace: false }]);
+    expect(updates).toStrictEqual([{ replace: false, state: { hidden: ["createdAt"] } }]);
   });
 
   it("keeps the sorting and the page when the default column hides", async () => {
-    const { table, updates } = await memoryStore({
-      orderBy: "name",
-      dir: "desc",
-      page: 2,
-    });
+    expect.hasAssertions();
+
+    const { table, updates } = await memoryStore({ dir: "desc", orderBy: "name", page: 2 });
 
     table.setColumnVisible("name", false);
 
     expect(statesOf(updates)).toStrictEqual([
-      { orderBy: "name", dir: "desc", page: 2, hidden: ["name"] },
+      { dir: "desc", hidden: ["name"], orderBy: "name", page: 2 },
     ]);
   });
 
   it("shows the column it sorts by: a URL hiding every column can be sorted all the same", async () => {
+    expect.hasAssertions();
+
     const { table, updates } = await memoryStore({
       hidden: ["name", "createdAt"],
     });
@@ -432,21 +476,25 @@ describe("useDataTable columns and sorting", () => {
     table.sort({ column: "createdAt", direction: "desc" });
 
     expect(statesOf(updates)).toStrictEqual([
-      { hidden: ["name"], orderBy: "createdAt", dir: "desc" },
+      { dir: "desc", hidden: ["name"], orderBy: "createdAt" },
     ]);
   });
 
   it("keeps the sorting when another column hides", async () => {
+    expect.hasAssertions();
+
     const { table, updates } = await memoryStore({ orderBy: "createdAt" });
 
     table.setColumnVisible("name", false);
 
-    expect(statesOf(updates)).toStrictEqual([{ orderBy: "createdAt", hidden: ["name"] }]);
+    expect(statesOf(updates)).toStrictEqual([{ hidden: ["name"], orderBy: "createdAt" }]);
   });
 });
 
 describe("useDataTable history with a store that holds more than the table", () => {
   it("merges a search typed in a row, though the store hands `next` keys of another route", async () => {
+    expect.hasAssertions();
+
     const updates: { state: State; replace: boolean }[] = [];
     // The URL holds a key of a child route; the table's state, what its route validated, does not.
     let url: State & { readonly userId?: string } = { userId: "7" };
@@ -459,7 +507,7 @@ describe("useDataTable history with a store that holds more than the table", () 
       },
       update: (change, { replace = false } = {}) => {
         url = change(url);
-        updates.push({ state: url, replace });
+        updates.push({ replace, state: url });
       },
     };
 
@@ -471,12 +519,14 @@ describe("useDataTable history with a store that holds more than the table", () 
     }
 
     expect(updates.map((update) => update.replace)).toStrictEqual([false, true, true]);
-    expect(updates.at(-1)?.state).toStrictEqual({ userId: "7", q: "ada" });
+    expect(updates.at(-1)?.state).toStrictEqual({ q: "ada", userId: "7" });
   });
 });
 
 describe("useDataTable history origin", () => {
   it("pushes the change of a run that brings the field back to where the run started, so Back finds the run", async () => {
+    expect.hasAssertions();
+
     const { table, updates } = await memoryStore({});
 
     table.searchText("a");
@@ -485,20 +535,22 @@ describe("useDataTable history origin", () => {
     table.searchText("");
 
     expect(updates).toStrictEqual([
-      { state: { q: "a" }, replace: false },
-      { state: { q: "ab" }, replace: true },
-      { state: { q: "abc" }, replace: true },
-      { state: {}, replace: false },
+      { replace: false, state: { q: "a" } },
+      { replace: true, state: { q: "ab" } },
+      { replace: true, state: { q: "abc" } },
+      { replace: false, state: {} },
     ]);
   });
 });
 
 describe("useDataTable sorting by a hidden column", () => {
   it("sorts by the default when the URL sorts by a column it hides, and leaves that sorting out of the state", async () => {
+    expect.hasAssertions();
+
     const { table } = await memoryStore({
-      orderBy: "createdAt",
       dir: "desc",
       hidden: ["createdAt"],
+      orderBy: "createdAt",
     });
 
     expect(table.sorting).toStrictEqual(defaults);
@@ -506,10 +558,12 @@ describe("useDataTable sorting by a hidden column", () => {
   });
 
   it("keeps the sorting of the default column, though hidden", async () => {
+    expect.hasAssertions();
+
     const { table } = await memoryStore({
-      orderBy: "name",
       dir: "desc",
       hidden: ["name"],
+      orderBy: "name",
     });
 
     expect(table.sorting).toStrictEqual({ column: "name", direction: "desc" });
@@ -518,6 +572,8 @@ describe("useDataTable sorting by a hidden column", () => {
 
 describe.each(["filtersKey", "rowsKey"] as const)("useDataTable %s and empty filters", (name) => {
   it("gives an empty filter the key of no filter", async () => {
+    expect.hasAssertions();
+
     const key = async (state: State) => {
       const { table } = await memoryStore(state);
 
@@ -542,6 +598,8 @@ describe.each(["filtersKey", "rowsKey"] as const)("useDataTable %s and empty fil
 
 describe("useDataTable pinned columns", () => {
   it("pins columns in the order they were pinned, in one history entry for a run", async () => {
+    expect.hasAssertions();
+
     const { table, updates } = await memoryStore({ page: 2 });
 
     table.setColumnPinned("createdAt", true);
@@ -549,8 +607,8 @@ describe("useDataTable pinned columns", () => {
 
     expect(table.pinnedColumns).toStrictEqual([]);
     expect(updates).toStrictEqual([
-      { state: { page: 2, pinned: ["createdAt"] }, replace: false },
-      { state: { page: 2, pinned: ["createdAt", "name"] }, replace: true },
+      { replace: false, state: { page: 2, pinned: ["createdAt"] } },
+      { replace: true, state: { page: 2, pinned: ["createdAt", "name"] } },
     ]);
     await expect(memoryStore({ pinned: ["createdAt", "name"] })).resolves.toHaveProperty(
       "table.pinnedColumns",
@@ -559,6 +617,8 @@ describe("useDataTable pinned columns", () => {
   });
 
   it("unpins a column, and leaves pinned out of the state once none is left", async () => {
+    expect.hasAssertions();
+
     const { table, updates } = await memoryStore({ pinned: ["createdAt", "name"] });
 
     table.setColumnPinned("createdAt", false);
@@ -568,6 +628,8 @@ describe("useDataTable pinned columns", () => {
   });
 
   it("shows a hidden column it pins", async () => {
+    expect.hasAssertions();
+
     const { table, updates } = await memoryStore({ hidden: ["name", "createdAt"] });
 
     table.setColumnPinned("name", true);
@@ -576,6 +638,8 @@ describe("useDataTable pinned columns", () => {
   });
 
   it("unpins a column it hides", async () => {
+    expect.hasAssertions();
+
     const { table, updates } = await memoryStore({ pinned: ["name", "createdAt"] });
 
     table.setColumnVisible("name", false);
@@ -584,6 +648,8 @@ describe("useDataTable pinned columns", () => {
   });
 
   it("keeps pins out of what the rows depend on", async () => {
+    expect.hasAssertions();
+
     const keys = async (state: State) => {
       const { table } = await memoryStore(state);
 
@@ -598,6 +664,8 @@ describe("useDataTable pinned columns", () => {
 
 describe("useDataTable options", () => {
   it("reads the size of a page from defaultPageSize while the state does not say, and leaves it out", async () => {
+    expect.hasAssertions();
+
     const { table, updates } = await memoryStore({ page: 2, size: 50 }, { defaultPageSize: 25 });
 
     table.setPageSize(25);
@@ -610,6 +678,8 @@ describe("useDataTable options", () => {
   });
 
   it("drops a filter that its isEmpty says is empty", async () => {
+    expect.hasAssertions();
+
     const { table, updates } = await memoryStore(
       { status: "active" },
       { statusIsEmpty: (value) => value === "invited" },
@@ -623,6 +693,8 @@ describe("useDataTable options", () => {
 
 describe("useDataTable filters of a Map", () => {
   it("counts a Map by what it holds, not the order it was filled in", async () => {
+    expect.hasAssertions();
+
     const { table, updates } = await memoryStore({
       weights: new Map([
         ["a", 1],
@@ -647,6 +719,8 @@ describe("useDataTable filters of a Map", () => {
 
 describe("useDataTable filter from the current value", () => {
   it("computes the value from the one the store holds", async () => {
+    expect.hasAssertions();
+
     const { table, updates } = await memoryStore({ tags: ["vip"] });
 
     table.filter("tags", (tags = []) => [...tags, "beta"]);
@@ -655,6 +729,8 @@ describe("useDataTable filter from the current value", () => {
   });
 
   it("writes nothing when the value computed is the one held", async () => {
+    expect.hasAssertions();
+
     const { table, updates } = await memoryStore({ tags: ["vip"] });
 
     table.filter("tags", (tags) => tags);

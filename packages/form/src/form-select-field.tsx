@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import {
   Select,
   SelectContent,
@@ -22,7 +23,7 @@ export function FormSelectField({
   placeholder?: string;
   /** The option that chooses nothing, for a field that may stay empty. */
   noneLabel?: string;
-}) {
+}): ReactElement {
   const control = useFieldControl();
   const { field, id, size, invalid, describedBy } = control;
 
@@ -30,11 +31,13 @@ export function FormSelectField({
     <>
       <Select
         items={
-          noneLabel === undefined ? [...options] : [{ value: "", label: noneLabel }, ...options]
+          noneLabel === undefined ? [...options] : [{ label: noneLabel, value: "" }, ...options]
         }
-        // ui-sdk calls `null` the value of nothing chosen. With a none option the field's `""` is that option's value.
+        // `ui-sdk` calls `null` the value of nothing chosen. With a none option the field's `""` is that option's value.
         value={field.state.value === "" && noneLabel === undefined ? null : field.state.value}
-        onValueChange={(value) => field.handleChange(value ?? "")}
+        onValueChange={(value) => {
+          field.handleChange(value ?? "");
+        }}
         placeholder={placeholder}
         name={field.name}
         // The trigger loses the focus to the list it opens: the field is touched when the list closes.

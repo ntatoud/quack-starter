@@ -1,11 +1,12 @@
+import type { ReactElement } from "react";
 import { Schema } from "effect";
 
 import { schemaFormOptions } from "#/schema-form-options.ts";
 import { useAppForm } from "#/use-app-form.ts";
 
 const Passwords = Schema.Struct({
-  password: Schema.String,
   confirmation: Schema.String,
+  password: Schema.String,
 }).check(
   Schema.makeFilter(({ password, confirmation }) => password === confirmation, {
     message: "Passwords must match",
@@ -23,9 +24,9 @@ export function PasswordsForm({
 }: {
   onSubmit?: () => void | Promise<void>;
   password?: string;
-}) {
+}): ReactElement {
   const form = useAppForm({
-    ...schemaFormOptions(Passwords, { password, confirmation: "" }),
+    ...schemaFormOptions(Passwords, { confirmation: "", password }),
     onSubmit,
   });
 
@@ -49,7 +50,12 @@ export function PasswordsForm({
           )}
         </form.AppField>
         <form.SubmitButton>Save</form.SubmitButton>
-        <button type="button" onClick={() => form.reset()}>
+        <button
+          type="button"
+          onClick={() => {
+            form.reset();
+          }}
+        >
           Clear
         </button>
       </form.Root>

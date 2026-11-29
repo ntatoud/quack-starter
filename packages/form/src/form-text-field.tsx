@@ -1,5 +1,5 @@
 import { Input } from "@quack/ui/components/input";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactElement } from "react";
 
 import { FieldControlError } from "#/field-control-error.tsx";
 import { useFieldControl } from "#/use-field-control.ts";
@@ -13,7 +13,7 @@ export function FormTextField({
 }: Pick<
   ComponentProps<typeof Input>,
   "autoComplete" | "disabled" | "placeholder" | "type" | "aria-label"
->) {
+>): ReactElement {
   const control = useFieldControl();
   const { field, id, size, invalid, describedBy } = control;
 

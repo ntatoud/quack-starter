@@ -8,6 +8,8 @@ import { appliedMigrations, migrationsTableExists } from "#/database/rollback.ts
 import { seedDatabase } from "#/database/seed.ts";
 import { checkRecorded, databaseFor, Divergence, sharedDatabase } from "#/dev/database-choice.ts";
 
+const serverUrl = "postgres://quack:quack@127.0.0.1:54320";
+
 const DockerNotRunning = Schema.TaggedStruct("DockerNotRunning", {});
 
 const dockerNotRunningMessage =
@@ -50,8 +52,6 @@ const repoRoot = Path.Path.pipe(
   Effect.map((path) => path.resolve(import.meta.dirname, "../../../..")),
 );
 
-export const serverUrl = "postgres://quack:quack@127.0.0.1:54320";
-
 const commandNotFound = ChildProcessSpawner.ExitCode(127);
 
 // `portless compose` routes the inbox of Mailpit to https://mailpit.quack.localhost, on a free port. It has to
@@ -65,34 +65,8 @@ const composeUp = Effect.fn("composeUp")(function* composeUpCommand(
   return ChildProcess.make(
     env.PORTLESS === "0" ? "docker" : "portless",
     ["compose", "-f", composeFile, "up", "-d", "--wait"],
-    { stdout: "inherit", stderr: "inherit" },
+    { stderr: "inherit", stdout: "inherit" },
   );
-});
-
-export const startPostgres = Effect.fn("startPostgres")(function* (
-  env: Readonly<Record<string, string | undefined>>,
-) {
-  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-
-  const exitCode = yield* composeUp(env).pipe(
-    Effect.flatMap((command) => spawner.exitCode(command)),
-    Effect.orElseSucceed(() => commandNotFound),
-  );
-
-  if (exitCode === 0) return yield* Effect.void;
-
-  const dockerRuns = yield* spawner
-    .exitCode(ChildProcess.make("docker", ["info"], { stdout: "ignore", stderr: "ignore" }))
-    .pipe(
-      Effect.map((code) => code === 0),
-      Effect.orElseSucceed(() => false),
-    );
-
-  if (dockerRuns) {
-    return yield* Effect.fail(PostgresDidNotStart.make({ exitCode }));
-  }
-
-  return yield* Effect.fail(DockerNotRunning.make({}));
 });
 
 const git = (args: readonly string[]) =>
@@ -115,7 +89,7 @@ const worktreeBranch = Effect.gen(function* branchOrFolder() {
   return branch ?? path.basename(yield* repoRoot);
 });
 
-const defaultBranchMigrations = Effect.gen(function* () {
+const defaultBranchMigrations = Effect.gen(function* defaultBranchMigrations() {
   const known = yield* git(["rev-parse", "--verify", "-q", "origin/HEAD"]);
 
   if (known.length === 0) {
@@ -137,16 +111,16 @@ const defaultBranchMigrations = Effect.gen(function* () {
 
 const branchMigrations = Effect.orDie(migrationFileNames(migrationsDirectory));
 
-const chooseDatabase = Effect.fn("chooseDatabase")(function* (
+const chooseDatabase = Effect.fn("chooseDatabase")(function* chooseDatabase(
   env: Readonly<Record<string, string | undefined>>,
 ) {
   const migrations = yield* branchMigrations;
 
   const name = databaseFor({
-    devDatabase: env.DEV_DATABASE,
     branch: yield* worktreeBranch,
-    migrations,
     defaultMigrations: yield* defaultBranchMigrations,
+    devDatabase: env.DEV_DATABASE,
+    migrations,
   });
 
   yield* Effect.logInfo(
@@ -155,19 +129,19 @@ const chooseDatabase = Effect.fn("chooseDatabase")(function* (
       : `Using the database ${name} of this worktree: its branch adds migrations, or DEV_DATABASE=own`,
   );
 
-  return { name, migrations };
+  return { migrations, name };
 });
 
 const onServer = (database: string) =>
   Effect.provide(
     PgClient.layer({
-      url: Redacted.make(`${serverUrl}/${database}`),
       transformResultNames: String.snakeToCamel,
+      url: Redacted.make(`${serverUrl}/${database}`),
     }),
   );
 
 const checkMigrationsRecorded = Effect.fn("checkMigrationsRecorded")(
-  function* (database: string, migrations: readonly string[]) {
+  function* checkMigrationsRecorded(database: string, migrations: readonly string[]) {
     const recorded = (yield* migrationsTableExists) ? yield* appliedMigrations : [];
     const { behind, diverged } = checkRecorded({ migrations, recorded });
 
@@ -189,14 +163,14 @@ const checkMigrationsRecorded = Effect.fn("checkMigrationsRecorded")(
 );
 
 const recordsNoMigration = (database: string) =>
-  Effect.gen(function* () {
+  Effect.gen(function* runRecordsNoMigration() {
     if (!(yield* migrationsTableExists)) return true;
 
     return (yield* appliedMigrations).length === 0;
   }).pipe(onServer(database), Effect.scoped);
 
 const createDatabaseIfMissing = (name: string) =>
-  Effect.gen(function* () {
+  Effect.gen(function* runCreateDatabaseIfMissing() {
     const sql = yield* SqlClient;
 
     const exists = sql`SELECT 1 FROM pg_database WHERE datname = ${name}`.pipe(
@@ -213,7 +187,33 @@ const createDatabaseIfMissing = (name: string) =>
     );
   }).pipe(onServer("postgres"), Effect.scoped);
 
-export const devDatabaseUrl = Effect.fn("devDatabaseUrl")(function* (
+export const startPostgres = Effect.fn("startPostgres")(function* startPostgres(
+  env: Readonly<Record<string, string | undefined>>,
+) {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+
+  const exitCode = yield* composeUp(env).pipe(
+    Effect.flatMap((command) => spawner.exitCode(command)),
+    Effect.orElseSucceed(() => commandNotFound),
+  );
+
+  if (exitCode === 0) return yield* Effect.void;
+
+  const dockerRuns = yield* spawner
+    .exitCode(ChildProcess.make("docker", ["info"], { stderr: "ignore", stdout: "ignore" }))
+    .pipe(
+      Effect.map((code) => code === 0),
+      Effect.orElseSucceed(() => false),
+    );
+
+  if (dockerRuns) {
+    return yield* Effect.fail(PostgresDidNotStart.make({ exitCode }));
+  }
+
+  return yield* Effect.fail(DockerNotRunning.make({}));
+});
+
+export const devDatabaseUrl = Effect.fn("devDatabaseUrl")(function* devDatabaseUrl(
   env: Readonly<Record<string, string | undefined>>,
   { seed }: { readonly seed: boolean },
 ) {
@@ -228,7 +228,7 @@ export const devDatabaseUrl = Effect.fn("devDatabaseUrl")(function* (
 
   // Just created, or rolled back to 0: either way it holds no data to keep.
   if (seed && (yield* recordsNoMigration(name))) {
-    yield* seedDatabase({ url: Redacted.make(url), maxConnections: 1 });
+    yield* seedDatabase({ maxConnections: 1, url: Redacted.make(url) });
   }
 
   return url;
@@ -238,7 +238,14 @@ export const devDatabaseUrl = Effect.fn("devDatabaseUrl")(function* (
 export function devDatabaseUrlOrDie(
   env: Readonly<Record<string, string | undefined>>,
   options: { readonly seed: boolean },
-) {
+): Effect.Effect<
+  Effect.Success<ReturnType<typeof devDatabaseUrl>>,
+  Exclude<
+    Effect.Error<ReturnType<typeof devDatabaseUrl>>,
+    { readonly _tag: "DockerNotRunning" | "MigrationsDiverged" | "PostgresDidNotStart" }
+  >,
+  Effect.Services<ReturnType<typeof devDatabaseUrl>>
+> {
   return devDatabaseUrl(env, options).pipe(
     Effect.catchTags({
       DockerNotRunning: () => Effect.die(dockerNotRunningMessage),
@@ -247,3 +254,5 @@ export function devDatabaseUrlOrDie(
     }),
   );
 }
+
+export { serverUrl };

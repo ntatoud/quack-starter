@@ -1,10 +1,16 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 
 import { createPreferences, PreferencesContext } from "#/features/preferences/index.ts";
-import type { PreferenceValues } from "#/features/preferences/index.ts";
+import type { PreferenceValues, Preferences } from "#/features/preferences/index.ts";
 
-export const testProviders = (values: Partial<PreferenceValues> = {}) => {
+export interface TestProviders {
+  readonly Providers: ({ children }: { readonly children: ReactNode }) => ReactElement;
+  readonly preferences: Preferences;
+  readonly queryClient: QueryClient;
+}
+
+export const testProviders = (values: Partial<PreferenceValues> = {}): TestProviders => {
   const queryClient = new QueryClient();
   const preferences = createPreferences();
 
@@ -20,5 +26,5 @@ export const testProviders = (values: Partial<PreferenceValues> = {}) => {
     );
   }
 
-  return { queryClient, preferences, Providers };
+  return { Providers, preferences, queryClient };
 };

@@ -20,7 +20,7 @@ export class CsrfTokens extends Context.Service<
 >()("@quack/server/ai-clients/CsrfTokens") {
   public static readonly layer = Layer.effect(
     CsrfTokens,
-    Effect.gen(function* () {
+    Effect.gen(function* layer() {
       const digest = yield* Digest.Digest;
 
       // Derived from the session token, which only the User's browser holds (an httpOnly cookie): another site
@@ -38,7 +38,7 @@ export class CsrfTokens extends Context.Service<
 
       return CsrfTokens.of({
         ofSession: Effect.map(Effect.orDie(sessionTokenDigest), Base64Url.encode),
-        verify: Effect.fn("CsrfTokens.verify")(function* (received) {
+        verify: Effect.fn("CsrfTokens.verify")(function* verify(received) {
           const expected = yield* sessionTokenDigest;
           const decoded = Base64Url.decode(received);
 

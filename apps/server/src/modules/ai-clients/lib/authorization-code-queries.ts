@@ -8,19 +8,19 @@ import { db } from "#/database/db.ts";
 import type { AuthorizationCode } from "#/modules/ai-clients/lib/authorization-code.ts";
 
 const AuthorizationCodeRow = Schema.Struct({
-  codeHash: Schema.String,
-  userId: UserId,
   aiClientId: Schema.String,
   aiClientName: Schema.String,
+  codeChallenge: Schema.String,
+  codeHash: Schema.String,
+  expiresAt: Schema.DateTimeUtcFromDate,
+  permissions: Schema.Array(Permission),
   redirectUri: Schema.String,
   resource: Schema.String,
-  permissions: Schema.Array(Permission),
-  codeChallenge: Schema.String,
-  expiresAt: Schema.DateTimeUtcFromDate,
+  userId: UserId,
 });
 
 /** The queries of the authorization codes, which a User's approval saves and the token endpoint takes. */
-export const authorizationCodeQueries = Effect.gen(function* () {
+export const authorizationCodeQueries = Effect.gen(function* authorizationCodeQueries() {
   const execute = yield* executor;
 
   const insert = SqlSchema.void({

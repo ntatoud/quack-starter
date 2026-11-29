@@ -1,6 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { RefObject } from "react";
+import type { RefCallback, RefObject } from "react";
 import type { Virtualizer } from "@tanstack/react-virtual";
+
+interface RowFocus {
+  readonly activeRow: string | null;
+  readonly focusRow: (index: number) => void;
+  readonly keepRowFocus: RefCallback<HTMLTableRowElement>;
+  readonly measureRow: RefCallback<HTMLTableRowElement>;
+  readonly setActiveRow: (row: string | null) => void;
+}
 
 export type Viewport = RefObject<HTMLDivElement | null>;
 
@@ -8,7 +16,7 @@ export type Viewport = RefObject<HTMLDivElement | null>;
  * What held the focus (a row, a control of its own, the empty slot) goes: the focus lands on the scroll area rather
  * than the page.
  */
-export const releaseFocusTo = (viewport: Viewport, node: HTMLElement | null) => {
+export const releaseFocusTo = (viewport: Viewport, node: HTMLElement | null): void => {
   if (node !== null && node.contains(document.activeElement))
     viewport.current?.focus({ preventScroll: true });
 };
@@ -28,11 +36,16 @@ export function useRowFocus({
   virtualizer: Virtualizer<HTMLDivElement, Element>;
   rowCount: number;
   rowsKey: string | undefined;
-}) {
+}): RowFocus {
   const lastRowsKey = useRef(rowsKey);
   // A row asked for and not rendered yet: a new request, other rows, or the table gone, gives up on it.
   const focusFrame = useRef(0);
-  useEffect(() => () => cancelAnimationFrame(focusFrame.current), []);
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(focusFrame.current);
+    },
+    [],
+  );
   const [activeRow, setActiveRow] = useState<string | null>(null);
   // Before paint: the new rows never show at the old scroll.
   useLayoutEffect(() => {
@@ -63,7 +76,11 @@ export function useRowFocus({
     const retry = () => {
       const found = find();
 
-      if (found !== null && found !== undefined) return found.focus();
+      if (found !== null && found !== undefined) {
+        found.focus();
+
+        return;
+      }
 
       // `+= 1`, not `++`: the compiler does not handle `++` on a variable a closure captures.
       frames += 1;
@@ -75,7 +92,9 @@ export function useRowFocus({
   };
 
   // A row that goes (deleted, filtered out) with the focus, on it or on a control of its own (an action).
-  const keepRowFocus = (node: HTMLTableRowElement | null) => () => releaseFocusTo(viewport, node);
+  const keepRowFocus = (node: HTMLTableRowElement | null) => () => {
+    releaseFocusTo(viewport, node);
+  };
 
   // A focused row scrolled out of a virtual table leaves it too.
   const measureRow = (node: HTMLTableRowElement | null) => {
@@ -88,5 +107,7 @@ export function useRowFocus({
     };
   };
 
-  return { activeRow, setActiveRow, focusRow, keepRowFocus, measureRow };
+  return { activeRow, focusRow, keepRowFocus, measureRow, setActiveRow };
 }
+
+export type { RowFocus };

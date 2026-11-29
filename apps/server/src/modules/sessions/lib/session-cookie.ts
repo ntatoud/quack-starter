@@ -19,27 +19,27 @@ export class SessionCookie extends Context.Service<
 >()("@quack/server/sessions/SessionCookie") {
   public static readonly layer = Layer.effect(
     SessionCookie,
-    Effect.gen(function* () {
+    Effect.gen(function* layer() {
       const cookieSecure = yield* ServerConfig.cookieSecure;
 
       // Clearing takes the same attributes, or the browser keeps the cookie it has.
       const attributes = {
         httpOnly: true,
-        secure: cookieSecure,
-        sameSite: "lax",
         path: "/",
+        sameSite: "lax",
+        secure: cookieSecure,
       } as const;
 
       return SessionCookie.of({
-        set: Effect.fn("SessionCookie.set")(function* (session) {
+        clear: HttpEffect.appendPreResponseHandler((_request, response) =>
+          Effect.orDie(HttpServerResponse.expireCookie(response, sessionCookie.key, attributes)),
+        ),
+        set: Effect.fn("SessionCookie.set")(function* set(session) {
           yield* HttpApiBuilder.securitySetCookie(sessionCookie, session.token, {
             ...attributes,
             maxAge: DateTime.distance(yield* DateTime.now, session.expiresAt),
           });
         }),
-        clear: HttpEffect.appendPreResponseHandler((_request, response) =>
-          Effect.orDie(HttpServerResponse.expireCookie(response, sessionCookie.key, attributes)),
-        ),
       });
     }),
   );

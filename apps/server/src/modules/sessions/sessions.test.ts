@@ -54,7 +54,7 @@ const roomyLimits = { SIGN_UPS_PER_IP: "1000" };
 const withApi = (env: Record<string, string> = roomyLimits) => Effect.provide(sessionsApi(env));
 
 it.effect("signs a visitor up as a user, and answers with their public User", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* signsVisitorUpUser() {
     const browser = yield* makeBrowser;
 
     const { user } = yield* browser.signUp(asTyped("ada@example.com"));
@@ -77,7 +77,7 @@ it.effect("signs a visitor up as a user, and answers with their public User", ()
 );
 
 it.effect("keeps the time zone the browser sent at sign-up", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* keepsTimeZoneBrowser() {
     const browser = yield* makeBrowser;
     const tokyo = yield* Schema.decodeEffect(TimeZone)("Asia/Tokyo");
 
@@ -89,7 +89,7 @@ it.effect("keeps the time zone the browser sent at sign-up", () =>
 );
 
 it.effect("signs the visitor in as soon as they sign up: me answers with their User", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* signsVisitorSoonThey() {
     const browser = yield* makeBrowser;
 
     const { user } = yield* browser.signUp(asTyped("grace@example.com"));
@@ -99,7 +99,7 @@ it.effect("signs the visitor in as soon as they sign up: me answers with their U
 );
 
 it.effect("normalizes the email: trimmed and lowercased", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* normalizesEmailTrimmedLowercased() {
     const browser = yield* makeBrowser;
 
     const { user } = yield* browser.signUp(asTyped("  Linus@Example.COM "));
@@ -110,7 +110,7 @@ it.effect("normalizes the email: trimmed and lowercased", () =>
 );
 
 it.effect("fails with EmailAlreadyTaken when a User has this email", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* failsEmailAlreadyTakenWhenUser() {
     const browser = yield* makeBrowser;
     yield* browser.signUp(asTyped("margaret@example.com"));
 
@@ -121,7 +121,7 @@ it.effect("fails with EmailAlreadyTaken when a User has this email", () =>
 );
 
 it.effect("fails with EmailAlreadyTaken for the same email in another case", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* failsEmailAlreadyTakenSameEmail() {
     const browser = yield* makeBrowser;
     yield* browser.signUp(asTyped("barbara@example.com"));
 
@@ -132,7 +132,7 @@ it.effect("fails with EmailAlreadyTaken for the same email in another case", () 
 );
 
 it.effect("signs a User in with their email and password, and answers with their public User", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* signsUserTheirEmail() {
     const { user } = yield* (yield* makeBrowser).signUp(asTyped("hedy@example.com"));
     const browser = yield* makeBrowser;
 
@@ -158,7 +158,7 @@ it.effect("signs a User in with their email and password, and answers with their
 );
 
 it.effect("fails a sign-in with InvalidCredentials when the password is not the User's", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* failsSignInvalidCredentialsWhen() {
     const browser = yield* makeBrowser;
     yield* (yield* makeBrowser).signUp(asTyped("annie@example.com"));
 
@@ -172,7 +172,7 @@ it.effect("fails a sign-in with InvalidCredentials when the password is not the 
 );
 
 it.effect("fails a sign-in the same way when no User has this email", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* failsSignSameWay() {
     const browser = yield* makeBrowser;
     yield* (yield* makeBrowser).signUp(asTyped("joan@example.com"));
 
@@ -188,7 +188,7 @@ it.effect("fails a sign-in the same way when no User has this email", () =>
 );
 
 it.effect("opens a new Session at every sign-in, and leaves the previous one open", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* opensNewSessionEvery() {
     const browser = yield* makeBrowser;
     const { user } = yield* browser.signUp(asTyped("frances@example.com"));
     const atSignUp = Option.getOrThrow(yield* browser.session);
@@ -211,7 +211,7 @@ it.effect("opens a new Session at every sign-in, and leaves the previous one ope
 );
 
 it.effect("sets the session cookie of a sign-in as the one of a sign-up", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* setsSessionCookieSign() {
     const browser = yield* makeBrowser;
     yield* browser.signUp(asTyped("sophie@example.com"));
 
@@ -231,7 +231,7 @@ it.effect("sets the session cookie of a sign-in as the one of a sign-up", () =>
 );
 
 it.effect("signs out: clears the session cookie, so the browser has no Session", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* signsOutClearsSession() {
     const browser = yield* makeBrowser;
     yield* browser.signUp(asTyped("mary@example.com"));
 
@@ -255,7 +255,7 @@ it.effect("signs out: clears the session cookie, so the browser has no Session",
 );
 
 it.effect("signs out without a Session: succeeds, and clears the cookie all the same", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* signsOutWithoutSession() {
     const browser = yield* makeBrowser;
 
     const { status, setCookie } = yield* browser.signOut;
@@ -266,7 +266,7 @@ it.effect("signs out without a Session: succeeds, and clears the cookie all the 
 );
 
 it.effect("signs a visitor up as a User who has not completed the onboarding", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* signsVisitorUpUser() {
     const { user } = yield* (yield* makeBrowser).signUp(asTyped("new.ada@example.com"));
 
     assert.isNull(user.onboardedAt);
@@ -275,7 +275,7 @@ it.effect("signs a visitor up as a User who has not completed the onboarding", (
 );
 
 it.effect("fails me with Unauthenticated without a Session", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* failsMeUnauthenticatedWithout() {
     const browser = yield* makeBrowser;
 
     const error = yield* browser.me.pipe(Effect.flip);
@@ -285,7 +285,7 @@ it.effect("fails me with Unauthenticated without a Session", () =>
 );
 
 it.effect("fails me with Unauthenticated for a Session the server does not know", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* failsMeUnauthenticatedSession() {
     const browser = yield* makeBrowser;
     yield* browser.setCookie("session", "not-a-session-the-server-opened");
 
@@ -306,7 +306,7 @@ const sha256Hex = (text: string) =>
 it.effect(
   "fails me with Unauthenticated once the Session has expired: 30 days with no request",
   () =>
-    Effect.gen(function* () {
+    Effect.gen(function* failsMeUnauthenticatedOnce() {
       const browser = yield* makeBrowser;
       yield* browser.signUp(asTyped("katherine@example.com"));
 
@@ -318,7 +318,7 @@ it.effect(
 );
 
 it.effect("keeps a Session open until it expires: one second before the 30 days", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* keepsSessionOpenUntil() {
     const browser = yield* makeBrowser;
     const { user } = yield* browser.signUp(asTyped("ida@example.com"));
 
@@ -331,7 +331,7 @@ it.effect("keeps a Session open until it expires: one second before the 30 days"
 it.effect(
   "leaves a Session that has 15 days left or more as it is: no cookie, the same expiry",
   () =>
-    Effect.gen(function* () {
+    Effect.gen(function* leavesSessionHas15() {
       const browser = yield* makeBrowser;
       yield* browser.signUp(asTyped("evelyn@example.com"));
 
@@ -349,7 +349,7 @@ it.effect(
 it.effect(
   "extends the Session to 30 days when less than 15 days are left, and sets the cookie again",
   () =>
-    Effect.gen(function* () {
+    Effect.gen(function* extendsSession30Days() {
       const browser = yield* makeBrowser;
       const { user } = yield* browser.signUp(asTyped("dorothy@example.com"));
       const token = Option.getOrThrow(yield* browser.session);
@@ -375,7 +375,7 @@ it.effect(
 );
 
 it.effect("keeps a Session open with no limit, as long as its User comes back", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* keepsSessionOpenNo() {
     const browser = yield* makeBrowser;
     const { user } = yield* browser.signUp(asTyped("jean@example.com"));
 
@@ -387,7 +387,7 @@ it.effect("keeps a Session open with no limit, as long as its User comes back", 
 );
 
 it.effect("refuses the Session of a User deleted since they signed in, and clears its cookie", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* refusesSessionUserDeleted() {
     const browser = yield* makeBrowser;
     const { user } = yield* browser.signUp(asTyped("deleted.later@example.com"));
     const admin = yield* aUser({ role: "admin" });
@@ -401,7 +401,7 @@ it.effect("refuses the Session of a User deleted since they signed in, and clear
 );
 
 it.effect("clears the session cookie when the request has no Session", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* clearsSessionCookieWhen() {
     const browser = yield* makeBrowser;
 
     const { status, setCookie } = yield* browser.meResponse;
@@ -422,7 +422,7 @@ it.effect("clears the session cookie when the request has no Session", () =>
 );
 
 it.effect("clears the session cookie of a Session the server does not know", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* clearsSessionCookieSession() {
     const browser = yield* makeBrowser;
     yield* browser.setCookie("session", "not-a-session-the-server-opened");
 
@@ -435,7 +435,7 @@ it.effect("clears the session cookie of a Session the server does not know", () 
 );
 
 it.effect("clears the session cookie of a Session that has expired", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* clearsSessionCookieSession() {
     const browser = yield* makeBrowser;
     yield* browser.signUp(asTyped("adele@example.com"));
     const token = Option.getOrThrow(yield* browser.session);
@@ -452,7 +452,7 @@ it.effect("clears the session cookie of a Session that has expired", () =>
 );
 
 it.effect("removes a Session that has expired when it is read: it opens nothing ever after", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* removesSessionHasExpired() {
     const browser = yield* makeBrowser;
     yield* browser.signUp(asTyped("lynn@example.com"));
     const token = Option.getOrThrow(yield* browser.session);
@@ -471,7 +471,7 @@ it.effect("removes a Session that has expired when it is read: it opens nothing 
 it.effect(
   "sets the session cookie: HttpOnly, Secure, SameSite=Lax, Path=/, 30 days, no Domain",
   () =>
-    Effect.gen(function* () {
+    Effect.gen(function* setsSessionCookieHttpOnly() {
       const browser = yield* makeBrowser;
 
       const { setCookie } = yield* browser.signUp(asTyped("radia@example.com"));
@@ -490,7 +490,7 @@ it.effect(
 );
 
 it.effect("stores the SHA-256 of the token, never the token, with the expiry of the Session", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* storesSHA256Token() {
     const browser = yield* makeBrowser;
     const signedUpAt = yield* DateTime.now;
     const { user } = yield* browser.signUp(asTyped("stored@example.com"));
@@ -498,8 +498,8 @@ it.effect("stores the SHA-256 of the token, never the token, with the expiry of 
 
     assert.deepStrictEqual(yield* storedSessionsOf(user.id), [
       {
-        tokenHash: yield* sha256Hex(token),
         expiresAt: DateTime.addDuration(signedUpAt, sessionLifetime),
+        tokenHash: yield* sha256Hex(token),
       },
     ]);
   }).pipe(withApi()),
@@ -507,7 +507,7 @@ it.effect("stores the SHA-256 of the token, never the token, with the expiry of 
 
 /** How `effect` ends, and what it logs on the way, each line as its message and the User it names. */
 const loggedBy = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.gen(function* () {
+  Effect.gen(function* runLoggedBy() {
     const lines: { message: unknown; userId: unknown }[] = [];
 
     const logger = Logger.make(({ message, fiber }) => {
@@ -523,16 +523,16 @@ const loggedBy = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   });
 
 const modelLimits = {
-  SIGN_UPS_PER_IP: "1000",
-  SIGN_IN_FAILURES_PER_EMAIL: "1000",
-  SIGN_IN_FAILURES_PER_IP: "1000",
+  PASSWORD_CHANGE_FAILURES_PER_USER: "1000",
   PASSWORD_RESETS_PER_EMAIL: "1000",
   PASSWORD_RESETS_PER_IP: "1000",
-  PASSWORD_CHANGE_FAILURES_PER_USER: "1000",
+  SIGN_IN_FAILURES_PER_EMAIL: "1000",
+  SIGN_IN_FAILURES_PER_IP: "1000",
+  SIGN_UPS_PER_IP: "1000",
 };
 
 it.effect("records the sign-up, then each sign-in, as the last sign-in of the User", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* recordsSignUpThen() {
     const browser = yield* makeBrowser;
     const email = asTyped("katherine.last@example.com");
     const signedUpAt = yield* DateTime.now;
@@ -554,7 +554,7 @@ it.effect("records the sign-up, then each sign-in, as the last sign-in of the Us
 it.effect.each(["suspended", "invited"] as const)(
   "refuses the sign-in of a User %s, with their password, as it refuses a wrong one",
   (status) =>
-    Effect.gen(function* () {
+    Effect.gen(function* refusesSignUserTheir() {
       const user = yield* aUser({ status });
 
       const error = yield* (yield* makeBrowser).signIn(user.email).pipe(Effect.flip);
@@ -564,7 +564,7 @@ it.effect.each(["suspended", "invited"] as const)(
 );
 
 it.effect("logs the refusal of a User suspended, with their password, but not of a wrong one", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* logsRefusalUserSuspended() {
     const browser = yield* makeBrowser;
     const user = yield* aUser({ status: "suspended" });
 
@@ -579,7 +579,7 @@ it.effect("logs the refusal of a User suspended, with their password, but not of
 );
 
 it.effect("ends the Session of a User suspended after they signed in, and logs why", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* endsSessionUserSuspended() {
     const browser = yield* makeBrowser;
     const { user } = yield* browser.signUp(asTyped("suspended.later@example.com"));
     yield* setStatus(user.id, "suspended");
@@ -593,7 +593,7 @@ it.effect("ends the Session of a User suspended after they signed in, and logs w
 );
 
 it.effect("sets and clears the session cookie without Secure, for an origin served over http", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* setsClearsSessionCookie() {
     const browser = yield* makeBrowser;
 
     const signedUp = yield* browser.signUp(asTyped("ada@example.com"));
@@ -612,7 +612,7 @@ it.effect("sets and clears the session cookie without Secure, for an origin serv
 it.effect(
   "answers every transition of the model as the model does",
   () =>
-    Effect.gen(function* () {
+    Effect.gen(function* answersEveryTransitionModel() {
       for (const [index, walk] of sessionModelWalks.entries()) {
         const browser = yield* makeBrowser;
         const email = asTyped(`model.session.${index}@example.com`);
@@ -625,14 +625,14 @@ it.effect(
         let mailCount = 0;
         const taken: string[] = [];
 
-        const chooseWithLastLink = Effect.gen(function* () {
+        const chooseWithLastLink = Effect.gen(function* chooseWithLastLink() {
           const chosen = Redacted.make(`the password chosen with link ${links.length}`);
           yield* browser.confirmPasswordReset(links.at(-1) ?? "", chosen);
           passwords = [...passwords, chosen];
         });
 
         // A request that mails nothing waits out the second `mailsTo` gives a mail to arrive.
-        const requestLink = Effect.gen(function* () {
+        const requestLink = Effect.gen(function* requestLink() {
           yield* browser.requestPasswordReset(email);
           const mailed = (yield* mailsTo(email, mailCount + 1)).length > mailCount;
 
@@ -644,7 +644,7 @@ it.effect(
           return mailed ? "mailed" : "notMailed";
         });
 
-        const changePassword = Effect.gen(function* () {
+        const changePassword = Effect.gen(function* changePassword() {
           const chosen = Redacted.make(`the password changed to after ${passwords.length}`);
           yield* browser.changePassword(chosen, passwords.at(-1));
           passwords = [...passwords, chosen];
@@ -654,13 +654,6 @@ it.effect(
         });
 
         const steps = {
-          signIn: () => answerOf(browser.signIn(email, passwords.at(-1))),
-          signInWithFormerPassword: () => answerOf(browser.signIn(email, passwords.at(-2))),
-          signOut: () => answerOf(browser.signOut),
-          suspend: () => answerOf(setStatus(user.id, "suspended")),
-          reactivate: () => answerOf(setStatus(user.id, "active")),
-          requestReset: () => requestLink,
-          confirmReset: () => answerOf(chooseWithLastLink),
           changePassword: () => answerOf(changePassword),
           confirmReplacedLink: () =>
             answerOf(
@@ -669,6 +662,13 @@ it.effect(
                 Redacted.make("a password no link may set"),
               ),
             ),
+          confirmReset: () => answerOf(chooseWithLastLink),
+          reactivate: () => answerOf(setStatus(user.id, "active")),
+          requestReset: () => requestLink,
+          signIn: () => answerOf(browser.signIn(email, passwords.at(-1))),
+          signInWithFormerPassword: () => answerOf(browser.signIn(email, passwords.at(-2))),
+          signOut: () => answerOf(browser.signOut),
+          suspend: () => answerOf(setStatus(user.id, "suspended")),
           waitAnHour: () => answerOf(TestClock.adjust("1 hour")),
         };
 

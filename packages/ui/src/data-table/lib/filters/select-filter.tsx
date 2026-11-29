@@ -32,12 +32,6 @@ export const selectFilter = <const Value extends string>({
   options: readonly DataTableFilterOption<Value>[];
   placeholder?: string;
 } & DataTableOptionsStatus): DataTableFilter<string, Value> => ({
-  title,
-  placeholder,
-  summary: (value): ReactNode =>
-    labelOf(options, value) ?? (
-      <UnknownValue value={value} status={status} count={options.length} />
-    ),
   editor: ({ trigger, value, onValueChange, open, onOpenChange }) => (
     <>
       <Menu open={open} onOpenChange={onOpenChange}>
@@ -59,10 +53,22 @@ export const selectFilter = <const Value extends string>({
               </MenuRadioItem>
             ))}
           </MenuRadioGroup>
-          {value !== undefined && <ClearOptionsItem onClear={() => onValueChange()} />}
+          {value !== undefined && (
+            <ClearOptionsItem
+              onClear={() => {
+                onValueChange();
+              }}
+            />
+          )}
         </MenuContent>
       </Menu>
       <OptionsAnnouncement status={status} count={options.length} open={open} />
     </>
   ),
+  placeholder,
+  summary: (value): ReactNode =>
+    labelOf(options, value) ?? (
+      <UnknownValue value={value} status={status} count={options.length} />
+    ),
+  title,
 });

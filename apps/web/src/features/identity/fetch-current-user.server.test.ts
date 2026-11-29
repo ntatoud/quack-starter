@@ -4,9 +4,11 @@ import type { AddressInfo } from "node:net";
 
 import { User } from "@quack/contracts/identity/user";
 import { Schema } from "effect";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { fetchCurrentUser } from "#/features/identity/lib/fetch-current-user.server.ts";
+
+vi.setConfig({ testTimeout: 5000 });
 
 const json =
   (
@@ -20,15 +22,15 @@ const json =
   };
 
 const ada = {
-  id: "1",
-  email: "ada@example.com",
-  role: "user",
-  status: "active",
   createdAt: "2026-01-01T00:00:00.000Z",
+  email: "ada@example.com",
+  id: "1",
   lastSignInAt: null,
   onboardedAt: "2026-01-01T00:00:00.000Z",
-  timeZone: "Europe/Paris",
   profile: null,
+  role: "user",
+  status: "active",
+  timeZone: "Europe/Paris",
 };
 
 // What the API's me answers: the User, with what only they see of it.
@@ -39,7 +41,7 @@ const answerWithAda = json(200, adaAsMe);
 const reply = { current: answerWithAda };
 
 const upstream = createServer((request, response) => {
-  received.push({ url: request.url, headers: request.headers });
+  received.push({ headers: request.headers, url: request.url });
   reply.current(response);
 });
 
@@ -62,12 +64,14 @@ async function startUpstream(): Promise<void> {
 
 describe("fetchCurrentUser()", () => {
   it("asks the API's me with the cookie of the request, and answers with the User", async () => {
+    expect.hasAssertions();
+
     await startUpstream();
 
     const { user, setCookie } = await fetchCurrentUser({
       apiUrl: await listening,
-      cookie: "session=abc; theme=dark",
       clientIp: "203.0.113.7",
+      cookie: "session=abc; theme=dark",
     });
 
     expect({ setCookie, user: Schema.encodeSync(Schema.NullOr(User))(user) }).toStrictEqual({
@@ -81,31 +85,37 @@ describe("fetchCurrentUser()", () => {
   });
 
   it("sends no cookie and names no client when the request has none", async () => {
+    expect.hasAssertions();
+
     await startUpstream();
 
     reply.current = json(401, { _tag: "Unauthenticated" });
 
-    await fetchCurrentUser({ apiUrl: await listening, cookie: undefined, clientIp: undefined });
+    await fetchCurrentUser({ apiUrl: await listening, clientIp: undefined, cookie: undefined });
 
     expect(received[0]?.headers.cookie).toBeUndefined();
     expect(received[0]?.headers["x-forwarded-for"]).toBeUndefined();
   });
 
   it("answers null when the API says Unauthenticated", async () => {
+    expect.hasAssertions();
+
     await startUpstream();
 
     reply.current = json(401, { _tag: "Unauthenticated" });
 
     const { user } = await fetchCurrentUser({
       apiUrl: await listening,
-      cookie: "session=unknown",
       clientIp: undefined,
+      cookie: "session=unknown",
     });
 
     expect(user).toBeNull();
   });
 
   it("hands over the session cookie the API extends, with its attributes", async () => {
+    expect.hasAssertions();
+
     await startUpstream();
 
     reply.current = json(200, adaAsMe, {
@@ -114,8 +124,8 @@ describe("fetchCurrentUser()", () => {
 
     const { setCookie } = await fetchCurrentUser({
       apiUrl: await listening,
-      cookie: "session=abc",
       clientIp: undefined,
+      cookie: "session=abc",
     });
 
     expect(setCookie).toStrictEqual([
@@ -124,6 +134,8 @@ describe("fetchCurrentUser()", () => {
   });
 
   it("hands over the session cookie the API clears with Unauthenticated", async () => {
+    expect.hasAssertions();
+
     await startUpstream();
 
     reply.current = json(
@@ -134,8 +146,8 @@ describe("fetchCurrentUser()", () => {
 
     const { user, setCookie } = await fetchCurrentUser({
       apiUrl: await listening,
-      cookie: "session=expired",
       clientIp: undefined,
+      cookie: "session=expired",
     });
 
     expect(user).toBeNull();
@@ -145,12 +157,14 @@ describe("fetchCurrentUser()", () => {
   });
 
   it("rejects when the API fails, so a failure is not taken for a visitor without a Session", async () => {
+    expect.hasAssertions();
+
     await startUpstream();
 
     reply.current = json(500, {});
 
     await expect(
-      fetchCurrentUser({ apiUrl: await listening, cookie: "session=abc", clientIp: undefined }),
+      fetchCurrentUser({ apiUrl: await listening, clientIp: undefined, cookie: "session=abc" }),
     ).rejects.toThrow("undeclared status code (500");
   });
 });

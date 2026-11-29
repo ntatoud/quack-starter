@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import {
   Empty,
   EmptyContent,
@@ -9,7 +10,7 @@ import { useLocation } from "@tanstack/react-router";
 
 import { ButtonLink } from "#/components/button-link.tsx";
 
-export function NotFound() {
+export function NotFound(): ReactElement {
   const inAdmin = useLocation({ select: ({ pathname }) => /^\/admin(?:\/|$)/u.test(pathname) });
 
   return (

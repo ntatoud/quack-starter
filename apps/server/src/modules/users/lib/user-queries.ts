@@ -20,7 +20,7 @@ import { jsonBuildObject } from "kysely/helpers/postgres";
 import { db, isStorableId } from "#/database/db.ts";
 import type { Tables } from "#/database/db.ts";
 
-const UserWithHash = Schema.Struct({ user: User, passwordHash: Schema.String });
+const UserWithHash = Schema.Struct({ passwordHash: Schema.String, user: User });
 
 const UserPage = Schema.Struct({ items: Schema.Array(User), total: Schema.Int });
 
@@ -49,36 +49,36 @@ const usersWithProfiles = db
 // Built as the encoded User, so the contract's schema decodes it, Profile and dates included.
 const userJson = (eb: UsersWithProfiles) =>
   jsonBuildObject({
-    id: eb.ref("users.id"),
-    email: eb.ref("email"),
-    role: eb.ref("role"),
-    status: eb.ref("status"),
     createdAt: eb.ref("createdAt"),
+    email: eb.ref("email"),
+    id: eb.ref("users.id"),
     lastSignInAt: eb.ref("lastSignInAt"),
     onboardedAt: eb.ref("onboardedAt"),
-    timeZone: eb.ref("timeZone"),
     profile: sql<
       (typeof User.Encoded)["profile"]
     >`case when ${eb.ref("userProfiles.userId")} is null then null else ${jsonBuildObject({
-      firstName: eb.ref("firstName"),
-      lastName: eb.ref("lastName"),
       avatarUrl: eb.ref("avatarUrl"),
-      jobTitle: eb.ref("jobTitle"),
-      team: eb.ref("team"),
       country: eb.ref("country"),
+      firstName: eb.ref("firstName"),
+      jobTitle: eb.ref("jobTitle"),
+      lastName: eb.ref("lastName"),
+      team: eb.ref("team"),
     })} end`,
+    role: eb.ref("role"),
+    status: eb.ref("status"),
+    timeZone: eb.ref("timeZone"),
   });
 
 const sortKeys: Record<UserOrder, readonly ((eb: UsersWithProfiles) => Expression<unknown>)[]> = {
+  country: [(eb) => eb.ref("country")],
+  createdAt: [(eb) => eb.ref("createdAt")],
   email: [(eb) => eb.ref("email")],
+  lastSignInAt: [(eb) => eb.ref("lastSignInAt")],
   name: [(eb) => eb.fn("lower", ["lastName"]), (eb) => eb.fn("lower", ["firstName"])],
+  onboardedAt: [(eb) => eb.ref("onboardedAt")],
   role: [(eb) => eb.ref("role")],
   status: [(eb) => eb.ref("status")],
   team: [(eb) => eb.ref("team")],
-  country: [(eb) => eb.ref("country")],
-  createdAt: [(eb) => eb.ref("createdAt")],
-  lastSignInAt: [(eb) => eb.ref("lastSignInAt")],
-  onboardedAt: [(eb) => eb.ref("onboardedAt")],
 };
 
 // Either way, a User with no value sorts last.
@@ -115,12 +115,12 @@ const writeProfile = (
         )
         .onConflict((conflict) =>
           conflict.column("userId").doUpdateSet((eb) => ({
-            firstName: eb.ref("excluded.firstName"),
-            lastName: eb.ref("excluded.lastName"),
             avatarUrl: eb.ref("excluded.avatarUrl"),
-            jobTitle: eb.ref("excluded.jobTitle"),
-            team: eb.ref("excluded.team"),
             country: eb.ref("excluded.country"),
+            firstName: eb.ref("excluded.firstName"),
+            jobTitle: eb.ref("excluded.jobTitle"),
+            lastName: eb.ref("excluded.lastName"),
+            team: eb.ref("excluded.team"),
           })),
         );
 
@@ -128,11 +128,11 @@ const writeProfile = (
 const failIfEmailTaken = (write: Effect.Effect<void, SqlError | Schema.SchemaError>) =>
   write.pipe(
     Effect.catchTags({
+      SchemaError: Effect.die,
       SqlError: (error) =>
         error.reason._tag === "UniqueViolation" && error.reason.constraint === "users_email_key"
           ? Effect.fail(EmailAlreadyTaken.make({}))
           : Effect.die(error),
-      SchemaError: Effect.die,
     }),
   );
 
@@ -140,7 +140,7 @@ const failIfEmailTaken = (write: Effect.Effect<void, SqlError | Schema.SchemaErr
  * The queries of the Users table, read from the `SqlClient` once. The Users service runs them, and the testing module
  * stores Users with them, of a Role or Status no endpoint gives at once.
  */
-export const userQueries = Effect.gen(function* () {
+export const userQueries = Effect.gen(function* userQueries() {
   const execute = yield* executor;
 
   const selectById = SqlSchema.findOneOption({
@@ -185,8 +185,8 @@ export const userQueries = Effect.gen(function* () {
         ]);
 
       const keys = [
-        ...sortKeys[orderBy].map((key) => ({ key, direction: dir })),
-        { key: (eb: UsersWithProfiles) => eb.ref("email"), direction: "asc" as const },
+        ...sortKeys[orderBy].map((key) => ({ direction: dir, key })),
+        { direction: "asc" as const, key: (eb: UsersWithProfiles) => eb.ref("email") },
       ];
 
       let pageQuery = usersWithProfiles.select("users.id").where(matches);
@@ -229,14 +229,14 @@ export const userQueries = Effect.gen(function* () {
             query
               .insertInto("users")
               .values({
-                id: user.id,
+                createdAt: user.createdAt,
                 email: user.email,
+                id: user.id,
+                lastSignInAt: user.lastSignInAt,
+                onboardedAt: user.onboardedAt,
                 passwordHash,
                 role: user.role,
                 status: user.status,
-                createdAt: user.createdAt,
-                lastSignInAt: user.lastSignInAt,
-                onboardedAt: user.onboardedAt,
                 timeZone: user.timeZone,
               })
               .returning("id"),
@@ -255,11 +255,11 @@ export const userQueries = Effect.gen(function* () {
             query
               .updateTable("users")
               .set({
-                role: user.role,
-                status: user.status,
                 createdAt: user.createdAt,
                 lastSignInAt: user.lastSignInAt,
                 onboardedAt: user.onboardedAt,
+                role: user.role,
+                status: user.status,
                 timeZone: user.timeZone,
               })
               .where("id", "=", user.id)
@@ -277,7 +277,7 @@ export const userQueries = Effect.gen(function* () {
   });
 
   const updateLastSignInAt = SqlSchema.void({
-    Request: Schema.Struct({ id: UserId, at: Schema.DateTimeUtcFromDate }),
+    Request: Schema.Struct({ at: Schema.DateTimeUtcFromDate, id: UserId }),
     execute: ({ id, at }) =>
       execute(db.updateTable("users").set({ lastSignInAt: at }).where("id", "=", id)),
   });
@@ -288,7 +288,7 @@ export const userQueries = Effect.gen(function* () {
   });
 
   const updateEmail = SqlSchema.void({
-    Request: Schema.Struct({ id: UserId, email: Email }),
+    Request: Schema.Struct({ email: Email, id: UserId }),
     execute: ({ id, email }) =>
       execute(db.updateTable("users").set({ email }).where("id", "=", id)),
   });
@@ -301,27 +301,14 @@ export const userQueries = Effect.gen(function* () {
   });
 
   return {
-    create: Effect.fn("userQueries.create")(function* (user: User, passwordHash: string) {
-      yield* failIfEmailTaken(insertUser({ user, passwordHash }));
+    create: Effect.fn("userQueries.create")(function* create(user: User, passwordHash: string) {
+      yield* failIfEmailTaken(insertUser({ passwordHash, user }));
     }),
-    update: Effect.fn("userQueries.update")((user: User) => updateUser(user).pipe(Effect.orDie)),
-    setPasswordHash: Effect.fn("userQueries.setPasswordHash")((id: UserId, passwordHash: string) =>
-      ifStorableId(id, updatePasswordHash({ id, passwordHash })),
+    findAll: Effect.fn("userQueries.findAll")((query: UserListQuery) =>
+      selectPage(query).pipe(Effect.orDie),
     ),
-    // The one column a sign-in changes: a whole row read before the password check would bring back what an
-    // Admin changed meanwhile, such as a suspension.
-    setLastSignInAt: Effect.fn("userQueries.setLastSignInAt")((id: UserId, at: DateTime.Utc) =>
-      updateLastSignInAt({ id, at }).pipe(Effect.orDie),
-    ),
-    setRole: Effect.fn("userQueries.setRole")((id: UserId, role: Role) =>
-      ifStorableId(id, updateRole({ id, role })),
-    ),
-    setEmail: Effect.fn("userQueries.setEmail")((id: UserId, email: Email) =>
-      failIfEmailTaken(updateEmail({ id, email })),
-    ),
-    /** Says whether there was a User to remove. */
-    remove: Effect.fn("userQueries.remove")((id: UserId) =>
-      byStorableId(id, deleteUser(id).pipe(Effect.map((removed) => removed.length > 0)), false),
+    findByEmail: Effect.fn("userQueries.findByEmail")((email: Email) =>
+      selectByEmail(email).pipe(Effect.orDie),
     ),
     findById: Effect.fn("userQueries.findById")((id: UserId) =>
       byStorableId(
@@ -330,11 +317,24 @@ export const userQueries = Effect.gen(function* () {
         Option.none(),
       ),
     ),
-    findByEmail: Effect.fn("userQueries.findByEmail")((email: Email) =>
-      selectByEmail(email).pipe(Effect.orDie),
+    /** Says whether there was a User to remove. */
+    remove: Effect.fn("userQueries.remove")((id: UserId) =>
+      byStorableId(id, deleteUser(id).pipe(Effect.map((removed) => removed.length > 0)), false),
     ),
-    findAll: Effect.fn("userQueries.findAll")((query: UserListQuery) =>
-      selectPage(query).pipe(Effect.orDie),
+    setEmail: Effect.fn("userQueries.setEmail")((id: UserId, email: Email) =>
+      failIfEmailTaken(updateEmail({ email, id })),
     ),
+    // The one column a sign-in changes: a whole row read before the password check would bring back what an
+    // Admin changed meanwhile, such as a suspension.
+    setLastSignInAt: Effect.fn("userQueries.setLastSignInAt")((id: UserId, at: DateTime.Utc) =>
+      updateLastSignInAt({ at, id }).pipe(Effect.orDie),
+    ),
+    setPasswordHash: Effect.fn("userQueries.setPasswordHash")((id: UserId, passwordHash: string) =>
+      ifStorableId(id, updatePasswordHash({ id, passwordHash })),
+    ),
+    setRole: Effect.fn("userQueries.setRole")((id: UserId, role: Role) =>
+      ifStorableId(id, updateRole({ id, role })),
+    ),
+    update: Effect.fn("userQueries.update")((user: User) => updateUser(user).pipe(Effect.orDie)),
   };
 });

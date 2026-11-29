@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { toast } from "@quack/ui/components/toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
@@ -7,7 +8,7 @@ import { ExpiredEmailLink } from "#/features/email-change/lib/expired-email-link
 import { currentUserQueryOptions, GuestCard } from "#/features/identity/index.ts";
 import { api } from "#/lib/api.ts";
 
-export function ConfirmEmailPage() {
+export function ConfirmEmailPage(): ReactElement {
   const navigate = useNavigate();
   const router = useRouter();
   const queryClient = useQueryClient();

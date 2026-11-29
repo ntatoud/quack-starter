@@ -1,12 +1,12 @@
 import { cn } from "cn";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactElement } from "react";
 
 /**
  * A card of settings, one per row: each `Field` it holds is a row, what it is on the left (`SettingsRowText`), its
  * control on the right (`SettingsRowControl`), stacked while the card is narrow (`@xl` and its variants, not `sm`: the
  * width of the card follows the sidebar and the menu next to it, not the window alone).
  */
-export function SettingsCard({ className, ...props }: ComponentProps<"div">) {
+export function SettingsCard({ className, ...props }: ComponentProps<"div">): ReactElement {
   return (
     <div
       className={cn(
@@ -20,15 +20,15 @@ export function SettingsCard({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-export function SettingsRowText({ className, ...props }: ComponentProps<"div">) {
+export function SettingsRowText({ className, ...props }: ComponentProps<"div">): ReactElement {
   return <div className={cn("flex flex-col gap-1", className)} {...props} />;
 }
 
-export function SettingsRowControl({ className, ...props }: ComponentProps<"div">) {
+export function SettingsRowControl({ className, ...props }: ComponentProps<"div">): ReactElement {
   return <div className={cn("flex flex-col gap-2", className)} {...props} />;
 }
 
-export function SettingsCardFooter({ className, ...props }: ComponentProps<"div">) {
+export function SettingsCardFooter({ className, ...props }: ComponentProps<"div">): ReactElement {
   return (
     <div
       className={cn("flex items-center justify-end gap-3 bg-muted/50 px-5 py-3", className)}

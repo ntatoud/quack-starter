@@ -83,20 +83,20 @@ const StubHttpClient = Layer.succeed(
 
 const requestOf = (clientId: string, params: AuthorizationRequestParams = {}) => ({
   client_id: clientId,
-  redirect_uri: "https://claude.ai/api/mcp/auth_callback",
-  response_type: "code",
   code_challenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
   code_challenge_method: "S256",
+  redirect_uri: "https://claude.ai/api/mcp/auth_callback",
   resource,
+  response_type: "code",
   scope: "todos:list todos:write",
   ...params,
 });
 
 /** A User of the test's own, signed in, with a client of the endpoints AI Clients and their settings call. */
-const aSignedInUser = Effect.gen(function* () {
+const aSignedInUser = Effect.gen(function* aSignedInUser() {
   const user = yield* aUser();
 
-  return { user, api: yield* signedIn(user, ["oauth", "grants"]) };
+  return { api: yield* signedIn(user, ["oauth", "grants"]), user };
 });
 
 type SignedInUser = Effect.Success<typeof aSignedInUser>;
@@ -151,7 +151,7 @@ const step = Duration.days(14);
 
 /** Lets `days` pass for the User, who calls their settings at least every two weeks: their Session lasts. */
 const daysLater = (days: number) =>
-  Effect.gen(function* () {
+  Effect.gen(function* runDaysLater() {
     for (let left = Duration.days(days); Duration.isGreaterThan(left, Duration.zero);) {
       const next = Duration.min(left, step);
       yield* listGrants;
@@ -208,23 +208,23 @@ const codeVerifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
  * token request that exchanges it.
  */
 const approvedCode = (params: ReturnType<typeof requestOf>, ticked?: readonly Permission[]) =>
-  Effect.gen(function* () {
+  Effect.gen(function* runApprovedCode() {
     const decision = yield* onTheConsentPage(params, ticked);
     const code = new URL((yield* approve(decision)).redirectTo).searchParams.get("code") ?? "";
 
     return {
-      grant_type: "authorization_code",
-      code,
-      redirect_uri: params.redirect_uri,
       client_id: params.client_id,
+      code,
       code_verifier: codeVerifier,
+      grant_type: "authorization_code",
+      redirect_uri: params.redirect_uri,
       resource: params.resource,
     } satisfies TokenRequestParams;
   });
 
 /** The Permissions an access token opens, as `/api/mcp` will act with them. */
 const permissionsOf = (accessToken: string) =>
-  Effect.gen(function* () {
+  Effect.gen(function* runPermissionsOf() {
     const { permissions } = yield* (yield* Grants).authenticate(Redacted.make(accessToken));
 
     return [...permissions].toSorted();
@@ -239,7 +239,7 @@ const opens = (accessToken: string) =>
 
 /** The User approves a new AI Client and it exchanges the code: answers the tokens, and its client id. */
 const tokensOfANewAiClient = (scope = "todos:list todos:write") =>
-  Effect.gen(function* () {
+  Effect.gen(function* runTokensOfANewAiClient() {
     const clientId = anAiClient();
     const tokens = yield* token(yield* approvedCode(requestOf(clientId, { scope })));
 
@@ -253,9 +253,9 @@ const refreshing = (
 ): TokenRequestParams =>
   Object.fromEntries(
     Object.entries<string | undefined>({
+      client_id: clientId,
       grant_type: "refresh_token",
       refresh_token,
-      client_id: clientId,
       resource,
       ...change,
     }).filter((entry): entry is [string, string] => entry[1] !== undefined),
@@ -278,14 +278,14 @@ const answerOf = (
   );
 
 it.effect("answers with what the consent page shows of a valid request", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* answersWhatConsentPage() {
     const clientId = anAiClient();
 
     const request = yield* check(requestOf(clientId));
 
     assert.deepStrictEqual(request.aiClient, {
-      id: clientId,
       host: new URL(clientId).hostname,
+      id: clientId,
       name: "Claude",
     });
     assert.strictEqual(request.redirectHost, "claude.ai");
@@ -302,7 +302,7 @@ it.effect("answers with what the consent page shows of a valid request", () =>
 );
 
 it.effect("asks for the document as JSON", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* asksDocumentJSON() {
     const clientId = anAiClient();
 
     yield* check(requestOf(clientId));
@@ -314,7 +314,7 @@ it.effect("asks for the document as JSON", () =>
 );
 
 it.effect("refuses a client_id that is no https URL with a path, before it fetches anything", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* refusesClientIdNo() {
     const refused = [
       "not a url",
       "http://ai.example.com/client.json",
@@ -342,11 +342,13 @@ it.effect("refuses a client_id that is no https URL with a path, before it fetch
 it.effect(
   "refuses an AI Client whose document cannot be fetched, and fetches it again next time",
   () =>
-    Effect.gen(function* () {
+    Effect.gen(function* refusesAIClientWhose() {
       const failing = {
         notFound: () => new Response("", { status: 404 }),
+        notJson: () =>
+          new Response("<html></html>", { headers: { "cache-control": "max-age=60" } }),
         redirect: () =>
-          new Response("", { status: 302, headers: { location: "https://ai.example.com/" } }),
+          new Response("", { headers: { location: "https://ai.example.com/" }, status: 302 }),
         tooLarge: () =>
           json(
             { ...documentOf("x"), padding: "x".repeat(5 * 1024) },
@@ -361,8 +363,6 @@ it.effect(
               },
             }),
           ),
-        notJson: () =>
-          new Response("<html></html>", { headers: { "cache-control": "max-age=60" } }),
       };
 
       for (const [name, answer] of Object.entries(failing)) {
@@ -380,7 +380,7 @@ it.effect(
 );
 
 it.effect("refuses an AI Client whose server does not answer in time", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* refusesAIClientWhose() {
     const clientId = "https://silent.example.com/client.json";
 
     const reached: Deferred.Deferred<void> = Deferred.makeUnsafe();
@@ -399,7 +399,7 @@ it.effect("refuses an AI Client whose server does not answer in time", () =>
 it.effect(
   "refuses a document that is not the AI Client's, or that an AI Client with a secret serves",
   () =>
-    Effect.gen(function* () {
+    Effect.gen(function* refusesDocumentNotAI() {
       const invalid = [
         { client_id: "https://elsewhere.example.com/client.json" },
         { client_name: undefined },
@@ -424,7 +424,7 @@ it.effect(
 it.effect(
   "refuses a redirect_uri the document does not list, and does not send the error to it",
   () =>
-    Effect.gen(function* () {
+    Effect.gen(function* refusesRedirectUriDocument() {
       const clientId = anAiClient();
 
       for (const redirect_uri of ["https://evil.example.com/callback", `${redirectUri}/more`]) {
@@ -439,7 +439,7 @@ it.effect(
 it.effect(
   "matches a loopback redirect_uri on any port, and warns when every redirect is loopback",
   () =>
-    Effect.gen(function* () {
+    Effect.gen(function* matchesLoopbackRedirectUri() {
       const clientId = anAiClient({
         redirect_uris: ["http://localhost/callback", "http://127.0.0.1:3118/callback"],
       });
@@ -466,7 +466,7 @@ it.effect(
 it.effect(
   "refuses a request with no S256 code challenge, another resource, or another response_type, back to the AI Client",
   () =>
-    Effect.gen(function* () {
+    Effect.gen(function* refusesRequestNoS256() {
       const clientId = anAiClient();
 
       const invalid: readonly [Record<string, string | undefined>, AuthorizationErrorCode][] = [
@@ -492,7 +492,7 @@ it.effect(
 );
 
 it.effect("asks only for Permissions an AI Client may hold, once each", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* asksOnlyPermissionsAI() {
     const clientId = anAiClient();
 
     for (const scope of ["users:list", "todos:list users:list", "todos:read", "", "  "]) {
@@ -511,7 +511,7 @@ it.effect("asks only for Permissions an AI Client may hold, once each", () =>
 );
 
 it.effect("reuses a document as long as its Cache-Control says", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* reusesDocumentLongCache() {
     const cached = anAiClient({}, { "cache-control": "public, max-age=60" });
     const notStored = anAiClient({}, { "cache-control": "no-store" });
     const silent = anAiClient();
@@ -532,11 +532,11 @@ it.effect("reuses a document as long as its Cache-Control says", () =>
 );
 
 it.effect("reuses a document until it Expires, for its s-maxage, and less its Age", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* reusesDocumentUntilExpires() {
     const date = "Sun, 01 Nov 2026 10:00:00 GMT";
     const expiring = anAiClient({}, { date, expires: "Sun, 01 Nov 2026 10:00:30 GMT" });
     const shared = anAiClient({}, { "cache-control": "max-age=0, s-maxage=30" });
-    const aged = anAiClient({}, { "cache-control": "max-age=30", age: "30" });
+    const aged = anAiClient({}, { age: "30", "cache-control": "max-age=30" });
 
     for (const clientId of [expiring, shared, aged]) {
       yield* check(requestOf(clientId));
@@ -556,7 +556,7 @@ it.effect("reuses a document until it Expires, for its s-maxage, and less its Ag
 );
 
 it.effect("accepts an http document on this machine, but no other http one", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* acceptsHttpDocumentMachine() {
     const local = "http://localhost:6274/oauth/client.json";
     const remote = "http://ai.example.com/oauth/client.json";
     serve(local, () => json(documentOf(local)));
@@ -575,7 +575,7 @@ const deny = (payload: AuthorizationRequestParams & { readonly csrfToken: string
 it.effect(
   "approving sends the User back to the AI Client with a code, the state, and Quack as the issuer",
   () =>
-    Effect.gen(function* () {
+    Effect.gen(function* approvingSendsUserBack() {
       const clientId = anAiClient();
       const decision = yield* onTheConsentPage(requestOf(clientId, { state: "xyz 123" }));
 
@@ -591,7 +591,7 @@ it.effect(
 );
 
 it.effect("the code redeems once, for what the User approved", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* codeRedeemsOnceWhat() {
     const clientId = anAiClient({ redirect_uris: ["http://localhost/callback"] });
 
     const exchange = yield* approvedCode(
@@ -607,7 +607,7 @@ it.effect("the code redeems once, for what the User approved", () =>
 );
 
 it.effect("each approval gets a code of its own", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* eachApprovalGetsCode() {
     const decision = yield* onTheConsentPage(requestOf(anAiClient()));
 
     const codes = new Set<string | null>();
@@ -621,7 +621,7 @@ it.effect("each approval gets a code of its own", () =>
 );
 
 it.effect("leaves out the state when the AI Client sent none", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* leavesOutStateWhen() {
     const decision = yield* onTheConsentPage(requestOf(anAiClient()));
 
     const approved = new URL((yield* approve(decision)).redirectTo);
@@ -633,7 +633,7 @@ it.effect("leaves out the state when the AI Client sent none", () =>
 );
 
 it.effect("denying sends the User back to the AI Client with access_denied, and no code", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* denyingSendsUserBack() {
     const decision = yield* onTheConsentPage(requestOf(anAiClient(), { state: "abc" }));
 
     const url = new URL((yield* deny(decision)).redirectTo);
@@ -647,7 +647,7 @@ it.effect("denying sends the User back to the AI Client with access_denied, and 
 );
 
 it.effect("refuses a decision that does not carry the CSRF token of the consent page", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* refusesDecisionDoesNot() {
     const request = requestOf(anAiClient());
     const { csrfToken } = yield* check(request);
 
@@ -662,7 +662,7 @@ it.effect("refuses a decision that does not carry the CSRF token of the consent 
 it.effect(
   "validates the request again, so a decision never sends the User where the AI Client does not list",
   () =>
-    Effect.gen(function* () {
+    Effect.gen(function* validatesRequestAgainSo() {
       const clientId = anAiClient();
       const { csrfToken } = yield* check(requestOf(clientId));
 
@@ -680,7 +680,7 @@ it.effect(
 );
 
 it.effect("approving the same AI Client again updates its one Grant", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* approvingSameAIClient() {
     const clientId = anAiClient();
     yield* approvedCode(requestOf(clientId));
     const first = yield* grantListed(clientId);
@@ -696,12 +696,12 @@ it.effect("approving the same AI Client again updates its one Grant", () =>
 );
 
 it.effect.each([
-  { case: "fewer", asked: "todos:list todos:write", ticked: ["todos:write"] },
-  { case: "more", asked: "todos:list", ticked: ["todos:delete", "todos:list"] },
+  { asked: "todos:list todos:write", case: "fewer", ticked: ["todos:write"] },
+  { asked: "todos:list", case: "more", ticked: ["todos:delete", "todos:list"] },
 ] as const)(
   "the Grant and its tokens hold what the User ticked, $case than asked, and the scope names it",
   ({ asked, ticked }) =>
-    Effect.gen(function* () {
+    Effect.gen(function* grantTokensHoldWhat() {
       const clientId = anAiClient();
       const exchange = yield* approvedCode(requestOf(clientId, { scope: asked }), ticked);
 
@@ -717,7 +717,7 @@ it.effect.each([
 );
 
 it.effect("refuses an approval of nothing, or of a Permission no Grant may hold", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* refusesApprovalNothingOr() {
     const clientId = anAiClient();
 
     for (const ticked of [[], ["users:list"], ["todos:list", "users:list"]] as const) {
@@ -736,7 +736,7 @@ it.effect("refuses an approval of nothing, or of a Permission no Grant may hold"
 );
 
 it.effect("the consent page then knows the Permissions of the Grant", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* consentPageThenKnows() {
     const clientId = anAiClient();
     yield* approvedCode(requestOf(clientId));
 
@@ -748,7 +748,7 @@ it.effect("the consent page then knows the Permissions of the Grant", () =>
 );
 
 it.effect("exchanges a code for an access token of the Grant, valid one hour", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* exchangesCodeAccessToken() {
     const exchange = yield* approvedCode(requestOf(anAiClient()));
 
     const response = yield* token(exchange);
@@ -761,17 +761,17 @@ it.effect("exchanges a code for an access token of the Grant, valid one hour", (
       },
       {
         access_token: 43,
-        token_type: "Bearer",
         expires_in: 3600,
-        scope: "todos:list todos:write",
         refresh_token: 43,
+        scope: "todos:list todos:write",
+        token_type: "Bearer",
       },
     );
   }).pipe(withApi()),
 );
 
 it.effect("gives every token a refresh token of its own", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* givesEveryTokenRefresh() {
     const clientId = anAiClient();
     const first = yield* token(yield* approvedCode(requestOf(clientId)));
     const second = yield* token(yield* approvedCode(requestOf(clientId)));
@@ -782,7 +782,7 @@ it.effect("gives every token a refresh token of its own", () =>
 );
 
 it.effect("exchanges a code for an AI Client on this machine at the port it came back on", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* exchangesCodeAIClient() {
     const clientId = anAiClient({ redirect_uris: ["http://localhost/callback"] });
 
     const exchange = yield* approvedCode(
@@ -794,7 +794,7 @@ it.effect("exchanges a code for an AI Client on this machine at the port it came
 );
 
 it.effect("refuses the code of an AI Client on this machine at another port", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* refusesCodeAIClient() {
     const clientId = anAiClient({ redirect_uris: ["http://localhost/callback"] });
 
     const exchange = yield* approvedCode(
@@ -809,7 +809,7 @@ it.effect("refuses the code of an AI Client on this machine at another port", ()
 );
 
 it.effect("exchanging one code leaves the other codes of the User", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* exchangingOneCodeLeaves() {
     const clientId = anAiClient();
     const first = yield* approvedCode(requestOf(clientId));
     const second = yield* approvedCode(requestOf(clientId));
@@ -821,7 +821,7 @@ it.effect("exchanging one code leaves the other codes of the User", () =>
 );
 
 it.effect("exchanges a code once", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* exchangesCodeOnce() {
     const exchange = yield* approvedCode(requestOf(anAiClient()));
     yield* token(exchange);
 
@@ -830,7 +830,7 @@ it.effect("exchanges a code once", () =>
 );
 
 it.effect("refuses a code past its minute", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* refusesCodePastMinute() {
     const exchange = yield* approvedCode(requestOf(anAiClient()));
 
     yield* TestClock.adjust("61 seconds");
@@ -855,7 +855,7 @@ it.effect.each([
   ["another resource", { resource: "https://other.test/api/mcp" }, "invalid_target"],
   ["no resource", { resource: undefined }, "invalid_target"],
 ] as const)("refuses a code exchanged with %s", ([_, change, error]) =>
-  Effect.gen(function* () {
+  Effect.gen(function* invalidGrant() {
     const exchange = yield* approvedCode(requestOf(anAiClient()));
 
     const changed = Object.fromEntries(
@@ -867,7 +867,7 @@ it.effect.each([
 );
 
 it.effect("a refused exchange spends the code", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* refusedExchangeSpendsCode() {
     const exchange = yield* approvedCode(requestOf(anAiClient()));
     yield* tokenRefusal({ ...exchange, code_verifier: `${codeVerifier}x` });
 
@@ -878,7 +878,7 @@ it.effect("a refused exchange spends the code", () =>
 it.effect(
   "a code gives no more than was approved with it, though the User approved more since",
   () =>
-    Effect.gen(function* () {
+    Effect.gen(function* codeGivesNoMore() {
       const clientId = anAiClient();
       const narrow = yield* approvedCode(requestOf(clientId, { scope: "todos:list" }));
       yield* approvedCode(requestOf(clientId, { scope: "todos:list todos:delete" }));
@@ -891,7 +891,7 @@ it.effect(
 );
 
 it.effect("a token opens nothing once the User approves the AI Client again", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* tokenOpensNothingOnce() {
     const clientId = anAiClient();
     const wide = yield* approvedCode(requestOf(clientId, { scope: "todos:list todos:delete" }));
     const { access_token } = yield* token(wide);
@@ -904,7 +904,7 @@ it.effect("a token opens nothing once the User approves the AI Client again", ()
 );
 
 it.effect("lists the Grants of the Current User, as the AI Clients section shows them", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* listsGrantsCurrentUser() {
     const clientId = anAiClient();
     const now = yield* DateTime.now;
     yield* approvedCode(requestOf(clientId));
@@ -914,24 +914,24 @@ it.effect("lists the Grants of the Current User, as the AI Clients section shows
     assert.deepStrictEqual(
       grant && {
         aiClient: grant.aiClient,
+        expiresAt: grant.expiresAt,
+        lastUsedAt: grant.lastUsedAt,
         loopbackOnly: grant.loopbackOnly,
         permissions: grant.permissions,
-        lastUsedAt: grant.lastUsedAt,
-        expiresAt: grant.expiresAt,
       },
       {
-        aiClient: { id: clientId, host: new URL(clientId).hostname, name: "Claude" },
+        aiClient: { host: new URL(clientId).hostname, id: clientId, name: "Claude" },
+        expiresAt: DateTime.add(now, { days: 30 }),
+        lastUsedAt: null,
         loopbackOnly: false,
         permissions: ["todos:list", "todos:write"],
-        lastUsedAt: null,
-        expiresAt: DateTime.add(now, { days: 30 }),
       },
     );
   }).pipe(withApi()),
 );
 
 it.effect("says when an AI Client comes back on this machine", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* saysWhenAIClient() {
     const clientId = anAiClient({ redirect_uris: ["http://localhost/callback"] });
     yield* approvedCode(requestOf(clientId, { redirect_uri: "http://localhost:51234/callback" }));
 
@@ -940,7 +940,7 @@ it.effect("says when an AI Client comes back on this machine", () =>
 );
 
 it.effect("lists no Grant of another User, and no expired one", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* listsNoGrantAnother() {
     const expiring = anAiClient();
     const live = anAiClient();
     const others = anAiClient();
@@ -959,7 +959,7 @@ it.effect("lists no Grant of another User, and no expired one", () =>
 );
 
 it.effect("lists the Grants last used first, then those never used", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* listsGrantsLastUsed() {
     const first = yield* tokensOfANewAiClient();
     const second = yield* tokensOfANewAiClient();
     const never = yield* tokensOfANewAiClient();
@@ -976,7 +976,7 @@ it.effect("lists the Grants last used first, then those never used", () =>
 );
 
 it.effect("approving the AI Client again keeps when its Grant was last used", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* approvingAIClientAgain() {
     const tokens = yield* tokensOfANewAiClient();
     const used = yield* DateTime.now;
     yield* opens(tokens.access_token);
@@ -989,7 +989,7 @@ it.effect("approving the AI Client again keeps when its Grant was last used", ()
 );
 
 it.effect("tells when the AI Client last used its Grant, to the minute", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* tellsWhenAIClient() {
     const tokens = yield* tokensOfANewAiClient();
     const first = yield* DateTime.now;
 
@@ -1010,7 +1010,7 @@ it.effect("tells when the AI Client last used its Grant, to the minute", () =>
 );
 
 it.effect("revoking a Grant cuts its AI Client off at once", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* revokingGrantCutsAI() {
     const tokens = yield* tokensOfANewAiClient();
     const grant = yield* grantListed(tokens.clientId);
 
@@ -1025,7 +1025,7 @@ it.effect("revoking a Grant cuts its AI Client off at once", () =>
 it.effect(
   "revoking one Grant, or approving its AI Client again, leaves the User's other Grants be",
   () =>
-    Effect.gen(function* () {
+    Effect.gen(function* revokingOneGrantOr() {
       const revoked = yield* tokensOfANewAiClient();
       const approvedAgain = yield* tokensOfANewAiClient();
       const other = yield* tokensOfANewAiClient();
@@ -1040,7 +1040,7 @@ it.effect(
 );
 
 it.effect("a refresh racing the revocation of its Grant leaves no token that opens", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* refreshRacingRevocationGrant() {
     const tokens = yield* tokensOfANewAiClient();
     const id = (yield* grantListed(tokens.clientId))?.id ?? GrantId.make("");
     const refreshed: string[] = [];
@@ -1067,7 +1067,7 @@ it.effect("a refresh racing the revocation of its Grant leaves no token that ope
 it.effect(
   "an expired code and an unknown one are refused alike, and an expired one stays spent",
   () =>
-    Effect.gen(function* () {
+    Effect.gen(function* expiredCodeUnknownOne() {
       const exchange = yield* approvedCode(requestOf(anAiClient()));
       yield* TestClock.adjust("61 seconds");
 
@@ -1081,7 +1081,7 @@ it.effect(
 );
 
 it.effect("refuses to revoke a Grant of another User, and leaves it be", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* refusesRevokeGrantAnother() {
     const another = yield* aSignedInUser;
     const clientId = anAiClient();
     yield* approvedCode(requestOf(clientId)).pipe(as(another));
@@ -1099,7 +1099,7 @@ it.effect("refuses to revoke a Grant of another User, and leaves it be", () =>
 it.effect(
   "removing Permissions of a Grant takes them from its tokens at once, and from those of a refresh",
   () =>
-    Effect.gen(function* () {
+    Effect.gen(function* removingPermissionsGrantTakes() {
       const tokens = yield* tokensOfANewAiClient("todos:list todos:write todos:delete");
       const grant = yield* grantListed(tokens.clientId);
 
@@ -1127,7 +1127,7 @@ it.effect(
 it.effect(
   "adding Permissions to a Grant gives them to its tokens at once, and to those of a refresh",
   () =>
-    Effect.gen(function* () {
+    Effect.gen(function* addingPermissionsGrantGives() {
       const tokens = yield* tokensOfANewAiClient("todos:list");
       const grant = yield* grantListed(tokens.clientId);
 
@@ -1149,7 +1149,7 @@ it.effect(
 );
 
 it.effect("trades a refresh token for new tokens of the same Grant, as the code gave them", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* tradesRefreshTokenNew() {
     const tokens = yield* tokensOfANewAiClient("todos:list");
 
     const refreshed = yield* token(refreshing(tokens));
@@ -1158,10 +1158,10 @@ it.effect("trades a refresh token for new tokens of the same Grant, as the code 
       { ...refreshed, access_token: undefined, refresh_token: undefined },
       {
         access_token: undefined,
-        token_type: "Bearer",
         expires_in: 3600,
-        scope: "todos:list",
         refresh_token: undefined,
+        scope: "todos:list",
+        token_type: "Bearer",
       },
     );
     assert.notStrictEqual(refreshed.access_token, tokens.access_token);
@@ -1171,7 +1171,7 @@ it.effect("trades a refresh token for new tokens of the same Grant, as the code 
 );
 
 it.effect("the resource may be left out of a refresh: the token keeps its own", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* resourceMayLeftOut() {
     const tokens = yield* tokensOfANewAiClient();
 
     const refreshed = yield* token(refreshing(tokens, { resource: undefined }));
@@ -1183,7 +1183,7 @@ it.effect("the resource may be left out of a refresh: the token keeps its own", 
 it.effect(
   "a refresh token given before the User approves the AI Client again refreshes nothing",
   () =>
-    Effect.gen(function* () {
+    Effect.gen(function* refreshTokenGivenBefore() {
       const tokens = yield* tokensOfANewAiClient("todos:list todos:delete");
       yield* approvedCode(requestOf(tokens.clientId, { scope: "todos:list" }));
 
@@ -1192,7 +1192,7 @@ it.effect(
 );
 
 it.effect("each refresh token is replaced on use: the new one refreshes in turn", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* eachRefreshTokenReplaced() {
     const tokens = yield* tokensOfANewAiClient();
     const second = yield* token(refreshing(tokens));
 
@@ -1203,7 +1203,7 @@ it.effect("each refresh token is replaced on use: the new one refreshes in turn"
 );
 
 it.effect("a refresh token presented again revokes the whole Grant", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* refreshTokenPresentedAgain() {
     const tokens = yield* tokensOfANewAiClient();
     const refreshed = yield* token(refreshing(tokens));
 
@@ -1222,7 +1222,7 @@ it.effect("a refresh token presented again revokes the whole Grant", () =>
 it.effect(
   "of two refreshes of one refresh token at once, one gets tokens, and the Grant is revoked",
   () =>
-    Effect.gen(function* () {
+    Effect.gen(function* twoRefreshesOneRefresh() {
       const tokens = yield* tokensOfANewAiClient();
 
       const answers = yield* Effect.all(
@@ -1236,7 +1236,7 @@ it.effect(
 );
 
 it.effect("a Grant lasts 30 days from its last refresh, with no other limit", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* grantLasts30Days() {
     const { clientId, ...first } = yield* tokensOfANewAiClient();
     let { refresh_token } = first;
 
@@ -1255,7 +1255,7 @@ it.effect("a Grant lasts 30 days from its last refresh, with no other limit", ()
 );
 
 it.effect("the access token of an expired Grant opens nothing", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* accessTokenExpiredGrant() {
     const tokens = yield* tokensOfANewAiClient();
     const { user } = yield* Browser;
 
@@ -1277,7 +1277,7 @@ it.effect.each([
 ] as const)(
   "refuses a refresh with %s, and leaves the refresh token as it was",
   ([_, change, error]) =>
-    Effect.gen(function* () {
+    Effect.gen(function* refusesRefreshLeavesRefresh() {
       const tokens = yield* tokensOfANewAiClient();
 
       assert.strictEqual(yield* tokenRefusal(refreshing(tokens, change)), error);
@@ -1287,7 +1287,7 @@ it.effect.each([
 );
 
 it.effect("a User no longer active loses their Grant at their AI Client's next call", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* userNoLongerActive() {
     const tokens = yield* tokensOfANewAiClient();
     const { user } = yield* Browser;
     assert.isTrue(yield* opens(tokens.access_token));
@@ -1305,7 +1305,7 @@ it.effect("a User no longer active loses their Grant at their AI Client's next c
 );
 
 it.effect("remembers the consent to a request the Grant holds all of, though it holds more", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* remembersConsentRequestGrant() {
     const clientId = anAiClient();
     yield* approvedCode(requestOf(clientId, { scope: "todos:list" }), [
       "todos:list",
@@ -1323,7 +1323,7 @@ it.effect("remembers the consent to a request the Grant holds all of, though it 
 it.effect(
   "remembers the consent of an AI Client on this machine that comes back on another port, not at another path",
   () =>
-    Effect.gen(function* () {
+    Effect.gen(function* remembersConsentAIClient() {
       const clientId = anAiClient({
         redirect_uris: ["http://localhost/callback", "http://localhost/other"],
       });
@@ -1346,7 +1346,7 @@ it.effect(
 it.effect(
   "refuses a check after 30 fetches of a document for one User in 15 minutes: TooManyAttempts",
   () =>
-    Effect.gen(function* () {
+    Effect.gen(function* refusesCheckAfter30() {
       const cached = anAiClient({}, { "cache-control": "max-age=3600" });
       yield* check(requestOf(cached));
 
@@ -1374,7 +1374,7 @@ it.effect(
 it.effect(
   "refuses a token request after 20 failed exchanges in 15 minutes, and counts no success",
   () =>
-    Effect.gen(function* () {
+    Effect.gen(function* refusesTokenRequestAfter() {
       const tokens = yield* tokensOfANewAiClient();
 
       for (const _refresh of Array.from({ length: 25 })) {
@@ -1403,7 +1403,7 @@ it.effect(
 );
 
 it.effect("takes the limits of the OAuth routes and their windows from the config", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* takesLimitsOAuthRoutes() {
     const fetchedOnce = anAiClient();
     yield* check(requestOf(fetchedOnce));
     const refusedCheck = yield* check(requestOf(anAiClient())).pipe(Effect.flip);
@@ -1445,7 +1445,7 @@ function lastOpens(issued: readonly { readonly access_token: string }[]): Return
 }
 
 it.effect("refuses to give a Grant a Permission no Grant may hold, and leaves it be", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* refusesGiveGrantPermission() {
     const tokens = yield* tokensOfANewAiClient("todos:list todos:write");
     const id = (yield* grantListed(tokens.clientId))?.id ?? GrantId.make("");
 
@@ -1463,7 +1463,7 @@ it.effect("refuses to give a Grant a Permission no Grant may hold, and leaves it
 );
 
 it.effect("refuses to change a Grant of another User, an expired one, or an unknown one", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* refusesChangeGrantAnother() {
     const another = yield* aSignedInUser;
     const ofAnother = anAiClient();
     yield* approvedCode(requestOf(ofAnother)).pipe(as(another));
@@ -1489,7 +1489,7 @@ it.effect("refuses to change a Grant of another User, an expired one, or an unkn
 );
 
 it.effect("the Grant of an AI Client answers every transition of its model as the model does", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* grantAIClientAnswers() {
     for (const walk of grantModelWalks) {
       const clientId = anAiClient();
       const issued: { readonly access_token: string; readonly refresh_token: string }[] = [];
@@ -1503,6 +1503,7 @@ it.effect("the Grant of an AI Client answers every transition of its model as th
               issued.push(received);
             }),
           ),
+        expire: () => daysLater(30).pipe(Effect.as("ok")),
         refresh: () => {
           const current = issued.at(-1)?.refresh_token ?? "";
 
@@ -1516,7 +1517,6 @@ it.effect("the Grant of an AI Client answers every transition of its model as th
           Effect.flatMap(grantListed(clientId), (grant) =>
             revokeGrant(grant?.id ?? GrantId.make("")),
           ).pipe(Effect.as("ok")),
-        expire: () => daysLater(30).pipe(Effect.as("ok")),
       };
 
       for (const { event, state } of walk) {

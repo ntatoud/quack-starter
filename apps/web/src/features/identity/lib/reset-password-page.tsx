@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { toast } from "@quack/ui/components/toast";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 
@@ -5,7 +6,7 @@ import { ExpiredResetLink } from "#/features/identity/lib/expired-reset-link.tsx
 import { GuestCard } from "#/features/identity/lib/guest-card.tsx";
 import { ResetPasswordForm } from "#/features/identity/lib/reset-password-form.tsx";
 
-export function ResetPasswordPage() {
+export function ResetPasswordPage(): ReactElement {
   const navigate = useNavigate();
   const { token } = useSearch({ from: "/_guest/reset-password" });
 

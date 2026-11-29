@@ -1,19 +1,5 @@
 import type { KeyboardEvent, RefObject } from "react";
 
-export type RowKeyEvent = KeyboardEvent<HTMLTableRowElement>;
-
-/** What the keys of a row need to know of the table it sits in. */
-export interface RowKeyboard {
-  readonly index: number;
-  readonly rowCount: number;
-  readonly viewport: RefObject<HTMLElement | null>;
-  readonly headerHeight: number;
-  readonly selecting: boolean;
-  readonly focusRow: (index: number) => void;
-  /** What Enter does: opens the row, or follows its link. */
-  readonly open: (event: RowKeyEvent) => void;
-}
-
 // Alt and Ctrl with a key belong to the browser and the app; Cmd with an arrow goes to the end, as on macOS.
 const belongsToBrowser = (event: RowKeyEvent) =>
   event.altKey || event.ctrlKey || (event.metaKey && !["ArrowUp", "ArrowDown"].includes(event.key));
@@ -38,15 +24,29 @@ const moveOf = (event: RowKeyEvent, keyboard: RowKeyboard) => {
   return {
     ArrowDown: event.metaKey ? rowCount - 1 : index + 1,
     ArrowUp: event.metaKey ? 0 : index - 1,
+    End: rowCount - 1,
+    Home: 0,
     PageDown: index + page,
     PageUp: index - page,
-    Home: 0,
-    End: rowCount - 1,
   }[event.key];
 };
 
+export type RowKeyEvent = KeyboardEvent<HTMLTableRowElement>;
+
+/** What the keys of a row need to know of the table it sits in. */
+export interface RowKeyboard {
+  readonly index: number;
+  readonly rowCount: number;
+  readonly viewport: RefObject<HTMLElement | null>;
+  readonly headerHeight: number;
+  readonly selecting: boolean;
+  readonly focusRow: (index: number) => void;
+  /** What Enter does: opens the row, or follows its link. */
+  readonly open: (event: RowKeyEvent) => void;
+}
+
 /** The arrow keys, Page Up and Down, Home and End move between rows; Enter opens one. */
-export const onRowKeyDown = (event: RowKeyEvent, keyboard: RowKeyboard) => {
+export const onRowKeyDown = (event: RowKeyEvent, keyboard: RowKeyboard): void => {
   if (event.target !== event.currentTarget || belongsToBrowser(event)) return;
   const move = moveOf(event, keyboard);
 

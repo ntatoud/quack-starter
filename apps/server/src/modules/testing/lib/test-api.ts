@@ -19,7 +19,13 @@ export const testApi = (
     readonly env?: Record<string, string>;
     readonly httpClient?: Layer.Layer<HttpClient.HttpClient>;
   } = {},
-) =>
+): Layer.Layer<
+  | Layer.Success<typeof ApiHandlers>
+  | Layer.Success<typeof MailerMemory>
+  | Layer.Success<typeof HttpServer.layerServices>
+  | Layer.Success<typeof TestDatabase>,
+  Layer.Error<typeof ApiHandlers>
+> =>
   ApiHandlers.pipe(
     Layer.provideMerge(MailerMemory),
     Layer.provide(options.httpClient ?? NoHttpClient),

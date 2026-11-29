@@ -12,40 +12,40 @@ export const todoItemMachine = setup({
   schemas: {
     events: {
       complete: types<undefined>(),
+      failed: types<undefined>(),
       remove: types<undefined>(),
       succeeded: types<undefined>(),
-      failed: types<undefined>(),
     },
   },
   states: {
-    idle: notFailed,
     completing: notFailed,
-    removing: notFailed,
     failed: { schemas: { context: types<{ failedTo: "complete" | "remove" }>() } },
+    idle: notFailed,
+    removing: notFailed,
   },
 }).createFSM({
-  initial: "idle",
   context: {},
+  initial: "idle",
   states: {
-    idle: {
-      on: { complete: { target: "completing" }, remove: { target: "removing" } },
-    },
     completing: {
       on: {
+        failed: { context: { failedTo: "complete" }, target: "failed" },
         succeeded: { target: "idle" },
-        failed: { target: "failed", context: { failedTo: "complete" } },
-      },
-    },
-    removing: {
-      on: {
-        succeeded: { target: "idle" },
-        failed: { target: "failed", context: { failedTo: "remove" } },
       },
     },
     failed: {
       on: {
-        complete: { target: "completing", context: { failedTo: undefined } },
-        remove: { target: "removing", context: { failedTo: undefined } },
+        complete: { context: { failedTo: undefined }, target: "completing" },
+        remove: { context: { failedTo: undefined }, target: "removing" },
+      },
+    },
+    idle: {
+      on: { complete: { target: "completing" }, remove: { target: "removing" } },
+    },
+    removing: {
+      on: {
+        failed: { context: { failedTo: "remove" }, target: "failed" },
+        succeeded: { target: "idle" },
       },
     },
   },

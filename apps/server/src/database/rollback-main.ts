@@ -6,10 +6,10 @@ import { migrationsDirectory } from "#/database/migration-files.ts";
 import { rollbackArgs } from "#/database/rollback-args.ts";
 import { rollback, RollbackFailed } from "#/database/rollback.ts";
 
-const program = Effect.gen(function* () {
+const program = Effect.gen(function* program() {
   const { to } = yield* Result.match(rollbackArgs(process.argv.slice(2)), {
-    onSuccess: Effect.succeed,
     onFailure: (message) => Effect.fail(RollbackFailed.make({ message })),
+    onSuccess: Effect.succeed,
   });
 
   const reverted = yield* withDatabase(rollback({ directory: migrationsDirectory, to }));

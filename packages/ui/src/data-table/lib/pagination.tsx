@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useId, useRef } from "react";
-import type { ComponentProps, MouseEvent, Ref } from "react";
+import type { ComponentProps, MouseEvent, ReactElement, Ref } from "react";
 import { ChevronLeftIcon, ChevronRightIcon, MoreHorizontalIcon } from "lucide-react";
 
 import { AnchorButton } from "@quack/ui/components/anchor-button";
@@ -12,33 +12,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@quack/ui/components/select";
-
-/** How many pages `total` rows fill: one at least, and one for a count that is not a number (an API that lacks it). */
-export const pageCount = (total: number, pageSize: number) =>
-  Number.isFinite(total) && total > 0 && pageSize > 0 ? Math.ceil(total / pageSize) : 1;
-
-/** The first page, the last, the current one and `siblings` on each side of it, with a gap where pages are left out. */
-export const pagesAround = (
-  page: number,
-  pages: number,
-  siblings = 1,
-): readonly (number | "gap-before" | "gap-after")[] => {
-  const around = Array.from({ length: siblings * 2 + 1 }, (_, i) => page - siblings + i);
-
-  const shown = [...new Set([1, ...around, pages])]
-    .filter((n) => n >= 1 && n <= pages)
-    .sort((a, b) => a - b);
-
-  return shown.flatMap((n, i) => {
-    const gap = i === 0 ? 0 : n - (shown[i - 1] ?? n) - 1;
-
-    if (gap === 0) return [n];
-
-    if (gap === 1) return [n - 1, n];
-
-    return [n <= page ? ("gap-before" as const) : ("gap-after" as const), n];
-  });
-};
 
 type PageControlProps = Omit<ComponentProps<typeof AnchorButton>, "href" | "onClick" | "ref"> & {
   ref?: Ref<HTMLAnchorElement | HTMLButtonElement> | undefined;
@@ -97,11 +70,6 @@ function PageControl({
   );
 }
 
-export interface PageNavigation {
-  readonly pageLink: (page: number) => DataTableLink | undefined;
-  readonly goToPage: (page: number, options?: { readonly replace?: boolean }) => void;
-}
-
 function PageSizeSelect({
   pageSize,
   pageSizes,
@@ -143,6 +111,38 @@ function PageSizeSelect({
       </Select>
     </div>
   );
+}
+
+/** How many pages `total` rows fill: one at least, and one for a count that is not a number (an API that lacks it). */
+export const pageCount = (total: number, pageSize: number): number =>
+  Number.isFinite(total) && total > 0 && pageSize > 0 ? Math.ceil(total / pageSize) : 1;
+
+/** The first page, the last, the current one and `siblings` on each side of it, with a gap where pages are left out. */
+export const pagesAround = (
+  page: number,
+  pages: number,
+  siblings = 1,
+): readonly (number | "gap-before" | "gap-after")[] => {
+  const around = Array.from({ length: siblings * 2 + 1 }, (_, i) => page - siblings + i);
+
+  const shown = [...new Set([1, ...around, pages])]
+    .filter((n) => n >= 1 && n <= pages)
+    .sort((a, b) => a - b);
+
+  return shown.flatMap((n, i) => {
+    const gap = i === 0 ? 0 : n - (shown[i - 1] ?? n) - 1;
+
+    if (gap === 0) return [n];
+
+    if (gap === 1) return [n - 1, n];
+
+    return [n <= page ? ("gap-before" as const) : ("gap-after" as const), n];
+  });
+};
+
+export interface PageNavigation {
+  readonly pageLink: (page: number) => DataTableLink | undefined;
+  readonly goToPage: (page: number, options?: { readonly replace?: boolean }) => void;
 }
 
 export type PaginationProps = {
@@ -187,7 +187,7 @@ export function DataTablePagination({
   busy = false,
   "aria-label": label,
   ...count
-}: PaginationProps) {
+}: PaginationProps): ReactElement {
   const pages =
     count.total === undefined
       ? Math.max(1, Number.isFinite(count.pages) ? count.pages : 1)
@@ -217,15 +217,18 @@ export function DataTablePagination({
     if (target !== page) return;
     [...currentLinks.current].find((link) => link.checkVisibility())?.focus();
   }, [page]);
+
   // Replaced, not pushed: Back does not lead to the page that was not there.
-  const clamp = useEffectEvent((last: number) => goToPage(last, { replace: true }));
+  const clamp = useEffectEvent((last: number) => {
+    goToPage(last, { replace: true });
+  });
+
   useEffect(() => {
     if (!busy && page > pages) clamp(pages);
   }, [busy, page, pages]);
 
   const to = (target: number, keepFocus = false) => ({
     link: pageLink(target),
-    onGo: () => goToPage(target),
     onActivate: (event: MouseEvent) => {
       // A click with a modifier opens another tab and leaves this page where it is.
       if (
@@ -234,6 +237,9 @@ export function DataTablePagination({
         !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
       )
         refocusOn.current = target;
+    },
+    onGo: () => {
+      goToPage(target);
     },
   });
 

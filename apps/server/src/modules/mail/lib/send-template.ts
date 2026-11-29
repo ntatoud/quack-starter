@@ -9,7 +9,7 @@ import type { Mail, Mailer } from "#/modules/mail/lib/mailer.ts";
  * `render` imports its template itself, so the template loads on the first mail, not with the module: the seed and
  * the other scripts that load a module never send one, and run without the `.tsx` hook of `@quack/emails/register`.
  */
-export const sendTemplate = Effect.fn("sendTemplate")(function* (
+export const sendTemplate = Effect.fn("sendTemplate")(function* sendTemplate(
   mailer: Mailer["Service"],
   to: string,
   render: () => Promise<Omit<Mail, "to">>,

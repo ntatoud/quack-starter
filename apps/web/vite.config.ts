@@ -26,30 +26,30 @@ export default defineConfig(({ mode }) => {
     server: { port: 3000 },
     test: {
       allowOnly: (process.env.CI ?? "") === "",
-      retry: 0,
-      sequence: { shuffle: true },
       projects: [
         {
           extends: true,
-          test: { name: "node", environment: "node", include: ["src/**/*.test.ts"] },
+          test: { environment: "node", include: ["src/**/*.test.ts"], name: "node" },
         },
         {
           extends: true,
           test: {
-            name: "browser",
-            include: ["src/**/*.test.tsx"],
-            setupFiles: ["@quack/ui/globals.css"],
-            // Only one page of a browser has the focus: the keystrokes of a file running in parallel go to another.
-            fileParallelism: false,
             browser: {
               enabled: true,
-              provider: playwright(),
               headless: true,
               instances: [{ browser: "chromium" }],
+              provider: playwright(),
             },
+            // Only one page of a browser has the focus: the keystrokes of a file running in parallel go to another.
+            fileParallelism: false,
+            include: ["src/**/*.test.tsx"],
+            name: "browser",
+            setupFiles: ["@quack/ui/globals.css"],
           },
         },
       ],
+      retry: 0,
+      sequence: { shuffle: true },
     },
   };
 });

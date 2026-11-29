@@ -29,10 +29,10 @@ const anEmail = () => Email.make(`${crypto.randomUUID()}@example.com`);
 const tokenOf = (email: string, nth = 1) => mailedTokenOf(email, "/confirm-email", nth);
 
 /** A User of the test's own, with a client of their Session. */
-const aSignedInUser = Effect.gen(function* () {
+const aSignedInUser = Effect.gen(function* aSignedInUser() {
   const user = yield* aUser();
 
-  return { user, client: yield* signedIn(user, ["sessions", "emailChange"]) };
+  return { client: yield* signedIn(user, ["sessions", "emailChange"]), user };
 });
 
 type Client = Effect.Success<typeof aSignedInUser>["client"];
@@ -55,7 +55,7 @@ const signIn = (client: Client, email: Email) =>
 const asTyped = (email: string) => email as Email;
 
 it.effect("refuses a wrong current password, and mails nothing", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* refusesWrongCurrentPassword() {
     const { user, client } = yield* aSignedInUser;
     const newEmail = anEmail();
 
@@ -72,7 +72,7 @@ it.effect("refuses a wrong current password, and mails nothing", () =>
 it.effect(
   "refuses the Email Change of a User suspended since they signed in, and mails nothing",
   () =>
-    Effect.gen(function* () {
+    Effect.gen(function* refusesEmailChangeUser() {
       const { user, client } = yield* aSignedInUser;
       const newEmail = anEmail();
       yield* setStatus(user.id, "suspended");
@@ -86,7 +86,7 @@ it.effect(
 );
 
 it.effect("keeps the email until the link is opened, then changes it", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* keepsEmailUntilLink() {
     const { user, client } = yield* aSignedInUser;
     const newEmail = anEmail();
 
@@ -107,7 +107,7 @@ it.effect("keeps the email until the link is opened, then changes it", () =>
 );
 
 it.effect("mails the link to the new email, and a notice to the old one", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* mailsLinkNewEmail() {
     const { user, client } = yield* aSignedInUser;
     const newEmail = anEmail();
 
@@ -123,7 +123,7 @@ it.effect("mails the link to the new email, and a notice to the old one", () =>
 );
 
 it.effect("keeps every Session of the User open, and confirms with no Session", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* keepsEverySessionUser() {
     const { user, client: laptop } = yield* aSignedInUser;
     const phone = yield* signedIn(user, ["sessions", "emailChange"]);
     const elsewhere = yield* aVisitor(["sessions", "emailChange"]);
@@ -140,13 +140,13 @@ it.effect("keeps every Session of the User open, and confirms with no Session", 
 );
 
 const modelLimits = {
+  EMAIL_CHANGES_PER_USER: "1000",
   SIGN_IN_FAILURES_PER_EMAIL: "1000",
   SIGN_IN_FAILURES_PER_IP: "1000",
-  EMAIL_CHANGES_PER_USER: "1000",
 };
 
 it.effect("uses a link once: a second confirm fails with ExpiredLink", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* usesLinkOnceSecond() {
     const { client } = yield* aSignedInUser;
     const newEmail = anEmail();
     yield* requestChange(client, newEmail);
@@ -160,7 +160,7 @@ it.effect("uses a link once: a second confirm fails with ExpiredLink", () =>
 );
 
 it.effect("refuses a link after 24 hours, and takes it one second before", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* refusesLinkAfter24() {
     const early = yield* aSignedInUser;
     const late = yield* aSignedInUser;
     const [earlyEmail, lateEmail] = [anEmail(), anEmail()];
@@ -181,7 +181,7 @@ it.effect("refuses a link after 24 hours, and takes it one second before", () =>
 );
 
 it.effect("invalidates the earlier link when the User asks again", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* invalidatesEarlierLinkWhen() {
     const { client } = yield* aSignedInUser;
     const [first, second] = [anEmail(), anEmail()];
     yield* requestChange(client, first);
@@ -198,7 +198,7 @@ it.effect("invalidates the earlier link when the User asks again", () =>
 );
 
 it.effect("cancels: the link stops working, and no email is pending", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* cancelsLinkStopsWorking() {
     const { user, client } = yield* aSignedInUser;
     const newEmail = anEmail();
     yield* requestChange(client, newEmail);
@@ -215,7 +215,7 @@ it.effect("cancels: the link stops working, and no email is pending", () =>
 );
 
 it.effect("refuses an email another User has, or the User's own, when asked", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* refusesEmailAnotherUser() {
     const other = yield* aUser();
     const { user, client } = yield* aSignedInUser;
 
@@ -227,7 +227,7 @@ it.effect("refuses an email another User has, or the User's own, when asked", ()
 );
 
 it.effect("fails the confirm when another User has taken the new email meanwhile", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* failsConfirmWhenAnother() {
     const { user, client } = yield* aSignedInUser;
     const newEmail = anEmail();
     yield* requestChange(client, newEmail);
@@ -244,7 +244,7 @@ it.effect("fails the confirm when another User has taken the new email meanwhile
 );
 
 it.effect("fails with ExpiredLink for a User suspended since they asked", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* failsExpiredLinkUserSuspended() {
     const { user, client } = yield* aSignedInUser;
     const newEmail = anEmail();
     yield* requestChange(client, newEmail);
@@ -260,7 +260,7 @@ it.effect("fails with ExpiredLink for a User suspended since they asked", () =>
 );
 
 it.effect("fails with ExpiredLink for a token it never gave, or one of a Password Reset", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* failsExpiredLinkTokenNever() {
     const { user, client } = yield* aSignedInUser;
     const links = yield* LinkTokens;
     const resetUrl = yield* links.issue(user.id, { purpose: "password_reset" }, "/reset-password");
@@ -279,7 +279,7 @@ it.effect("fails with ExpiredLink for a token it never gave, or one of a Passwor
 it.effect(
   "fails requestEmailChange and cancelEmailChange with Unauthenticated without a Session",
   () =>
-    Effect.gen(function* () {
+    Effect.gen(function* failsRequestEmailChangeCancelEmailChangeUnauthenticated() {
       const visitor = yield* aVisitor(["emailChange"]);
 
       const request = yield* visitor.emailChange
@@ -293,7 +293,7 @@ it.effect(
 );
 
 it.effect("refuses an Email Change past EMAIL_CHANGES_PER_USER, wrong passwords included", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* refusesEmailChangePast() {
     const { client } = yield* aSignedInUser;
     const newEmail = anEmail();
     yield* requestChange(client, newEmail, wrongPassword).pipe(Effect.flip);
@@ -308,7 +308,7 @@ it.effect("refuses an Email Change past EMAIL_CHANGES_PER_USER, wrong passwords 
 it.effect(
   "answers every transition of the Email Change model as the model does",
   () =>
-    Effect.gen(function* () {
+    Effect.gen(function* answersEveryTransitionEmail() {
       for (const walk of emailChangeModelWalks) {
         const { user, client } = yield* aSignedInUser;
         const other = yield* aUser();
@@ -318,29 +318,29 @@ it.effect(
         let links: readonly string[] = [];
         const taken: string[] = [];
 
-        const request = Effect.gen(function* () {
+        const request = Effect.gen(function* request() {
           const newEmail = anEmail();
           yield* requestChange(client, newEmail);
           newEmails = [...newEmails, newEmail];
           links = [...links, yield* tokenOf(newEmail)];
         });
 
-        const confirm = Effect.gen(function* () {
+        const confirm = Effect.gen(function* confirm() {
           yield* confirmChange(client, links.at(-1) ?? "");
           emails = [...emails, newEmails.at(-1) ?? other.email];
         });
 
         const steps = {
-          request: () => answerOf(request),
-          requestWithWrongPassword: () => answerOf(requestChange(client, anEmail(), wrongPassword)),
-          requestTakenEmail: () => answerOf(requestChange(client, other.email)),
           cancel: () => answerOf(client.emailChange.cancelEmailChange()),
           confirm: () => answerOf(confirm),
           confirmReplacedLink: () => answerOf(confirmChange(client, links.at(-2) ?? "")),
-          takeNewEmail: () => answerOf(aUser({ email: newEmails.at(-1) ?? other.email })),
-          waitADay: () => answerOf(TestClock.adjust("24 hours")),
+          request: () => answerOf(request),
+          requestTakenEmail: () => answerOf(requestChange(client, other.email)),
+          requestWithWrongPassword: () => answerOf(requestChange(client, anEmail(), wrongPassword)),
           signIn: () => answerOf(signIn(client, emails.at(-1) ?? other.email)),
           signInWithFormerEmail: () => answerOf(signIn(client, emails.at(-2) ?? other.email)),
+          takeNewEmail: () => answerOf(aUser({ email: newEmails.at(-1) ?? other.email })),
+          waitADay: () => answerOf(TestClock.adjust("24 hours")),
         };
 
         for (const { event, state } of walk) {

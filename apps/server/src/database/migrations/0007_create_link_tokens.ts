@@ -3,7 +3,7 @@ import { Effect } from "effect";
 
 const { schema } = postgres();
 
-export default Effect.gen(function* () {
+export default Effect.gen(function* createLinkTokens() {
   const execute = yield* executor;
   // One table for every link sent by email (a Password Reset, an Email Change), told apart by `purpose`.
   yield* execute(
@@ -24,7 +24,7 @@ export default Effect.gen(function* () {
 });
 
 // The links live a day at most: dropping them loses nothing a User could not ask for again.
-export const down = Effect.gen(function* () {
+export const down = Effect.gen(function* dropTables() {
   const execute = yield* executor;
   yield* execute(schema.dropTable("link_tokens"));
 });

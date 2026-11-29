@@ -12,22 +12,22 @@ export type GrantId = typeof GrantId.Type;
 
 /** A Grant of the Current User, as their settings show it. */
 export const Grant = Schema.Struct({
-  id: GrantId,
   aiClient: Schema.Struct({
-    /** The address of its document, which is the AI Client. */
-    id: Schema.String,
     /** The hostname of `id`: the only part of the AI Client Quack has verified. */
     host: Schema.String,
+    /** The address of its document, which is the AI Client. */
+    id: Schema.String,
     /** What the AI Client said it was when the User last approved, unverified. */
     name: Schema.String,
   }),
+  /** Pushed back by each refresh: an AI Client still in use keeps its Grant. */
+  expiresAt: Schema.DateTimeUtcFromString,
+  id: GrantId,
+  /** `null` until the AI Client first calls a tool. */
+  lastUsedAt: Schema.NullOr(Schema.DateTimeUtcFromString),
   /** The AI Client comes back on this machine: anything running here could be it. */
   loopbackOnly: Schema.Boolean,
   permissions: Schema.Array(Permission),
-  /** `null` until the AI Client first calls a tool. */
-  lastUsedAt: Schema.NullOr(Schema.DateTimeUtcFromString),
-  /** Pushed back by each refresh: an AI Client still in use keeps its Grant. */
-  expiresAt: Schema.DateTimeUtcFromString,
 });
 
 export type Grant = typeof Grant.Type;

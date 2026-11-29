@@ -16,10 +16,17 @@ import { LoadFailed } from "#/components/load-failed.tsx";
 import { TodoItem } from "#/features/todos/lib/todo-item.tsx";
 import { api } from "#/lib/api.ts";
 
-export function TodosList() {
+export function TodosList(): React.JSX.Element {
   const todos = useQuery(api.todos.list.queryOptions());
 
   return matchQuery(todos, {
+    Error: () => (
+      <LoadFailed
+        title="Could not load your todos"
+        retrying={todos.isFetching}
+        onRetry={async () => await todos.refetch()}
+      />
+    ),
     // The skeletons are hidden from a screen reader, which hears the status instead.
     Pending: () => (
       <>
@@ -33,13 +40,6 @@ export function TodosList() {
           ))}
         </ul>
       </>
-    ),
-    Error: () => (
-      <LoadFailed
-        title="Could not load your todos"
-        retrying={todos.isFetching}
-        onRetry={async () => await todos.refetch()}
-      />
     ),
     Success: ({ data, refreshError }) => (
       <div className="flex flex-col gap-4">

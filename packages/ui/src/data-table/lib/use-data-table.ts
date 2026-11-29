@@ -10,6 +10,7 @@ import type {
   DataTableFilterUpdate,
   DataTableHistory,
   DataTableSorting,
+  DataTableStateResult,
   DataTableStateValue,
   DataTableStore,
 } from "#/data-table/lib/state.ts";
@@ -55,6 +56,24 @@ export interface DataTableToolbarModel {
   readonly chips: readonly DataTableChipModel[];
 }
 
+/** What `useDataTable` answers for the state `S` and the filters `Filters`. */
+export interface DataTableController<
+  S extends DataTableStateValue,
+  Filters extends DataTableFiltersOf<S> = object,
+> extends Omit<DataTableStateResult<S>, "filter" | "reset"> {
+  /** Whether a column header can offer `target` as its filter: the search only once the toolbar shows one. */
+  readonly canFilter: (target: (keyof Filters & DataTableFilterKey<S>) | "search") => boolean;
+  /** Sets the value of a filter of the table; a field of the state with no filter is not one. */
+  readonly filter: <FilterKey extends keyof Filters & DataTableFilterKey<S>>(
+    key: FilterKey,
+    value?: DataTableFilterUpdate<S[FilterKey]>,
+  ) => void;
+  /** Shows and opens a filter, or focuses the search: what the Filter item of a column header asks for. */
+  readonly openFilter: (target: (keyof Filters & DataTableFilterKey<S>) | "search") => void;
+  readonly reset: () => void;
+  readonly toolbar: DataTableToolbarModel;
+}
+
 /**
  * A table whose page, search, sorting, and filters live in `store`, which the app provides through an adapter:
  * memory, the URL through a router. Each filter is typed by the field of the state it fills, and a filter for a
@@ -77,7 +96,7 @@ export function useDataTable<
   /** How many rows a page holds while the state does not say (`size`). Defaults to 10. */
   defaultPageSize?: number;
   filters?: Filters & Record<Exclude<keyof Filters, DataTableFilterKey<S>>, never>;
-}) {
+}): DataTableController<S, Filters> {
   type Key = keyof Filters & DataTableFilterKey<S>;
 
   const filters: Filters = given ?? ({} as Filters);
@@ -97,9 +116,9 @@ export function useDataTable<
 
   const state = dataTableState(store, defaultSorting, {
     filterKeys: keys,
+    history,
     // A key no longer among `filters` (the map changed while the table stays) filters nothing.
     isEmpty: (key, value) => !isKey(key) || isFilterEmpty(filterOf(key), value),
-    history,
     ...(defaultPageSize !== undefined && { defaultPageSize }),
   });
 
@@ -123,7 +142,10 @@ export function useDataTable<
     if (select) searchRef.current?.select();
   };
 
-  const focusSearchEvent = useEffectEvent(() => focusSearch(true));
+  const focusSearchEvent = useEffectEvent(() => {
+    focusSearch(true);
+  });
+
   useEffect(() => {
     if (searchFocusRequests === 0) return;
     focusSearchEvent();
@@ -132,34 +154,37 @@ export function useDataTable<
   // After a removal or a reset, the button that had the focus is gone: the search takes it, or in a table with no
   // search, "Add filter".
   const moveFocus = () => {
-    if (searchRef.current !== null) return focusSearch();
+    if (searchRef.current !== null) {
+      focusSearch();
+
+      return;
+    }
+
     focusPending.current = true;
     setFocusRequests((requests) => requests + 1);
   };
 
   const toolbar: DataTableToolbarModel = {
-    search: store.state.q ?? "",
-    // A search of blanks is no search; the text keeps its spaces while the user types.
-    onSearch: (text) => state.searchText(text.trim() === "" ? "" : text),
-    searchRef,
-    attachAddFilter: setAddFilterButton,
     addable: keys
       .filter((key) => !added.isShown(key))
       .map((key) => ({ key, title: filterOf(key).title })),
-    onAdd: (key) => {
-      if (isKey(key)) added.add(key);
-    },
-    onSearchShown: setHasSearch,
-    revealRequests,
+    attachAddFilter: setAddFilterButton,
     chips: keys
       .filter((key) => added.isShown(key))
       .map((key) => {
         const filter = filterOf(key);
 
         return {
-          key,
           filter,
-          value: store.state[key],
+          key,
+          onOpenChange: (open) => {
+            added.setOpen(key, open);
+          },
+          onRemove: () => {
+            added.remove(key);
+            moveFocus();
+            setFilter(key);
+          },
           onValueChange: (update) => {
             // Emptied from its editor, a filter keeps its chip; its remove button takes it away. Kept at once, so
             // the chip stays while the store applies the change; let go once the store wrote a value after all.
@@ -169,23 +194,33 @@ export function useDataTable<
             });
           },
           open: added.isOpen(key),
-          onOpenChange: (open) => added.setOpen(key, open),
-          onRemove: () => {
-            added.remove(key);
-            moveFocus();
-            setFilter(key);
-          },
+          value: store.state[key],
         };
       }),
+    onAdd: (key) => {
+      if (isKey(key)) added.add(key);
+    },
+    // A search of blanks is no search; the text keeps its spaces while the user types.
+    onSearch: (text) => {
+      state.searchText(text.trim() === "" ? "" : text);
+    },
+    onSearchShown: setHasSearch,
+    revealRequests,
+    search: store.state.q ?? "",
+    searchRef,
   };
 
   return {
     ...state,
-    /** Sets the value of a filter of the table; a field of the state with no filter is not one. */
-    filter: <FilterKey extends Key>(key: FilterKey, value?: DataTableFilterUpdate<S[FilterKey]>) =>
-      setFilter(key, value),
-    /** Shows and opens a filter, or focuses the search: what the Filter item of a column header asks for. */
-    openFilter: (target: Key | "search") => {
+    canFilter: (target: Key | "search"): boolean =>
+      target === "search" ? hasSearch : isKey(target),
+    filter: <FilterKey extends Key>(
+      key: FilterKey,
+      value?: DataTableFilterUpdate<S[FilterKey]>,
+    ): void => {
+      setFilter(key, value);
+    },
+    openFilter: (target: Key | "search"): void => {
       setRevealRequests((requests) => requests + 1);
 
       if (target !== "search") added.add(target);
@@ -195,9 +230,7 @@ export function useDataTable<
       else if (searchRef.current?.closest("[inert]") === null) focusSearch(true);
       else setSearchFocusRequests((requests) => requests + 1);
     },
-    /** Whether a column header can offer `target` as its filter: the search only once the toolbar shows one. */
-    canFilter: (target: Key | "search") => (target === "search" ? hasSearch : isKey(target)),
-    reset: () => {
+    reset: (): void => {
       added.clear();
       state.reset();
       moveFocus();
@@ -205,9 +238,3 @@ export function useDataTable<
     toolbar,
   };
 }
-
-/** What `useDataTable` answers for the state `S` and the filters `Filters`. */
-export type DataTableController<
-  S extends DataTableStateValue,
-  Filters extends DataTableFiltersOf<S> = object,
-> = ReturnType<typeof useDataTable<S, Filters>>;

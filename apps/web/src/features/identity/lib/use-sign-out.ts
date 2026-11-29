@@ -3,8 +3,11 @@ import { useNavigate } from "@tanstack/react-router";
 
 import { useSetCurrentUser } from "#/features/identity/lib/current-user.ts";
 import { api } from "#/lib/api.ts";
+import type { ApiMutationResult } from "#/lib/api.ts";
 
-export const useSignOut = () => {
+export const useSignOut = (): ApiMutationResult<
+  ReturnType<typeof api.sessions.signOut.mutationOptions>
+> => {
   const setCurrentUser = useSetCurrentUser();
   const navigate = useNavigate();
 
@@ -18,7 +21,7 @@ export const useSignOut = () => {
   );
 };
 
-export const signOutLabel = ({ isPending }: { isPending: boolean }) =>
+export const signOutLabel = ({ isPending }: { isPending: boolean }): string =>
   isPending ? "Signing out…" : "Sign out";
 
 export const signOutFailed = "Could not sign out. Try again.";

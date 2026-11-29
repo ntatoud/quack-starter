@@ -12,6 +12,8 @@ import { PasswordsForm } from "#/testing/passwords-form.tsx";
 import { ToggleForm } from "#/testing/toggle-form.tsx";
 import { useAppForm } from "#/use-app-form.ts";
 
+vi.setConfig({ testTimeout: 15_000 });
+
 const Name = Schema.Struct({
   name: Schema.String.check(Schema.isNonEmpty({ message: "Name is required" })),
 });
@@ -81,8 +83,8 @@ const announcements = () => {
   new MutationObserver(() => {
     texts.push(region.textContent);
   }).observe(region, {
-    childList: true,
     characterData: true,
+    childList: true,
     subtree: true,
   });
 
@@ -97,10 +99,12 @@ const shown = (text: string) =>
 
 describe("field.Root", () => {
   it.for([
-    { size: "sm", pixels: 28 },
-    { size: "md", pixels: 32 },
-    { size: "lg", pixels: 36 },
+    { pixels: 28, size: "sm" },
+    { pixels: 32, size: "md" },
+    { pixels: 36, size: "lg" },
   ] as const)("gives the control the height of a $size button", async ({ size, pixels }) => {
+    expect.hasAssertions();
+
     await render(<NameForm size={size} />);
 
     expect(height(page.getByRole("textbox", { name: "Name" }).element())).toBe(pixels);
@@ -110,6 +114,8 @@ describe("field.Root", () => {
 
 describe("field.Label", () => {
   it("names the control, and focuses it when clicked", async () => {
+    expect.hasAssertions();
+
     await render(<NameForm />);
     const input = page.getByRole("textbox", { name: "Name" });
 
@@ -119,6 +125,8 @@ describe("field.Label", () => {
   });
 
   it("still names the control when it is visually hidden", async () => {
+    expect.hasAssertions();
+
     await render(<NameForm labelClassName="sr-only" />);
 
     await expect.element(page.getByRole("textbox", { name: "Name" })).toBeVisible();
@@ -128,6 +136,8 @@ describe("field.Label", () => {
 
 describe("field.Description", () => {
   it("describes the control, then the control's error after it", async () => {
+    expect.hasAssertions();
+
     await render(<DescribedForm />);
     const input = page.getByRole("textbox", { name: "Name" });
 
@@ -139,26 +149,31 @@ describe("field.Description", () => {
   });
 });
 
+const nameInput = page.getByRole("textbox", { name: "Name" });
+
 describe("field.Text", () => {
   it("is described by its error after a submit that fails, until it is valid again", async () => {
+    expect.hasAssertions();
+
     await render(<NameForm />);
-    const input = page.getByRole("textbox", { name: "Name" });
 
     await page.getByRole("button", { name: "Save" }).click();
 
-    await expect.element(input).toHaveFocus();
-    await expect.element(input).toBeInvalid();
-    await expect.element(input).toHaveAccessibleDescription("Name is required");
+    await expect.element(nameInput).toHaveFocus();
+    await expect.element(nameInput).toBeInvalid();
+    await expect.element(nameInput).toHaveAccessibleDescription("Name is required");
     // The focused input says its error; an alert would say it twice.
     expect(page.getByRole("alert").elements()).toStrictEqual([]);
 
     await userEvent.keyboard("Ada");
 
-    await expect.element(input).toBeValid();
-    await expect.element(input).toHaveAccessibleDescription("");
+    await expect.element(nameInput).toBeValid();
+    await expect.element(nameInput).toHaveAccessibleDescription("");
   });
 
   it("stays quiet about a field the user has not touched", async () => {
+    expect.hasAssertions();
+
     await render(<NameForm />);
     const input = page.getByRole("textbox", { name: "Name" });
 
@@ -170,6 +185,8 @@ describe("field.Text", () => {
   });
 
   it("works without a field.Root, named by its aria-label", async () => {
+    expect.hasAssertions();
+
     await render(<SearchForm />);
     const input = page.getByRole("textbox", { name: "Search" });
 
@@ -181,6 +198,8 @@ describe("field.Text", () => {
 
 describe("field.Password", () => {
   it("hides the password until the toggle is pressed, and hides it again", async () => {
+    expect.hasAssertions();
+
     await render(<PasswordForm />);
     const input = passwordInput();
     const toggle = page.getByRole("button", { name: "Show password" });
@@ -203,6 +222,8 @@ describe("field.Password", () => {
   });
 
   it("goes from the input to the toggle with the keyboard", async () => {
+    expect.hasAssertions();
+
     await render(<PasswordForm />);
 
     await passwordInput().click();
@@ -212,6 +233,8 @@ describe("field.Password", () => {
   });
 
   it("is described by its error after a submit that fails, and takes the focus", async () => {
+    expect.hasAssertions();
+
     await render(<PasswordForm />);
     const input = passwordInput();
 
@@ -225,6 +248,8 @@ describe("field.Password", () => {
 
 describe("field.Select", () => {
   it("opens a list as wide as its control, not as the page", async () => {
+    expect.hasAssertions();
+
     await page.viewport(1280, 800);
     await render(<ColorForm control="Select" />);
     const select = page.getByRole("combobox", { name: "Color" });
@@ -240,6 +265,8 @@ describe("field.Select", () => {
   });
 
   it("is named by its label, and focused and described by its error after a submit that fails", async () => {
+    expect.hasAssertions();
+
     const submitted: string[] = [];
     await render(
       <ColorForm
@@ -255,7 +282,7 @@ describe("field.Select", () => {
 
     await expect.element(select).toHaveFocus();
     await expect.element(select).toHaveAttribute("aria-invalid", "true");
-    // ui-sdk's Field puts the error of a control it does not own ahead of the description: both are said.
+    // `ui-sdk`'s Field puts the error of a control it does not own ahead of the description: both are said.
     await expect.element(select).toHaveAccessibleDescription(/Your favorite\./u);
     await expect.element(select).toHaveAccessibleDescription(/Choose a color/u);
     expect(submitted).toStrictEqual([]);
@@ -270,6 +297,8 @@ describe("field.Select", () => {
   });
 
   it("stays quiet when its list is closed without a choice, before any submit", async () => {
+    expect.hasAssertions();
+
     await render(<ColorForm control="Select" />);
     const select = page.getByRole("combobox", { name: "Color" });
 
@@ -281,6 +310,8 @@ describe("field.Select", () => {
   });
 
   it("empties a field that may stay empty with its none option", async () => {
+    expect.hasAssertions();
+
     const submitted: (string | null)[] = [];
     await render(
       <OptionalColorForm
@@ -303,6 +334,8 @@ describe("field.Select", () => {
 
 describe("field.Combobox", () => {
   it("opens a list about as wide as its control, not as the page", async () => {
+    expect.hasAssertions();
+
     await page.viewport(1280, 800);
     await render(<ColorForm control="Combobox" />);
     const input = page.getByRole("combobox", { name: "Color" });
@@ -319,6 +352,8 @@ describe("field.Combobox", () => {
   });
 
   it("picks an option found by its label", async () => {
+    expect.hasAssertions();
+
     const submitted: string[] = [];
     await render(
       <ColorForm
@@ -340,6 +375,8 @@ describe("field.Combobox", () => {
   });
 
   it("is focused and described by its error after a submit that fails", async () => {
+    expect.hasAssertions();
+
     await render(<ColorForm control="Combobox" />);
     const input = page.getByRole("combobox", { name: "Color" });
 
@@ -356,6 +393,8 @@ describe("field.Combobox", () => {
   });
 
   it("empties a field that may stay empty with its Clear button", async () => {
+    expect.hasAssertions();
+
     const submitted: (string | null)[] = [];
     await render(
       <OptionalColorForm
@@ -378,6 +417,8 @@ describe("field.Combobox", () => {
 
 describe("field.Switch", () => {
   it("is a switch named by its label and described by its description, in its state", async () => {
+    expect.hasAssertions();
+
     await render(<ToggleForm initial onChange={vi.fn<() => void>()} />);
     const toggle = page.getByRole("switch", { name: "Newsletter" });
 
@@ -386,6 +427,8 @@ describe("field.Switch", () => {
   });
 
   it("turns on and off with a click or the keyboard", async () => {
+    expect.hasAssertions();
+
     const changes: boolean[] = [];
     await render(
       <ToggleForm
@@ -406,6 +449,8 @@ describe("field.Switch", () => {
   });
 
   it("turns on from a click on its label", async () => {
+    expect.hasAssertions();
+
     await render(<ToggleForm initial={false} onChange={vi.fn<() => void>()} />);
 
     await page.getByText("Newsletter", { exact: true }).click();
@@ -416,6 +461,8 @@ describe("field.Switch", () => {
 
 describe("form.SubmitButton", () => {
   it("follows the field in the tab order, and submits with Enter", async () => {
+    expect.hasAssertions();
+
     const onSubmit = vi.fn<() => void>();
     await render(<NameForm onSubmit={onSubmit} />);
 
@@ -429,6 +476,8 @@ describe("form.SubmitButton", () => {
   });
 
   it("keeps the focus and ignores every way to submit while the form submits", async () => {
+    expect.hasAssertions();
+
     const response: PromiseWithResolvers<void> = Promise.withResolvers();
 
     const onSubmit = vi.fn<() => Promise<void>>(async () => {
@@ -461,6 +510,8 @@ describe("form.SubmitButton", () => {
   });
 
   it("stays available while the form is invalid, so a submit can say why", async () => {
+    expect.hasAssertions();
+
     await render(<NameForm />);
     const save = page.getByRole("button", { name: "Save" });
 
@@ -473,6 +524,8 @@ describe("form.SubmitButton", () => {
 
 describe("form.Root", () => {
   it("says the error of the focused field when Enter is pressed in it", async () => {
+    expect.hasAssertions();
+
     await render(<NameForm />);
     const input = page.getByRole("textbox", { name: "Name" });
 
@@ -488,6 +541,8 @@ describe("form.Root", () => {
   });
 
   it("moves the focus to the invalid field when the submit comes from elsewhere", async () => {
+    expect.hasAssertions();
+
     await render(<NameForm />);
 
     await page.getByRole("button", { name: "Save" }).click();
@@ -498,6 +553,8 @@ describe("form.Root", () => {
   });
 
   it("shows and says why a submit failed, and leaves the focus where it is", async () => {
+    expect.hasAssertions();
+
     const onSubmit = vi
       .fn<() => Promise<void>>()
       .mockRejectedValue(new SubmitFailedError("Could not save. Try again."));
@@ -514,6 +571,8 @@ describe("form.Root", () => {
   });
 
   it("shows a refusal of one field on that field, focuses it, and clears it on an edit", async () => {
+    expect.hasAssertions();
+
     const onSubmit = vi
       .fn<() => Promise<void>>()
       .mockRejectedValue(new FieldRefusedError("name", "This name is taken."));
@@ -535,6 +594,8 @@ describe("form.Root", () => {
   });
 
   it("says the refusal of the field Enter was pressed in", async () => {
+    expect.hasAssertions();
+
     const onSubmit = vi
       .fn<() => Promise<void>>()
       .mockRejectedValue(new FieldRefusedError("name", "This name is taken."));
@@ -550,6 +611,8 @@ describe("form.Root", () => {
   });
 
   it("shows an issue of the form itself, and says it at each submit", async () => {
+    expect.hasAssertions();
+
     const onSubmit = vi.fn<() => void>();
     await render(<PasswordsForm onSubmit={onSubmit} />);
     const save = page.getByRole("button", { name: "Save" });
@@ -568,13 +631,14 @@ describe("form.Root", () => {
   });
 
   it("does not say an error again when the form is reset to the values it was about", async () => {
+    expect.hasAssertions();
+
     // The default values are invalid, and a reset brings back those very values.
     await render(<PasswordsForm password="secret" />);
     const password = page.getByRole("textbox", { name: "Password" });
     const said = announcements();
 
-    await password.click();
-    await userEvent.keyboard("{Enter}");
+    await userEvent.type(password, "{Enter}");
     await expect.poll(() => said).toEqual(["Passwords must match"]);
     await userEvent.keyboard("!");
     await page.getByRole("button", { name: "Clear" }).click();
@@ -584,6 +648,8 @@ describe("form.Root", () => {
   });
 
   it("says nothing after a success, even when the form became invalid during the request", async () => {
+    expect.hasAssertions();
+
     const response: PromiseWithResolvers<void> = Promise.withResolvers();
     await render(
       <PasswordsForm
@@ -592,19 +658,22 @@ describe("form.Root", () => {
         }}
       />,
     );
-    const save = page.getByRole("button", { name: "Save" });
     const said = announcements();
 
-    await save.click();
+    await page.getByRole("button", { name: "Save" }).click();
     await page.getByRole("textbox", { name: "Password" }).fill("a");
     response.resolve();
 
-    await expect.element(save).not.toHaveAttribute("aria-disabled");
+    await expect
+      .element(page.getByRole("button", { name: "Save" }))
+      .not.toHaveAttribute("aria-disabled");
     expect(said).toStrictEqual([]);
     await expect.element(page.getByRole("textbox", { name: "Password" })).toHaveFocus();
   });
 
   it("drops the message of a SubmitFailedError on the next edit", async () => {
+    expect.hasAssertions();
+
     const onSubmit = vi
       .fn<() => Promise<void>>()
       .mockRejectedValue(new SubmitFailedError("Could not save"));
@@ -619,6 +688,8 @@ describe("form.Root", () => {
   });
 
   it("reports any other error thrown by onSubmit", async () => {
+    expect.hasAssertions();
+
     const reportError = vi.fn<typeof globalThis.reportError>();
     vi.stubGlobal("reportError", reportError);
     onTestFinished(() => {

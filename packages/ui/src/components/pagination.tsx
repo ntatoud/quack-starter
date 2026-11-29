@@ -1,10 +1,10 @@
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactElement } from "react";
 import { cn } from "cn";
 
 import { Button } from "@quack/ui/components/button";
 import { ChevronLeftIcon, ChevronRightIcon, MoreHorizontalIcon } from "lucide-react";
 
-function Pagination({ className, ...props }: ComponentProps<"nav">) {
+function Pagination({ className, ...props }: ComponentProps<"nav">): ReactElement {
   return (
     <nav
       role="navigation"
@@ -16,7 +16,7 @@ function Pagination({ className, ...props }: ComponentProps<"nav">) {
   );
 }
 
-function PaginationContent({ className, ...props }: ComponentProps<"ul">) {
+function PaginationContent({ className, ...props }: ComponentProps<"ul">): ReactElement {
   return (
     <ul
       data-slot="pagination-content"
@@ -26,16 +26,16 @@ function PaginationContent({ className, ...props }: ComponentProps<"ul">) {
   );
 }
 
-function PaginationItem({ ...props }: ComponentProps<"li">) {
+function PaginationItem({ ...props }: ComponentProps<"li">): ReactElement {
   return <li data-slot="pagination-item" {...props} />;
 }
 
-export type PaginationLinkProps = {
-  isActive?: boolean;
-} & Pick<ComponentProps<typeof Button>, "size"> &
-  ComponentProps<"a">;
-
-function PaginationLink({ className, isActive, size = "icon", ...props }: PaginationLinkProps) {
+function PaginationLink({
+  className,
+  isActive,
+  size = "icon",
+  ...props
+}: PaginationLinkProps): ReactElement {
   return (
     <Button
       variant={isActive === true ? "outline" : "ghost"}
@@ -57,7 +57,7 @@ function PaginationPrevious({
   className,
   text = "Previous",
   ...props
-}: ComponentProps<typeof PaginationLink> & { text?: string }) {
+}: ComponentProps<typeof PaginationLink> & { text?: string }): ReactElement {
   return (
     <PaginationLink
       aria-label="Go to previous page"
@@ -75,7 +75,7 @@ function PaginationNext({
   className,
   text = "Next",
   ...props
-}: ComponentProps<typeof PaginationLink> & { text?: string }) {
+}: ComponentProps<typeof PaginationLink> & { text?: string }): ReactElement {
   return (
     <PaginationLink
       aria-label="Go to next page"
@@ -89,7 +89,7 @@ function PaginationNext({
   );
 }
 
-function PaginationEllipsis({ className, ...props }: ComponentProps<"span">) {
+function PaginationEllipsis({ className, ...props }: ComponentProps<"span">): ReactElement {
   return (
     <span
       aria-hidden
@@ -105,6 +105,11 @@ function PaginationEllipsis({ className, ...props }: ComponentProps<"span">) {
     </span>
   );
 }
+
+export type PaginationLinkProps = {
+  isActive?: boolean;
+} & Pick<ComponentProps<typeof Button>, "size"> &
+  ComponentProps<"a">;
 
 export {
   Pagination,

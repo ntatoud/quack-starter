@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { Button } from "@quack/ui/components/button";
 import { SettingsCard } from "@quack/ui/components/settings-card";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -5,7 +6,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "#/lib/api.ts";
 
 /** An Email Change waiting for its link: where to look for it, and a way to make it stop working. */
-export function PendingEmailChange({ pendingEmail }: { pendingEmail: string }) {
+export function PendingEmailChange({ pendingEmail }: { pendingEmail: string }): ReactElement {
   const queryClient = useQueryClient();
 
   const cancelEmailChange = useMutation({
@@ -35,7 +36,9 @@ export function PendingEmailChange({ pendingEmail }: { pendingEmail: string }) {
           variant="outline"
           className="shrink-0"
           disabled={cancelEmailChange.isPending}
-          onClick={() => cancelEmailChange.mutate({})}
+          onClick={() => {
+            cancelEmailChange.mutate({});
+          }}
         >
           Cancel the change
         </Button>

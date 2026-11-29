@@ -31,7 +31,7 @@ export interface GrantTerms {
 }
 
 /** The active Grant already holds all the request asks for: asking the User again would tell them nothing. */
-export const remembersConsent = (grant: GrantTerms, request: GrantTerms) =>
+export const remembersConsent = (grant: GrantTerms, request: GrantTerms): boolean =>
   grant.aiClientId === request.aiClientId &&
   grant.resource === request.resource &&
   redirectUriMatches(grant.redirectUri, request.redirectUri) &&

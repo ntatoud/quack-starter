@@ -1,12 +1,14 @@
 import { ConfigProvider, Effect, Layer, Redacted, Schema } from "effect";
 import { HttpClient, HttpClientResponse, HttpRouter, HttpServer } from "effect/http";
-import { describe, expect, it, onTestFinished } from "vite-plus/test";
+import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 
 import { Email } from "@quack/contracts/identity/user";
 
 import { MailerMemory } from "#/modules/mail/index.ts";
 import { aUser, knownPassword, TestDatabase } from "#/modules/testing/index.ts";
 import { Routes } from "#/server.ts";
+
+vi.setConfig({ testTimeout: 5000 });
 
 // Typed `unknown`: an asymmetric matcher is `any`, which an object of expected fields would take unchecked.
 const aString: unknown = expect.any(String);
@@ -90,9 +92,9 @@ const attempt =
 
     return await handler(
       new Request(new URL(path, "http://api.test"), {
-        method: "POST",
-        headers,
         body: JSON.stringify({ email, password, timeZone }),
+        headers,
+        method: "POST",
       }),
     );
   };
@@ -126,61 +128,75 @@ function cookieOf({ headers }: Response): string {
 const sessionCookieOf = async (email: string, from: string) =>
   cookieOf(await signUp(email, { from }));
 
+async function signedUpUser(
+  email: string,
+): Promise<{ readonly cookie: string; readonly user: { readonly id: string } }> {
+  const response = await signUp(email);
+
+  return { cookie: cookieOf(response), user: (await response.json()) as { id: string } };
+}
+
+async function openApiDocument(): Promise<ReturnType<typeof decodeOpenApi>> {
+  const described = await get("/api/openapi.json");
+
+  return decodeOpenApi(await described.json());
+}
+
 const signIn = attempt("/api/sign-in");
 
 const askForPasswordReset = async (email: string, from: string) =>
   await handler(
     new Request("http://api.test/api/password-reset", {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-forwarded-for": from },
       body: JSON.stringify({ email }),
+      headers: { "content-type": "application/json", "x-forwarded-for": from },
+      method: "POST",
     }),
   );
 
 // A stateless request (MCP 2026-07-28) says what initialize used to: the version it speaks, as its header
 // does, and what its AI Client can do.
 const statelessMeta = {
-  "io.modelcontextprotocol/protocolVersion": "2026-07-28",
   "io.modelcontextprotocol/clientCapabilities": {},
+  "io.modelcontextprotocol/protocolVersion": "2026-07-28",
 };
 
 const mcpCall = async (headers: Record<string, string> = {}) =>
   await handler(
     new Request("http://api.test/api/mcp", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        accept: "application/json, text/event-stream",
-        "mcp-protocol-version": "2026-07-28",
-        "mcp-method": "tools/list",
-        ...headers,
-      },
       body: JSON.stringify({
-        jsonrpc: "2.0",
         id: 1,
+        jsonrpc: "2.0",
         method: "tools/list",
         params: { _meta: statelessMeta },
       }),
+      headers: {
+        accept: "application/json, text/event-stream",
+        "content-type": "application/json",
+        "mcp-method": "tools/list",
+        "mcp-protocol-version": "2026-07-28",
+        ...headers,
+      },
+      method: "POST",
     }),
   );
 
 describe("server routes", () => {
   it("serves the todos of the Current User under /api: the Session of a sign-up opens them", async () => {
-    const signedUp = await signUp("barbara@example.com");
-    const user = (await signedUp.json()) as { id: string };
-    const cookie = cookieOf(signedUp);
+    expect.hasAssertions();
+
+    const { cookie, user } = await signedUpUser("barbara@example.com");
 
     const created = await handler(
       new Request("http://api.test/api/todos", {
-        method: "POST",
-        headers: { "content-type": "application/json", cookie },
         body: JSON.stringify({ title: "Ship it" }),
+        headers: { "content-type": "application/json", cookie },
+        method: "POST",
       }),
     );
 
     expect(created.status).toBe(200);
     const todo = await created.json();
-    expect(todo).toMatchObject({ title: "Ship it", ownerId: user.id });
+    expect(todo).toMatchObject({ ownerId: user.id, title: "Ship it" });
 
     const listed = await handler(new Request("http://api.test/api/todos", { headers: { cookie } }));
     expect(listed.status).toBe(200);
@@ -188,14 +204,16 @@ describe("server routes", () => {
   });
 
   it("answers 404 TodoNotFound to a user who completes a Todo of another Owner, though they may write Todos", async () => {
+    expect.hasAssertions();
+
     const owner = await sessionCookieOf("dorothy@example.com", "203.0.113.60");
     const other = await sessionCookieOf("radia@example.com", "203.0.113.60");
 
     const created = await handler(
       new Request("http://api.test/api/todos", {
-        method: "POST",
-        headers: { "content-type": "application/json", cookie: owner },
         body: JSON.stringify({ title: "Mine" }),
+        headers: { "content-type": "application/json", cookie: owner },
+        method: "POST",
       }),
     );
 
@@ -203,8 +221,8 @@ describe("server routes", () => {
 
     const response = await handler(
       new Request(`http://api.test/api/todos/${id}/complete`, {
-        method: "POST",
         headers: { cookie: other },
+        method: "POST",
       }),
     );
 
@@ -213,6 +231,8 @@ describe("server routes", () => {
   });
 
   it("answers /api/todos with 401 Unauthenticated when the request has no session cookie", async () => {
+    expect.hasAssertions();
+
     const response = await get("/api/todos");
 
     expect(response.status).toBe(401);
@@ -220,6 +240,8 @@ describe("server routes", () => {
   });
 
   it("clears the session cookie of a request to /api/todos whose cookie opens no Session", async () => {
+    expect.hasAssertions();
+
     const response = await handler(
       new Request("http://api.test/api/todos", {
         headers: { cookie: "session=not-a-session-the-server-opened" },
@@ -233,6 +255,8 @@ describe("server routes", () => {
   });
 
   it("answers /api/users with 403 Forbidden to a user, before it reads the query", async () => {
+    expect.hasAssertions();
+
     const signedUp = await signUp("katherine@example.com", { from: "203.0.113.50" });
     const cookie = cookieOf(signedUp);
 
@@ -253,10 +277,14 @@ describe("server routes", () => {
   });
 
   it("serves the health check under /api", async () => {
+    expect.hasAssertions();
+
     await expect(get("/api/health")).resolves.toHaveProperty("status", 204);
   });
 
   it("serves the OpenAPI document under /api, with the paths as they are served", async () => {
+    expect.hasAssertions();
+
     const response = await get("/api/openapi.json");
 
     expect(response.status).toBe(200);
@@ -265,11 +293,12 @@ describe("server routes", () => {
   });
 
   it("describes the session cookie as the security scheme of /api/me, of the todos and of the users, and of no public endpoint", async () => {
-    const described = await get("/api/openapi.json");
-    const openapi = decodeOpenApi(await described.json());
+    expect.hasAssertions();
+
+    const openapi = await openApiDocument();
 
     expect(openapi.components.securitySchemes).toStrictEqual({
-      session: { type: "apiKey", name: "session", in: "cookie" },
+      session: { in: "cookie", name: "session", type: "apiKey" },
     });
     const securityOf = (path: string, method: string) => openapi.paths[path]?.[method]?.security;
 
@@ -297,18 +326,20 @@ describe("server routes", () => {
   });
 
   it("signs a visitor up, then answers /api/me to the session cookie it set", async () => {
+    expect.hasAssertions();
+
     const response = await signUp("Ada@Example.com");
     expect(response.status).toBe(200);
     const user = (await response.json()) as { createdAt: string };
     expect(user).toStrictEqual({
-      id: aString,
-      email: "ada@example.com",
-      role: "user",
-      status: "active",
       createdAt: aString,
+      email: "ada@example.com",
+      id: aString,
       lastSignInAt: user.createdAt,
       onboardedAt: null,
       profile: null,
+      role: "user",
+      status: "active",
       timeZone: "Europe/Paris",
     });
 
@@ -321,17 +352,19 @@ describe("server routes", () => {
   });
 
   it("signs in a request that carries a valid session cookie: opens a new Session, and leaves the other open", async () => {
+    expect.hasAssertions();
+
     const signedUp = await signUp("frances@example.com");
     const atSignUp = cookieOf(signedUp);
 
     const response = await handler(
       new Request("http://api.test/api/sign-in", {
-        method: "POST",
-        headers: { "content-type": "application/json", cookie: atSignUp },
         body: JSON.stringify({
           email: "frances@example.com",
           password: "correct horse battery staple",
         }),
+        headers: { "content-type": "application/json", cookie: atSignUp },
+        method: "POST",
       }),
     );
 
@@ -351,6 +384,8 @@ describe("server routes", () => {
   });
 
   it("signs out the Session of the cookie: revokes it, and clears the cookie", async () => {
+    expect.hasAssertions();
+
     const signedUp = await signUp("mary@example.com");
     const cookie = cookieOf(signedUp);
 
@@ -360,7 +395,7 @@ describe("server routes", () => {
     await expect(me()).resolves.toHaveProperty("status", 200);
 
     const response = await handler(
-      new Request("http://api.test/api/sign-out", { method: "POST", headers: { cookie } }),
+      new Request("http://api.test/api/sign-out", { headers: { cookie }, method: "POST" }),
     );
 
     expect(response.status).toBe(204);
@@ -371,11 +406,13 @@ describe("server routes", () => {
   });
 
   it("signs out a cookie that opens no Session: succeeds, and clears the cookie", async () => {
+    expect.hasAssertions();
+
     const responses = await Promise.all(
       ["session=not-a-session-the-server-opened", "session="].map(
         async (cookie) =>
           await handler(
-            new Request("http://api.test/api/sign-out", { method: "POST", headers: { cookie } }),
+            new Request("http://api.test/api/sign-out", { headers: { cookie }, method: "POST" }),
           ),
       ),
     );
@@ -384,6 +421,8 @@ describe("server routes", () => {
   });
 
   it("answers /api/me with 401 Unauthenticated when the request has no session cookie", async () => {
+    expect.hasAssertions();
+
     const response = await get("/api/me");
 
     expect(response.status).toBe(401);
@@ -391,6 +430,8 @@ describe("server routes", () => {
   });
 
   it("answers a sign-up with 409 EmailAlreadyTaken when a User has this email", async () => {
+    expect.hasAssertions();
+
     await signUp("grace@example.com");
 
     const response = await signUp("grace@example.com");
@@ -400,6 +441,8 @@ describe("server routes", () => {
   });
 
   it("answers a sign-up with 400 when its time zone is no IANA name", async () => {
+    expect.hasAssertions();
+
     const statuses = await Promise.all(
       ["Mars/Olympus_Mons", "+01:00", ""].map(async (timeZone, index) => {
         const { status } = await signUp(`zoneless-${index}@example.com`, { timeZone });
@@ -412,6 +455,8 @@ describe("server routes", () => {
   });
 
   it("answers the 21st Password Reset asked from an address with 429, whatever the emails", async () => {
+    expect.hasAssertions();
+
     const asked = await Promise.all(
       Array.from(
         { length: 20 },
@@ -432,6 +477,8 @@ describe("server routes", () => {
   });
 
   it("answers the 11th sign-up of an address with 429 TooManyAttempts, and tells the addresses apart by X-Forwarded-For", async () => {
+    expect.hasAssertions();
+
     const signedUp = await Promise.all(
       Array.from(
         { length: 10 },
@@ -465,6 +512,8 @@ describe("server routes", () => {
   });
 
   it("answers a sign-in with 429 TooManyAttempts after 5 failures on the email, from any address", async () => {
+    expect.hasAssertions();
+
     await signUp("hedy@example.com", { from: "203.0.113.20" });
 
     const failed = await Promise.all(
@@ -490,6 +539,8 @@ describe("server routes", () => {
   });
 
   it("lets 5 of the sign-ins that fail at once on an email through, and refuses the others", async () => {
+    expect.hasAssertions();
+
     await signUp("joan@example.com", { from: "203.0.113.40" });
 
     const responses = await Promise.all(
@@ -514,6 +565,8 @@ describe("server routes", () => {
   });
 
   it("serves the docs under /api", async () => {
+    expect.hasAssertions();
+
     const response = await get("/api/docs");
 
     expect(response.status).toBe(200);
@@ -523,37 +576,43 @@ describe("server routes", () => {
   it.each(["/todos", "/health", "/docs", "/openapi.json"])(
     "serves nothing at %s, outside /api",
     async (path) => {
+      expect.hasAssertions();
+
       await expect(get(path)).resolves.toHaveProperty("status", 404);
     },
   );
 
   it("serves the authorization server metadata at the origin root, built from PUBLIC_URL", async () => {
+    expect.hasAssertions();
+
     const response = await get("/.well-known/oauth-authorization-server");
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toStrictEqual({
-      issuer: "https://quack.test",
       authorization_endpoint: "https://quack.test/oauth/authorize",
-      token_endpoint: "https://quack.test/api/oauth/token",
-      response_types_supported: ["code"],
-      grant_types_supported: ["authorization_code", "refresh_token"],
-      code_challenge_methods_supported: ["S256"],
-      token_endpoint_auth_methods_supported: ["none"],
-      client_id_metadata_document_supported: true,
       authorization_response_iss_parameter_supported: true,
+      client_id_metadata_document_supported: true,
+      code_challenge_methods_supported: ["S256"],
+      grant_types_supported: ["authorization_code", "refresh_token"],
+      issuer: "https://quack.test",
+      response_types_supported: ["code"],
       scopes_supported: ["todos:list", "todos:write", "todos:delete"],
+      token_endpoint: "https://quack.test/api/oauth/token",
+      token_endpoint_auth_methods_supported: ["none"],
     });
   });
 
   it("serves the protected resource metadata of /api/mcp, built from PUBLIC_URL", async () => {
+    expect.hasAssertions();
+
     const response = await get("/.well-known/oauth-protected-resource/api/mcp");
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toStrictEqual({
-      resource: "https://quack.test/api/mcp",
       authorization_servers: ["https://quack.test"],
-      scopes_supported: ["todos:list"],
       bearer_methods_supported: ["header"],
+      resource: "https://quack.test/api/mcp",
+      scopes_supported: ["todos:list"],
     });
   });
 
@@ -561,18 +620,20 @@ describe("server routes", () => {
     "/.well-known/oauth-authorization-server",
     "/.well-known/oauth-protected-resource/api/mcp",
   ])("lets any origin read %s, without credentials", async (path) => {
+    expect.hasAssertions();
+
     const origin = { origin: "https://ai-client.example" };
 
     const [read, preflight] = await Promise.all([
       handler(new Request(new URL(path, "http://api.test"), { headers: origin })),
       handler(
         new Request(new URL(path, "http://api.test"), {
-          method: "OPTIONS",
           headers: {
             ...origin,
-            "access-control-request-method": "GET",
             "access-control-request-headers": "mcp-protocol-version",
+            "access-control-request-method": "GET",
           },
+          method: "OPTIONS",
         }),
       ),
     ]);
@@ -595,6 +656,8 @@ describe("server routes", () => {
   ])(
     "answers /api/mcp with 401 and the challenge naming its resource metadata, to %s",
     async (_, headers) => {
+      expect.hasAssertions();
+
       const response = await mcpCall(headers);
 
       expect(response.status).toBe(401);
@@ -603,6 +666,8 @@ describe("server routes", () => {
   );
 
   it("answers /api/mcp to a token no Grant holds with 401 invalid_token (RFC 6750 s3)", async () => {
+    expect.hasAssertions();
+
     const response = await mcpCall({ authorization: "Bearer not-a-token-of-quack" });
 
     expect(response.status).toBe(401);
@@ -612,11 +677,13 @@ describe("server routes", () => {
   });
 
   it("answers a token request whose body is no form with 415, as OAuth sends only forms", async () => {
+    expect.hasAssertions();
+
     const response = await handler(
       new Request("http://api.test/api/oauth/token", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
         body: JSON.stringify({ grant_type: "authorization_code" }),
+        headers: { "content-type": "application/json" },
+        method: "POST",
       }),
     );
 
@@ -624,9 +691,11 @@ describe("server routes", () => {
   });
 
   it("answers /api/mcp with 403 to a request from another origin, before it looks for a token", async () => {
+    expect.hasAssertions();
+
     const response = await mcpCall({
-      origin: "https://elsewhere.example",
       authorization: "Bearer not-a-token-of-quack",
+      origin: "https://elsewhere.example",
     });
 
     expect(response.status).toBe(403);
@@ -634,6 +703,8 @@ describe("server routes", () => {
   });
 
   it("serves nothing else under /.well-known", async () => {
+    expect.hasAssertions();
+
     await expect(get("/.well-known/oauth-protected-resource")).resolves.toHaveProperty(
       "status",
       404,
@@ -641,10 +712,12 @@ describe("server routes", () => {
   });
 
   it("answers a cross-origin preflight with no CORS header", async () => {
+    expect.hasAssertions();
+
     const response = await handler(
       new Request("http://api.test/api/todos", {
+        headers: { "access-control-request-method": "POST", origin: "http://localhost:3000" },
         method: "OPTIONS",
-        headers: { origin: "http://localhost:3000", "access-control-request-method": "POST" },
       }),
     );
 
@@ -656,16 +729,18 @@ describe("server routes of the authorization server", () => {
   const checkAuthorization = async (clientId: string, cookie?: string) =>
     await handler(
       new Request("http://api.test/api/oauth/authorize/check", {
-        method: "POST",
+        body: JSON.stringify({ client_id: clientId }),
         headers:
           cookie === undefined
             ? { "content-type": "application/json" }
             : { "content-type": "application/json", cookie },
-        body: JSON.stringify({ client_id: clientId }),
+        method: "POST",
       }),
     );
 
   it("answers 401 to a visitor who asks to check an authorization request, and fetches nothing", async () => {
+    expect.hasAssertions();
+
     const clientId = "https://visitor.example.com/client.json";
 
     const response = await checkAuthorization(clientId);
@@ -675,6 +750,8 @@ describe("server routes of the authorization server", () => {
   });
 
   it("fetches the document of the AI Client for a signed-in User", async () => {
+    expect.hasAssertions();
+
     const clientId = "https://signed-in.example.com/client.json";
     const cookie = await sessionCookieOf("check-authorization@example.com", "203.0.113.70");
 
@@ -692,12 +769,12 @@ describe("server routes of an AI Client", () => {
 
   const authorizationRequest = {
     client_id: clientId,
-    redirect_uri: redirectUri,
-    response_type: "code",
     // The pair of RFC 7636 appendix B.
     code_challenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
     code_challenge_method: "S256",
+    redirect_uri: redirectUri,
     resource,
+    response_type: "code",
     scope: "todos:list todos:write",
   };
 
@@ -708,9 +785,9 @@ describe("server routes of an AI Client", () => {
   ) =>
     await handler(
       new Request(new URL(path, "http://api.test"), {
-        method: "POST",
-        headers: { "content-type": "application/json", cookie },
         body: JSON.stringify(body),
+        headers: { "content-type": "application/json", cookie },
+        method: "POST",
       }),
     );
 
@@ -741,20 +818,20 @@ describe("server routes of an AI Client", () => {
   const tokenRequest = async (params: Readonly<Record<string, string>>, headers = {}) =>
     await handler(
       new Request("http://api.test/api/oauth/token", {
-        method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded", ...headers },
         body: new URLSearchParams(params),
+        headers: { "content-type": "application/x-www-form-urlencoded", ...headers },
+        method: "POST",
       }),
     );
 
   const exchange = async (code: string, headers: Record<string, string> = {}) =>
     await tokenRequest(
       {
-        grant_type: "authorization_code",
-        code,
-        redirect_uri: redirectUri,
         client_id: clientId,
+        code,
         code_verifier: "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+        grant_type: "authorization_code",
+        redirect_uri: redirectUri,
         resource,
       },
       headers,
@@ -762,15 +839,29 @@ describe("server routes of an AI Client", () => {
 
   const refresh = async (refreshToken: string) =>
     await tokenRequest({
+      client_id: clientId,
       grant_type: "refresh_token",
       refresh_token: refreshToken,
-      client_id: clientId,
       resource,
     });
 
   interface Tokens {
     readonly access_token: string;
     readonly refresh_token: string;
+  }
+
+  async function statusOfFailedExchange(
+    headers: Readonly<Record<string, string>>,
+  ): Promise<number> {
+    const response = await exchange("not-a-code-of-quack", headers);
+
+    return response.status;
+  }
+
+  async function tokensOfApproval(cookie: string, scope?: string): Promise<Tokens> {
+    const response = await exchange(await approvedCode(cookie, scope));
+
+    return (await response.json()) as Tokens;
   }
 
   /** A header given as `undefined` is left out of the request. */
@@ -784,38 +875,42 @@ describe("server routes of an AI Client", () => {
   ) =>
     await handler(
       new Request("http://api.test/api/mcp", {
-        method: "POST",
-        headers: Object.entries<string | undefined>({
-          "content-type": "application/json",
-          accept: "application/json, text/event-stream",
-          "mcp-protocol-version": "2026-07-28",
-          "mcp-method": "tools/call",
-          "mcp-name": name,
-          authorization: `Bearer ${accessToken}`,
-          ...extra.overrides,
-        }).filter((header): header is [string, string] => header[1] !== undefined),
         body: JSON.stringify({
-          jsonrpc: "2.0",
           id: 1,
+          jsonrpc: "2.0",
           method: "tools/call",
           params: {
-            name,
-            arguments: extra.toolArguments ?? {},
             _meta: statelessMeta,
+            arguments: extra.toolArguments ?? {},
+            name,
           },
         }),
+        headers: Object.entries<string | undefined>({
+          accept: "application/json, text/event-stream",
+          authorization: `Bearer ${accessToken}`,
+          "content-type": "application/json",
+          "mcp-method": "tools/call",
+          "mcp-name": name,
+          "mcp-protocol-version": "2026-07-28",
+          ...extra.overrides,
+        }).filter((header): header is [string, string] => header[1] !== undefined),
+        method: "POST",
       }),
     );
 
   it("an AI Client exchanges the code the User approved, then lists their Todos through MCP", async () => {
+    expect.hasAssertions();
+
     const cookie = await sessionCookieOf("ai-client-flow@example.com", "203.0.113.80");
     await post("/api/todos", { title: "Feed the ducks" }, cookie);
 
     const token = await exchange(await approvedCode(cookie));
 
-    expect(token.status).toBe(200);
-    expect(token.headers.get("cache-control")).toBe("no-store");
-    expect(token.headers.get("pragma")).toBe("no-cache");
+    expect({
+      cacheControl: token.headers.get("cache-control"),
+      pragma: token.headers.get("pragma"),
+      status: token.status,
+    }).toStrictEqual({ cacheControl: "no-store", pragma: "no-cache", status: 200 });
     const { access_token } = (await token.json()) as { access_token: string };
 
     const listed = await callTool("todos_list", access_token);
@@ -825,6 +920,8 @@ describe("server routes of an AI Client", () => {
   });
 
   it("the User revokes the Grant of an AI Client: its next call gets 401", async () => {
+    expect.hasAssertions();
+
     const cookie = await sessionCookieOf("ai-client-revoked@example.com", "203.0.113.81");
     const exchanged = await exchange(await approvedCode(cookie));
     const { access_token } = (await exchanged.json()) as Tokens;
@@ -838,8 +935,8 @@ describe("server routes of an AI Client", () => {
 
     const revoked = await handler(
       new Request(`http://api.test/api/grants/${grant?.id}`, {
-        method: "DELETE",
         headers: { cookie },
+        method: "DELETE",
       }),
     );
 
@@ -848,6 +945,8 @@ describe("server routes of an AI Client", () => {
   });
 
   it("the User removes a Permission of an AI Client: its next call needing it steps up, its other tools still work", async () => {
+    expect.hasAssertions();
+
     const cookie = await sessionCookieOf("ai-client-narrowed@example.com", "203.0.113.92");
     const token = await exchange(await approvedCode(cookie, "todos:list todos:write todos:delete"));
     const { access_token } = (await token.json()) as Tokens;
@@ -861,9 +960,9 @@ describe("server routes of an AI Client", () => {
 
     const narrowed = await handler(
       new Request(`http://api.test/api/grants/${grant?.id}`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json", cookie },
         body: JSON.stringify({ permissions: ["todos:list", "todos:write"] }),
+        headers: { "content-type": "application/json", cookie },
+        method: "PATCH",
       }),
     );
 
@@ -879,6 +978,8 @@ describe("server routes of an AI Client", () => {
   });
 
   it("the User adds a Permission to an AI Client: its next call needing it works, with no consent page", async () => {
+    expect.hasAssertions();
+
     const cookie = await sessionCookieOf("ai-client-widened@example.com", "203.0.113.93");
     const token = await exchange(await approvedCode(cookie, "todos:list"));
     const { access_token } = (await token.json()) as Tokens;
@@ -898,9 +999,9 @@ describe("server routes of an AI Client", () => {
 
     const changed = await handler(
       new Request(`http://api.test/api/grants/${grant?.id}`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json", cookie },
         body: JSON.stringify({ permissions: ["todos:list", "todos:write"] }),
+        headers: { "content-type": "application/json", cookie },
+        method: "PATCH",
       }),
     );
 
@@ -913,6 +1014,8 @@ describe("server routes of an AI Client", () => {
   });
 
   it("an AI Client refreshes its tokens, until it presents a replaced refresh token: then its Grant is revoked", async () => {
+    expect.hasAssertions();
+
     const cookie = await sessionCookieOf("ai-client-refresh@example.com", "203.0.113.83");
     const exchanged = await exchange(await approvedCode(cookie));
     const first = (await exchanged.json()) as Tokens;
@@ -947,6 +1050,8 @@ describe("server routes of an AI Client", () => {
   });
 
   it("lists the tools a Grant lacks too, so that calling one leads the AI Client to step up", async () => {
+    expect.hasAssertions();
+
     const cookie = await sessionCookieOf("ai-client-list-only@example.com", "203.0.113.82");
     const token = await exchange(await approvedCode(cookie, "todos:list"));
     const { access_token } = (await token.json()) as { access_token: string };
@@ -960,6 +1065,8 @@ describe("server routes of an AI Client", () => {
   });
 
   it("answers a call of a tool whose Permission the Grant lacks with 403 insufficient_scope, naming what to ask for", async () => {
+    expect.hasAssertions();
+
     const cookie = await sessionCookieOf("ai-client-step-up@example.com", "203.0.113.87");
     const token = await exchange(await approvedCode(cookie, "todos:delete todos:list"));
     const { access_token } = (await token.json()) as { access_token: string };
@@ -973,6 +1080,8 @@ describe("server routes of an AI Client", () => {
   });
 
   it("decides no step-up for a call with no Mcp-Method header, which the MCP server refuses", async () => {
+    expect.hasAssertions();
+
     const cookie = await sessionCookieOf("ai-client-no-method@example.com", "203.0.113.86");
     const token = await exchange(await approvedCode(cookie, "todos:list"));
     const { access_token } = (await token.json()) as { access_token: string };
@@ -986,6 +1095,8 @@ describe("server routes of an AI Client", () => {
   });
 
   it("leaves a call of a tool Quack does not have to the MCP server, with no step-up", async () => {
+    expect.hasAssertions();
+
     const cookie = await sessionCookieOf("ai-client-unknown-tool@example.com", "203.0.113.85");
     const token = await exchange(await approvedCode(cookie, "todos:list"));
     const { access_token } = (await token.json()) as { access_token: string };
@@ -997,13 +1108,12 @@ describe("server routes of an AI Client", () => {
   });
 
   it("approving the AI Client again sets the Grant's Permissions to those approved now, and revokes its earlier tokens", async () => {
+    expect.hasAssertions();
+
     const cookie = await sessionCookieOf("ai-client-reapproved@example.com", "203.0.113.84");
 
-    const first = await exchange(await approvedCode(cookie, "todos:list todos:write"));
-    const earlier = (await first.json()) as Tokens;
-
-    const second = await exchange(await approvedCode(cookie, "todos:list"));
-    const { access_token: later } = (await second.json()) as Tokens;
+    const earlier = await tokensOfApproval(cookie, "todos:list todos:write");
+    const { access_token: later } = await tokensOfApproval(cookie, "todos:list");
 
     await expect(
       mcpCall({ authorization: `Bearer ${earlier.access_token}` }),
@@ -1017,18 +1127,20 @@ describe("server routes of an AI Client", () => {
   });
 
   it("answers the token endpoint to any origin, without credentials", async () => {
+    expect.hasAssertions();
+
     const origin = { origin: "https://claude.example.com" };
 
     const [refused, preflight] = await Promise.all([
       exchange("not-a-code-of-quack", origin),
       handler(
         new Request("http://api.test/api/oauth/token", {
-          method: "OPTIONS",
           headers: {
             ...origin,
-            "access-control-request-method": "POST",
             "access-control-request-headers": "content-type",
+            "access-control-request-method": "POST",
           },
+          method: "OPTIONS",
         }),
       ),
     ]);
@@ -1044,15 +1156,13 @@ describe("server routes of an AI Client", () => {
   });
 
   it("answers the 21st failed token request of an address with 429, Retry-After, and an OAuth error, and tells the addresses apart by X-Forwarded-For", async () => {
+    expect.hasAssertions();
+
     const from = { "x-forwarded-for": "203.0.113.90" };
 
-    const failed = await Promise.all(
-      Array.from({ length: 20 }, async () => await exchange("not-a-code-of-quack", from)),
-    );
-
-    expect(failed.map((response) => response.status)).toStrictEqual(
-      Array.from({ length: 20 }, () => 400),
-    );
+    await expect(
+      Promise.all(Array.from({ length: 20 }, async () => await statusOfFailedExchange(from))),
+    ).resolves.toStrictEqual(Array.from({ length: 20 }, () => 400));
 
     const refused = await exchange("not-a-code-of-quack", from);
 
@@ -1084,6 +1194,8 @@ describe("server routes of an AI Client", () => {
   });
 
   it("refuses the access token of a Grant anywhere under /api but /api/mcp", async () => {
+    expect.hasAssertions();
+
     const cookie = await sessionCookieOf("ai-client-bearer@example.com", "203.0.113.81");
     const token = await exchange(await approvedCode(cookie));
     const { access_token } = (await token.json()) as { access_token: string };
@@ -1102,7 +1214,7 @@ const admin = Email.make("admin@quack.test");
 
 // An Admin, and Users of more than one Role and Status.
 const StoredUsers = Layer.effectDiscard(
-  Effect.all([aUser({ role: "admin", email: admin }), aUser(), aUser({ status: "suspended" })]),
+  Effect.all([aUser({ email: admin, role: "admin" }), aUser(), aUser({ status: "suspended" })]),
 );
 
 const makeSeeded = () =>
@@ -1124,9 +1236,9 @@ async function asAdmin(): Promise<(search: string) => Promise<Response>> {
 
   const signedIn = await seeded.handler(
     new Request("http://api.test/api/sign-in", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
       body: JSON.stringify({ email: admin, password: Redacted.value(knownPassword) }),
+      headers: { "content-type": "application/json" },
+      method: "POST",
     }),
   );
 
@@ -1143,6 +1255,8 @@ async function asAdmin(): Promise<(search: string) => Promise<Response>> {
 
 describe("server routes, with Users stored", () => {
   it("answers /api/users to an Admin, sorted as the query asks, and with 400 when the query is out of bounds", async () => {
+    expect.hasAssertions();
+
     const usersAt = await asAdmin();
 
     const firstPage = await usersAt("");

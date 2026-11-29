@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactElement } from "react";
 import { InputGroup as InputGroupPrimitive } from "@ui-sdk/react/input";
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
@@ -11,14 +11,14 @@ import { Textarea } from "@quack/ui/components/textarea";
 // The heights of the Input and Button sizes, so a group lines up with them.
 // The group sets `data-size`: its input, addons, texts, and buttons size themselves from it.
 const inputGroupVariants = cva("", {
+  defaultVariants: { size: "md" },
   variants: {
     size: {
-      sm: "h-7",
-      md: "h-8",
       lg: "h-9",
+      md: "h-8",
+      sm: "h-7",
     },
   },
-  defaultVariants: { size: "md" },
 });
 
 function InputGroup({
@@ -28,7 +28,7 @@ function InputGroup({
 }: Omit<ComponentProps<typeof InputGroupPrimitive>, "className"> & {
   className?: string | undefined;
   size?: NonNullable<VariantProps<typeof inputGroupVariants>["size"]>;
-}) {
+}): ReactElement {
   return (
     <InputGroupPrimitive
       data-size={size}
@@ -46,18 +46,18 @@ function InputGroup({
 const inputGroupAddonVariants = cva(
   "flex h-auto cursor-text items-center justify-center gap-2 py-1.5 text-sm font-medium text-muted-foreground select-none group-data-[disabled=true]/input-group:opacity-50 group-data-[size=sm]/input-group:text-[0.8rem] [&>kbd]:rounded-[calc(var(--radius)-5px)] [&>svg:not([class*='size-'])]:size-4 group-data-[size=sm]/input-group:[&>svg:not([class*='size-'])]:size-3.5",
   {
-    variants: {
-      align: {
-        "inline-start": "order-first pl-2 has-[>button]:ml-[-0.3rem] has-[>kbd]:ml-[-0.15rem]",
-        "inline-end": "order-last pr-2 has-[>button]:mr-[-0.3rem] has-[>kbd]:mr-[-0.15rem]",
-        "block-start":
-          "order-first w-full justify-start px-2.5 pt-2 group-has-[>input]/input-group:pt-2 [.border-b]:pb-2",
-        "block-end":
-          "order-last w-full justify-start px-2.5 pb-2 group-has-[>input]/input-group:pb-2 [.border-t]:pt-2",
-      },
-    },
     defaultVariants: {
       align: "inline-start",
+    },
+    variants: {
+      align: {
+        "block-end":
+          "order-last w-full justify-start px-2.5 pb-2 group-has-[>input]/input-group:pb-2 [.border-t]:pt-2",
+        "block-start":
+          "order-first w-full justify-start px-2.5 pt-2 group-has-[>input]/input-group:pt-2 [.border-b]:pb-2",
+        "inline-end": "order-last pr-2 has-[>button]:mr-[-0.3rem] has-[>kbd]:mr-[-0.15rem]",
+        "inline-start": "order-first pl-2 has-[>button]:ml-[-0.3rem] has-[>kbd]:ml-[-0.15rem]",
+      },
     },
   },
 );
@@ -66,7 +66,7 @@ function InputGroupAddon({
   className,
   align = "inline-start",
   ...props
-}: ComponentProps<"fieldset"> & VariantProps<typeof inputGroupAddonVariants>) {
+}: ComponentProps<"fieldset"> & VariantProps<typeof inputGroupAddonVariants>): ReactElement {
   return (
     <fieldset
       data-slot="input-group-addon"
@@ -87,19 +87,19 @@ function InputGroupAddon({
 const inputGroupButtonVariants = cva(
   "flex items-center gap-2 text-sm shadow-none group-data-[size=sm]/input-group:text-[0.8rem]",
   {
-    variants: {
-      size: {
-        // One step taller in a large group, so the button keeps its margin to the border.
-        xs: "h-6 gap-1 rounded-[calc(var(--radius)-3px)] px-1.5 group-data-[size=lg]/input-group:h-7 [&>svg:not([class*='size-'])]:size-3.5",
-        sm: "",
-        "icon-xs":
-          "size-6 rounded-[calc(var(--radius)-3px)] p-0 group-data-[size=lg]/input-group:size-7 has-[>svg]:p-0",
-        "icon-sm":
-          "size-8 p-0 group-data-[size=lg]/input-group:size-9 group-data-[size=sm]/input-group:size-7 has-[>svg]:p-0",
-      },
-    },
     defaultVariants: {
       size: "xs",
+    },
+    variants: {
+      size: {
+        "icon-sm":
+          "size-8 p-0 group-data-[size=lg]/input-group:size-9 group-data-[size=sm]/input-group:size-7 has-[>svg]:p-0",
+        "icon-xs":
+          "size-6 rounded-[calc(var(--radius)-3px)] p-0 group-data-[size=lg]/input-group:size-7 has-[>svg]:p-0",
+        sm: "",
+        // One step taller in a large group, so the button keeps its margin to the border.
+        xs: "h-6 gap-1 rounded-[calc(var(--radius)-3px)] px-1.5 group-data-[size=lg]/input-group:h-7 [&>svg:not([class*='size-'])]:size-3.5",
+      },
     },
   },
 );
@@ -113,7 +113,7 @@ function InputGroupButton({
 }: Omit<ComponentProps<typeof Button>, "size" | "type"> &
   VariantProps<typeof inputGroupButtonVariants> & {
     type?: "button" | "submit" | "reset";
-  }) {
+  }): ReactElement {
   return (
     <Button
       type={type}
@@ -125,7 +125,7 @@ function InputGroupButton({
   );
 }
 
-function InputGroupText({ className, ...props }: ComponentProps<"span">) {
+function InputGroupText({ className, ...props }: ComponentProps<"span">): ReactElement {
   return (
     <span
       className={cn(
@@ -143,11 +143,17 @@ const controlClassName =
 /** For a ui-sdk input that is not our `Input`, such as the control of a PasswordInput. */
 const inputGroupInputClassName = cn(inputVariants(), controlClassName);
 
-function InputGroupInput({ className, ...props }: Omit<ComponentProps<typeof Input>, "size">) {
+function InputGroupInput({
+  className,
+  ...props
+}: Omit<ComponentProps<typeof Input>, "size">): ReactElement {
   return <Input className={cn(controlClassName, className)} {...props} />;
 }
 
-function InputGroupTextarea({ className, ...props }: ComponentProps<typeof Textarea>) {
+function InputGroupTextarea({
+  className,
+  ...props
+}: ComponentProps<typeof Textarea>): ReactElement {
   return (
     <Textarea
       className={cn(

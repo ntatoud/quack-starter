@@ -16,7 +16,7 @@ const offered = (endpoint: HttpApiEndpoint.Constraint) =>
 const defectOf = <Id extends string, Groups extends HttpApiGroup.Constraint>(
   api: HttpApi.HttpApi<Id, Groups>,
 ) =>
-  Effect.gen(function* () {
+  Effect.gen(function* runDefectOf() {
     const exit = yield* Effect.exit(deriveTools(api));
     assert.isTrue(Exit.isFailure(exit));
 
@@ -25,7 +25,7 @@ const defectOf = <Id extends string, Groups extends HttpApiGroup.Constraint>(
 
 describe("deriveTools()", () => {
   it.effect("derives one tool per endpoint of the Api that opts in, named <group>_<endpoint>", () =>
-    Effect.gen(function* () {
+    Effect.gen(function* derivesOneToolPer() {
       const tools = yield* deriveTools(Api);
 
       assert.deepStrictEqual(
@@ -36,7 +36,7 @@ describe("deriveTools()", () => {
   );
 
   it.effect("stops at an offered endpoint with no description", () =>
-    Effect.gen(function* () {
+    Effect.gen(function* stopsOfferedEndpointNo() {
       const defect = yield* defectOf(
         offered(HttpApiEndpoint.get("list", "/").annotate(RequiredPermission, "todos:list")),
       );
@@ -46,7 +46,7 @@ describe("deriveTools()", () => {
   );
 
   it.effect("stops at an offered endpoint whose path param and payload share a field", () =>
-    Effect.gen(function* () {
+    Effect.gen(function* stopsOfferedEndpointWhose() {
       const defect = yield* defectOf(
         offered(
           HttpApiEndpoint.post("rename", "/:title", {
@@ -63,7 +63,7 @@ describe("deriveTools()", () => {
   );
 
   it.effect("stops at an offered endpoint whose payload is not JSON", () =>
-    Effect.gen(function* () {
+    Effect.gen(function* stopsOfferedEndpointWhose() {
       const defect = yield* defectOf(
         offered(
           HttpApiEndpoint.post("upload", "/", {
@@ -81,7 +81,7 @@ describe("deriveTools()", () => {
   it.effect(
     "stops at an offered endpoint whose success is neither an object, an array, nor empty",
     () =>
-      Effect.gen(function* () {
+      Effect.gen(function* stopsOfferedEndpointWhose() {
         const defect = yield* defectOf(
           offered(
             HttpApiEndpoint.get("count", "/", { success: Schema.Finite })
@@ -95,7 +95,7 @@ describe("deriveTools()", () => {
   );
 
   it.effect("stops at an offered endpoint that is not behind Authentication", () =>
-    Effect.gen(function* () {
+    Effect.gen(function* stopsOfferedEndpointNot() {
       const defect = yield* defectOf(
         HttpApi.make("probe").add(
           HttpApiGroup.make("probe")

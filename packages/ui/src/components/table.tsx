@@ -1,11 +1,11 @@
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactElement } from "react";
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
 
 import { cn } from "cn";
 
 /** Scrolls a table wider than its parent. A table in a `ScrollArea`, as `DataTable` is, goes without it. */
-function TableContainer({ className, ...props }: ComponentProps<"div">) {
+function TableContainer({ className, ...props }: ComponentProps<"div">): ReactElement {
   return (
     <div
       data-slot="table-container"
@@ -15,7 +15,7 @@ function TableContainer({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-function Table({ className, ...props }: ComponentProps<"table">) {
+function Table({ className, ...props }: ComponentProps<"table">): ReactElement {
   return (
     <table
       data-slot="table"
@@ -26,6 +26,7 @@ function Table({ className, ...props }: ComponentProps<"table">) {
 }
 
 const tableHeaderVariants = cva("", {
+  defaultVariants: { sticky: false },
   variants: {
     sticky: {
       // A border stays behind a sticky row: each cell draws its own line, and its own background over the rows.
@@ -33,14 +34,13 @@ const tableHeaderVariants = cva("", {
       true: "sticky top-0 z-10 [&_th]:bg-surface [&_th]:inset-shadow-edge-b [&_tr]:border-b-0",
     },
   },
-  defaultVariants: { sticky: false },
 });
 
 function TableHeader({
   className,
   sticky,
   ...props
-}: ComponentProps<"thead"> & VariantProps<typeof tableHeaderVariants>) {
+}: ComponentProps<"thead"> & VariantProps<typeof tableHeaderVariants>): ReactElement {
   return (
     <thead
       data-slot="table-header"
@@ -50,7 +50,7 @@ function TableHeader({
   );
 }
 
-function TableBody({ className, ...props }: ComponentProps<"tbody">) {
+function TableBody({ className, ...props }: ComponentProps<"tbody">): ReactElement {
   return (
     <tbody
       data-slot="table-body"
@@ -64,7 +64,7 @@ function TableBody({ className, ...props }: ComponentProps<"tbody">) {
   );
 }
 
-function TableFooter({ className, ...props }: ComponentProps<"tfoot">) {
+function TableFooter({ className, ...props }: ComponentProps<"tfoot">): ReactElement {
   return (
     <tfoot
       data-slot="table-footer"
@@ -77,11 +77,12 @@ function TableFooter({ className, ...props }: ComponentProps<"tfoot">) {
 const tableRowVariants = cva(
   "group/row border-b transition-colors data-[state=selected]:bg-row-selected motion-reduce:transition-none",
   {
+    defaultVariants: { hoverable: true, interactive: false },
     variants: {
       /** `false` for a row that holds no data, such as an empty or loading state: it does not light up. */
       hoverable: {
-        true: "not-data-[state=selected]:hover:bg-row-hover not-data-[state=selected]:has-aria-expanded:bg-row-hover data-[state=selected]:hover:bg-row-selected-hover",
         false: "",
+        true: "not-data-[state=selected]:hover:bg-row-hover not-data-[state=selected]:has-aria-expanded:bg-row-hover data-[state=selected]:hover:bg-row-selected-hover",
       },
       interactive: {
         false: "",
@@ -89,7 +90,6 @@ const tableRowVariants = cva(
         true: "cursor-pointer outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset not-data-[state=selected]:focus-visible:bg-row-hover",
       },
     },
-    defaultVariants: { hoverable: true, interactive: false },
   },
 );
 
@@ -98,7 +98,7 @@ function TableRow({
   hoverable,
   interactive,
   ...props
-}: ComponentProps<"tr"> & VariantProps<typeof tableRowVariants>) {
+}: ComponentProps<"tr"> & VariantProps<typeof tableRowVariants>): ReactElement {
   return (
     <tr
       data-slot="table-row"
@@ -128,22 +128,22 @@ const pinEdgeShadow =
 const tableHeadVariants = cva(
   "h-10 px-3 text-start align-middle font-medium whitespace-nowrap text-foreground [&:has([role=checkbox])]:pe-0",
   {
+    defaultVariants: {
+      align: "start",
+      pinEdge: false,
+      shrink: false,
+      spans: false,
+      sticky: false,
+    },
     variants: {
-      sticky: { false: "", start: stickyStart, end: stickyEnd },
+      align: { center: "text-center", end: "text-end", start: "" },
       /** The last of the cells pinned at the start: it draws the edge the others scroll under. */
       pinEdge: { false: "", true: pinEdgeShadow },
       /** As narrow as its content: a checkbox, the actions of a row. */
       shrink: { false: "", true: "w-px" },
-      align: { start: "", end: "text-end", center: "text-center" },
       /** The header of a group of columns, centered over them. */
       spans: { false: "", true: "text-center" },
-    },
-    defaultVariants: {
-      sticky: false,
-      pinEdge: false,
-      shrink: false,
-      align: "start",
-      spans: false,
+      sticky: { end: stickyEnd, false: "", start: stickyStart },
     },
   },
 );
@@ -165,12 +165,12 @@ function TableHead({
   align,
   spans,
   ...props
-}: Omit<ComponentProps<"th">, "align"> & VariantProps<typeof tableHeadVariants>) {
+}: Omit<ComponentProps<"th">, "align"> & VariantProps<typeof tableHeadVariants>): ReactElement {
   return (
     <th
       data-slot="table-head"
       data-sticky={heldSide(sticky)}
-      className={cn(tableHeadVariants({ sticky, pinEdge, shrink, align, spans }), className)}
+      className={cn(tableHeadVariants({ align, pinEdge, shrink, spans, sticky }), className)}
       {...props}
     />
   );
@@ -179,26 +179,26 @@ function TableHead({
 const tableCellVariants = cva(
   "px-3 py-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pe-0",
   {
-    variants: {
-      sticky: {
-        false: "",
-        start: `${stickyStart} ${rowBackgrounds}`,
-        end: `${stickyEnd} ${rowBackgrounds}`,
-      },
-      pinEdge: { false: "", true: pinEdgeShadow },
-      shrink: { false: "", true: "w-px" },
-      align: { start: "", end: "text-end tabular-nums", center: "text-center" },
-      /** `true` for prose: the text wraps rather than widening the column. */
-      wrap: { false: "", true: "whitespace-normal" },
-      tone: { default: "", muted: "text-muted-foreground" },
-    },
     defaultVariants: {
-      sticky: false,
+      align: "start",
       pinEdge: false,
       shrink: false,
-      align: "start",
-      wrap: false,
+      sticky: false,
       tone: "default",
+      wrap: false,
+    },
+    variants: {
+      align: { center: "text-center", end: "text-end tabular-nums", start: "" },
+      pinEdge: { false: "", true: pinEdgeShadow },
+      shrink: { false: "", true: "w-px" },
+      sticky: {
+        end: `${stickyEnd} ${rowBackgrounds}`,
+        false: "",
+        start: `${stickyStart} ${rowBackgrounds}`,
+      },
+      tone: { default: "", muted: "text-muted-foreground" },
+      /** `true` for prose: the text wraps rather than widening the column. */
+      wrap: { false: "", true: "whitespace-normal" },
     },
   },
 );
@@ -212,18 +212,18 @@ function TableCell({
   wrap,
   tone,
   ...props
-}: Omit<ComponentProps<"td">, "align"> & VariantProps<typeof tableCellVariants>) {
+}: Omit<ComponentProps<"td">, "align"> & VariantProps<typeof tableCellVariants>): ReactElement {
   return (
     <td
       data-slot="table-cell"
       data-sticky={heldSide(sticky)}
-      className={cn(tableCellVariants({ sticky, pinEdge, shrink, align, wrap, tone }), className)}
+      className={cn(tableCellVariants({ align, pinEdge, shrink, sticky, tone, wrap }), className)}
       {...props}
     />
   );
 }
 
-function TableCaption({ className, ...props }: ComponentProps<"caption">) {
+function TableCaption({ className, ...props }: ComponentProps<"caption">): ReactElement {
   return (
     <caption
       data-slot="table-caption"

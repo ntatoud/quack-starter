@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { Fragment, useRef } from "react";
 import type { RowData } from "@tanstack/react-table";
 import { Columns3Icon, PinIcon } from "lucide-react";
@@ -38,8 +39,8 @@ const togglesOf = (
     return [
       {
         id: column.id,
-        title: group === undefined ? column.title : `${group} · ${column.title}`,
         pinnable: group === undefined,
+        title: group === undefined ? column.title : `${group} · ${column.title}`,
       },
     ];
   });
@@ -60,7 +61,7 @@ export function DataTableColumnVisibility<TData extends RowData>({
     readonly setColumnPinned?: (id: string, pinned: boolean) => void;
   };
   columns: readonly DataTableColumn<TData>[];
-}) {
+}): ReactElement {
   const toggles = togglesOf(columns as readonly DataTableColumn<RowData>[]);
 
   // A URL that hides every column hides none, as the table shows it.
@@ -143,7 +144,9 @@ export function DataTableColumnVisibility<TData extends RowData>({
                     checked={pinned}
                     closeOnSelect={false}
                     aria-label={`Pin ${toggle.title}`}
-                    onCheckedChange={(next) => setColumnPinned(toggle.id, next)}
+                    onCheckedChange={(next) => {
+                      setColumnPinned(toggle.id, next);
+                    }}
                   >
                     <PinIcon
                       className={pinned ? "fill-current text-foreground" : "text-muted-foreground"}

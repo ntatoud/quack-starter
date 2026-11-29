@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { devAccounts, devPassword } from "@quack/contracts/identity/dev-accounts";
 import { SignInPayload } from "@quack/contracts/sessions/sessions-api";
 import type { Role, User } from "@quack/contracts/identity/user";
@@ -14,7 +15,7 @@ export function DevQuickSignIn({
   onSignedIn,
 }: {
   onSignedIn: (user: User) => void | Promise<void>;
-}) {
+}): ReactElement {
   const signIn = useMutation(api.sessions.signIn.mutationOptions({ onSuccess: onSignedIn }));
 
   const signInAs = (role: Role) => {

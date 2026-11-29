@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { EmailAlreadyTaken, ExpiredLink } from "@quack/contracts/identity/identity-errors";
 import { Button } from "@quack/ui/components/button";
 import { useMutation } from "@tanstack/react-query";
@@ -13,7 +14,7 @@ export function ConfirmEmail({
 }: {
   token: string;
   onConfirmed: () => void | Promise<void>;
-}) {
+}): ReactElement {
   const confirmEmailChange = useMutation({
     ...api.emailChange.confirmEmailChange.mutationOptions(),
     onSuccess: async () => {
@@ -34,7 +35,9 @@ export function ConfirmEmail({
       )}
       <Button
         disabled={confirmEmailChange.isPending || confirmEmailChange.isSuccess}
-        onClick={() => confirmEmailChange.mutate({ payload: { token } })}
+        onClick={() => {
+          confirmEmailChange.mutate({ payload: { token } });
+        }}
       >
         Confirm this email
       </Button>

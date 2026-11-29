@@ -1,12 +1,14 @@
 import type { User } from "@quack/contracts/identity/user";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { currentUserQueryOptions } from "#/features/identity/index.ts";
 import { renderApp, testUser } from "#/testing/render-app.tsx";
 import type { ApiHandler } from "#/testing/render-app.tsx";
 
-const ada = testUser({ id: "user-ada", email: "ada@quack.dev", timeZone: "Europe/Paris" });
+vi.setConfig({ testTimeout: 15_000 });
+
+const ada = testUser({ email: "ada@quack.dev", id: "user-ada", timeZone: "Europe/Paris" });
 
 /** The time zone of the Current User, kept in memory: a test replaces how it answers in `overrides`. */
 const timeZoneApi = (user: typeof User.Encoded) => {
@@ -16,9 +18,9 @@ const timeZoneApi = (user: typeof User.Encoded) => {
 
   const handler: ApiHandler = async (request) => {
     requests.push({
+      body: await request.clone().json(),
       method: request.method,
       url: new URL(request.url),
-      body: await request.clone().json(),
     });
 
     if (overrides.update !== undefined) return await overrides.update(request);
@@ -38,9 +40,9 @@ const open = async () => {
   return {
     ...app,
     api,
-    timeZone: page.getByRole("combobox", { name: "Time zone" }),
     // The page holds the form of the Profile before this one.
     save: page.getByRole("button", { name: "Save" }).last(),
+    timeZone: page.getByRole("combobox", { name: "Time zone" }),
   };
 };
 
@@ -52,6 +54,8 @@ const said = () =>
 
 describe("the time zone on the Profile settings page", () => {
   it("starts from the time zone of the Current User, and says what it changes", async () => {
+    expect.hasAssertions();
+
     const form = await open();
 
     await expect.element(form.timeZone).toHaveValue("Europe/Paris");
@@ -59,6 +63,8 @@ describe("the time zone on the Profile settings page", () => {
   });
 
   it("sends the chosen time zone, and makes it the Current User's", async () => {
+    expect.hasAssertions();
+
     const form = await open();
 
     await form.timeZone.fill("new york");
@@ -66,8 +72,8 @@ describe("the time zone on the Profile settings page", () => {
     await form.save.click();
 
     await expect.poll(said).toContain("Time zone saved");
-    expect(form.api.sent().map(({ method, body }) => ({ method, body }))).toStrictEqual([
-      { method: "PUT", body: { timeZone: "America/New_York" } },
+    expect(form.api.sent().map(({ method, body }) => ({ body, method }))).toStrictEqual([
+      { body: { timeZone: "America/New_York" }, method: "PUT" },
     ]);
     expect(form.queryClient.getQueryData(currentUserQueryOptions.queryKey)).toStrictEqual({
       ...ada,
@@ -76,6 +82,8 @@ describe("the time zone on the Profile settings page", () => {
   });
 
   it("says that the time zone was not saved when the request fails, and keeps the Current User's", async () => {
+    expect.hasAssertions();
+
     const form = await open();
     form.api.overrides.update = () => new Response(null, { status: 500 });
 

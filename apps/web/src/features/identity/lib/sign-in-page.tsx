@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import type { User } from "@quack/contracts/identity/user";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 
@@ -7,7 +8,7 @@ import { DevQuickSignIn } from "#/features/identity/lib/dev-quick-sign-in.tsx";
 import { redirectTarget } from "#/features/identity/lib/redirect-target.ts";
 import { SignInForm } from "#/features/identity/lib/sign-in-form.tsx";
 
-export function SignInPage() {
+export function SignInPage(): ReactElement {
   const setCurrentUser = useSetCurrentUser();
   const navigate = useNavigate();
   const search = useSearch({ from: "/_guest/sign-in" });

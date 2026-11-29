@@ -24,7 +24,7 @@ const failSignIn = (browser: Effect.Success<typeof makeBrowser>, email: string, 
   );
 
 it.effect("refuses a sign-in after 5 failures on the email in 15 minutes: TooManyAttempts", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* refusesSignAfter5() {
     const browser = yield* makeBrowser;
     yield* browser.signUp(asTyped("ada@example.com"));
     yield* browser.signUp(asTyped("grace@example.com"));
@@ -46,7 +46,7 @@ it.effect("refuses a sign-in after 5 failures on the email in 15 minutes: TooMan
 );
 
 it.effect("says how long to wait in retryAfter: the seconds left in the window", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* saysHowLongWait() {
     const browser = yield* makeBrowser;
     yield* failSignIn(browser, "ada@example.com", 1);
     yield* TestClock.adjust("4 minutes");
@@ -63,7 +63,7 @@ it.effect("says how long to wait in retryAfter: the seconds left in the window",
 );
 
 it.effect("counts the failures on an email no User has, and refuses it the same way", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* countsFailuresEmailNo() {
     const browser = yield* makeBrowser;
     yield* browser.signUp(asTyped("ada@example.com"));
 
@@ -79,7 +79,7 @@ it.effect("counts the failures on an email no User has, and refuses it the same 
 );
 
 it.effect("sets the counter of the email back to zero when a sign-in succeeds", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* setsCounterEmailBack() {
     const browser = yield* makeBrowser;
     yield* browser.signUp(asTyped("ada@example.com"));
     yield* failSignIn(browser, "ada@example.com", 4);
@@ -97,7 +97,7 @@ it.effect("sets the counter of the email back to zero when a sign-in succeeds", 
 );
 
 it.effect("opens the next window when the 15 minutes end: the refusal is temporary", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* opensNextWindowWhen() {
     const browser = yield* makeBrowser;
     const { user } = yield* browser.signUp(asTyped("ada@example.com"));
     yield* failSignIn(browser, "ada@example.com", 5);
@@ -117,7 +117,7 @@ it.effect("opens the next window when the 15 minutes end: the refusal is tempora
 it.effect(
   "refuses every sign-in from an address after 20 failures in 15 minutes, whatever the email",
   () =>
-    Effect.gen(function* () {
+    Effect.gen(function* refusesEverySignAddress() {
       const browser = yield* makeBrowser;
       const { user } = yield* browser.signUp(asTyped("ada@example.com"));
 
@@ -152,7 +152,7 @@ it.effect(
 );
 
 it.effect("refuses a sign-up after 10 from the address in one hour, the failed ones included", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* refusesSignUpAfter() {
     const browser = yield* makeBrowser;
 
     for (const visitor of Array.from({ length: 8 }).keys()) {
@@ -184,7 +184,7 @@ it.effect("refuses a sign-up after 10 from the address in one hour, the failed o
 );
 
 it.effect("does not start with a limit under 1, which would refuse nothing", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* doesNotStartLimit() {
     const started = yield* makeBrowser.pipe(withLimits({ SIGN_UPS_PER_IP: "0" }), Effect.exit);
 
     assert.isTrue(Exit.isFailure(started));
@@ -192,7 +192,7 @@ it.effect("does not start with a limit under 1, which would refuse nothing", () 
 );
 
 it.effect("takes its limits and its windows from the config", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* takesLimitsWindowsConfig() {
     const browser = yield* makeBrowser;
     yield* browser.signUp(asTyped("ada@example.com"));
     yield* browser.signUp(asTyped("grace@example.com"));

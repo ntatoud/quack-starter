@@ -6,6 +6,10 @@ import { render } from "vitest-browser-react";
 import { SegmentedControl, SegmentedControlItem } from "@quack/ui/components/segmented-control";
 import { slot } from "@quack/ui/testing/dom";
 
+vi.setConfig({ testTimeout: 15_000 });
+
+const onViewChange = vi.fn<() => void>();
+
 function Views({
   onValueChange = vi.fn<() => void>(),
   dir = "ltr",
@@ -26,21 +30,24 @@ function Views({
 
 describe("the SegmentedControl", () => {
   it("follows the radio group pattern", async () => {
+    expect.hasAssertions();
+
     const screen = await render(<Views />);
 
     await expect(checkPattern(screen.container, "radio-group")).resolves.toBeUndefined();
   });
 
   it("is one tab stop, and the arrows check the next item", async () => {
-    const onValueChange = vi.fn<() => void>();
-    await render(<Views onValueChange={onValueChange} />);
+    expect.hasAssertions();
+
+    await render(<Views onValueChange={onViewChange} />);
 
     await userEvent.keyboard("{Tab}");
     await expect.element(page.getByRole("radio", { name: "List" })).toHaveFocus();
 
     await userEvent.keyboard("{ArrowRight}");
     await expect.element(page.getByRole("radio", { name: "Grid" })).toBeChecked();
-    expect(onValueChange).toHaveBeenLastCalledWith("grid", expect.anything());
+    expect(onViewChange).toHaveBeenLastCalledWith("grid", expect.anything());
 
     await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
     await userEvent.keyboard("{Tab}");
@@ -48,6 +55,8 @@ describe("the SegmentedControl", () => {
   });
 
   it("swaps the arrows in right to left text", async () => {
+    expect.hasAssertions();
+
     await render(<Views dir="rtl" />);
 
     await userEvent.keyboard("{Tab}{ArrowLeft}");
@@ -56,9 +65,10 @@ describe("the SegmentedControl", () => {
   });
 
   it("slides its indicator under the checked item", async () => {
+    expect.hasAssertions();
+
     await render(<Views />);
     const indicator = slot("segmented-control-indicator");
-
     const board = page.getByRole("radio", { name: "Board" });
 
     await board.click();

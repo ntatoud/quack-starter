@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import type { Role, User, UserStatus } from "@quack/contracts/identity/user";
 import { Badge } from "@quack/ui/components/badge";
 import { cn } from "cn";
@@ -8,7 +9,29 @@ import { fullName } from "#/features/users/lib/full-name.ts";
 import { UserAvatar } from "#/features/users/lib/user-avatar.tsx";
 import { timeAgo } from "#/lib/time-ago.ts";
 
-export function NameCell({ user }: { user: User }) {
+// A dot marks a Status, a fill a Role: the two badges sit side by side.
+const statusDot = {
+  active: "bg-emerald-500",
+  invited: "bg-amber-500",
+  suspended: "bg-destructive",
+} satisfies Record<UserStatus, string>;
+
+const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
+
+// U+1F1E6, the regional indicator symbol A, less U+0041, the letter A.
+const indicatorOffset = 127_397;
+
+// A flag is two regional indicator symbols, one per letter of the code.
+const flagOf = (code: string) =>
+  String.fromCodePoint(
+    ...Array.from(code, (letter) => indicatorOffset + (letter.codePointAt(0) ?? 0)),
+  );
+
+const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
+const dateTimeFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
+const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+export function NameCell({ user }: { user: User }): ReactElement {
   const { profile } = user;
 
   return (
@@ -23,14 +46,7 @@ export function NameCell({ user }: { user: User }) {
   );
 }
 
-// A dot marks a Status, a fill a Role: the two badges sit side by side.
-const statusDot = {
-  active: "bg-emerald-500",
-  invited: "bg-amber-500",
-  suspended: "bg-destructive",
-} satisfies Record<UserStatus, string>;
-
-export function StatusBadge({ status }: { status: UserStatus }) {
+export function StatusBadge({ status }: { status: UserStatus }): ReactElement {
   const label = labelOf("status", status);
 
   return (
@@ -41,22 +57,11 @@ export function StatusBadge({ status }: { status: UserStatus }) {
   );
 }
 
-export function RoleBadge({ role }: { role: Role }) {
+export function RoleBadge({ role }: { role: Role }): ReactElement {
   return role === "admin" ? <Badge>Admin</Badge> : <Badge variant="secondary">User</Badge>;
 }
 
-const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
-
-// U+1F1E6, the regional indicator symbol A, less U+0041, the letter A.
-const indicatorOffset = 127_397;
-
-// A flag is two regional indicator symbols, one per letter of the code.
-const flagOf = (code: string) =>
-  String.fromCodePoint(
-    ...Array.from(code, (letter) => indicatorOffset + (letter.codePointAt(0) ?? 0)),
-  );
-
-export function CountryCell({ code }: { code: string }) {
+export function CountryCell({ code }: { code: string }): ReactElement {
   return (
     <span className="inline-flex items-center gap-2 whitespace-nowrap">
       <span aria-hidden="true">{flagOf(code)}</span>
@@ -65,11 +70,7 @@ export function CountryCell({ code }: { code: string }) {
   );
 }
 
-const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
-const dateTimeFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
-const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-
-export function DateCell({ date }: { date: DateTime.Utc }) {
+export function DateCell({ date }: { date: DateTime.Utc }): ReactElement {
   const value = DateTime.toDateUtc(date);
 
   return (
@@ -79,7 +80,7 @@ export function DateCell({ date }: { date: DateTime.Utc }) {
   );
 }
 
-export function OnboardedCell({ date }: { date: DateTime.Utc | null }) {
+export function OnboardedCell({ date }: { date: DateTime.Utc | null }): ReactElement {
   return date === null ? (
     <span className="text-muted-foreground">Not yet</span>
   ) : (
@@ -87,7 +88,7 @@ export function OnboardedCell({ date }: { date: DateTime.Utc | null }) {
   );
 }
 
-export function TimeAgoCell({ date, now }: { date: DateTime.Utc | null; now: Date }) {
+export function TimeAgoCell({ date, now }: { date: DateTime.Utc | null; now: Date }): ReactElement {
   if (date === null) return <span className="text-muted-foreground">Never</span>;
   const value = DateTime.toDateUtc(date);
 

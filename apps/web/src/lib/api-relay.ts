@@ -1,18 +1,3 @@
-export interface ApiRelayHandlerOptions {
-  readonly url: URL;
-}
-
-export interface ApiRelayHandleOptions {
-  readonly prefix: `/${string}`;
-  readonly context: {
-    readonly clientIp: string | undefined;
-  };
-}
-
-export type ApiRelayHandleResult =
-  | { readonly matched: true; readonly response: Response }
-  | { readonly matched: false; readonly response: undefined };
-
 // Headers that describe one connection, not the message: each side of the relay has its own.
 const hopByHopHeaders = [
   "connection",
@@ -47,6 +32,21 @@ const without = (source: Headers, names: readonly string[]) => {
   return headers;
 };
 
+export interface ApiRelayHandlerOptions {
+  readonly url: URL;
+}
+
+export interface ApiRelayHandleOptions {
+  readonly prefix: `/${string}`;
+  readonly context: {
+    readonly clientIp: string | undefined;
+  };
+}
+
+export type ApiRelayHandleResult =
+  | { readonly matched: true; readonly response: Response }
+  | { readonly matched: false; readonly response: undefined };
+
 export class ApiRelayHandler {
   readonly #url: URL;
 
@@ -71,10 +71,10 @@ export class ApiRelayHandler {
 
     // `duplex` is required by `fetch` to send a body as a stream; the DOM types do not have it yet.
     const init: RequestInit & { duplex: "half" } = {
-      method: request.method,
-      headers,
       body: request.body,
       duplex: "half",
+      headers,
+      method: request.method,
       // A redirect is for the browser to follow.
       redirect: "manual",
       signal: request.signal,
@@ -95,12 +95,12 @@ export class ApiRelayHandler {
     return {
       matched: true,
       response: new Response(upstream.body, {
-        status: upstream.status,
-        statusText: upstream.statusText,
         headers: without(upstream.headers, [
           ...hopByHopHeaders,
           ...(decoded ? encodingHeaders : []),
         ]),
+        status: upstream.status,
+        statusText: upstream.statusText,
       }),
     };
   }

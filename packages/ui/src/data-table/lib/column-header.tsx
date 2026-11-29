@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { useId, useRef } from "react";
 import { ArrowDownIcon, ArrowUpIcon, ChevronsUpDownIcon, ListFilterIcon } from "lucide-react";
 
@@ -35,7 +36,7 @@ export function DataTableColumnHeader({
       onFilter?: () => void;
     }
   | { sorted?: undefined; onSort?: undefined; onFilter: () => void }
-)) {
+)): ReactElement {
   // Read when the menu closes: the filter takes the focus, not the header.
   const filtering = useRef(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -97,7 +98,12 @@ export function DataTableColumnHeader({
         className="min-w-36"
         finalFocus={() => (filtering.current ? null : triggerRef.current)}
       >
-        <MenuRadioGroup value={sorted ?? null} onValueChange={(direction) => onSort(direction)}>
+        <MenuRadioGroup
+          value={sorted ?? null}
+          onValueChange={(direction) => {
+            onSort(direction);
+          }}
+        >
           <MenuRadioItem value="asc" closeOnSelect>
             <ArrowUpIcon className="text-muted-foreground" />
             Ascending

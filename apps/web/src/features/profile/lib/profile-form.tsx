@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { countryCodes, Profile } from "@quack/contracts/identity/profile";
 import { User } from "@quack/contracts/identity/user";
 import { schemaFormOptions } from "@quack/form/schema-form-options";
@@ -22,10 +23,10 @@ const encodeUser = Schema.encodeSync(User);
 const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
 
 const countryOptions = countryCodes
-  .map((code) => ({ value: code, label: regionNames.of(code) ?? code }))
+  .map((code) => ({ label: regionNames.of(code) ?? code, value: code }))
   .toSorted((a, b) => a.label.localeCompare(b.label, "en"));
 
-export function ProfileForm({ currentUser }: { currentUser: typeof User.Encoded }) {
+export function ProfileForm({ currentUser }: { currentUser: typeof User.Encoded }): ReactElement {
   const updateCurrentUser = useUpdateCurrentUser();
   const updateProfile = useMutation(api.users.updateProfile.mutationOptions());
 

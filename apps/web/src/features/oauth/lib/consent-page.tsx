@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { Logo } from "@quack/brand/logo";
 import { useMutation } from "@tanstack/react-query";
 import { useLocation, useRouteContext } from "@tanstack/react-router";
@@ -7,7 +8,7 @@ import { authorizationParamsOf } from "#/features/oauth/lib/authorization-check.
 import { ConsentPrompt } from "#/features/oauth/lib/consent-prompt.tsx";
 import { api } from "#/lib/api.ts";
 
-export function ConsentPage() {
+export function ConsentPage(): ReactElement {
   const { currentUser } = useRouteContext({ from: "/oauth/authorize" });
   const { searchStr } = useLocation();
   const setCurrentUser = useSetCurrentUser();
@@ -28,8 +29,12 @@ export function ConsentPage() {
         <ConsentPrompt
           params={authorizationParamsOf(searchStr)}
           currentUser={currentUser}
-          onRedirect={(url) => globalThis.location.assign(url)}
-          onSwitchAccount={() => signOut.mutate()}
+          onRedirect={(url) => {
+            globalThis.location.assign(url);
+          }}
+          onSwitchAccount={() => {
+            signOut.mutate();
+          }}
         />
       </div>
     </main>
