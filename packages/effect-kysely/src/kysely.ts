@@ -59,10 +59,9 @@ export type Execute = <Row>(
  * The `execute` of the `SqlClient` in context, read once where a Layer is built, as an adapter reads `sql`: a query
  * still runs in the transaction of the fiber that runs it.
  */
-export const executor: Effect.Effect<Execute, never, SqlClient.SqlClient> = Effect.map(
-  SqlClient.SqlClient,
-  (sql) =>
-    <Row>(query: Compilable<Row>) => {
+export const executor: Effect.Effect<Execute, never, SqlClient.SqlClient> =
+  SqlClient.SqlClient.pipe(
+    Effect.map((sql) => <Row>(query: Compilable<Row>) => {
       // The compiled text holds placeholders only: Kysely binds every value as a parameter.
       const { sql: text, parameters } = query.compile();
 
@@ -70,5 +69,5 @@ export const executor: Effect.Effect<Execute, never, SqlClient.SqlClient> = Effe
         readonly RowOf<Row>[],
         SqlError
       >;
-    },
-);
+    }),
+  );

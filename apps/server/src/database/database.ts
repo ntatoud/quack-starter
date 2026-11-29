@@ -48,7 +48,7 @@ const connectionTo = ({ url, maxConnections }: DatabaseSettings) => ({
   }),
 });
 
-const connection = Effect.map(DatabaseConfig, connectionTo);
+const connection = DatabaseConfig.pipe(Effect.map(connectionTo));
 
 const Migrations = PgMigrator.layer({ loader: PgMigrator.fromFileSystem(migrationsDirectory) });
 
@@ -75,12 +75,14 @@ export const databaseAt = (config: DatabaseSettings) => {
   );
 };
 
-export const Database = Layer.unwrap(Effect.map(DatabaseConfig, databaseAt));
+export const Database = Layer.unwrap(DatabaseConfig.pipe(Effect.map(databaseAt)));
 
 export const withDatabase = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.flatMap(connection, ({ url, client }) =>
-    effect.pipe(
-      Effect.provide(client),
-      Effect.mapError((error) => (isSqlError(error) ? unreachable(url, error) : error)),
+  connection.pipe(
+    Effect.flatMap(({ url, client }) =>
+      effect.pipe(
+        Effect.provide(client),
+        Effect.mapError((error) => (isSqlError(error) ? unreachable(url, error) : error)),
+      ),
     ),
   );

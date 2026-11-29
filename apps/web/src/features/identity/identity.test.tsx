@@ -101,7 +101,9 @@ describe("the sign-in page", () => {
     await userEvent.keyboard("{Enter}");
 
     await expect.poll(() => router.state.location.pathname).toBe("/app");
-    expect(api.sent("signIn")).toEqual([{ email: "ada@example.com", password: `  ${password} ` }]);
+    expect(api.sent("signIn")).toStrictEqual([
+      { email: "ada@example.com", password: `  ${password} ` },
+    ]);
   });
 
   it("leads back to the page of the app it was given, with its search and hash", async () => {
@@ -147,7 +149,7 @@ describe("the sign-in page", () => {
     await signIn().click();
 
     await expect.poll(() => router.state.location.pathname).toBe(pathname);
-    expect(router.state.location.search).toEqual(search);
+    expect({ ...router.state.location.search }).toStrictEqual(search);
   });
 
   it.each([
@@ -251,7 +253,7 @@ describe("the sign-in page", () => {
     await page.getByRole("button", { name: "As admin" }).click();
 
     await expect.poll(() => router.state.location.pathname).toBe("/app");
-    expect(api.sent("signIn")).toEqual([{ email: devAccounts.admin, password: devPassword }]);
+    expect(api.sent("signIn")).toStrictEqual([{ email: devAccounts.admin, password: devPassword }]);
   });
 
   it("says, in development, when the seeded account is not in the database", async () => {
@@ -285,7 +287,7 @@ describe("the sign-up page", () => {
     await expect
       .element(passwordField())
       .toHaveAccessibleDescription("Password must be at least 12 characters");
-    expect(api.sent("signUp")).toEqual([]);
+    expect(api.sent("signUp")).toStrictEqual([]);
   });
 
   it("sends the email as the contract spells it, the password as typed, and the browser's time zone, then leads to the app", async () => {
@@ -297,7 +299,7 @@ describe("the sign-up page", () => {
     await userEvent.keyboard("{Enter}");
 
     await expect.poll(() => router.state.location.pathname).toBe("/app");
-    expect(api.sent("signUp")).toEqual([
+    expect(api.sent("signUp")).toStrictEqual([
       {
         email: "ada@example.com",
         password: `  ${password} `,
@@ -347,7 +349,7 @@ describe("the page to reset a forgotten password", () => {
       .poll(() => said().join(" "))
       .toContain("If an account exists for ada@example.com, we sent it a link");
     await expect.element(email()).not.toBeInTheDocument();
-    expect(api.sent("requestReset")).toEqual([{ email: "ada@example.com" }]);
+    expect(api.sent("requestReset")).toStrictEqual([{ email: "ada@example.com" }]);
   });
 
   it("reports an email the contract refuses, and sends nothing", async () => {
@@ -362,7 +364,7 @@ describe("the page to reset a forgotten password", () => {
       .toHaveAccessibleDescription(
         "The one you sign in with. Enter an email address, like name@example.com",
       );
-    expect(api.sent("requestReset")).toEqual([]);
+    expect(api.sent("requestReset")).toStrictEqual([]);
   });
 
   it("says how long to wait when too many links were asked for", async () => {
@@ -404,7 +406,7 @@ describe("the page to choose a new password", () => {
 
     await expect.poll(() => router.state.location.pathname).toBe("/sign-in");
     await expect.element(page.getByText("Password changed")).toBeVisible();
-    expect(api.sent("confirmReset")).toEqual([
+    expect(api.sent("confirmReset")).toStrictEqual([
       { token: "token-from-the-mail", password: ` ${password} ` },
     ]);
   });
@@ -419,7 +421,7 @@ describe("the page to choose a new password", () => {
     await expect
       .element(newPassword())
       .toHaveAccessibleDescription("Password must be at least 12 characters");
-    expect(api.sent("confirmReset")).toEqual([]);
+    expect(api.sent("confirmReset")).toStrictEqual([]);
   });
 
   it("says that a used or expired link is no longer valid, and links to ask for a new one", async () => {
@@ -441,7 +443,7 @@ describe("the page to choose a new password", () => {
     await visit("/reset-password", identityApi());
 
     await expect.element(askAgain()).toHaveAttribute("href", "/forgot-password");
-    expect(newPassword().elements()).toEqual([]);
+    expect(newPassword().elements()).toStrictEqual([]);
   });
 
   it("says that the password could not be set when the API does not answer as the contract says", async () => {
@@ -472,7 +474,7 @@ describe("signing out", () => {
 
     await expect.poll(() => router.state.location.pathname).toBe("/sign-in");
     expect(api.sent("signOut")).toHaveLength(1);
-    expect(queryClient.getQueryCache().findAll({ queryKey: ["todos"] })).toEqual([]);
+    expect(queryClient.getQueryCache().findAll({ queryKey: ["todos"] })).toStrictEqual([]);
   });
 
   it("says that the sign-out failed, in the menu, and stays", async () => {

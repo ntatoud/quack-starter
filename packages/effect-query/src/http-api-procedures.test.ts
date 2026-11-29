@@ -80,13 +80,15 @@ describe("makeHttpApiProcedures()", () => {
   it("runs queries and mutations through the typed client", async () => {
     const queryClient = new QueryClient();
 
-    await expect(queryClient.fetchQuery(api.items.list.queryOptions())).resolves.toEqual(items);
+    await expect(queryClient.query(api.items.list.queryOptions())).resolves.toStrictEqual(items);
     await expect(
-      queryClient.fetchQuery(api.items.get.queryOptions({ input: { params: { id: "1" } } })),
-    ).resolves.toEqual(first);
+      queryClient.query(api.items.get.queryOptions({ input: { params: { id: "1" } } })),
+    ).resolves.toStrictEqual(first);
 
     const create = api.items.create.mutationOptions().mutationFn;
-    await expect(create?.({ payload: { name: "Second" } }, undefined as never)).resolves.toEqual({
+    await expect(
+      create?.({ payload: { name: "Second" } }, undefined as never),
+    ).resolves.toStrictEqual({
       id: "2",
       name: "Second",
     });
@@ -95,13 +97,16 @@ describe("makeHttpApiProcedures()", () => {
   it("builds keys that narrow from the procedure to one input", () => {
     const input = { params: { id: "1" } };
 
-    expect(api.items.get.key()).toEqual([["items", "get"]]);
-    expect(api.items.get.key({ type: "query" })).toEqual([["items", "get"], { type: "query" }]);
-    expect(api.items.get.queryOptions({ input }).queryKey).toEqual([
+    expect(api.items.get.key()).toStrictEqual([["items", "get"]]);
+    expect(api.items.get.key({ type: "query" })).toStrictEqual([
+      ["items", "get"],
+      { type: "query" },
+    ]);
+    expect(api.items.get.queryOptions({ input }).queryKey).toStrictEqual([
       ["items", "get"],
       { type: "query", input },
     ]);
-    expect(api.items.create.mutationOptions().mutationKey).toEqual([
+    expect(api.items.create.mutationOptions().mutationKey).toStrictEqual([
       ["items", "create"],
       { type: "mutation" },
     ]);
@@ -112,14 +117,14 @@ describe("makeHttpApiProcedures()", () => {
   });
 
   it("puts the endpoints of a top-level group at the root", async () => {
-    expect(api.version.key()).toEqual([["version"]]);
-    await expect(new QueryClient().fetchQuery(api.version.queryOptions())).resolves.toBe("1.0.0");
+    expect(api.version.key()).toStrictEqual([["version"]]);
+    await expect(new QueryClient().query(api.version.queryOptions())).resolves.toBe("1.0.0");
   });
 
   it("rejects with the endpoint's typed error", async () => {
     const options = api.items.get.queryOptions({ input: { params: { id: "missing" } } });
 
-    await expect(new QueryClient().fetchQuery(options)).rejects.toEqual(
+    await expect(new QueryClient().query(options)).rejects.toStrictEqual(
       ItemNotFound.make({ id: "missing" }),
     );
   });
@@ -128,7 +133,7 @@ describe("makeHttpApiProcedures()", () => {
     const defect = new Error("unexpected");
 
     await expect(
-      new QueryClient().fetchQuery(withClient(Effect.die(defect)).items.list.queryOptions()),
+      new QueryClient().query(withClient(Effect.die(defect)).items.list.queryOptions()),
     ).rejects.toBe(defect);
   });
 
@@ -148,7 +153,7 @@ describe("makeHttpApiProcedures()", () => {
     const queryClient = new QueryClient();
     const options = hangs.items.list.queryOptions();
 
-    const pending = queryClient.fetchQuery(options);
+    const pending = queryClient.query(options);
     await queryClient.cancelQueries({ queryKey: options.queryKey });
 
     await expect(pending).rejects.toBeDefined();
@@ -160,9 +165,9 @@ describe("makeHttpApiProcedures()", () => {
     const list = api.items.list.queryOptions();
     const one = api.items.get.queryOptions({ input: { params: { id: "1" } } });
     const version = api.version.queryOptions();
-    await queryClient.fetchQuery(list);
-    await queryClient.fetchQuery(one);
-    await queryClient.fetchQuery(version);
+    await queryClient.query(list);
+    await queryClient.query(one);
+    await queryClient.query(version);
 
     const stale = () =>
       [list.queryKey, one.queryKey, version.queryKey].map(
@@ -170,10 +175,10 @@ describe("makeHttpApiProcedures()", () => {
       );
 
     await queryClient.invalidateQueries({ queryKey: api.items.get.key(), refetchType: "none" });
-    expect(stale()).toEqual([false, true, false]);
+    expect(stale()).toStrictEqual([false, true, false]);
 
     await queryClient.invalidateQueries({ queryKey: api.items.key(), refetchType: "none" });
-    expect(stale()).toEqual([true, true, false]);
+    expect(stale()).toStrictEqual([true, true, false]);
   });
 
   it("refuses an endpoint that would shadow the group key", () => {

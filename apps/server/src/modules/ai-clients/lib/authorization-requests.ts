@@ -109,8 +109,8 @@ export class AuthorizationRequests extends Context.Service<
         Effect.gen(function* () {
           const now = yield* DateTime.now;
 
-          return Option.filter(yield* grants.findOf(userId, aiClientId), (grant) =>
-            DateTime.isLessThan(now, grant.expiresAt),
+          return (yield* grants.findOf(userId, aiClientId)).pipe(
+            Option.filter((grant) => DateTime.isLessThan(now, grant.expiresAt)),
           );
         });
 
@@ -129,7 +129,9 @@ export class AuthorizationRequests extends Context.Service<
             loopbackOnly: request.loopbackOnly,
             permissions: request.permissions,
             grantablePermissions,
-            grantedPermissions: Option.getOrNull(Option.map(grant, (held) => held.permissions)),
+            grantedPermissions: Option.getOrNull(
+              grant.pipe(Option.map((held) => held.permissions)),
+            ),
             consentRemembered:
               rememberConsent && Option.exists(grant, (held) => remembersConsent(held, request)),
           };

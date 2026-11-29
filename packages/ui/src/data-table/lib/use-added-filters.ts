@@ -21,7 +21,7 @@ export function useAddedFilters<Key extends string>(hasValue: (key: Key) => bool
       next.set(key, { ...entry, seenEmpty: true });
 
       if (!entry.seenEmpty) changed = true;
-    } else if (entry.seenEmpty || entry.untilValue) changed = true;
+    } else if (entry.seenEmpty || entry.untilValue === true) changed = true;
     else next.set(key, entry);
   }
 

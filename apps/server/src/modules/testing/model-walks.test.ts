@@ -34,13 +34,13 @@ describe("coveringWalks()", () => {
       let at = "closed";
 
       for (const { event, state } of walk) {
-        expect(door.transition({ ...door.initialState, value: at }, event)[0]).toEqual(state);
+        expect(door.transition({ ...door.initialState, value: at }, event)[0]).toStrictEqual(state);
         taken.add(`${at} ${event.type}`);
         at = state.value;
       }
     }
 
-    expect([...taken].toSorted()).toEqual(
+    expect([...taken].toSorted()).toStrictEqual(
       adjacencyMapToArray(adjacency)
         .map(({ state, event }) => `${state.value} ${event.type}`)
         .toSorted(),
@@ -48,7 +48,7 @@ describe("coveringWalks()", () => {
   });
 
   it("starts a walk again only when no transition left is within reach", () => {
-    expect(walks.map((walk) => walk.map(({ event }) => event.type))).toEqual([
+    expect(walks.map((walk) => walk.map(({ event }) => event.type))).toStrictEqual([
       ["open", "close", "lock"],
     ]);
   });
@@ -58,6 +58,6 @@ describe("takesEvent()", () => {
   it("leaves out the events a state does not take, which the FSM would answer with itself", () => {
     expect(
       adjacencyMapToArray(adjacency).map(({ state, event }) => `${state.value} ${event.type}`),
-    ).toEqual(["closed open", "closed lock", "opened close"]);
+    ).toStrictEqual(["closed open", "closed lock", "opened close"]);
   });
 });

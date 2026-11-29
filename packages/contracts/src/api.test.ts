@@ -25,6 +25,6 @@ describe("the Api", () => {
       },
     });
 
-    expect(undeclared).toEqual([]);
+    expect(undeclared).toStrictEqual([]);
   });
 });

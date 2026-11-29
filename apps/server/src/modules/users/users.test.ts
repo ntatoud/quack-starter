@@ -765,10 +765,12 @@ const sessionsVisitor = HttpApiTest.groups(Api, ["sessions"]).pipe(
 
 /** The User the credentials sign in, or the tag of the error that refused them. */
 const signInWith = (email: Email, password: typeof knownPassword) =>
-  Effect.flatMap(sessionsVisitor, (client) =>
-    client.sessions.signIn({ payload: { email, password } }).pipe(
-      Effect.map(({ id }) => id),
-      Effect.catchTag("InvalidCredentials", (error) => Effect.succeed(error._tag)),
+  sessionsVisitor.pipe(
+    Effect.flatMap((client) =>
+      client.sessions.signIn({ payload: { email, password } }).pipe(
+        Effect.map(({ id }) => id),
+        Effect.catchTag("InvalidCredentials", (error) => Effect.succeed(error._tag)),
+      ),
     ),
   );
 

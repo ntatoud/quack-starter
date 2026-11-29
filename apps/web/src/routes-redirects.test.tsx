@@ -75,13 +75,13 @@ describe("the authorization page of an AI Client", () => {
     const back = await routerAt(`/sign-in?${new URLSearchParams({ redirect })}`, "user");
 
     expect(back.pathname).toBe("/oauth/authorize");
-    expect(paramsOf(back.searchStr)).toEqual(paramsOf(authorize.split("?")[1] ?? ""));
+    expect(paramsOf(back.searchStr)).toStrictEqual(paramsOf(authorize.split("?")[1] ?? ""));
   });
 
   it("stays for a signed-in User", async () => {
     const location = await routerAt(authorize, "user");
 
     expect(location.pathname).toBe("/oauth/authorize");
-    expect(paramsOf(location.searchStr)).toEqual(paramsOf(authorize.split("?")[1] ?? ""));
+    expect(paramsOf(location.searchStr)).toStrictEqual(paramsOf(authorize.split("?")[1] ?? ""));
   });
 });

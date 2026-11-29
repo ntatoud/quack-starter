@@ -103,7 +103,7 @@ describe("the authorization page", () => {
       .element(sentence())
       .toHaveTextContent("Claude, from claude.ai, wants todos:list, todos:write, and todos:delete");
     await expect.element(sentence()).toHaveFocus();
-    expect(api.sent("check")).toEqual([params]);
+    expect(api.sent("check")).toStrictEqual([params]);
   });
 
   it("keeps only the parameters of an authorization request, as written", async () => {
@@ -111,7 +111,7 @@ describe("the authorization page", () => {
     await visit(api, `${url}&other=x`);
 
     await expect.element(sentence()).toBeVisible();
-    expect(api.sent("check")).toEqual([params]);
+    expect(api.sent("check")).toStrictEqual([params]);
   });
 
   it("names a single Permission with no list", async () => {
@@ -170,7 +170,7 @@ describe("the authorization page", () => {
     await approve().click();
 
     await expect.poll(() => api.sent("approve")).toHaveLength(1);
-    expect(api.sent("approve")).toEqual([
+    expect(api.sent("approve")).toStrictEqual([
       { ...params, csrfToken: "the-csrf-token", permissions: ["todos:list", "todos:delete"] },
     ]);
   });
@@ -240,7 +240,7 @@ describe("the authorization page", () => {
     await approve().click();
 
     await expect.poll(() => location.hash).toBe("#approved");
-    expect(api.sent("approve")).toEqual([
+    expect(api.sent("approve")).toStrictEqual([
       {
         ...params,
         csrfToken: "the-csrf-token",
@@ -259,7 +259,7 @@ describe("the authorization page", () => {
     await deny().click();
 
     await expect.poll(() => location.hash).toBe("#denied");
-    expect(api.sent("deny")).toEqual([{ ...params, csrfToken: "the-csrf-token" }]);
+    expect(api.sent("deny")).toStrictEqual([{ ...params, csrfToken: "the-csrf-token" }]);
   });
 
   it("answers once: nothing can be changed or sent again while the answer is on its way", async () => {
@@ -272,7 +272,7 @@ describe("the authorization page", () => {
     await expect.element(approve()).toBeDisabled();
     await expect.element(deny()).toBeDisabled();
     await expect.element(permission("todos:list")).toBeDisabled();
-    expect(api.sent("deny")).toEqual([]);
+    expect(api.sent("deny")).toStrictEqual([]);
   });
 
   it("leaves for good once the answer went through: nothing is left to approve or deny", async () => {
@@ -288,7 +288,7 @@ describe("the authorization page", () => {
     await expect.element(approve()).not.toBeInTheDocument();
     await expect.element(deny()).not.toBeInTheDocument();
     await expect.element(permission("todos:list")).not.toBeInTheDocument();
-    expect(api.sent("deny")).toEqual([]);
+    expect(api.sent("deny")).toStrictEqual([]);
     expect(api.sent("approve")).toHaveLength(1);
   });
 
@@ -384,8 +384,8 @@ describe("the authorization page, when Quack remembers the consent", () => {
     const { router } = await visit(api);
 
     await expect.poll(() => router.state.location.pathname).toBe("/auth_callback");
-    expect(router.state.location.search).toEqual({ code: "abc" });
-    expect(api.sent("approve")).toEqual([
+    expect({ ...router.state.location.search }).toStrictEqual({ code: "abc" });
+    expect(api.sent("approve")).toStrictEqual([
       { ...params, csrfToken: "the-csrf-token", permissions: ["todos:list", "todos:write"] },
     ]);
     expect(approve().elements()).toHaveLength(0);
@@ -396,7 +396,7 @@ describe("the authorization page, when Quack remembers the consent", () => {
     await visit(api);
 
     await expect.element(approve()).toBeVisible();
-    expect(api.sent("approve")).toEqual([]);
+    expect(api.sent("approve")).toStrictEqual([]);
   });
 
   it("asks when the approval fails", async () => {

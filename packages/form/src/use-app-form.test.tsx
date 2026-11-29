@@ -126,7 +126,7 @@ describe("field.Text", () => {
     await expect.element(input).toBeInvalid();
     await expect.element(input).toHaveAccessibleDescription("Name is required");
     // The focused input says its error; an alert would say it twice.
-    expect(page.getByRole("alert").elements()).toEqual([]);
+    expect(page.getByRole("alert").elements()).toStrictEqual([]);
 
     await userEvent.keyboard("Ada");
 
@@ -253,7 +253,7 @@ describe("field.Select", () => {
     // ui-sdk's Field puts the error of a control it does not own ahead of the description: both are said.
     await expect.element(select).toHaveAccessibleDescription(/Your favorite\./u);
     await expect.element(select).toHaveAccessibleDescription(/Choose a color/u);
-    expect(submitted).toEqual([]);
+    expect(submitted).toStrictEqual([]);
 
     await select.click();
     await page.getByRole("option", { name: "Blue" }).click();
@@ -379,7 +379,7 @@ describe("field.Switch", () => {
     await userEvent.keyboard(" ");
 
     await expect.element(toggle).not.toBeChecked();
-    expect(changes).toEqual([true, false]);
+    expect(changes).toStrictEqual([true, false]);
   });
 
   it("turns on from a click on its label", async () => {
@@ -504,7 +504,7 @@ describe("form.Root", () => {
     await userEvent.keyboard("s");
 
     await expect.element(input).not.toHaveAttribute("aria-invalid", "true");
-    expect(shown("This name is taken.")).toEqual([]);
+    expect(shown("This name is taken.")).toStrictEqual([]);
   });
 
   it("says the refusal of the field Enter was pressed in", async () => {
@@ -536,7 +536,7 @@ describe("form.Root", () => {
 
     expect(shown("Passwords must match")).toHaveLength(1);
     // Not an alert: it comes and goes while the user types the confirmation.
-    expect(page.getByRole("alert").elements()).toEqual([]);
+    expect(page.getByRole("alert").elements()).toStrictEqual([]);
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
@@ -553,7 +553,7 @@ describe("form.Root", () => {
     await page.getByRole("button", { name: "Clear" }).click();
 
     await expect.element(password).toHaveValue("secret");
-    expect(said).toEqual(["Passwords must match", ""]);
+    expect(said).toStrictEqual(["Passwords must match", ""]);
   });
 
   it("says nothing after a success, even when the form became invalid during the request", async () => {
@@ -567,7 +567,7 @@ describe("form.Root", () => {
     response.resolve();
 
     await expect.element(save).not.toHaveAttribute("aria-disabled");
-    expect(said).toEqual([]);
+    expect(said).toStrictEqual([]);
     await expect.element(page.getByRole("textbox", { name: "Password" })).toHaveFocus();
   });
 
@@ -594,6 +594,6 @@ describe("form.Root", () => {
     await page.getByRole("button", { name: "Save" }).click();
 
     await expect.poll(() => reportError).toHaveBeenCalledWith(bug);
-    expect(page.getByText("bug").elements()).toEqual([]);
+    expect(page.getByText("bug").elements()).toStrictEqual([]);
   });
 });

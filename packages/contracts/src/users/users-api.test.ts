@@ -7,7 +7,7 @@ describe("the UserListQuery", () => {
   const decode = Schema.decodeUnknownOption(UserListQuery);
 
   it("sorts by email, ascending, when the query says nothing", () => {
-    expect(Schema.decodeSync(UserListQuery)({})).toEqual({
+    expect(Schema.decodeSync(UserListQuery)({})).toStrictEqual({
       page: 1,
       pageSize: 20,
       orderBy: "email",

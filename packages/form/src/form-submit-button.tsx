@@ -1,6 +1,6 @@
 import { Button } from "@quack/ui/components/button";
 import { cn } from "cn";
-import { useStore } from "@tanstack/react-form";
+import { useSelector } from "@tanstack/react-form";
 import type { ComponentProps } from "react";
 
 import { useFormContext } from "#/context.ts";
@@ -18,7 +18,7 @@ export function FormSubmitButton({
   "type" | "size" | "disabled" | "focusableWhenDisabled"
 >) {
   const form = useFormContext();
-  const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
+  const isSubmitting = useSelector(form.store, (state) => state.isSubmitting);
 
   return (
     <Button

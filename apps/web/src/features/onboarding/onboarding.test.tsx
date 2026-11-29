@@ -86,7 +86,7 @@ describe("the onboarding", () => {
     await renderApp("/app", { api, currentUser: testUser({ profile }) });
 
     await expect.element(todosPage()).toBeVisible();
-    expect(page.getByRole("dialog").elements()).toEqual([]);
+    expect(page.getByRole("dialog").elements()).toStrictEqual([]);
   });
 
   it("keeps the page out of reach of a User with no Profile", async () => {
@@ -132,7 +132,7 @@ describe("the onboarding", () => {
 
     expect(
       Array.from(footer?.querySelectorAll("button") ?? [], (button) => button.textContent),
-    ).toEqual(["Sign out", "Get started"]);
+    ).toStrictEqual(["Sign out", "Get started"]);
     await expect.element(getStarted()).toHaveAttribute("type", "submit");
     await expect.element(page.getByText("Signed in as ada@example.com")).toBeVisible();
   });
@@ -168,7 +168,7 @@ describe("the onboarding", () => {
 
     await expect.element(lastName()).toHaveFocus();
     await expect.element(lastName()).toHaveAccessibleDescription("Name is required");
-    expect(onboarding.sent("onboard")).toEqual([]);
+    expect(onboarding.sent("onboard")).toStrictEqual([]);
   });
 
   it("saves the name as the contract spells it, then hands over the User", async () => {
@@ -180,7 +180,7 @@ describe("the onboarding", () => {
     await userEvent.keyboard("{Enter}");
 
     await expect.poll(() => page.getByRole("dialog").elements()).toEqual([]);
-    expect(onboarding.sent("onboard")).toEqual([
+    expect(onboarding.sent("onboard")).toStrictEqual([
       {
         endpoint: "onboard",
         method: "POST",

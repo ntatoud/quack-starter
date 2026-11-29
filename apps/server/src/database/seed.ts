@@ -77,7 +77,12 @@ const clientWithSession = (response: { readonly cookies: Cookies.Cookies }) => {
 
   return HttpApiTest.groups(Api, ["sessions", "todos", "users"]).pipe(
     Effect.provide(
-      withCookie(Option.getOrUndefined(Option.map(session, (token) => `session=${token}`))),
+      withCookie(
+        session.pipe(
+          Option.map((token) => `session=${token}`),
+          Option.getOrUndefined,
+        ),
+      ),
     ),
   );
 };

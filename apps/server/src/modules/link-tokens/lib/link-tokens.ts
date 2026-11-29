@@ -47,6 +47,12 @@ const linkOf = (row: LinkTokenRow, now: DateTime.Utc): Option.Option<Link> =>
     ? Option.none()
     : Option.some({ userId: row.userId, newEmail: row.newEmail });
 
+const linkNow = Effect.fnUntraced(function* linkNow(row: Option.Option<LinkTokenRow>) {
+  const now = yield* DateTime.now;
+
+  return row.pipe(Option.flatMap((found) => linkOf(found, now)));
+});
+
 /** The link to issue: its purpose, and for an `email_change`, the email the link makes the User's. */
 type LinkRequest =
   | { readonly purpose: "password_reset"; readonly newEmail?: never }
@@ -155,15 +161,13 @@ export class LinkTokens extends Context.Service<
         redeem: Effect.fn("LinkTokens.redeem")(function* (token, purpose) {
           const tokenHash = yield* sha256Hex(token);
           const row = yield* take({ tokenHash, purpose }).pipe(Effect.orDie);
-          const now = yield* DateTime.now;
 
-          return Option.flatMap(row, (found) => linkOf(found, now));
+          return yield* linkNow(row);
         }),
         pending: Effect.fn("LinkTokens.pending")(function* (userId, purpose) {
           const row = yield* findOf({ userId, purpose }).pipe(Effect.orDie);
-          const now = yield* DateTime.now;
 
-          return Option.flatMap(row, (found) => linkOf(found, now));
+          return yield* linkNow(row);
         }),
         cancel: Effect.fn("LinkTokens.cancel")((userId, purpose) =>
           removeOf({ userId, purpose }).pipe(Effect.orDie),

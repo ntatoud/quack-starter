@@ -89,8 +89,10 @@ export const startPostgres = Effect.fn("startPostgres")(function* (
 });
 
 const git = (args: readonly string[]) =>
-  Effect.flatMap(ChildProcessSpawner.ChildProcessSpawner, (spawner) =>
-    spawner.lines(ChildProcess.make("git", ["-C", repoRoot, ...args], { stderr: "ignore" })),
+  ChildProcessSpawner.ChildProcessSpawner.pipe(
+    Effect.flatMap((spawner) =>
+      spawner.lines(ChildProcess.make("git", ["-C", repoRoot, ...args], { stderr: "ignore" })),
+    ),
   ).pipe(
     Effect.map((lines) => lines.filter((line) => line !== "")),
     Effect.orElseSucceed((): readonly string[] => []),
@@ -192,7 +194,7 @@ const createDatabaseIfMissing = (name: string) =>
     // Another worktree may create it at the same moment: then it exists, and that is enough.
     yield* sql`CREATE DATABASE ${sql(name)}`.pipe(
       Effect.catch((error) =>
-        Effect.flatMap(exists, (created) => (created ? Effect.void : Effect.fail(error))),
+        exists.pipe(Effect.flatMap((created) => (created ? Effect.void : Effect.fail(error)))),
       ),
     );
   }).pipe(onServer("postgres"), Effect.scoped);

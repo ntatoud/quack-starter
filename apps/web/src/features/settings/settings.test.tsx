@@ -41,7 +41,7 @@ describe("the settings", () => {
         .getByRole("link")
         .elements()
         .map((item) => item.textContent),
-    ).toEqual(["Profile", "Email", "Password", "Preferences", "AI Clients"]);
+    ).toStrictEqual(["Profile", "Email", "Password", "Preferences", "AI Clients"]);
     await expect.element(link("AI Clients")).toHaveAttribute("aria-current", "page");
   });
 
@@ -85,7 +85,7 @@ describe("the settings", () => {
       await link("Profile").click();
 
       await expect.element(heading()).toHaveTextContent("Profile");
-      expect(menu().elements()).toEqual([]);
+      expect(menu().elements()).toStrictEqual([]);
       await expect.element(page.getByRole("button", { name: "Back" })).toBeVisible();
     });
   });

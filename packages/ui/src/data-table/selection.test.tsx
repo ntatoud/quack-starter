@@ -45,7 +45,7 @@ function Harness({
 }) {
   const selection = useDataTableSelection<Person>({
     rowLabel: (person) => `Select ${person.name}`,
-    canSelect: (person) => !person.locked,
+    canSelect: (person) => person.locked !== true,
     ...(initial !== undefined && { initial }),
   });
 
@@ -840,7 +840,7 @@ describe("the DataTable selection from a focused row", () => {
     await expect.element(bar(1)).toBeVisible();
     await expect.element(checkbox("Select Ada")).toBeChecked();
     // Held, Space still keeps the page from scrolling.
-    expect(presses.map((press) => press.defaultPrevented)).toEqual([true, true, true]);
+    expect(presses.map((press) => press.defaultPrevented)).toStrictEqual([true, true, true]);
   });
 
   it("clears the rows from the last one pressed to a selected one with Shift + Space", async () => {

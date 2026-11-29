@@ -1,5 +1,5 @@
 import { Field } from "@quack/ui/components/field";
-import { useStore } from "@tanstack/react-form";
+import { useSelector } from "@tanstack/react-form";
 import { createContext, use, useId, useState } from "react";
 import type { ComponentProps } from "react";
 
@@ -32,7 +32,7 @@ export function FormField({
   ...props
 }: { size?: Size } & Omit<ComponentProps<typeof Field>, "role" | "name" | "invalid">) {
   const field = useFieldContext();
-  const invalid = useStore(field.store, (state) => state.meta.isTouched && !state.meta.isValid);
+  const invalid = useSelector(field.store, (state) => state.meta.isTouched && !state.meta.isValid);
   // Not the field name: two forms on one page may both have a `title`.
   const id = useId();
   // The control names its description only once it is rendered: a reference to no element describes nothing.

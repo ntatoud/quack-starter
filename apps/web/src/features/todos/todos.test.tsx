@@ -186,7 +186,7 @@ describe("adding a todo", () => {
     await expect.element(input).toHaveFocus();
     await expect.element(input).toBeInvalid();
     await expect.element(input).toHaveAccessibleDescription("Title is required");
-    expect(api.sent("create")).toEqual([]);
+    expect(api.sent("create")).toStrictEqual([]);
 
     await userEvent.keyboard("Ship it");
     await expect.element(input).toBeValid();
@@ -201,13 +201,13 @@ describe("adding a todo", () => {
     await userEvent.keyboard("{Enter}");
 
     await expect.element(input).toHaveAccessibleDescription("Title must be at most 120 characters");
-    expect(api.sent("create")).toEqual([]);
+    expect(api.sent("create")).toStrictEqual([]);
 
     await input.fill(` ${"x".repeat(120)} `);
     await userEvent.keyboard("{Enter}");
 
     await expect.element(input).toHaveValue("");
-    expect(api.sent("create").map(({ body }) => body)).toEqual([{ title: "x".repeat(120) }]);
+    expect(api.sent("create").map(({ body }) => body)).toStrictEqual([{ title: "x".repeat(120) }]);
   });
 
   it("says the error when Enter is pressed in the field, which already has the focus", async () => {
@@ -227,7 +227,7 @@ describe("adding a todo", () => {
     await userEvent.keyboard("{Enter}");
 
     await expect.element(input).toHaveValue("");
-    expect(api.sent("create").map(({ body }) => body)).toEqual([{ title: "Ship it" }]);
+    expect(api.sent("create").map(({ body }) => body)).toStrictEqual([{ title: "Ship it" }]);
     await expect.poll(said).toContain("Added Ship it");
     await expect.element(page.getByRole("checkbox", { name: "Complete Ship it" })).toBeVisible();
     await expect.element(page.getByText("1 left")).toBeVisible();
@@ -241,7 +241,9 @@ describe("adding a todo", () => {
     await userEvent.keyboard("{Enter}");
 
     await expect.element(input).toHaveValue("");
-    expect(api.sent("create").map(({ url }) => url)).toEqual([`${location.origin}/api/todos`]);
+    expect(api.sent("create").map(({ url }) => url)).toStrictEqual([
+      `${location.origin}/api/todos`,
+    ]);
   });
 
   it("keeps the title when the request fails, and drops the error on the next edit", async () => {
@@ -272,7 +274,7 @@ describe("adding a todo", () => {
     await userEvent.keyboard("{Enter}");
 
     await expect.element(input).toHaveValue("");
-    expect(page.getByText(addFailed).elements()).toEqual([]);
+    expect(page.getByText(addFailed).elements()).toStrictEqual([]);
   });
 
   it("submits once while a request is running, and keeps what was typed meanwhile", async () => {
@@ -305,7 +307,7 @@ describe("adding a todo", () => {
     release();
 
     await expect.element(add).not.toHaveAttribute("aria-disabled");
-    expect(page.getByText("Title is required").elements()).toEqual([]);
+    expect(page.getByText("Title is required").elements()).toStrictEqual([]);
     await expect.element(add).toHaveFocus();
   });
 });
@@ -357,7 +359,7 @@ describe("completing and removing a todo", () => {
     release();
     await expect.element(complete).toBeChecked();
     await expect.element(remove).toBeEnabled();
-    expect(api.sent("remove")).toEqual([]);
+    expect(api.sent("remove")).toStrictEqual([]);
   });
 
   it("says when a todo cannot be completed, and keeps it to do", async () => {
@@ -422,7 +424,7 @@ describe("refreshing the list", () => {
     await expect.element(refreshFailed).toBeVisible();
     expect(api.sent("list")).toHaveLength(2);
     await expect.element(page.getByRole("checkbox", { name: "Complete Ship it" })).toBeVisible();
-    expect(page.getByText("Could not load your todos").elements()).toEqual([]);
+    expect(page.getByText("Could not load your todos").elements()).toStrictEqual([]);
 
     delete api.overrides.list;
     delete api.overrides.complete;
@@ -430,7 +432,7 @@ describe("refreshing the list", () => {
     await refreshFailed.getByRole("button", { name: "Try again" }).click();
 
     await expect.element(page.getByRole("checkbox", { name: "Complete Ship it" })).toBeChecked();
-    expect(page.getByText("Could not refresh your todos.").elements()).toEqual([]);
+    expect(page.getByText("Could not refresh your todos.").elements()).toStrictEqual([]);
   });
 
   it("says a failed refresh over an empty list too", async () => {

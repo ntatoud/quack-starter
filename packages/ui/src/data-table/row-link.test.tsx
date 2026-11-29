@@ -117,7 +117,7 @@ describe("the DataTable with rowLink", () => {
         .getByRole("link")
         .elements()
         .map((link) => link.getAttribute("href")),
-    ).toEqual(["#p-1", "#p-2"]);
+    ).toStrictEqual(["#p-1", "#p-2"]);
     await expect.element(page.getByRole("link", { name: "Alan Turing" })).toBeInTheDocument();
     // Every cell but the checkbox's: the name, the city, and the actions.
     expect(rowOf("Alan Turing").element().querySelectorAll("a[href='#p-2']")).toHaveLength(3);

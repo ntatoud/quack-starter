@@ -226,6 +226,8 @@ export default defineConfig({
       // Types live in TypeScript, and the name of a parameter says what it is.
       "jsdoc/require-param": "off",
       "jsdoc/require-returns": "off",
+      // A guard on one line, `if (done) return;`, reads better than its three-line block.
+      "eslint/curly": "off",
     },
     overrides: [
       {

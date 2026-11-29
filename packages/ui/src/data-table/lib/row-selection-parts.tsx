@@ -61,7 +61,9 @@ export function RowSelectionRoot({
   const handle = usePrimitive(rowSelection, options);
   const { api } = handle;
 
-  const labelOf = new Map(rows.flatMap((row) => (row.label ? [[row.value, row.label]] : [])));
+  const labelOf = new Map(
+    rows.flatMap(({ value, label = "" }) => (label === "" ? [] : [[value, label]])),
+  );
 
   const model: SelectionModel = {
     api,

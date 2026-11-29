@@ -472,6 +472,7 @@ function SidebarMenuButton({
   tooltip?: string | React.ComponentProps<typeof TooltipContent>;
 } & VariantProps<typeof sidebarMenuButtonVariants>) {
   const { isMobile, state } = useSidebar();
+  const hasTooltip = (tooltip ?? "") !== "";
 
   const comp = renderElement(
     "button",
@@ -485,10 +486,10 @@ function SidebarMenuButton({
       },
       props,
     ),
-    tooltip ? <TooltipTrigger {...(render ? { render } : {})} /> : render,
+    hasTooltip ? <TooltipTrigger {...(render ? { render } : {})} /> : render,
   );
 
-  if (!tooltip) {
+  if (!hasTooltip) {
     return comp;
   }
 

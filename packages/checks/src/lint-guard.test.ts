@@ -82,7 +82,7 @@ describe("findings()", () => {
     });
     commit("work");
 
-    expect(summary(root)).toEqual([]);
+    expect(summary(root)).toStrictEqual([]);
   });
 
   it("finds a looser config, an added suppression, a changed rule, an unregistered rule and a check script", () => {
@@ -98,7 +98,7 @@ describe("findings()", () => {
     });
     commit("loosen");
 
-    expect(summary(root)).toEqual([
+    expect(summary(root)).toStrictEqual([
       {
         file: "vite.config.ts",
         details: ['lint.rules.eslint/no-console: "error" → "off"'],
@@ -140,7 +140,7 @@ describe("findings()", () => {
 
     const found = summary(root);
 
-    expect(found.map(({ details }) => details)).toEqual([
+    expect(found.map(({ details }) => details)).toStrictEqual([
       ["staged: the pre-commit hook's commands changed"],
     ]);
   });
@@ -153,14 +153,14 @@ describe("findings()", () => {
 
     const approved = summary(root);
 
-    expect(approved.map(({ approvedBy }) => approvedBy)).toEqual(["Ada (PR #1)"]);
+    expect(approved.map(({ approvedBy }) => approvedBy)).toStrictEqual(["Ada (PR #1)"]);
 
     write({ "vite.config.ts": viteConfig({ "eslint/no-console": "off" }) });
     commit("loosen more");
 
     const loosenedMore = summary(root);
 
-    expect(loosenedMore.map(({ approvedBy }) => approvedBy)).toEqual([undefined]);
+    expect(loosenedMore.map(({ approvedBy }) => approvedBy)).toStrictEqual([undefined]);
   });
 
   it("approves no change still uncommitted", () => {
@@ -172,7 +172,7 @@ describe("findings()", () => {
 
     const uncommitted = summary(root);
 
-    expect(uncommitted.map(({ approvedBy }) => approvedBy)).toEqual([undefined]);
+    expect(uncommitted.map(({ approvedBy }) => approvedBy)).toStrictEqual([undefined]);
   });
 
   it("lets a new rule pass, registered and all", () => {
@@ -184,7 +184,7 @@ describe("findings()", () => {
     });
     commit("rule c");
 
-    expect(summary(root)).toEqual([]);
+    expect(summary(root)).toStrictEqual([]);
   });
 
   it("refuses an entry added to or grown in the lint baseline, and lets one removed or lowered pass", () => {
@@ -195,7 +195,7 @@ describe("findings()", () => {
     });
     commit("more errors");
 
-    expect(summary(root)).toEqual([
+    expect(summary(root)).toStrictEqual([
       {
         file: "lint-baseline.json",
         details: ["src/app.ts eslint(no-console): 2 → 3", "src/new.ts eslint(no-debugger): 0 → 1"],
@@ -206,6 +206,6 @@ describe("findings()", () => {
     write({ "lint-baseline.json": `{ "src/app.ts eslint(no-console)": 1 }\n` });
     commit("fewer errors");
 
-    expect(summary(root)).toEqual([]);
+    expect(summary(root)).toStrictEqual([]);
   });
 });

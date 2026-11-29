@@ -10,20 +10,20 @@ export const UsersHandlers = HttpApiBuilder.group(
   "users",
   Effect.fn(function* (handlers) {
     const users = yield* Users;
-    const currentUser = Effect.map(CurrentUser, ({ id }) => id);
+    const currentUser = CurrentUser.pipe(Effect.map(({ id }) => id));
 
     return handlers.handleAll({
       list: ({ query }) => users.list(query),
       get: ({ params }) => users.get(params.id),
       update: ({ params, payload }) =>
-        Effect.flatMap(currentUser, (by) => users.update(params.id, payload, by)),
-      remove: ({ params }) => Effect.flatMap(currentUser, (by) => users.remove(params.id, by)),
+        currentUser.pipe(Effect.flatMap((by) => users.update(params.id, payload, by))),
+      remove: ({ params }) => currentUser.pipe(Effect.flatMap((by) => users.remove(params.id, by))),
       updateProfile: ({ payload }) =>
-        Effect.flatMap(currentUser, (id) => users.updateProfile(id, payload)),
+        currentUser.pipe(Effect.flatMap((id) => users.updateProfile(id, payload))),
       updateTimeZone: ({ payload }) =>
-        Effect.flatMap(currentUser, (id) => users.updateTimeZone(id, payload.timeZone)),
+        currentUser.pipe(Effect.flatMap((id) => users.updateTimeZone(id, payload.timeZone))),
       completeOnboarding: ({ payload }) =>
-        Effect.flatMap(currentUser, (id) => users.completeOnboarding(id, payload)),
+        currentUser.pipe(Effect.flatMap((id) => users.completeOnboarding(id, payload))),
     });
   }),
 );

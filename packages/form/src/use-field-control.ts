@@ -1,4 +1,4 @@
-import { useStore } from "@tanstack/react-form";
+import { useSelector } from "@tanstack/react-form";
 import { useId } from "react";
 
 import { useFieldContext } from "#/context.ts";
@@ -12,7 +12,7 @@ import { toMessage } from "#/messages.ts";
  */
 export function useFieldControl<Value = string>() {
   const field = useFieldContext<Value>();
-  const meta = useStore(field.store, (state) => state.meta);
+  const meta = useSelector(field.store, (state) => state.meta);
   const ownId = useId();
   const layout = useFormFieldLayout();
   const id = layout?.id ?? ownId;
@@ -21,7 +21,7 @@ export function useFieldControl<Value = string>() {
   const invalid = meta.isTouched && !meta.isValid;
 
   const describedBy = [
-    layout?.hasDescription ? layout.descriptionId : null,
+    layout?.hasDescription === true ? layout.descriptionId : null,
     invalid ? errorId : null,
   ].filter((part) => part !== null);
 

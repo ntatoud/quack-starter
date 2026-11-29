@@ -125,7 +125,7 @@ describe("useDataTable()", () => {
     table.sort({ column: "createdAt", direction: "desc" });
     table.sort(defaults);
 
-    expect(statesOf(updates)).toEqual([
+    expect(statesOf(updates)).toStrictEqual([
       { status: "active", orderBy: "createdAt", dir: "desc" },
       { status: "active" },
     ]);
@@ -141,18 +141,18 @@ describe("useDataTable()", () => {
     expect(table.sortHeader("name").sorted).toBeUndefined();
     table.sortHeader("name").onSort("desc");
 
-    expect(statesOf(updates)).toEqual([{ orderBy: "name", dir: "desc" }]);
+    expect(statesOf(updates)).toStrictEqual([{ orderBy: "name", dir: "desc" }]);
   });
 
   it("links to a page, keeping the rest of the state, with no page for the first", async () => {
     const { table } = await memoryStore({ page: 2, status: "active" });
 
     expect(table.page).toBe(2);
-    expect(JSON.parse(table.pageLink(3)?.href ?? "")).toEqual({
+    expect(JSON.parse(table.pageLink(3)?.href ?? "")).toStrictEqual({
       page: 3,
       status: "active",
     });
-    expect(JSON.parse(table.pageLink(1)?.href ?? "")).toEqual({
+    expect(JSON.parse(table.pageLink(1)?.href ?? "")).toStrictEqual({
       status: "active",
     });
     await expect(memoryStore({})).resolves.toHaveProperty("table.page", 1);
@@ -168,7 +168,7 @@ describe("useDataTable()", () => {
     table.goToPage(2);
     table.goToPage(1);
 
-    expect(statesOf(updates)).toEqual([{ page: 2, status: "active" }, { status: "active" }]);
+    expect(statesOf(updates)).toStrictEqual([{ page: 2, status: "active" }, { status: "active" }]);
   });
 
   it("goes to a page in place of the current history entry, on demand", async () => {
@@ -176,7 +176,7 @@ describe("useDataTable()", () => {
 
     table.goToPage(4, { replace: true });
 
-    expect(updates).toEqual([{ state: { page: 4 }, replace: true }]);
+    expect(updates).toStrictEqual([{ state: { page: 4 }, replace: true }]);
   });
 
   it("searches from the first page, in one history entry for the whole search, and drops an empty text", async () => {
@@ -186,7 +186,7 @@ describe("useDataTable()", () => {
     table.searchText("grace h");
     table.searchText("");
 
-    expect(updates).toEqual([
+    expect(updates).toStrictEqual([
       { state: { q: "grace" }, replace: false },
       { state: { q: "grace h" }, replace: true },
       { state: {}, replace: true },
@@ -203,7 +203,13 @@ describe("useDataTable()", () => {
     table.filter("tags", ["vip"]);
     table.filter("tags", ["vip", "beta"]);
 
-    expect(updates.map((update) => update.replace)).toEqual([false, false, false, false, true]);
+    expect(updates.map((update) => update.replace)).toStrictEqual([
+      false,
+      false,
+      false,
+      false,
+      true,
+    ]);
   });
 
   it("pushes a change that follows a move the table did not make, such as a page link", async () => {
@@ -213,7 +219,7 @@ describe("useDataTable()", () => {
     arrive({ status: "active", page: 2 });
     table.filter("status", "invited");
 
-    expect(updates.map((update) => update.replace)).toEqual([false, false]);
+    expect(updates.map((update) => update.replace)).toStrictEqual([false, false]);
   });
 
   it("does not write a value the state already holds", async () => {
@@ -227,7 +233,7 @@ describe("useDataTable()", () => {
     table.filter("total", { min: 10 });
     table.searchText("ada");
 
-    expect(updates).toEqual([]);
+    expect(updates).toStrictEqual([]);
   });
 
   it("says whether the search or a filter narrows the rows, and resets them but the sorting", async () => {
@@ -248,7 +254,7 @@ describe("useDataTable()", () => {
     expect(table.isFiltered).toBe(true);
     table.reset();
 
-    expect(updates).toEqual([{ state: { orderBy: "createdAt" }, replace: false }]);
+    expect(updates).toStrictEqual([{ state: { orderBy: "createdAt" }, replace: false }]);
   });
 
   it("drops a range with neither end, as an empty filter", async () => {
@@ -256,7 +262,7 @@ describe("useDataTable()", () => {
 
     table.filter("total", {});
 
-    expect(statesOf(updates)).toEqual([{}]);
+    expect(statesOf(updates)).toStrictEqual([{}]);
   });
 
   it.each<{ value: DataTableValue; empty: boolean }>([
@@ -272,7 +278,7 @@ describe("useDataTable()", () => {
 
     table.filter("value", value);
 
-    expect(statesOf(updates)).toEqual([empty ? {} : { value }]);
+    expect(statesOf(updates)).toStrictEqual([empty ? {} : { value }]);
   });
 
   it("writes a set whose members change", async () => {
@@ -281,7 +287,7 @@ describe("useDataTable()", () => {
     table.filter("ids", new Set(["a", "b"]));
     table.filter("ids", new Set(["b", "a"]));
 
-    expect(updates.map((update) => update.state.ids)).toEqual([new Set(["a", "b"])]);
+    expect(updates.map((update) => update.state.ids)).toStrictEqual([new Set(["a", "b"])]);
   });
 
   it("filters from the first page, and drops a filter with no value", async () => {
@@ -291,7 +297,7 @@ describe("useDataTable()", () => {
     table.filter("tags", []);
     table.filter("status");
 
-    expect(statesOf(updates)).toEqual([
+    expect(statesOf(updates)).toStrictEqual([
       { tags: ["vip"], status: "invited" },
       { status: "invited" },
       {},
@@ -309,10 +315,10 @@ describe("useDataTable page size", () => {
     const { table, updates } = await memoryStore({ page: 3, status: "active" });
 
     table.setPageSize(50);
-    expect(updates.at(-1)?.state).toEqual({ status: "active", size: 50 });
+    expect(updates.at(-1)?.state).toStrictEqual({ status: "active", size: 50 });
 
     table.setPageSize(10);
-    expect(updates.at(-1)?.state).toEqual({ status: "active" });
+    expect(updates.at(-1)?.state).toStrictEqual({ status: "active" });
   });
 });
 
@@ -373,7 +379,7 @@ describe("useDataTable history with a store that lags", () => {
     const landed = await table();
     landed.setColumnVisible("name", true);
 
-    expect(updates).toEqual([
+    expect(updates).toStrictEqual([
       { state: { hidden: ["name"] }, replace: false },
       { state: { hidden: ["name", "total"] }, replace: true },
       { state: { hidden: ["total"] }, replace: true },
@@ -388,7 +394,7 @@ describe("useDataTable history with a store that lags", () => {
     const second = await table();
     second.setColumnVisible("name", false);
 
-    expect(updates.map((update) => update.replace)).toEqual([false, false]);
+    expect(updates.map((update) => update.replace)).toStrictEqual([false, false]);
   });
 });
 
@@ -402,7 +408,7 @@ describe("useDataTable columns and sorting", () => {
 
     table.setColumnVisible("createdAt", false);
 
-    expect(updates).toEqual([{ state: { hidden: ["createdAt"] }, replace: false }]);
+    expect(updates).toStrictEqual([{ state: { hidden: ["createdAt"] }, replace: false }]);
   });
 
   it("keeps the sorting and the page when the default column hides", async () => {
@@ -414,7 +420,7 @@ describe("useDataTable columns and sorting", () => {
 
     table.setColumnVisible("name", false);
 
-    expect(statesOf(updates)).toEqual([
+    expect(statesOf(updates)).toStrictEqual([
       { orderBy: "name", dir: "desc", page: 2, hidden: ["name"] },
     ]);
   });
@@ -426,7 +432,9 @@ describe("useDataTable columns and sorting", () => {
 
     table.sort({ column: "createdAt", direction: "desc" });
 
-    expect(statesOf(updates)).toEqual([{ hidden: ["name"], orderBy: "createdAt", dir: "desc" }]);
+    expect(statesOf(updates)).toStrictEqual([
+      { hidden: ["name"], orderBy: "createdAt", dir: "desc" },
+    ]);
   });
 
   it("keeps the sorting when another column hides", async () => {
@@ -434,7 +442,7 @@ describe("useDataTable columns and sorting", () => {
 
     table.setColumnVisible("name", false);
 
-    expect(statesOf(updates)).toEqual([{ orderBy: "createdAt", hidden: ["name"] }]);
+    expect(statesOf(updates)).toStrictEqual([{ orderBy: "createdAt", hidden: ["name"] }]);
   });
 });
 
@@ -463,8 +471,8 @@ describe("useDataTable history with a store that holds more than the table", () 
       rendered.searchText(text);
     }
 
-    expect(updates.map((update) => update.replace)).toEqual([false, true, true]);
-    expect(updates.at(-1)?.state).toEqual({ userId: "7", q: "ada" });
+    expect(updates.map((update) => update.replace)).toStrictEqual([false, true, true]);
+    expect(updates.at(-1)?.state).toStrictEqual({ userId: "7", q: "ada" });
   });
 });
 
@@ -477,7 +485,7 @@ describe("useDataTable history origin", () => {
     table.searchText("abc");
     table.searchText("");
 
-    expect(updates).toEqual([
+    expect(updates).toStrictEqual([
       { state: { q: "a" }, replace: false },
       { state: { q: "ab" }, replace: true },
       { state: { q: "abc" }, replace: true },
@@ -494,8 +502,8 @@ describe("useDataTable sorting by a hidden column", () => {
       hidden: ["createdAt"],
     });
 
-    expect(table.sorting).toEqual(defaults);
-    expect(table.state).toEqual({ hidden: ["createdAt"] });
+    expect(table.sorting).toStrictEqual(defaults);
+    expect(table.state).toStrictEqual({ hidden: ["createdAt"] });
   });
 
   it("keeps the sorting of the default column, though hidden", async () => {
@@ -505,7 +513,7 @@ describe("useDataTable sorting by a hidden column", () => {
       hidden: ["name"],
     });
 
-    expect(table.sorting).toEqual({ column: "name", direction: "desc" });
+    expect(table.sorting).toStrictEqual({ column: "name", direction: "desc" });
   });
 });
 
@@ -535,8 +543,8 @@ describe("useDataTable pinned columns", () => {
     table.setColumnPinned("createdAt", true);
     table.setColumnPinned("name", true);
 
-    expect(table.pinnedColumns).toEqual([]);
-    expect(updates).toEqual([
+    expect(table.pinnedColumns).toStrictEqual([]);
+    expect(updates).toStrictEqual([
       { state: { page: 2, pinned: ["createdAt"] }, replace: false },
       { state: { page: 2, pinned: ["createdAt", "name"] }, replace: true },
     ]);
@@ -552,7 +560,7 @@ describe("useDataTable pinned columns", () => {
     table.setColumnPinned("createdAt", false);
     table.setColumnPinned("name", false);
 
-    expect(statesOf(updates)).toEqual([{ pinned: ["name"] }, {}]);
+    expect(statesOf(updates)).toStrictEqual([{ pinned: ["name"] }, {}]);
   });
 
   it("shows a hidden column it pins", async () => {
@@ -560,7 +568,7 @@ describe("useDataTable pinned columns", () => {
 
     table.setColumnPinned("name", true);
 
-    expect(statesOf(updates)).toEqual([{ hidden: ["createdAt"], pinned: ["name"] }]);
+    expect(statesOf(updates)).toStrictEqual([{ hidden: ["createdAt"], pinned: ["name"] }]);
   });
 
   it("unpins a column it hides", async () => {
@@ -568,7 +576,7 @@ describe("useDataTable pinned columns", () => {
 
     table.setColumnVisible("name", false);
 
-    expect(statesOf(updates)).toEqual([{ hidden: ["name"], pinned: ["createdAt"] }]);
+    expect(statesOf(updates)).toStrictEqual([{ hidden: ["name"], pinned: ["createdAt"] }]);
   });
 
   it("keeps pins out of what the rows depend on", async () => {
@@ -580,7 +588,7 @@ describe("useDataTable pinned columns", () => {
 
     const unpinned = await keys({});
 
-    await expect(keys({ pinned: ["name"] })).resolves.toEqual(unpinned);
+    await expect(keys({ pinned: ["name"] })).resolves.toStrictEqual(unpinned);
   });
 });
 
@@ -590,7 +598,7 @@ describe("useDataTable options", () => {
 
     table.setPageSize(25);
 
-    expect(statesOf(updates)).toEqual([{}]);
+    expect(statesOf(updates)).toStrictEqual([{}]);
     await expect(memoryStore({}, { defaultPageSize: 25 })).resolves.toHaveProperty(
       "table.pageSize",
       25,
@@ -605,7 +613,7 @@ describe("useDataTable options", () => {
 
     table.filter("status", "invited");
 
-    expect(statesOf(updates)).toEqual([{}]);
+    expect(statesOf(updates)).toStrictEqual([{}]);
   });
 });
 
@@ -626,10 +634,10 @@ describe("useDataTable filters of a Map", () => {
       ]),
     );
 
-    expect(updates).toEqual([]);
+    expect(updates).toStrictEqual([]);
 
     table.filter("weights", new Map([["a", 3]]));
-    expect(statesOf(updates)).toEqual([{ weights: new Map([["a", 3]]) }]);
+    expect(statesOf(updates)).toStrictEqual([{ weights: new Map([["a", 3]]) }]);
   });
 });
 
@@ -639,7 +647,7 @@ describe("useDataTable filter from the current value", () => {
 
     table.filter("tags", (tags) => [...(tags ?? []), "beta"]);
 
-    expect(statesOf(updates)).toEqual([{ tags: ["vip", "beta"] }]);
+    expect(statesOf(updates)).toStrictEqual([{ tags: ["vip", "beta"] }]);
   });
 
   it("writes nothing when the value computed is the one held", async () => {
@@ -647,6 +655,6 @@ describe("useDataTable filter from the current value", () => {
 
     table.filter("tags", (tags) => tags);
 
-    expect(updates).toEqual([]);
+    expect(updates).toStrictEqual([]);
   });
 });
