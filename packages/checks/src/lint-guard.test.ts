@@ -24,6 +24,7 @@ const BASE = {
   "packages/oxlint-plugin/src/index.ts": `export const rules = {\n  a: 1,\n  b: 2,\n};\n`,
   "packages/oxlint-plugin/src/rules/a.ts": `export default 1;\n`,
   "src/app.ts": `export const x = 1;\n`,
+  "lint-baseline.json": `{ "src/app.ts eslint(no-console)": 2, "src/old.ts eslint(no-console)": 1 }\n`,
 };
 
 /** A repo on `main` with the base files, then on a branch of its own. */
@@ -175,6 +176,28 @@ describe("findings", () => {
       "packages/oxlint-plugin/src/rules/c.ts": `export default 3;\n`,
     });
     commit("rule c");
+
+    expect(await summary(root)).toEqual([]);
+  });
+
+  it("refuses an entry added to or grown in the lint baseline, and lets one removed or lowered pass", async () => {
+    const { root, write, commit } = repo();
+
+    write({
+      "lint-baseline.json": `{ "src/app.ts eslint(no-console)": 3, "src/new.ts eslint(no-debugger)": 1 }\n`,
+    });
+    commit("more errors");
+
+    expect(await summary(root)).toEqual([
+      {
+        file: "lint-baseline.json",
+        details: ["src/app.ts eslint(no-console): 2 → 3", "src/new.ts eslint(no-debugger): 0 → 1"],
+        approvedBy: undefined,
+      },
+    ]);
+
+    write({ "lint-baseline.json": `{ "src/app.ts eslint(no-console)": 1 }\n` });
+    commit("fewer errors");
 
     expect(await summary(root)).toEqual([]);
   });

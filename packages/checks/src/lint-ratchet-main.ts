@@ -1,0 +1,76 @@
+import { execFileSync, spawnSync } from "node:child_process";
+import * as Fs from "node:fs";
+import * as Path from "node:path";
+import { parseArgs } from "node:util";
+
+import { parseJsonc, recordOf } from "#/jsonc.ts";
+import { BASELINE, countsOf, ratchet, tally } from "#/lint-ratchet.ts";
+
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: { write: { type: "boolean", default: false } },
+});
+
+function fail(message: string): never {
+  console.error(message);
+  process.exit(1);
+}
+
+if (values.write && positionals.length > 0) fail("--write lints the whole repo: give it no files.");
+
+const root = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
+
+// The staged hook gives absolute paths; oxlint names files from the root.
+const files = positionals.map((file) => Path.relative(root, Path.resolve(file)));
+
+// The staged hook gives every staged file, code or not.
+const lint = spawnSync(
+  "vp",
+  ["lint", "--format", "json", "--no-error-on-unmatched-pattern", ...files],
+  { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
+);
+
+// vp prints its banner on stdout, before oxlint's report.
+const report = lint.stdout.slice(lint.stdout.indexOf("{"));
+
+const diagnostics = (() => {
+  try {
+    return recordOf(parseJsonc(report))["diagnostics"];
+  } catch {
+    return undefined;
+  }
+})();
+
+if (!Array.isArray(diagnostics)) {
+  fail(`vp lint gave no report:\n${lint.stdout}${lint.stderr}`);
+}
+
+const current = tally(
+  diagnostics.map((diagnostic) => {
+    const { filename, code } = recordOf(diagnostic);
+
+    return { filename: String(filename), code: code === undefined ? undefined : String(code) };
+  }),
+);
+
+const baselinePath = Path.join(root, BASELINE);
+
+if (values.write) {
+  Fs.writeFileSync(baselinePath, `${JSON.stringify(current, null, 2)}\n`);
+  console.log(`${BASELINE}: ${Object.keys(current).length} entries.`);
+  process.exit(0);
+}
+
+if (!Fs.existsSync(baselinePath)) fail(`${BASELINE} is missing: restore it from git.`);
+
+const baseline =
+  countsOf(parseJsonc(Fs.readFileSync(baselinePath, "utf8"))) ??
+  fail(`${BASELINE} is not an object of counts above 0.`);
+
+const failures = ratchet({ baseline, current, files: files.length > 0 ? files : undefined });
+
+for (const failure of failures) console.error(failure);
+
+console.log(failures.length === 0 ? "RESULT: PASS" : `RESULT: FAIL (${failures.length})`);
+
+process.exitCode = failures.length === 0 ? 0 : 1;

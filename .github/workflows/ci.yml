@@ -26,8 +26,11 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           task-cache-key: lint
-      - name: Format and lint
-        run: vp check
+      - name: Format
+        run: vp check --no-lint
+      # oxlint's errors, counted per file and rule against lint-baseline.json: a count only goes down (ADR 0010).
+      - name: Lint
+        run: node packages/checks/src/lint-ratchet-main.ts
       # A loosened lint or fallow config, an added suppression, or a changed lint rule fails here unless a commit
       # that changes its file carries a human's Lint-approved-by trailer. On main, the PR already passed it.
       - name: Lint config guard

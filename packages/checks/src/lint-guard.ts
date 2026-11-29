@@ -4,6 +4,7 @@ import * as Path from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { type Json, parseJsonc, recordOf } from "#/jsonc.ts";
+import { above, BASELINE, type Counts, countsOf } from "#/lint-ratchet.ts";
 import { fallowLoosenings, lintLoosenings } from "#/loosenings.ts";
 import { addedSuppressions } from "#/suppressions.ts";
 
@@ -94,12 +95,16 @@ const approvalOf = (root: string, base: string, file: string) => {
   return value === "" ? undefined : value;
 };
 
+// A baseline that is no object of counts is the ratchet's to refuse; the guard judges it as empty.
+const baselineOf = (source: string | undefined): Counts =>
+  (source === undefined ? undefined : countsOf(parseJsonc(source))) ?? {};
+
 const scriptsOf = (source: string | undefined) =>
   recordOf(recordOf(source === undefined ? {} : parseJsonc(source))["scripts"]);
 
 /**
  * What the working tree changes since its merge base with `against` and needs a human's approval for: a looser lint
- * or fallow config, an added suppression, a changed rule. Each is approved by a commit that changes its file and
+ * or fallow config, an entry added to or grown in the lint baseline, an added suppression, a changed rule. Each is approved by a commit that changes its file and
  * carries the trailer `Lint-approved-by: <who, and where>`.
  */
 export const findings = async (root: string, against: string): Promise<ReadonlyArray<Finding>> => {
@@ -142,6 +147,15 @@ export const findings = async (root: string, against: string): Promise<ReadonlyA
       row.startsWith("-") && !row.startsWith("--- ") ? [`removes: ${row.slice(1).trim()}`] : [],
     );
 
+  const priorBaseline = baselineOf(atBase(root, base, BASELINE));
+
+  // An entry added or grown lets more errors pass: a lowered or removed one tightens. A deleted baseline fails the
+  // ratchet itself.
+  const baselineGrowth = above(
+    baselineOf(Fs.existsSync(Path.join(root, BASELINE)) ? read(BASELINE) : undefined),
+    priorBaseline,
+  ).map(([key, count]) => `${key}: ${priorBaseline[key] ?? 0} → ${count}`);
+
   const fallowBase = atBase(root, base, ".fallowrc.jsonc");
 
   const fallow = fallowLoosenings(
@@ -172,6 +186,7 @@ export const findings = async (root: string, against: string): Promise<ReadonlyA
   add(".fallowrc.jsonc", fallow);
   add("package.json", scriptChanges);
   add(REGISTRY, unregistered);
+  add(BASELINE, baselineGrowth);
 
   for (const [file, added] of suppressions) {
     add(
