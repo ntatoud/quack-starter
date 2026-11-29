@@ -27,16 +27,7 @@ const GUARDED =
 const REGISTRY = "packages/oxlint-plugin/src/index.ts";
 
 // The root scripts that run the checks: a change can skip one.
-const CHECK_SCRIPTS = [
-  "check",
-  "lint",
-  "lint-guard",
-  "fallow",
-  "test",
-  "typecheck",
-  "typecheck:ci",
-  "fmt:check",
-];
+const CHECK_SCRIPTS = ["check", "lint", "lint-guard", "fallow", "test", "typecheck", "fmt:check"];
 
 const git = (root: string, ...args: readonly string[]) =>
   execFileSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });

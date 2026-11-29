@@ -1,4 +1,4 @@
 vp check --no-lint
 node packages/checks/src/lint-ratchet-main.ts
 node packages/checks/src/lint-guard-main.ts
-vp run -r --cache typecheck:ci
+vp run -r --cache typecheck

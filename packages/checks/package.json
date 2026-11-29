@@ -6,8 +6,7 @@
     "#/*": "./src/*"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
-    "typecheck:ci": "tsrs --noEmit",
+    "typecheck": "tsrs --noEmit",
     "test": "vp test run"
   },
   "devDependencies": {

@@ -48,9 +48,9 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           task-cache-key: typecheck
-      # tsrs here, tsc locally. Both run through effect-tsgo, so both report the Effect diagnostics.
+      # tsrs, as locally: through effect-tsgo, it reports the Effect diagnostics too.
       - name: Typecheck
-        run: vp run -r --cache typecheck:ci
+        run: vp run -r --cache typecheck
 
   # The web app's tests take the longest, most of them in a browser: they get a job of their own.
   test:

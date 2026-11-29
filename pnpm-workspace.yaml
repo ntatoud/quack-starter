@@ -45,6 +45,6 @@ overrides:
   vite: "catalog:"
   # Two Effect copies do not share services or schemas.
   effect: "catalog:"
-  # Vite+ pins its own tsrs, for type-aware lint: one copy, so the lint and `typecheck:ci` agree.
+  # Vite+ pins its own tsrs, for type-aware lint: one copy, so the lint and `typecheck` agree.
   tsrs: "catalog:"
   "@effect/vitest>vitest": "-"

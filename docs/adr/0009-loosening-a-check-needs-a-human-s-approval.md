@@ -15,7 +15,7 @@ Agents write most of the code, and a check that fails can be passed two ways: fi
   - a looser `.fallowrc.jsonc`: a rule turned down, an entry, ignore, or other setting added or changed;
   - an added suppression: `oxlint-disable`, `eslint-disable`, `@ts-ignore`, `@ts-nocheck`, `fallow-ignore`, `@expected-unused`, and `@ts-expect-error` outside a test, where a type test expects the error on purpose;
   - a change to an existing rule of `@quack/oxlint-plugin`, a line gone from its `index.ts`, which registers the rules, or a change to the guard itself. A new rule passes;
-  - a change to what runs the checks: the root scripts `check`, `lint`, `lint-guard`, `fallow`, `test`, `typecheck`, `typecheck:ci` and `fmt:check`, the `staged` block of `vite.config.ts`, or a hook in `.vite-hooks/`.
+  - a change to what runs the checks: the root scripts `check`, `lint`, `lint-guard`, `fallow`, `test`, `typecheck` and `fmt:check`, the `staged` block of `vite.config.ts`, or a hook in `.vite-hooks/`.
 
   It reads suppressions in code files only (`.js`, `.ts` and their kinds), not in docs, generated files or vendored skills, which quote them. A directive may name a core rule with or without `eslint/`, and the `never` list holds either way.
 
