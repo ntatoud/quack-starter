@@ -111,14 +111,17 @@ export default defineConfig({
       },
       {
         files: ["apps/server/src/**", "apps/web/src/**"],
+        rules: { "quack/module-boundaries": "error" },
+      },
+      {
+        files: ["apps/*/src/**", "packages/*/src/**"],
         rules: {
-          "quack/module-boundaries": "error",
-          // A warning while the modules move to index.ts and lib/: the tests outside these paths go with them.
           "quack/test-placement": [
-            "warn",
+            "error",
             {
               allow: [
-                // The Api, the MCP endpoint and the SMTP adapter, beside the index.ts of their module, and the assembled Routes.
+                // The Api, the MCP endpoint, mail's SMTP and the AI Client HttpClient, beside the index.ts of their
+                // module, and the assembled Routes.
                 "apps/server/src/modules/*/*.test.ts",
                 "apps/server/src/server.test.ts",
                 // Scripts beside the server.
@@ -129,6 +132,19 @@ export default defineConfig({
                 "apps/web/src/lib/api-relay.test.ts",
                 "apps/web/src/frame-ancestors.test.ts",
                 "apps/web/src/routes-redirects.test.tsx",
+                // A package, through its exports.
+                "packages/contracts/src/api.test.ts",
+                "packages/contracts/src/*/*-api.test.ts",
+                "packages/effect-kysely/src/*.test.ts",
+                "packages/effect-query/src/*.test.ts",
+                "packages/emails/src/templates/*.test.ts",
+                "packages/form/src/*.test.{ts,tsx}",
+                "packages/ui-state/src/*.test.ts",
+                "packages/ui/src/components/*.test.tsx",
+                "packages/ui/src/data-table/*.test.{ts,tsx}",
+                "packages/ui/src/styles/*.test.tsx",
+                // Each rule, as the linter runs it.
+                "packages/oxlint-plugin/src/rules/*.test.ts",
               ],
             },
           ],

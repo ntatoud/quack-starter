@@ -8,7 +8,7 @@ type Options = ReadonlyArray<{ readonly allow: string[] }>;
 
 export default defineRule({
   meta: {
-    type: "suggestion",
+    type: "problem",
     docs: {
       description:
         "A test file sits only at a tested interface, which the `allow` globs name, relative to the linter's cwd; it is judged by its path.",
@@ -39,7 +39,7 @@ export default defineRule({
         context.report({
           loc: { start: { line: 1, column: 0 }, end: { line: 1, column: 0 } },
           message:
-            "A test sits only at a tested interface, and this path is none: test it through its module's index.ts.",
+            "A test sits only at a tested interface, and this path is none: test it through its module's index.ts, or its package's exports.",
         }),
     };
   },
