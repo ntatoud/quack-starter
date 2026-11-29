@@ -5,8 +5,7 @@ import { McpServer, Toolkit } from "effect/ai";
 import { HttpClient, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder, HttpApiClient, HttpApiMiddleware } from "effect/http-api";
 
-import { accessTo } from "#/modules/ai-clients/index.ts";
-import { McpCaller } from "#/modules/sessions/index.ts";
+import { accessTo, McpCaller } from "#/modules/permissions/index.ts";
 import {
   type DerivedTool,
   endpointsByTool,
@@ -98,9 +97,9 @@ const visibleToCaller = (tools: ReadonlyArray<DerivedTool>) => {
       const endpoint = endpoints.get(target);
 
       if (endpoint === undefined) return false;
-      const { permissions } = yield* McpCaller;
+      const caller = yield* McpCaller;
 
-      return (yield* accessTo(endpoint, permissions))._tag !== "Refused";
+      return (yield* accessTo(endpoint, caller))._tag !== "Refused";
     }),
   );
 };

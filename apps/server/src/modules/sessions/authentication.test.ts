@@ -16,7 +16,7 @@ import {
   HttpApiTest,
 } from "effect/http-api";
 
-import { McpCaller } from "#/modules/sessions/index.ts";
+import { McpCaller } from "#/modules/permissions/index.ts";
 import { TestApi } from "#/modules/testing/index.ts";
 
 class ProbeApi extends HttpApi.make("probe").add(

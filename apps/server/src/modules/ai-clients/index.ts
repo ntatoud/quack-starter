@@ -7,8 +7,6 @@ import { Grants } from "#/modules/ai-clients/lib/grants.ts";
 import { GrantsHandlers } from "#/modules/ai-clients/lib/grants-handlers.ts";
 import { OAuthHandlers } from "#/modules/ai-clients/lib/oauth-handlers.ts";
 
-export { accessTo } from "#/modules/ai-clients/lib/access.ts";
-
 export { AiClientHttpClient } from "#/modules/ai-clients/lib/ai-client-http-client.ts";
 
 /** What `/api/mcp` asks of the Grants: who an access token acts for. */

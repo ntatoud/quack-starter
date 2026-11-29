@@ -1,11 +1,9 @@
 import { Authentication } from "@quack/contracts/identity/authentication";
 import { Effect, Layer, Option } from "effect";
 
-import { callAs } from "#/modules/sessions/lib/authorize.ts";
-import { McpCaller } from "#/modules/sessions/lib/mcp-caller.ts";
+import { callAs, McpCaller, sessionCaller } from "#/modules/permissions/index.ts";
 import { SessionCookie } from "#/modules/sessions/lib/session-cookie.ts";
 import { Sessions } from "#/modules/sessions/lib/sessions.ts";
-import { rolePermissions } from "#/modules/users/index.ts";
 
 export const AuthenticationMiddleware = Layer.effect(
   Authentication,
@@ -31,10 +29,7 @@ export const AuthenticationMiddleware = Layer.effect(
           yield* cookie.set({ token: credential, expiresAt: extendedUntil.value });
         }
 
-        return yield* callAs(httpEffect, endpoint, {
-          user,
-          permissions: rolePermissions(user.role),
-        });
+        return yield* callAs(httpEffect, endpoint, sessionCaller(user));
       }),
     });
   }),

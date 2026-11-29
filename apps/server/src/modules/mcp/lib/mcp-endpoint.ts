@@ -6,8 +6,8 @@ import { type Headers, HttpRouter, HttpServerRequest, HttpServerResponse } from 
 import type { HttpApiEndpoint } from "effect/http-api";
 
 import { ServerConfig } from "#/config.ts";
-import { accessTo, Grants } from "#/modules/ai-clients/index.ts";
-import { McpCaller } from "#/modules/sessions/index.ts";
+import { Grants } from "#/modules/ai-clients/index.ts";
+import { accessTo, type Caller, McpCaller } from "#/modules/permissions/index.ts";
 import { contractTools } from "#/modules/mcp/lib/contract-tools.ts";
 import { deriveTools, endpointsByTool } from "#/modules/mcp/lib/derive-tools.ts";
 
@@ -31,7 +31,7 @@ const callerOf = (grants: Grants["Service"], authorization: string | undefined) 
 const stepUpOf = (
   endpoints: ReadonlyMap<string, HttpApiEndpoint.Top>,
   headers: Headers.Headers,
-  { permissions }: McpCaller["Service"],
+  caller: Caller,
 ) => {
   const name = headers["mcp-name"];
 
@@ -42,7 +42,7 @@ const stepUpOf = (
 
   return endpoint === undefined
     ? Effect.succeedNone
-    : Effect.map(accessTo(endpoint, permissions), (access) =>
+    : Effect.map(accessTo(endpoint, caller), (access) =>
         access._tag === "StepUp" ? Option.some(access.scope) : Option.none(),
       );
 };
