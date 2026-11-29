@@ -2,14 +2,8 @@ import { base, en, Faker } from "@faker-js/faker";
 import type { Api } from "@quack/contracts/api";
 import { devPassword } from "@quack/contracts/identity/dev-accounts";
 import { CountryCode, Profile, Team } from "@quack/contracts/identity/profile";
-import {
-  Email,
-  type Role,
-  TimeZone,
-  User,
-  UserId,
-  type UserStatus,
-} from "@quack/contracts/identity/user";
+import { Email, TimeZone, User, UserId } from "@quack/contracts/identity/user";
+import type { Role, UserStatus } from "@quack/contracts/identity/user";
 import { DateTime, Effect, Redacted, Schema } from "effect";
 import type { HttpApiClient } from "effect/http-api";
 
@@ -34,9 +28,9 @@ const timeZones = [
   ].map((zone) => Schema.decodeSync(TimeZone)(zone)),
 ];
 
-const randomUsers = (faker: Faker, count: number): ReadonlyArray<User> => {
+const randomUsers = (faker: Faker, count: number): readonly User[] => {
   const emails = new Set<string>();
-  const users: Array<User> = [];
+  const users: User[] = [];
 
   while (users.length < count) {
     const firstName = faker.person.firstName();

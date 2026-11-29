@@ -1,6 +1,7 @@
 import * as React from "react";
 import { InputGroup as InputGroupPrimitive } from "@ui-sdk/react/input";
-import { cva, type VariantProps } from "class-variance-authority";
+import { cva } from "class-variance-authority";
+import type { VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 
 import { Button } from "@quack/ui/components/button";

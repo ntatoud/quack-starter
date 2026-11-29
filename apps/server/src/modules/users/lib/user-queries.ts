@@ -1,21 +1,24 @@
 import { EmailAlreadyTaken } from "@quack/contracts/identity/identity-errors";
 import { Email, Role, User, UserId } from "@quack/contracts/identity/user";
-import { type UserOrder, UserListQuery } from "@quack/contracts/users/users-api";
-import { type DateTime, Effect, Option, Schema } from "effect";
+import { UserListQuery } from "@quack/contracts/users/users-api";
+import type { UserOrder } from "@quack/contracts/users/users-api";
+import { Effect, Option, Schema } from "effect";
+import type { DateTime } from "effect";
 import { executor } from "@quack/effect-kysely/kysely";
 import { SqlSchema } from "effect/sql";
 import type { SqlError } from "effect/sql/SqlError";
-import {
-  type Expression,
-  type ExpressionBuilder,
-  type OrderByItemBuilder,
-  type QueryCreator,
-  type SqlBool,
-  sql,
+import { sql } from "kysely";
+import type {
+  Expression,
+  ExpressionBuilder,
+  OrderByItemBuilder,
+  QueryCreator,
+  SqlBool,
 } from "kysely";
 import { jsonBuildObject } from "kysely/helpers/postgres";
 
-import { db, isStorableId, type Tables } from "#/database/db.ts";
+import { db, isStorableId } from "#/database/db.ts";
+import type { Tables } from "#/database/db.ts";
 
 const UserWithHash = Schema.Struct({ user: User, passwordHash: Schema.String });
 
@@ -24,7 +27,7 @@ const UserPage = Schema.Struct({ items: Schema.Array(User), total: Schema.Int })
 const byStorableId = <A, E>(id: UserId, query: Effect.Effect<A, E>, none: A): Effect.Effect<A> =>
   isStorableId(id) ? Effect.orDie(query) : Effect.succeed(none);
 
-const escapeLike = (text: string) => text.replaceAll(/[\\%_]/gu, "\\$&");
+const escapeLike = (text: string) => text.replaceAll(/[\\%_]/gu, String.raw`\$&`);
 
 type UsersWithProfiles = ExpressionBuilder<Tables, "users" | "userProfiles">;
 
@@ -60,7 +63,7 @@ const userJson = (eb: UsersWithProfiles) =>
       .end(),
   });
 
-const sortKeys: Record<UserOrder, ReadonlyArray<(eb: UsersWithProfiles) => Expression<unknown>>> = {
+const sortKeys: Record<UserOrder, readonly ((eb: UsersWithProfiles) => Expression<unknown>)[]> = {
   email: [(eb) => eb.ref("email")],
   name: [(eb) => eb.fn("lower", ["lastName"]), (eb) => eb.fn("lower", ["firstName"])],
   role: [(eb) => eb.ref("role")],
@@ -180,13 +183,13 @@ export const userQueries = Effect.gen(function* () {
         { key: (eb: UsersWithProfiles) => eb.ref("email"), direction: "asc" as const },
       ];
 
-      const pageIds = keys
-        .reduce(
-          (query, { key, direction }) => query.orderBy(key, (ob) => order(ob, direction)),
-          usersWithProfiles.select("users.id").where(matches),
-        )
-        .limit(pageSize)
-        .offset((page - 1) * pageSize);
+      let pageQuery = usersWithProfiles.select("users.id").where(matches);
+
+      for (const { key, direction } of keys) {
+        pageQuery = pageQuery.orderBy(key, (ob) => order(ob, direction));
+      }
+
+      const pageIds = pageQuery.limit(pageSize).offset((page - 1) * pageSize);
 
       return execute(
         db.selectNoFrom(() => [
@@ -195,18 +198,15 @@ export const userQueries = Effect.gen(function* () {
             .where(matches)
             .as("total"),
           usersWithProfiles
-            .select((eb) =>
-              eb.fn
-                .coalesce(
-                  keys.reduce(
-                    (aggregate, { key, direction }) =>
-                      aggregate.orderBy(key, (ob) => order(ob, direction)),
-                    eb.fn.jsonAgg(userJson(eb)),
-                  ),
-                  sql<[]>`'[]'`,
-                )
-                .as("items"),
-            )
+            .select((eb) => {
+              let items = eb.fn.jsonAgg(userJson(eb));
+
+              for (const { key, direction } of keys) {
+                items = items.orderBy(key, (ob) => order(ob, direction));
+              }
+
+              return eb.fn.coalesce(items, sql<[]>`'[]'`).as("items");
+            })
             .where("users.id", "in", pageIds)
             .as("items"),
         ]),

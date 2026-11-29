@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { addedSuppressions } from "#/suppressions.ts";
 
-const diffOf = (file: string, start: number, lines: ReadonlyArray<string>) =>
+const diffOf = (file: string, start: number, lines: readonly string[]) =>
   [
     `diff --git ${file} ${file}`,
     `--- ${file}`,

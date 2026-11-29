@@ -125,18 +125,20 @@ const keyOf = ({ value, context: { answer: _, ...context } }: SessionModelState)
  * changes nothing the model tells apart.
  */
 const holds = ({ context }: SessionModelState, { type }: SessionModelEvent) => {
-  switch (type) {
-    case "signInWithFormerPassword":
-      return context.hasFormerPassword;
-    case "confirmReset":
-      return context.link !== "none";
-    case "confirmReplacedLink":
-      return context.holdsReplacedLink;
-    case "waitAnHour":
-      return context.link === "live";
-    default:
-      return true;
-  }
+  const held: Record<SessionModelEvent["type"], boolean> = {
+    changePassword: true,
+    confirmReplacedLink: context.holdsReplacedLink,
+    confirmReset: context.link !== "none",
+    reactivate: true,
+    requestReset: true,
+    signIn: true,
+    signInWithFormerPassword: context.hasFormerPassword,
+    signOut: true,
+    suspend: true,
+    waitAnHour: context.link === "live",
+  };
+
+  return held[type];
 };
 
 const canSend = (snapshot: SessionModelState, event: SessionModelEvent) =>

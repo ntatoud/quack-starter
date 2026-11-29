@@ -8,15 +8,15 @@ import { listOf } from "#/lib/list-of.ts";
  */
 export type ConsentAsk =
   | { readonly _tag: "First" }
-  | { readonly _tag: "More"; readonly added: ReadonlyArray<Permission> }
+  | { readonly _tag: "More"; readonly added: readonly Permission[] }
   | { readonly _tag: "Again" };
 
 export const consentAsk = ({
   permissions,
   grantedPermissions,
 }: {
-  readonly permissions: ReadonlyArray<Permission>;
-  readonly grantedPermissions: ReadonlyArray<Permission> | null;
+  readonly permissions: readonly Permission[];
+  readonly grantedPermissions: readonly Permission[] | null;
 }): ConsentAsk => {
   if (grantedPermissions === null) return { _tag: "First" };
   const added = permissions.filter((permission) => !grantedPermissions.includes(permission));
@@ -30,7 +30,7 @@ export const consentAsk = ({
  */
 export const consentSentence = (
   aiClient: { readonly name: string; readonly host: string },
-  permissions: ReadonlyArray<Permission>,
+  permissions: readonly Permission[],
   ask: ConsentAsk,
 ) => {
   const from = `${aiClient.name}, from ${aiClient.host},`;

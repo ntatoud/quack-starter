@@ -1,6 +1,7 @@
 import { SidebarInset, SidebarProvider } from "@quack/ui/components/sidebar";
 import { Outlet } from "@tanstack/react-router";
-import { createContext, type ReactNode, use } from "react";
+import { createContext, use } from "react";
+import type { ReactNode } from "react";
 
 import type { LinkTarget } from "#/features/layout/lib/sidebar-link.tsx";
 import { Sidebar } from "#/features/layout/lib/sidebar.tsx";

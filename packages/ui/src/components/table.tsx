@@ -1,4 +1,5 @@
-import { cva, type VariantProps } from "class-variance-authority";
+import { cva } from "class-variance-authority";
+import type { VariantProps } from "class-variance-authority";
 import * as React from "react";
 
 import { cn } from "cn";
@@ -159,7 +160,7 @@ function TableHead({
   return (
     <th
       data-slot="table-head"
-      data-sticky={sticky || undefined}
+      data-sticky={(sticky ?? false) || undefined}
       className={cn(tableHeadVariants({ sticky, pinEdge, shrink, align, spans }), className)}
       {...props}
     />
@@ -206,7 +207,7 @@ function TableCell({
   return (
     <td
       data-slot="table-cell"
-      data-sticky={sticky || undefined}
+      data-sticky={(sticky ?? false) || undefined}
       className={cn(tableCellVariants({ sticky, pinEdge, shrink, align, wrap, tone }), className)}
       {...props}
     />

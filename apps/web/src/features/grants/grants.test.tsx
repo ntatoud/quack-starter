@@ -2,7 +2,8 @@ import type { Grant } from "@quack/contracts/grants/grant";
 import { describe, expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
-import { type ApiHandler, renderApp } from "#/testing/render-app.tsx";
+import { renderApp } from "#/testing/render-app.tsx";
+import type { ApiHandler } from "#/testing/render-app.tsx";
 
 const hour = 60 * 60 * 1000;
 const day = 24 * hour;
@@ -51,14 +52,14 @@ const idOf = (request: Request) => new URL(request.url).pathname.split("/").at(-
  * The Grants of the API, kept in memory: a PATCH narrows one and a DELETE removes it. A test replaces how one endpoint
  * answers in `overrides`, and reads what the page sent with `sent`.
  */
-const grantsApi = (...initial: ReadonlyArray<typeof Grant.Encoded>) => {
+const grantsApi = (...initial: readonly (typeof Grant.Encoded)[]) => {
   let listed = [...initial];
 
-  const requests: Array<{
+  const requests: {
     readonly endpoint: Endpoint;
     readonly id: string | undefined;
     readonly body: unknown;
-  }> = [];
+  }[] = [];
 
   const overrides: Partial<Record<Endpoint, ApiHandler>> = {};
 
@@ -138,7 +139,7 @@ describe("the AI Clients page", () => {
 
     await expect.element(page.getByText("No AI Client can act for you yet")).toBeVisible();
     await expect
-      .element(page.getByText(`${window.location.origin}/api/mcp`, { exact: true }))
+      .element(page.getByText(`${globalThis.location.origin}/api/mcp`, { exact: true }))
       .toBeVisible();
     await expect.element(page.getByText(/then approve/u)).toBeVisible();
   });

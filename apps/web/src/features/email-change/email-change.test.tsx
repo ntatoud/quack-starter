@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
-import { type ApiHandler, renderApp, testUser } from "#/testing/render-app.tsx";
+import { renderApp, testUser } from "#/testing/render-app.tsx";
+import type { ApiHandler } from "#/testing/render-app.tsx";
 
 const password = "correct horse battery staple";
 
@@ -28,7 +29,7 @@ const endpointOf = (request: Request): Endpoint | undefined => {
  */
 const emailChangeApi = () => {
   let pendingEmail: string | null = null;
-  const requests: Array<{ readonly endpoint: Endpoint; readonly body: unknown }> = [];
+  const requests: { readonly endpoint: Endpoint; readonly body: unknown }[] = [];
   const overrides: Partial<Record<Endpoint, ApiHandler>> = {};
 
   const answer: Record<Endpoint, ApiHandler> = {

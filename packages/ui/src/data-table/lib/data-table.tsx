@@ -1,14 +1,7 @@
-import {
-  type Cell,
-  type ColumnDef,
-  type Header,
-  type ReactTable,
-  type Row,
-  type RowData,
-  tableFeatures,
-  useTable,
-} from "@tanstack/react-table";
-import { useVirtualizer, type VirtualItem, type Virtualizer } from "@tanstack/react-virtual";
+import { tableFeatures, useTable } from "@tanstack/react-table";
+import type { Cell, ColumnDef, Header, ReactTable, Row, RowData } from "@tanstack/react-table";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import type { VirtualItem, Virtualizer } from "@tanstack/react-virtual";
 import {
   ScrollArea as ScrollAreaPrimitive,
   ScrollAreaContent,
@@ -24,15 +17,16 @@ import { DataTableColumnHeader } from "#/data-table/lib/column-header.tsx";
 import { RowSelectionRoot } from "#/data-table/lib/row-selection-parts.tsx";
 import { onRowKeyDown } from "#/data-table/lib/row-keyboard.ts";
 import { useEmptySlot } from "#/data-table/lib/use-empty-slot.ts";
-import { type Pin, selectColumnId, usePinLayout } from "#/data-table/lib/use-pin-layout.ts";
+import { selectColumnId, usePinLayout } from "#/data-table/lib/use-pin-layout.ts";
+import type { Pin } from "#/data-table/lib/use-pin-layout.ts";
 import { useRowFocus } from "#/data-table/lib/use-row-focus.ts";
 import type { RowSelectionRow as RowOfSelection } from "#/data-table/lib/row-selection.ts";
 import {
-  type DataTableSelection,
   SelectableRow,
   SelectAllCheckbox,
   SelectRowCheckbox,
 } from "#/data-table/lib/selection.tsx";
+import type { DataTableSelection } from "#/data-table/lib/selection.tsx";
 import type {
   DataTableFilterKey,
   DataTableSorting,
@@ -73,9 +67,9 @@ export type DataTableHeaders<Sort extends string = string, FilterKey extends str
   readonly openFilter: (key: FilterKey | "search") => void;
   /** Whether a header can offer `target` as its filter: the search only while the toolbar shows one. */
   readonly canFilter?: (target: FilterKey | "search") => boolean;
-  readonly hiddenColumns?: ReadonlyArray<string>;
+  readonly hiddenColumns?: readonly string[];
   /** The ids of the columns pinned at the start of the rows, in order. */
-  readonly pinnedColumns?: ReadonlyArray<string>;
+  readonly pinnedColumns?: readonly string[];
   /** Changes whenever other rows show (a page, a sorting, a search): the rows scroll back to the top. */
   readonly rowsKey?: string;
 };
@@ -124,7 +118,7 @@ export type DataTableColumnGroup<
 > = {
   readonly id: string;
   readonly title: string;
-  readonly columns: ReadonlyArray<DataTableColumn<TData, Sort, FilterKey>>;
+  readonly columns: readonly DataTableColumn<TData, Sort, FilterKey>[];
   readonly sortable?: never;
   readonly filter?: FilterKey | "search";
 };
@@ -202,9 +196,9 @@ const isGroup = (column: AnyColumn): column is DataTableColumnGroup<RowData> =>
 
 /** The columns but the hidden ones, and a group whose columns are all hidden. */
 const visibleColumns = <Column extends DataTableColumn<RowData>>(
-  columns: ReadonlyArray<Column>,
+  columns: readonly Column[],
   hidden: ReadonlySet<string>,
-): ReadonlyArray<Column> =>
+): readonly Column[] =>
   columns.flatMap((column) => {
     // Only a column with a title hides: the menu of columns lists no other, so nothing would bring it back.
     if (!isGroup(column))
@@ -214,7 +208,7 @@ const visibleColumns = <Column extends DataTableColumn<RowData>>(
     return kept.length === 0 ? [] : [{ ...column, columns: kept }];
   });
 
-const hasTitledLeaf = (columns: ReadonlyArray<DataTableColumn<RowData>>): boolean =>
+const hasTitledLeaf = (columns: readonly DataTableColumn<RowData>[]): boolean =>
   columns.some((column) => (isGroup(column) ? hasTitledLeaf(column.columns) : isTitled(column)));
 
 /** The layout a column asks for: read from its definition, which TanStack hands back as it was given. */
@@ -260,7 +254,7 @@ const isOwnClick = (event: React.MouseEvent<HTMLElement>) => {
   if (control !== null && event.currentTarget.contains(control)) return false;
 
   // A drag that selected text is not a click.
-  return (window.getSelection()?.toString() ?? "") === "";
+  return (globalThis.getSelection()?.toString() ?? "") === "";
 };
 
 const definitionOf = (column: DataTableColumn<RowData>): ColumnDefOf<RowData> => {
@@ -275,10 +269,7 @@ const definitionOf = (column: DataTableColumn<RowData>): ColumnDefOf<RowData> =>
 };
 
 /** The title of the column `id`, among groups too. */
-const titleOf = (
-  columns: ReadonlyArray<DataTableColumn<RowData>>,
-  id: string,
-): string | undefined => {
+const titleOf = (columns: readonly DataTableColumn<RowData>[], id: string): string | undefined => {
   for (const column of columns) {
     if (isGroup(column)) {
       const inner = titleOf(column.columns, id);
@@ -329,7 +320,7 @@ function TableRoot({
   selection?: {
     selected: ReadonlySet<string>;
     onSelectedChange: (selected: ReadonlySet<string>) => void;
-    rows: ReadonlyArray<RowOfSelection>;
+    rows: readonly RowOfSelection[];
     allRows: boolean;
   };
   label?: string | undefined;
@@ -387,7 +378,7 @@ const idsOf = (key: string) => (key === "" ? [] : key.split("\n"));
 // Columns declared once keep their identity, so the table does not rebuild them on every render. The checkboxes read
 // the selection from a context, so a new selection does not rebuild them either.
 function useColumnDefinitions<TData extends RowData>(
-  columns: ReadonlyArray<DataTableColumn<TData, string, string>>,
+  columns: readonly DataTableColumn<TData, string, string>[],
   headers: DataTableHeaders | undefined,
   selectable: boolean,
 ) {
@@ -395,7 +386,7 @@ function useColumnDefinitions<TData extends RowData>(
   const pinnedKey = (headers?.pinnedColumns ?? []).join("\n");
 
   return React.useMemo(() => {
-    const all = columns as ReadonlyArray<DataTableColumn<RowData>>;
+    const all = columns as readonly DataTableColumn<RowData>[];
     const visible = visibleColumns(all, new Set(idsOf(hiddenKey)));
     // A URL that hides every column with a title hides none, as the menu of columns reads it: a table of its untitled
     // columns only (the actions of a row) is no table.
@@ -410,9 +401,9 @@ function useColumnDefinitions<TData extends RowData>(
     const ordered = [...pins, ...kept.filter((column) => !pins.includes(column))].map(definitionOf);
 
     return {
-      definitions: (selectable ? [selectColumn, ...ordered] : ordered) as ReadonlyArray<
-        ColumnDefOf<TData>
-      >,
+      definitions: (selectable
+        ? [selectColumn, ...ordered]
+        : ordered) as readonly ColumnDefOf<TData>[],
       pinned: pins.map((column) => column.id ?? ""),
     };
   }, [columns, hiddenKey, pinnedKey, selectable]);
@@ -422,7 +413,7 @@ function useColumnDefinitions<TData extends RowData>(
 // scroll); kept by what they answer, so `canSelect` and `rowLabel` written inline do not make every checkbox render
 // again.
 function useSelectionRows<TData extends RowData>(
-  rows: ReadonlyArray<Row<typeof features, TData>>,
+  rows: readonly Row<typeof features, TData>[],
   selection: DataTableSelection<TData> | undefined,
 ) {
   const selecting = selection !== undefined;
@@ -442,10 +433,10 @@ function useSelectionRows<TData extends RowData>(
     [rows, selecting, canSelect, rowLabel],
   );
 
-  return React.useMemo<ReadonlyArray<RowOfSelection> | null>(() => {
+  return React.useMemo<readonly RowOfSelection[] | null>(() => {
     if (!selecting) return null;
     const selectableIds = new Set(idsOf(selectableKey));
-    const names = JSON.parse(labelsKey) as ReadonlyArray<string>;
+    const names = JSON.parse(labelsKey) as readonly string[];
 
     return rows.map((row, i) => ({
       value: row.id,
@@ -456,7 +447,7 @@ function useSelectionRows<TData extends RowData>(
 }
 
 const sortMessageOf = (
-  columns: ReadonlyArray<DataTableColumn<RowData>>,
+  columns: readonly DataTableColumn<RowData>[],
   sorting: DataTableSorting | undefined,
 ) => {
   const title = sorting === undefined ? undefined : titleOf(columns, sorting.column);
@@ -468,7 +459,7 @@ const sortMessageOf = (
 
 // Most screen readers say nothing when `aria-sort` changes: the table says the new sorting itself.
 function useSortAnnouncement(
-  columns: ReadonlyArray<DataTableColumn<RowData>>,
+  columns: readonly DataTableColumn<RowData>[],
   sorting: DataTableSorting | undefined,
 ) {
   const sortingKey = sorting === undefined ? "" : `${sorting.column}:${sorting.direction}`;
@@ -504,13 +495,13 @@ const useRowVirtualizer = (
 // only the rows in view are rendered: the first of them when the last focused is not. Not the first rendered, which
 // may be one of the rows kept above the view: the first in view, so Tab does not scroll the table back.
 const firstInViewOf = (
-  items: ReadonlyArray<{ index: number; start: number }>,
+  items: readonly { index: number; start: number }[],
   scrollOffset: number | null,
 ) => items.find((item) => item.start >= (scrollOffset ?? 0)) ?? items[0];
 
 const tabbableRowOf = (
-  rows: ReadonlyArray<{ id: string }>,
-  items: ReadonlyArray<{ index: number; start: number }>,
+  rows: readonly { id: string }[],
+  items: readonly { index: number; start: number }[],
   scrollOffset: number | null,
   activeRow: string | null,
   isVirtual: boolean,
@@ -822,8 +813,8 @@ function TableRows<TData extends RowData>({
   empty,
   keepFocusInTable,
 }: {
-  rows: ReadonlyArray<Row<typeof features, TData>>;
-  items: ReadonlyArray<VirtualItem>;
+  rows: readonly Row<typeof features, TData>[];
+  items: readonly VirtualItem[];
   totalSize: number;
   columnCount: number;
   empty: ReactNode;
@@ -960,7 +951,7 @@ const scoped = (prefix: string, label: string | undefined) =>
 
 const rootSelection = <TData extends RowData>(
   selection: DataTableSelection<TData> | undefined,
-  rows: ReadonlyArray<RowOfSelection> | null,
+  rows: readonly RowOfSelection[] | null,
   allRows: boolean,
 ) =>
   selection !== undefined && rows !== null
@@ -1027,8 +1018,8 @@ function useGrid<TData extends RowData>({
   empty,
 }: {
   headers: DataTableHeaders | undefined;
-  columns: ReadonlyArray<DataTableColumn<TData, string, string>>;
-  data: ReadonlyArray<TData>;
+  columns: readonly DataTableColumn<TData, string, string>[];
+  data: readonly TData[];
   getRowId: ((row: TData) => string) | undefined;
   selection: DataTableSelection<TData> | undefined;
   virtual: { readonly rowHeight: number; readonly overscan?: number } | undefined;
@@ -1060,7 +1051,7 @@ function useGrid<TData extends RowData>({
   const virtualizer = useRowVirtualizer(virtual, rows.length, viewport, size.height);
 
   const sortMessage = useSortAnnouncement(
-    columns as ReadonlyArray<DataTableColumn<RowData>>,
+    columns as readonly DataTableColumn<RowData>[],
     headers?.sorting,
   );
 
@@ -1119,8 +1110,8 @@ export function DataTable<
   /** What `useDataTable` answers: the headers sort and filter through it, and tell assistive tech the sorting. */
   table?: DataTableHeaders<Sort, FilterKey>;
   /** Declared outside the component, or memoized: new columns on every render rebuild the table every time. */
-  columns: ReadonlyArray<DataTableColumn<TData, NoInfer<Sort>, NoInfer<FilterKey>>>;
-  data: ReadonlyArray<TData>;
+  columns: readonly DataTableColumn<TData, NoInfer<Sort>, NoInfer<FilterKey>>[];
+  data: readonly TData[];
   /** What the body shows with no row: `DataTableEmptyState`, `DataTableLoadingState`, `DataTableErrorState`. */
   empty?: ReactNode;
   footer?: ReactNode;

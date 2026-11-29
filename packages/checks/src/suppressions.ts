@@ -28,18 +28,18 @@ const EXEMPT = [
 const exempt = (file: string, text: string) =>
   !CODE.test(file) ||
   EXEMPT.some((glob) => Path.matchesGlob(file, glob)) ||
-  (TYPE_TEST.test(file) && !text.replace(/@ts-expect-error\b/gu, "").match(SUPPRESSION));
+  (TYPE_TEST.test(file) && !SUPPRESSION.test(text.replaceAll(/@ts-expect-error\b/gu, "")));
 
 /** The file a header names, from its `+++ new` line; none for a deleted file. */
-const fileOf = (header: ReadonlyArray<string>) => {
+const fileOf = (header: readonly string[]) => {
   const target = header.find((row) => row.startsWith("+++ "));
 
   return target === undefined || target === "+++ /dev/null" ? undefined : target.slice(4);
 };
 
 /** The added lines of a file's hunks, each with its line in the new file. */
-const addedLines = (hunks: ReadonlyArray<string>) => {
-  const lines: Array<{ readonly line: number; readonly text: string }> = [];
+const addedLines = (hunks: readonly string[]) => {
+  const lines: { readonly line: number; readonly text: string }[] = [];
   let line = 0;
 
   for (const row of hunks) {
@@ -56,7 +56,7 @@ const addedLines = (hunks: ReadonlyArray<string>) => {
 };
 
 /** One file's part of the diff: its header (`--- old`, `+++ new`) up to its first hunk, then its hunks. */
-const suppressionsOfFile = (part: string): ReadonlyArray<Suppression> => {
+const suppressionsOfFile = (part: string): readonly Suppression[] => {
   const rows = part.split("\n");
   const firstHunk = rows.findIndex((row) => row.startsWith("@@"));
   const file = firstHunk === -1 ? undefined : fileOf(rows.slice(0, firstHunk));
@@ -72,5 +72,5 @@ const suppressionsOfFile = (part: string): ReadonlyArray<Suppression> => {
  * The suppressions a unified diff (`git diff --unified=0 --no-prefix`) adds, each on its line of the new file. An
  * added line may start with `++ ` too: only a file's header names it.
  */
-export const addedSuppressions = (diff: string): ReadonlyArray<Suppression> =>
+export const addedSuppressions = (diff: string): readonly Suppression[] =>
   diff.split(/^(?=diff )/mu).flatMap(suppressionsOfFile);

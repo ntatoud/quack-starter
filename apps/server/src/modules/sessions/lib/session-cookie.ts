@@ -1,6 +1,7 @@
 import { sessionCookie } from "@quack/contracts/identity/authentication";
 import { Context, DateTime, Effect, Layer } from "effect";
-import { HttpEffect, type HttpServerRequest, HttpServerResponse } from "effect/http";
+import { HttpEffect, HttpServerResponse } from "effect/http";
+import type { HttpServerRequest } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 
 import { ServerConfig } from "#/config.ts";

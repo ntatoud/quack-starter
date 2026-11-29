@@ -3,10 +3,10 @@
  * guard asks approval for it rather than guess.
  */
 
-import { isRecord, type Json, type JsonRecord, recordOf } from "#/jsonc.ts";
+import { isArray, isRecord, recordOf } from "#/jsonc.ts";
+import type { Json, JsonRecord } from "#/jsonc.ts";
 
-const arrayOf = (value: Json | undefined): ReadonlyArray<Json> =>
-  Array.isArray(value) ? value : [];
+const arrayOf = (value: Json | undefined): readonly Json[] => (isArray(value) ? value : []);
 
 const same = (a: Json | undefined, b: Json | undefined) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -39,10 +39,10 @@ const widenings = (
   path: string,
   base: Json | undefined,
   head: Json | undefined,
-): ReadonlyArray<string> => {
+): readonly string[] => {
   if (same(base, head) || head === undefined) return [];
 
-  if (Array.isArray(head)) {
+  if (isArray(head)) {
     const before = arrayOf(base);
 
     // A rule's options: an object at each position, judged key by key.
@@ -71,7 +71,7 @@ const added = (path: string, head: Json | undefined, newLoosens: boolean) =>
     : undefined;
 
 /** A rule at the same level, with other options: they mean what the rule makes of them, so name what they add. */
-const optionsChange = (path: string, before: ReadonlyArray<Json>, after: ReadonlyArray<Json>) =>
+const optionsChange = (path: string, before: readonly Json[], after: readonly Json[]) =>
   same(before, after)
     ? undefined
     : widenings(path, before, after).join("; ") || `${path}: its options changed`;
@@ -145,7 +145,7 @@ const overrideChanges = (base: Json | undefined, head: Json | undefined, baseRul
   const before = overridesOf(base);
   const after = overridesOf(head);
 
-  const changed = Array.from(after).flatMap(([files, override]) => {
+  const changed = [...after].flatMap(([files, override]) => {
     const path = `lint.overrides[files=${files}]`;
     const counterpart = before.get(files);
     const rules = recordOf(override["rules"]);
@@ -167,10 +167,10 @@ const overrideChanges = (base: Json | undefined, head: Json | undefined, baseRul
       without(override, OVERRIDE_KEYS),
     );
 
-    return ruleLoosenings.concat(removed, rest);
+    return [ruleLoosenings, removed, rest].flat();
   });
 
-  const dropped = Array.from(before)
+  const dropped = [...before]
     .filter(([files]) => !after.has(files))
     .flatMap(([files, override]) =>
       ruleChanges(`lint.overrides[files=${files}].rules`, override["rules"], {}).length > 0
@@ -187,7 +187,7 @@ const HANDLED = new Set(["rules", "categories", "options", "overrides", "plugins
 export const lintLoosenings = (
   base: Json | undefined,
   head: Json | undefined,
-): ReadonlyArray<string> => {
+): readonly string[] => {
   const before = recordOf(base);
   const after = recordOf(head);
   const options = recordOf(after["options"]);
@@ -226,7 +226,7 @@ export const lintLoosenings = (
 export const fallowLoosenings = (
   base: Json | undefined,
   head: Json | undefined,
-): ReadonlyArray<string> => {
+): readonly string[] => {
   const { rules: priorRules, ...priorRest } = recordOf(base);
   const { rules, ...rest } = recordOf(head);
 

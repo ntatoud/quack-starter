@@ -1,4 +1,5 @@
-import { formOptions, revalidateLogic, type StandardSchemaV1 } from "@tanstack/react-form";
+import { formOptions, revalidateLogic } from "@tanstack/react-form";
+import type { StandardSchemaV1 } from "@tanstack/react-form";
 import { Schema } from "effect";
 
 export const schemaFormOptions = <Values, Decoded>(

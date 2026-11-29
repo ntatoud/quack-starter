@@ -30,7 +30,7 @@ const droppedFromRequest = [...hopByHopHeaders, "host", "content-length", "expec
 // `fetch` hands an encoded body over decoded, so the headers that describe its encoding no longer hold.
 const encodingHeaders = ["content-encoding", "content-length"];
 
-const without = (source: Headers, names: ReadonlyArray<string>) => {
+const without = (source: Headers, names: readonly string[]) => {
   // Copying keeps each `Set-Cookie` as its own header.
   const headers = new Headers(source);
 

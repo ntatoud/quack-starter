@@ -5,7 +5,8 @@ export const elementOf = <T extends Element>(
   type: abstract new (...args: never) => T,
   node: Element | null | undefined,
 ): T => {
-  if (!(node instanceof type)) throw new Error(`Expected a ${type.name}, found ${String(node)}.`);
+  if (!(node instanceof type))
+    throw new TypeError(`Expected a ${type.name}, found ${node?.tagName ?? "nothing"}.`);
 
   return node;
 };

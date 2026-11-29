@@ -6,10 +6,10 @@ import { teamOptions } from "#/features/users/lib/team-options.ts";
 export type UsersFilterKey = "status" | "role" | "team";
 
 type UsersFilterOptions = {
-  readonly [Key in UsersFilterKey]: ReadonlyArray<{
+  readonly [Key in UsersFilterKey]: readonly {
     readonly value: NonNullable<UsersSearch[Key]>;
     readonly label: string;
-  }>;
+  }[];
 };
 
 const usersFilterOptions: UsersFilterOptions = {

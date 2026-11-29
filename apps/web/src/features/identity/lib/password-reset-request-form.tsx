@@ -2,7 +2,7 @@ import { TooManyAttempts } from "@quack/contracts/identity/identity-errors";
 import { PasswordResetRequestPayload } from "@quack/contracts/password-reset/password-reset-api";
 import type { Email } from "@quack/contracts/identity/user";
 import { schemaFormOptions } from "@quack/form/schema-form-options";
-import { SubmitFailed } from "@quack/form/submit-failed";
+import { SubmitFailedError } from "@quack/form/submit-failed";
 import { useAppForm } from "@quack/form/use-app-form";
 import { useMutation } from "@tanstack/react-query";
 import { Schema } from "effect";
@@ -30,7 +30,7 @@ export function PasswordResetRequestForm() {
       const payload = Schema.decodeSync(PasswordResetRequestPayload)(value);
 
       await requestPasswordReset.mutateAsync({ payload }).catch((cause: unknown) => {
-        throw new SubmitFailed(failureMessage(cause), { cause });
+        throw new SubmitFailedError(failureMessage(cause), { cause });
       });
 
       setSentTo(payload.email);

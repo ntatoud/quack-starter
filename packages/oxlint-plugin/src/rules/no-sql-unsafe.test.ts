@@ -24,7 +24,7 @@ const error = {
 
 new RuleTester().run("no-sql-unsafe", rule, {
   valid: [
-    { filename: adapter, code: "sql`SELECT * FROM todos WHERE id = ${id}`;" },
+    { filename: adapter, code: `sql\`SELECT * FROM todos WHERE id = \${id}\`;` },
     { filename: adapter, code: "sql.in(ids);" },
     { filename: adapter, code: "const unsafe = 1; unsafe;" },
     { filename: migration, code: "sql.unsafe(`CREATE TABLE todos ()`);" },
@@ -35,7 +35,7 @@ new RuleTester().run("no-sql-unsafe", rule, {
     { filename: adapter, code: 'import { sql as k } from "effect/sql"; k.raw(text);' },
   ],
   invalid: [
-    { filename: adapter, code: "sql.unsafe(`SELECT * FROM ${table}`);", errors: [error] },
+    { filename: adapter, code: `sql.unsafe(\`SELECT * FROM \${table}\`);`, errors: [error] },
     { filename: adapter, code: "client.unsafe(text);", errors: [error] },
     { filename: adapter, code: 'sql["unsafe"](text);', errors: [error] },
     { filename: adapter, code: "const { unsafe } = sql;", errors: [error] },

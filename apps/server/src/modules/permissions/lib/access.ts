@@ -3,12 +3,13 @@ import { Permission } from "@quack/contracts/permission";
 import { Effect, Option } from "effect";
 import type { HttpApiEndpoint } from "effect/http-api";
 
-import { authorize, type Caller } from "#/modules/permissions/lib/caller.ts";
+import { authorize } from "#/modules/permissions/lib/caller.ts";
+import type { Caller } from "#/modules/permissions/lib/caller.ts";
 
 /** What a Grant's caller may do with an endpoint: call it, ask their User for `scope` first, or nothing. */
 export type Access =
   | { readonly _tag: "Allowed" }
-  | { readonly _tag: "StepUp"; readonly scope: ReadonlyArray<Permission> }
+  | { readonly _tag: "StepUp"; readonly scope: readonly Permission[] }
   | { readonly _tag: "Refused" };
 
 /**
@@ -18,7 +19,7 @@ export type Access =
 const stepUpScope = (
   held: ReadonlySet<Permission>,
   missing: Permission,
-): Option.Option<ReadonlyArray<Permission>> =>
+): Option.Option<readonly Permission[]> =>
   grantablePermissions.some((grantable) => grantable === missing)
     ? Option.some(
         Permission.literals.filter((permission) => permission === missing || held.has(permission)),

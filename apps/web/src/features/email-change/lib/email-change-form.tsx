@@ -4,9 +4,9 @@ import {
   WrongPassword,
 } from "@quack/contracts/identity/identity-errors";
 import { EmailChangeRequestPayload } from "@quack/contracts/email-change/email-change-api";
-import { FieldRefused } from "@quack/form/field-refused";
+import { FieldRefusedError } from "@quack/form/field-refused";
 import { schemaFormOptions } from "@quack/form/schema-form-options";
-import { SubmitFailed } from "@quack/form/submit-failed";
+import { SubmitFailedError } from "@quack/form/submit-failed";
 import { useAppForm } from "@quack/form/use-app-form";
 import {
   SettingsCard,
@@ -25,14 +25,14 @@ const decodePayload = Schema.decodeSync(EmailChangeRequestPayload);
 // A refusal of one field shows on it; the others are about the form as a whole.
 const failure = (cause: unknown) => {
   if (cause instanceof WrongPassword)
-    return new FieldRefused("password", "This is not your current password.", { cause });
+    return new FieldRefusedError("password", "This is not your current password.", { cause });
 
   if (cause instanceof EmailAlreadyTaken)
-    return new FieldRefused("newEmail", "This email cannot be yours: an account has it.", {
+    return new FieldRefusedError("newEmail", "This email cannot be yours: an account has it.", {
       cause,
     });
 
-  return new SubmitFailed(
+  return new SubmitFailedError(
     cause instanceof TooManyAttempts
       ? tooManyAttemptsMessage(cause.retryAfter)
       : "Could not send the link. Try again.",

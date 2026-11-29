@@ -37,7 +37,13 @@ export function useAddedFilters<Key extends string>(hasValue: (key: Key) => bool
     isShown: (key: Key) => hasValue(key) || added.has(key),
     isOpen: (key: Key) => open === key,
     setOpen: (key: Key, isOpen: boolean) =>
-      setOpen((current) => (isOpen ? key : current === key ? null : current)),
+      setOpen((current) => {
+        if (isOpen) {
+          return key;
+        }
+
+        return current === key ? null : current;
+      }),
     // A filter that already holds a value is shown by it: opening it adds nothing to wait for.
     add: (key: Key) => {
       if (!hasValue(key)) waitForEmpty(key);

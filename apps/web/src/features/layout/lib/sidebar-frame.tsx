@@ -1,4 +1,5 @@
-import { createContext, type ReactNode, use } from "react";
+import { createContext, use } from "react";
+import type { ReactNode } from "react";
 
 export type SidebarSide = "left" | "right";
 

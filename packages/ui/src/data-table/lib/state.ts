@@ -22,9 +22,9 @@ export type DataTableBaseState<SortColumn extends string = string> = {
   readonly orderBy?: SortColumn | undefined;
   readonly dir?: SortDirection | undefined;
   /** The ids of the columns hidden. */
-  readonly hidden?: ReadonlyArray<string> | undefined;
+  readonly hidden?: readonly string[] | undefined;
   /** The ids of the columns pinned at the start of the rows, in the order they were pinned. */
-  readonly pinned?: ReadonlyArray<string> | undefined;
+  readonly pinned?: readonly string[] | undefined;
 };
 
 /** Data, as a URL holds it: text, numbers, booleans, dates, arrays, plain objects, sets and maps. */
@@ -35,7 +35,7 @@ export type DataTableValue =
   | null
   | undefined
   | Date
-  | ReadonlyArray<DataTableValue>
+  | readonly DataTableValue[]
   | ReadonlySet<DataTableValue>
   | ReadonlyMap<DataTableValue, DataTableValue>
   | { readonly [field: string]: DataTableValue };
@@ -91,7 +91,7 @@ export type DataTableFilterUpdate<Value> =
   | undefined
   | ((current: Value | undefined) => Value | undefined);
 
-const without = <S extends DataTableStateValue>(state: S, ...keys: ReadonlyArray<string>): S =>
+const without = <S extends DataTableStateValue>(state: S, ...keys: readonly string[]): S =>
   Object.fromEntries(Object.entries(state).filter(([key]) => !keys.includes(key))) as S;
 
 const isPlainObject = (
@@ -138,7 +138,7 @@ const withField = <S extends DataTableStateValue>(
 ): S => (value === undefined ? without(state, key) : ({ ...state, [key]: value } as S));
 
 // `id` in the list of ids when `on`, out of it otherwise; an empty list is no list.
-const toggled = (list: ReadonlyArray<string> | undefined, id: string, on: boolean) => {
+const toggled = (list: readonly string[] | undefined, id: string, on: boolean) => {
   const others = (list ?? []).filter((other) => other !== id);
   const next = on ? [...others, id] : others;
 
@@ -214,7 +214,7 @@ export const dataTableState = <S extends DataTableStateValue>(
     history = { current: null },
     defaultPageSize = 10,
   }: {
-    filterKeys?: ReadonlyArray<DataTableFilterKey<S>>;
+    filterKeys?: readonly DataTableFilterKey<S>[];
     /** How many rows a page holds while the state does not say. */
     defaultPageSize?: number;
     isEmpty?: (key: DataTableFilterKey<S>, value: DataTableValue) => boolean;

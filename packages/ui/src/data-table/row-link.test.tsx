@@ -4,11 +4,11 @@ import { render } from "vitest-browser-react";
 
 import {
   DataTable,
-  type DataTableColumnFor,
   useDataTable,
   useDataTableSelection,
   useMemoryDataTableStore,
 } from "@quack/ui/data-table";
+import type { DataTableColumnFor } from "@quack/ui/data-table";
 import { elementOf, slot } from "@quack/ui/testing/dom";
 
 type Person = { readonly id: string; readonly name: string; readonly city: string };
@@ -17,11 +17,11 @@ type State = {
   readonly page?: number | undefined;
   readonly orderBy?: "name" | undefined;
   readonly dir?: "asc" | "desc" | undefined;
-  readonly hidden?: ReadonlyArray<string> | undefined;
-  readonly pinned?: ReadonlyArray<string> | undefined;
+  readonly hidden?: readonly string[] | undefined;
+  readonly pinned?: readonly string[] | undefined;
 };
 
-const people: ReadonlyArray<Person> = [
+const people: readonly Person[] = [
   { id: "p-1", name: "Ada Lovelace", city: "London" },
   { id: "p-2", name: "Alan Turing", city: "Wilmslow" },
 ];
@@ -30,7 +30,7 @@ const wide = "inline-block w-80";
 
 const columnsWith = (
   onAction: (id: string) => void,
-): ReadonlyArray<DataTableColumnFor<Person, State>> => [
+): readonly DataTableColumnFor<Person, State>[] => [
   {
     id: "name",
     accessorKey: "name",
@@ -63,7 +63,7 @@ function People({
   selectable = false,
 }: {
   onAction: (id: string) => void;
-  pinned?: ReadonlyArray<string>;
+  pinned?: readonly string[];
   selectable?: boolean;
 }) {
   const store = useMemoryDataTableStore<State>(pinned === undefined ? {} : { pinned });
@@ -85,7 +85,7 @@ function People({
   );
 }
 
-const setup = async (props: { pinned?: ReadonlyArray<string>; selectable?: boolean } = {}) => {
+const setup = async (props: { pinned?: readonly string[]; selectable?: boolean } = {}) => {
   const onAction = vi.fn<(id: string) => void>();
   await render(<People onAction={onAction} {...props} />);
   await expect.element(page.getByText("Alan Turing", { exact: true })).toBeVisible();

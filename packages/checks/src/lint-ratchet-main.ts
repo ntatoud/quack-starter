@@ -1,9 +1,9 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import * as Fs from "node:fs";
-import * as Path from "node:path";
+import Path from "node:path";
 import { parseArgs } from "node:util";
 
-import { parseJsonc, recordOf } from "#/jsonc.ts";
+import { isArray, isString, parseJsonc, recordOf } from "#/jsonc.ts";
 import { BASELINE, countsOf, ratchet, tally } from "#/lint-ratchet.ts";
 
 const { values, positionals } = parseArgs({
@@ -12,7 +12,7 @@ const { values, positionals } = parseArgs({
 });
 
 function fail(message: string): never {
-  console.error(message);
+  process.stderr.write(`${message}\n`);
   process.exit(1);
 }
 
@@ -41,7 +41,7 @@ const diagnostics = (() => {
   }
 })();
 
-if (!Array.isArray(diagnostics)) {
+if (!isArray(diagnostics)) {
   fail(`vp lint gave no report:\n${lint.stdout}${lint.stderr}`);
 }
 
@@ -49,7 +49,10 @@ const current = tally(
   diagnostics.map((diagnostic) => {
     const { filename, code } = recordOf(diagnostic);
 
-    return { filename: String(filename), code: code === undefined ? undefined : String(code) };
+    return {
+      filename: isString(filename) ? filename : "",
+      code: isString(code) ? code : undefined,
+    };
   }),
 );
 
@@ -57,7 +60,7 @@ const baselinePath = Path.join(root, BASELINE);
 
 if (values.write) {
   Fs.writeFileSync(baselinePath, `${JSON.stringify(current, null, 2)}\n`);
-  console.log(`${BASELINE}: ${Object.keys(current).length} entries.`);
+  process.stdout.write(`${BASELINE}: ${Object.keys(current).length} entries.\n`);
   process.exit(0);
 }
 
@@ -69,8 +72,10 @@ const baseline =
 
 const failures = ratchet({ baseline, current, files: files.length > 0 ? files : undefined });
 
-for (const failure of failures) console.error(failure);
+for (const failure of failures) process.stderr.write(`${failure}\n`);
 
-console.log(failures.length === 0 ? "RESULT: PASS" : `RESULT: FAIL (${failures.length})`);
+process.stdout.write(
+  `${failures.length === 0 ? "RESULT: PASS" : `RESULT: FAIL (${failures.length})`}\n`,
+);
 
-process.exitCode = failures.length === 0 ? 0 : 1;
+process.exitCode = Number(failures.length > 0);

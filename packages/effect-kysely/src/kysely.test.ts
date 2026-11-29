@@ -80,7 +80,7 @@ layer(Postgres, { timeout: Duration.seconds(30) })("execute", (it) => {
   it.effect("is traced as a sql template, with the text Kysely compiled", () =>
     Effect.gen(function* () {
       const tracer = yield* Effect.tracer;
-      const queryTexts: Array<unknown> = [];
+      const queryTexts: unknown[] = [];
 
       const recording = Tracer.make({
         span: (options) => {
@@ -107,7 +107,7 @@ layer(Postgres, { timeout: Duration.seconds(30) })("execute", (it) => {
       const execute = yield* executor;
       const rows = yield* execute(db.deleteFrom("notes").where("id", "=", crypto.randomUUID()));
 
-      expectTypeOf(rows).toEqualTypeOf<ReadonlyArray<never>>();
+      expectTypeOf(rows).toEqualTypeOf<readonly never[]>();
       assert.deepStrictEqual(rows, []);
     }),
   );

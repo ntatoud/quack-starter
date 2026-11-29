@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { type Json, parseJsonc } from "#/jsonc.ts";
+import { parseJsonc } from "#/jsonc.ts";
+import type { Json } from "#/jsonc.ts";
 import { fallowLoosenings, lintLoosenings } from "#/loosenings.ts";
 
 const lint = {

@@ -1,7 +1,7 @@
 import { defineRule } from "vite-plus/lint/plugins";
 import type { ESTree } from "vite-plus/lint/plugins";
 
-const isKey = (key: ESTree.Node, computed: boolean, names: ReadonlyArray<string>) =>
+const isKey = (key: ESTree.Node, computed: boolean, names: readonly string[]) =>
   computed
     ? key.type === "Literal" && names.some((name) => name === key.value)
     : key.type === "Identifier" && names.includes(key.name);

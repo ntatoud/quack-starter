@@ -1,7 +1,7 @@
 import { countryCodes, Profile } from "@quack/contracts/identity/profile";
 import { User } from "@quack/contracts/identity/user";
 import { schemaFormOptions } from "@quack/form/schema-form-options";
-import { SubmitFailed } from "@quack/form/submit-failed";
+import { SubmitFailedError } from "@quack/form/submit-failed";
 import { useAppForm } from "@quack/form/use-app-form";
 import {
   SettingsCard,
@@ -35,7 +35,7 @@ export function ProfileForm({ currentUser }: { currentUser: typeof User.Encoded 
       const user = await updateProfile
         .mutateAsync({ payload: new Profile(decodeProfileDraft(value)) })
         .catch((cause: unknown) => {
-          throw new SubmitFailed("Could not save the profile. Try again.", { cause });
+          throw new SubmitFailedError("Could not save the profile. Try again.", { cause });
         });
 
       // The values as the API stored them; the defaults stay those of the Current User, which follows.

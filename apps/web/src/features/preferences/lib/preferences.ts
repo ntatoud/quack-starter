@@ -1,9 +1,5 @@
-import {
-  createColorScheme,
-  createCookieStorage,
-  createPreference,
-  type ValueStorage,
-} from "@ui-sdk/core";
+import { createColorScheme, createCookieStorage, createPreference } from "@ui-sdk/core";
+import type { ValueStorage } from "@ui-sdk/core";
 import { usePreference } from "@ui-sdk/react/preferences";
 import { createIsomorphicFn } from "@tanstack/react-start";
 import { getRequestHeader } from "@tanstack/react-start/server";

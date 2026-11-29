@@ -1,8 +1,8 @@
 import { TooManyAttempts, WrongPassword } from "@quack/contracts/identity/identity-errors";
 import { PasswordChangePayload } from "@quack/contracts/identity/identity-api";
-import { FieldRefused } from "@quack/form/field-refused";
+import { FieldRefusedError } from "@quack/form/field-refused";
 import { schemaFormOptions } from "@quack/form/schema-form-options";
-import { SubmitFailed } from "@quack/form/submit-failed";
+import { SubmitFailedError } from "@quack/form/submit-failed";
 import { useAppForm } from "@quack/form/use-app-form";
 import {
   SettingsCard,
@@ -21,9 +21,11 @@ const decodePayload = Schema.decodeSync(PasswordChangePayload);
 
 const failure = (cause: unknown) => {
   if (cause instanceof WrongPassword)
-    return new FieldRefused("currentPassword", "This is not your current password.", { cause });
+    return new FieldRefusedError("currentPassword", "This is not your current password.", {
+      cause,
+    });
 
-  return new SubmitFailed(
+  return new SubmitFailedError(
     cause instanceof TooManyAttempts
       ? tooManyAttemptsMessage(cause.retryAfter)
       : "Could not change the password. Try again.",

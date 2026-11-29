@@ -1,7 +1,7 @@
 import type { Credentials } from "@quack/contracts/sessions/sessions-api";
 import type { User } from "@quack/contracts/identity/user";
 import { schemaFormOptions } from "@quack/form/schema-form-options";
-import { SubmitFailed } from "@quack/form/submit-failed";
+import { SubmitFailedError } from "@quack/form/submit-failed";
 import { useAppForm } from "@quack/form/use-app-form";
 import { Schema } from "effect";
 import type { ReactNode } from "react";
@@ -30,7 +30,7 @@ export function CredentialsForm({
     ...schemaFormOptions(schema, emptyCredentials),
     onSubmit: async ({ value }) => {
       const user = await submit(Schema.decodeSync(schema)(value)).catch((cause: unknown) => {
-        throw new SubmitFailed(failureMessage(cause), { cause });
+        throw new SubmitFailedError(failureMessage(cause), { cause });
       });
 
       await onDone(user);

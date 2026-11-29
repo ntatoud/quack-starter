@@ -20,6 +20,14 @@ import { ChevronsUpDownIcon, LogOutIcon, SettingsIcon } from "lucide-react";
 import { signOutFailed, signOutLabel, useSignOut } from "#/features/identity/lib/use-sign-out.ts";
 import { fullName, UserAvatar } from "#/features/users/index.ts";
 
+function menuSideOf(isMobile: boolean, sidebarSide: "left" | "right"): "bottom" | "left" | "right" {
+  if (isMobile) {
+    return "bottom";
+  }
+
+  return sidebarSide === "right" ? "left" : "right";
+}
+
 /** `sidebarSide` is the side of the sidebar it sits in: on a desktop, it opens away from it. */
 export function UserMenu({
   currentUser,
@@ -48,7 +56,7 @@ export function UserMenu({
             <ChevronsUpDownIcon className="ml-auto" />
           </MenuTrigger>
           <MenuContent
-            side={isMobile ? "bottom" : sidebarSide === "right" ? "left" : "right"}
+            side={menuSideOf(isMobile, sidebarSide)}
             align="end"
             sideOffset={4}
             className="w-(--anchor-width) min-w-56 rounded-lg"

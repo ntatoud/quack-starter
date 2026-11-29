@@ -1,9 +1,5 @@
-import {
-  EmailAlreadyTaken,
-  ExpiredLink,
-  type TooManyAttempts,
-  type WrongPassword,
-} from "@quack/contracts/identity/identity-errors";
+import { EmailAlreadyTaken, ExpiredLink } from "@quack/contracts/identity/identity-errors";
+import type { TooManyAttempts, WrongPassword } from "@quack/contracts/identity/identity-errors";
 import type { Email, Password, UserId } from "@quack/contracts/identity/user";
 import { Context, Effect, Layer, Option } from "effect";
 import { SqlClient } from "effect/sql";

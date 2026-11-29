@@ -1,12 +1,12 @@
 import { useNavigate, useRouter } from "@tanstack/react-router";
 
-import {
-  type DataTableFilterKey,
-  type DataTableFiltersOf,
-  type DataTableSorting,
-  type DataTableStateValue,
-  type DataTableStore,
-  useDataTable,
+import { useDataTable } from "@quack/ui/data-table";
+import type {
+  DataTableFilterKey,
+  DataTableFiltersOf,
+  DataTableSorting,
+  DataTableStateValue,
+  DataTableStore,
 } from "@quack/ui/data-table";
 
 /**
@@ -15,7 +15,7 @@ import {
  */
 export function useRouterDataTable<
   S extends DataTableStateValue,
-  const Filters extends DataTableFiltersOf<S> = Record<never, never>,
+  const Filters extends DataTableFiltersOf<S> = object,
 >({
   search,
   ...options

@@ -9,7 +9,7 @@ import { basicPermissions } from "#/modules/ai-clients/lib/grant.ts";
 // AI Clients read them from any origin, a browser among them, and they hold nothing of a User's.
 const readableByAnyOrigin = HttpMiddleware.cors({ allowedMethods: ["GET"] });
 
-type WellKnownDocument = Readonly<Record<string, string | boolean | ReadonlyArray<string>>>;
+type WellKnownDocument = Readonly<Record<string, string | boolean | readonly string[]>>;
 
 const wellKnownDocument = (path: `/${string}`, body: WellKnownDocument) => {
   const respond = readableByAnyOrigin(Effect.succeed(HttpServerResponse.jsonUnsafe(body)));

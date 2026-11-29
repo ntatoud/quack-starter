@@ -7,10 +7,7 @@ import { toggled } from "#/lib/toggled.ts";
 type Step = "editing" | "reviewing";
 
 /** What confirming would change: `held` is what the Grant holds now. */
-export const permissionsChange = (
-  held: ReadonlyArray<Permission>,
-  ticked: ReadonlySet<Permission>,
-) => {
+export const permissionsChange = (held: readonly Permission[], ticked: ReadonlySet<Permission>) => {
   const chosen = grantablePermissions.filter((permission) => ticked.has(permission));
 
   return {
@@ -21,7 +18,7 @@ export const permissionsChange = (
 };
 
 /** Never none, which revoking covers, and never the same as before, which would change nothing. */
-const canReview = (held: ReadonlyArray<Permission>, ticked: ReadonlySet<Permission>) => {
+const canReview = (held: readonly Permission[], ticked: ReadonlySet<Permission>) => {
   const { chosen, added, removed } = permissionsChange(held, ticked);
 
   return chosen.length > 0 && added.length + removed.length > 0;
@@ -35,9 +32,9 @@ export const editGrantMachine = setup({
   schemas: {
     context: types<{ ticked: ReadonlySet<Permission> }>(),
     events: {
-      open: types<{ held: ReadonlyArray<Permission> }>(),
+      open: types<{ held: readonly Permission[] }>(),
       toggle: types<{ permission: Permission; on: boolean }>(),
-      review: types<{ held: ReadonlyArray<Permission> }>(),
+      review: types<{ held: readonly Permission[] }>(),
       back: types<undefined>(),
       close: types<undefined>(),
     },

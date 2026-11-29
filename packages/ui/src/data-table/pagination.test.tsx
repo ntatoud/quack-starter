@@ -23,7 +23,7 @@ function Pages({
   width?: "tiny" | "tight" | "narrow" | "wide";
   busy?: boolean;
   results?: string;
-  pageSizes?: ReadonlyArray<number>;
+  pageSizes?: readonly number[];
 } & ({ pages: number } | { total: number })) {
   const store = useMemoryDataTableStore<State>(initial);
 

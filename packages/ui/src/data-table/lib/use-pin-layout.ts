@@ -16,14 +16,14 @@ export function usePinLayout({
   hasStickyEnd,
 }: {
   /** The ids of the columns pinned, in order. */
-  pinned: ReadonlyArray<string>;
+  pinned: readonly string[];
   /** The checkbox column is held with them. */
   selectable: boolean;
   head: React.RefObject<HTMLTableSectionElement | null>;
   hasStickyEnd: boolean;
 }) {
   // The columns held at the start: the checkbox column with the pinned ones, then the pinned ones in order.
-  const pinChain = pinned.length === 0 ? [] : selectable ? [selectColumnId, ...pinned] : pinned;
+  const pinChain = selectable && pinned.length > 0 ? [selectColumnId, ...pinned] : pinned;
 
   const pinHeads = React.useRef(new Map<string, HTMLTableCellElement>());
   const [pinOffsets, setPinOffsets] = React.useState<Readonly<Record<string, number>>>({});

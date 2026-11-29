@@ -1,12 +1,7 @@
 import { Api } from "@quack/contracts/api";
 import { Authentication } from "@quack/contracts/identity/authentication";
-import {
-  Email,
-  type Password,
-  User,
-  UserId,
-  type UserStatus,
-} from "@quack/contracts/identity/user";
+import { Email, User, UserId } from "@quack/contracts/identity/user";
+import type { Password, UserStatus } from "@quack/contracts/identity/user";
 import { DateTime, Effect, Option, Redacted } from "effect";
 import { Cookies, HttpClientRequest } from "effect/http";
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api";
@@ -81,16 +76,12 @@ const withCookie = (cookie: string | undefined) =>
   );
 
 /** A client of the `groups` of the `Api`, with no Session. */
-export const aVisitor = <
-  const Identifiers extends ReadonlyArray<HttpApiGroup.Identifier<ApiGroups>>,
->(
+export const aVisitor = <const Identifiers extends readonly HttpApiGroup.Identifier<ApiGroups>[]>(
   groups: Identifiers,
 ) => HttpApiTest.groups(Api, groups).pipe(Effect.provide(withCookie(undefined)));
 
 /** A client of the `groups` of the `Api`, with the Session `user` opens by signing in with `knownPassword`. */
-export const signedIn = <
-  const Identifiers extends ReadonlyArray<HttpApiGroup.Identifier<ApiGroups>>,
->(
+export const signedIn = <const Identifiers extends readonly HttpApiGroup.Identifier<ApiGroups>[]>(
   user: User,
   groups: Identifiers,
 ) =>

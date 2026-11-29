@@ -23,7 +23,7 @@ interface Argon2Hash {
 }
 
 // The base64 of a PHC string has no padding.
-const encodeBase64 = (bytes: Uint8Array) => Base64.encode(bytes).replace(/=+$/u, "");
+const encodeBase64 = (bytes: Uint8Array) => Base64.encode(bytes).replace(/[=]+$/u, "");
 
 const decodeBase64 = (text: string) =>
   Result.getOrUndefined(Base64.decode(text.padEnd(Math.ceil(text.length / 4) * 4, "=")));

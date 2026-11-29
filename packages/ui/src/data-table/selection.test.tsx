@@ -5,8 +5,6 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import {
   DataTable,
-  type DataTableColumn,
-  type DataTableColumnFor,
   DataTableSelectionBar,
   DataTableToolbar,
   selectFilter,
@@ -14,13 +12,14 @@ import {
   useDataTableSelection,
   useMemoryDataTableStore,
 } from "@quack/ui/data-table";
+import type { DataTableColumn, DataTableColumnFor } from "@quack/ui/data-table";
 
 import { render } from "vitest-browser-react";
 import { elementOf, headerButton, slot } from "@quack/ui/testing/dom";
 
 type Person = { id: string; name: string; locked?: boolean };
 
-const people: ReadonlyArray<Person> = [
+const people: readonly Person[] = [
   { id: "p-1", name: "Ada" },
   { id: "p-2", name: "Alan" },
   { id: "p-3", name: "Grace", locked: true },
@@ -28,7 +27,7 @@ const people: ReadonlyArray<Person> = [
   { id: "p-5", name: "Ken" },
 ];
 
-const columns: ReadonlyArray<DataTableColumn<Person>> = [
+const columns: readonly DataTableColumn<Person>[] = [
   { id: "name", accessorKey: "name", title: "Name" },
 ];
 
@@ -38,10 +37,10 @@ function Harness({
   onRowClick,
   onAction,
 }: {
-  rows?: ReadonlyArray<Person>;
-  initial?: ReadonlyArray<string>;
+  rows?: readonly Person[];
+  initial?: readonly string[];
   onRowClick?: (id: string) => void;
-  onAction?: (ids: ReadonlyArray<string>) => void;
+  onAction?: (ids: readonly string[]) => void;
 }) {
   const selection = useDataTableSelection<Person>({
     rowLabel: (person) => `Select ${person.name}`,
@@ -76,7 +75,7 @@ function Harness({
 }
 
 /** The columns of `Editable`: the name, and an Edit button. */
-const editableColumns = (onEdit: () => void): ReadonlyArray<DataTableColumn<Person>> => [
+const editableColumns = (onEdit: () => void): readonly DataTableColumn<Person>[] => [
   ...columns,
   {
     id: "edit",
@@ -89,7 +88,7 @@ const editableColumns = (onEdit: () => void): ReadonlyArray<DataTableColumn<Pers
 ];
 
 /** One row with an Edit button in a cell. */
-function Editable({ columns: shown }: { columns: ReadonlyArray<DataTableColumn<Person>> }) {
+function Editable({ columns: shown }: { columns: readonly DataTableColumn<Person>[] }) {
   const selection = useDataTableSelection<Person>({
     rowLabel: (person) => `Select ${person.name}`,
   });
@@ -329,12 +328,12 @@ type Filtered = {
 
 type Member = Person & { status: string };
 
-const members: ReadonlyArray<Member> = people.map((person) => ({
+const members: readonly Member[] = people.map((person) => ({
   ...person,
   status: "active",
 }));
 
-const memberColumns: ReadonlyArray<DataTableColumnFor<Member, Filtered>> = [
+const memberColumns: readonly DataTableColumnFor<Member, Filtered>[] = [
   { id: "name", accessorKey: "name", title: "Name", filter: "search" },
   { id: "status", accessorKey: "status", title: "Status", filter: "status" },
 ];

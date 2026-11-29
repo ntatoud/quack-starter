@@ -1,17 +1,8 @@
 import { NodeCrypto } from "@effect/platform-node";
-import {
-  type EmailAlreadyTaken,
-  InvalidCredentials,
-  type TooManyAttempts,
-  Unauthenticated,
-} from "@quack/contracts/identity/identity-errors";
-import {
-  type Email,
-  type Password,
-  type TimeZone,
-  type User,
-  UserId,
-} from "@quack/contracts/identity/user";
+import { InvalidCredentials, Unauthenticated } from "@quack/contracts/identity/identity-errors";
+import type { EmailAlreadyTaken, TooManyAttempts } from "@quack/contracts/identity/identity-errors";
+import { UserId } from "@quack/contracts/identity/user";
+import type { Email, Password, TimeZone, User } from "@quack/contracts/identity/user";
 import { executor } from "@quack/effect-kysely/kysely";
 import {
   Context,
@@ -29,11 +20,8 @@ import { Base64Url } from "effect/encoding";
 import { SqlSchema } from "effect/sql";
 
 import { db } from "#/database/db.ts";
-import {
-  type AttemptCounter,
-  type ClientIp,
-  makeAttemptLimiter,
-} from "#/modules/sessions/lib/attempt-limits.ts";
+import { makeAttemptLimiter } from "#/modules/sessions/lib/attempt-limits.ts";
+import type { AttemptCounter, ClientIp } from "#/modules/sessions/lib/attempt-limits.ts";
 import { Users } from "#/modules/users/index.ts";
 
 const sessionLifetime = Duration.days(30);

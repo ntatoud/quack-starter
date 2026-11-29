@@ -4,15 +4,13 @@ import type {
   UseMutationOptions,
   UseQueryOptions,
 } from "@tanstack/react-query";
-import { Cause, type Effect, Exit, Option } from "effect";
+import { Cause, Exit, Option } from "effect";
+import type { Effect } from "effect";
 
 export type OperationType = "query" | "mutation";
 
 /** TanStack Query matches keys partially: a shorter path, or no `type` or `input`, matches every entry below it. */
-export type ProcedureKey = readonly [
-  path: ReadonlyArray<string>,
-  options?: { readonly type?: OperationType; readonly input?: unknown },
-];
+export type ProcedureKey = readonly [path: readonly string[], options?: ProcedureKeyOptions];
 
 /** The shape of `ManagedRuntime.runPromiseExit`. */
 export type Run<R, ER> = <A, E>(
@@ -60,10 +58,9 @@ const unwrap = <A, E>(exit: Exit.Exit<A, E>): A => {
   throw Option.isSome(error) ? error.value : Cause.squash(exit.cause);
 };
 
-const makeKey = <Input>(
-  path: ReadonlyArray<string>,
-  type: OperationType | undefined,
-  input: Input,
+const makeKey = (
+  path: readonly string[],
+  { type, input }: ProcedureKeyOptions = {},
 ): ProcedureKey => {
   if (type === undefined && input === undefined) return [path];
 
@@ -71,7 +68,7 @@ const makeKey = <Input>(
 };
 
 export const makeProcedure = <Input, A, E, R, ER>(
-  path: ReadonlyArray<string>,
+  path: readonly string[],
   effect: (input: Input) => Effect.Effect<A, E, R>,
   run: Run<R, ER>,
 ): Procedure<Input, A, E | ER> => {
@@ -82,7 +79,7 @@ export const makeProcedure = <Input, A, E, R, ER>(
 
     return {
       ...overrides,
-      queryKey: makeKey(path, "query", input) as QueryKeyOf<A, E | ER>,
+      queryKey: makeKey(path, { input, type: "query" }) as QueryKeyOf<A, E | ER>,
       // A cancelled query interrupts the Effect, which aborts the request.
       queryFn: ({ signal }: { readonly signal: AbortSignal }) =>
         run(effect(input as Input), { signal }).then(unwrap),
@@ -90,12 +87,17 @@ export const makeProcedure = <Input, A, E, R, ER>(
   };
 
   return {
-    key: (options) => makeKey(path, options?.type, options?.input),
+    key: (options) => makeKey(path, options),
     queryOptions: queryOptions as Procedure<Input, A, E | ER>["queryOptions"],
     mutationOptions: (overrides) => ({
       ...overrides,
-      mutationKey: makeKey(path, "mutation", undefined),
+      mutationKey: makeKey(path, { type: "mutation" }),
       mutationFn: (input) => run(effect(input)).then(unwrap),
     }),
   };
 };
+
+export interface ProcedureKeyOptions {
+  readonly type?: OperationType;
+  readonly input?: unknown;
+}

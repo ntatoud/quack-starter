@@ -2,15 +2,10 @@ import { assert, it } from "@effect/vitest";
 import { Api } from "@quack/contracts/api";
 import { Authentication } from "@quack/contracts/identity/authentication";
 import { Forbidden, Unauthenticated } from "@quack/contracts/identity/identity-errors";
-import { CountryCode, Profile, type Team } from "@quack/contracts/identity/profile";
-import {
-  Email,
-  type Role,
-  TimeZone,
-  User,
-  UserId,
-  type UserStatus,
-} from "@quack/contracts/identity/user";
+import { CountryCode, Profile } from "@quack/contracts/identity/profile";
+import type { Team } from "@quack/contracts/identity/profile";
+import { Email, TimeZone, User, UserId } from "@quack/contracts/identity/user";
+import type { Role, UserStatus } from "@quack/contracts/identity/user";
 import {
   CannotChangeOwnAccess,
   CannotDeleteSelf,
@@ -18,7 +13,8 @@ import {
   UserNotFound,
 } from "@quack/contracts/users/user-errors";
 import { TodoId, TodoTitle } from "@quack/contracts/todos/todo";
-import { OnboardingPayload, type UserOrder } from "@quack/contracts/users/users-api";
+import { OnboardingPayload } from "@quack/contracts/users/users-api";
+import type { UserOrder } from "@quack/contracts/users/users-api";
 import { DateTime, Effect, Redacted, Schema } from "effect";
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api";
 import { TestClock } from "effect/testing";
@@ -131,9 +127,9 @@ const fiveUsers = Effect.gen(function* () {
   return { grace, ada, linus, edsger, barbara, client };
 });
 
-const emailsOf = (...list: ReadonlyArray<User>) => list.map(({ email }) => email);
+const emailsOf = (...list: readonly User[]) => list.map(({ email }) => email);
 
-const emailsSortedOf = (...list: ReadonlyArray<User>) => emailsOf(...list).toSorted();
+const emailsSortedOf = (...list: readonly User[]) => emailsOf(...list).toSorted();
 
 const firstPage = { page: 1, pageSize: 20, orderBy: "email", dir: "asc" } as const;
 

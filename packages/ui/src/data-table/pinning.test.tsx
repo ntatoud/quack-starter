@@ -3,12 +3,12 @@ import { page } from "vite-plus/test/browser";
 
 import {
   DataTable,
-  type DataTableColumnFor,
   DataTableColumnVisibility,
   useDataTable,
   useDataTableSelection,
   useMemoryDataTableStore,
 } from "@quack/ui/data-table";
+import type { DataTableColumnFor } from "@quack/ui/data-table";
 
 import { render } from "vitest-browser-react";
 import { elementOf, slot } from "@quack/ui/testing/dom";
@@ -28,14 +28,14 @@ type State = {
   readonly page?: number | undefined;
   readonly orderBy?: "name" | undefined;
   readonly dir?: "asc" | "desc" | undefined;
-  readonly hidden?: ReadonlyArray<string> | undefined;
-  readonly pinned?: ReadonlyArray<string> | undefined;
+  readonly hidden?: readonly string[] | undefined;
+  readonly pinned?: readonly string[] | undefined;
 };
 
 const titled = (id: Exclude<keyof Person, "id" | "net" | "gross">, title: string) =>
   ({ id, accessorKey: id, title }) as const;
 
-const columns: ReadonlyArray<DataTableColumnFor<Person, State>> = [
+const columns: readonly DataTableColumnFor<Person, State>[] = [
   titled("name", "Name"),
   titled("email", "Email"),
   titled("role", "Role"),
@@ -51,7 +51,7 @@ const columns: ReadonlyArray<DataTableColumnFor<Person, State>> = [
   },
 ];
 
-const people: ReadonlyArray<Person> = [
+const people: readonly Person[] = [
   {
     id: "p-1",
     name: "Ada Lovelace of the Analytical Engine",
@@ -155,7 +155,9 @@ describe("the DataTable pinned columns", () => {
     await expect
       .poll(() =>
         Math.abs(
-          Number.parseFloat(getComputedStyle(header("Email")).getPropertyValue("--pin-start")) -
+          Number(
+            getComputedStyle(header("Email")).getPropertyValue("--pin-start").replace(/px$/u, ""),
+          ) -
             (box("Email").left - select.getBoundingClientRect().left),
         ),
       )

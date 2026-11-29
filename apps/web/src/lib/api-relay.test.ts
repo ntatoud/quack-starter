@@ -14,11 +14,11 @@ interface Received {
   readonly body: string;
 }
 
-let received: Array<Received>;
+let received: Received[];
 let answer: (response: ServerResponse) => void;
 
 const upstream = createServer((request, response) => {
-  const chunks: Array<Buffer> = [];
+  const chunks: Buffer[] = [];
   request.on("data", (chunk: Buffer) => chunks.push(chunk));
   request.on("end", () => {
     received.push({
@@ -34,7 +34,9 @@ const upstream = createServer((request, response) => {
 let apiUrl: URL;
 
 beforeAll(async () => {
-  await new Promise<void>((resolve) => upstream.listen(0, "127.0.0.1", resolve));
+  await new Promise<void>((resolve) => {
+    upstream.listen(0, "127.0.0.1", resolve);
+  });
   apiUrl = new URL(`http://127.0.0.1:${(upstream.address() as AddressInfo).port}`);
 });
 

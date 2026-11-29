@@ -1,5 +1,6 @@
 import { SidebarMenuButton, SidebarMenuItem, useSidebar } from "@quack/ui/components/sidebar";
-import { Link, type LinkProps, useMatchRoute } from "@tanstack/react-router";
+import { Link, useMatchRoute } from "@tanstack/react-router";
+import type { LinkProps } from "@tanstack/react-router";
 import { ArrowUpRightIcon } from "lucide-react";
 import type { ReactNode } from "react";
 

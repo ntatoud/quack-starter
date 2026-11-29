@@ -1,13 +1,13 @@
 import { execFileSync } from "node:child_process";
 import * as Fs from "node:fs";
 import * as Os from "node:os";
-import * as Path from "node:path";
+import Path from "node:path";
 
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { findings } from "#/lint-guard.ts";
 
-const roots: Array<string> = [];
+const roots: string[] = [];
 
 afterEach(() => {
   for (const root of roots.splice(0)) Fs.rmSync(root, { recursive: true, force: true });
@@ -33,7 +33,7 @@ const repo = () => {
 
   roots.push(root);
 
-  const git = (...args: ReadonlyArray<string>) =>
+  const git = (...args: readonly string[]) =>
     execFileSync("git", args, { cwd: root, encoding: "utf8" });
 
   const write = (files: Readonly<Record<string, string>>) => {

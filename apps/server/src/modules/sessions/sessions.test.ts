@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 
 import { assert, it } from "@effect/vitest";
-import { type Email, type Password, TimeZone } from "@quack/contracts/identity/user";
+import { TimeZone } from "@quack/contracts/identity/user";
+import type { Email, Password } from "@quack/contracts/identity/user";
 import {
   Clock,
   DateTime,
@@ -40,7 +41,7 @@ const password = Redacted.make("correct horse battery staple");
 /** The email as typed, not normalized: the server must normalize it. */
 const asTyped = (email: string) => email as Email;
 
-const assertCookieCleared = (setCookie: ReadonlyArray<string>) => {
+const assertCookieCleared = (setCookie: readonly string[]) => {
   assert.lengthOf(setCookie, 1);
   assert.match(setCookie[0] ?? "", /^session=; .*Max-Age=0/u);
 };
@@ -49,15 +50,16 @@ const SessionsApi = (env: Record<string, string>) =>
   TestApi({ env: { PUBLIC_URL: "https://quack.test/ignored", ...env } });
 
 // Every browser of these tests has the same address, none: the limits are those of `sessions-limits.test.ts`.
-const withApi = (env: Record<string, string> = { SIGN_UPS_PER_IP: "1000" }) =>
-  Effect.provide(SessionsApi(env));
+const roomyLimits = { SIGN_UPS_PER_IP: "1000" };
+
+const withApi = (env: Record<string, string> = roomyLimits) => Effect.provide(SessionsApi(env));
 
 const sha256Hex = (text: string) => createHash("sha256").update(text).digest("hex");
 
 /** How `effect` ends, and what it logs on the way, each line as its message and the User it names. */
 const loggedBy = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
-    const lines: Array<{ message: unknown; userId: unknown }> = [];
+    const lines: { message: unknown; userId: unknown }[] = [];
 
     const logger = Logger.make(({ message, fiber }) => {
       lines.push({
@@ -609,11 +611,11 @@ it.effect(
         const { user } = yield* browser.signUp(email);
         yield* browser.signOut;
 
-        let passwords: ReadonlyArray<Password> = [password];
-        let links: ReadonlyArray<string> = [];
+        let passwords: readonly Password[] = [password];
+        let links: readonly string[] = [];
         // The mails sent to the User: the links, and the notices of a Password Change.
         let mailCount = 0;
-        const taken: Array<string> = [];
+        const taken: string[] = [];
 
         const chooseWithLastLink = Effect.gen(function* () {
           const chosen = Redacted.make(`the password chosen with link ${links.length}`);

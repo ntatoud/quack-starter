@@ -2,7 +2,8 @@ import { XIcon } from "lucide-react";
 import * as React from "react";
 
 import { Button } from "@quack/ui/components/button";
-import { type DataTableValue, isEmptyValue } from "#/data-table/lib/state.ts";
+import { isEmptyValue } from "#/data-table/lib/state.ts";
+import type { DataTableValue } from "#/data-table/lib/state.ts";
 import { Popover, PopoverContent, PopoverTrigger } from "@quack/ui/components/popover";
 
 export type DataTableFilterValueChange<Read, Write> =

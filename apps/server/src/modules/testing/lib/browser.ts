@@ -1,8 +1,10 @@
 import { Api } from "@quack/contracts/api";
 import { Authentication } from "@quack/contracts/identity/authentication";
-import { type Email, type Password, TimeZone, User } from "@quack/contracts/identity/user";
+import { TimeZone, User } from "@quack/contracts/identity/user";
+import type { Email, Password } from "@quack/contracts/identity/user";
 import { Duration, Effect, Ref, Schema } from "effect";
-import { Cookies, HttpClientRequest, type HttpClientResponse } from "effect/http";
+import { Cookies, HttpClientRequest } from "effect/http";
+import type { HttpClientResponse } from "effect/http";
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api";
 
 import { knownPassword as password } from "#/modules/testing/lib/users.ts";

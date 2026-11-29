@@ -1,7 +1,8 @@
 import { CurrentUser } from "@quack/contracts/identity/authentication";
 import { Forbidden } from "@quack/contracts/identity/identity-errors";
 import type { User } from "@quack/contracts/identity/user";
-import { type Permission, RequiredPermission } from "@quack/contracts/permission";
+import { RequiredPermission } from "@quack/contracts/permission";
+import type { Permission } from "@quack/contracts/permission";
 import { Context, Effect, Option } from "effect";
 import type { HttpApiEndpoint } from "effect/http-api";
 
@@ -28,7 +29,7 @@ export const grantCaller = (
   {
     grant,
     token,
-  }: { readonly grant: ReadonlyArray<Permission>; readonly token: ReadonlyArray<Permission> },
+  }: { readonly grant: readonly Permission[]; readonly token: readonly Permission[] },
 ): Caller => {
   const ofRole = rolePermissions(user.role);
 

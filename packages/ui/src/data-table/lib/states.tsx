@@ -5,29 +5,35 @@ import * as React from "react";
 import { Button } from "@quack/ui/components/button";
 import { Skeleton } from "@quack/ui/components/skeleton";
 
+function noResultsMessage(searchTerm: string | undefined): string {
+  if ((searchTerm ?? "") === "") {
+    return "No results";
+  }
+
+  return `No results for “${searchTerm}”`;
+}
+
 /**
  * What the body of a table shows while its first rows load, in its `empty` slot: a few fading skeleton lines, the
  * header staying in place.
  */
-export const DataTableLoadingState = ({ rows = 3 }: { rows?: number }) => {
-  return (
-    <div className="flex flex-col">
-      {/* Said by the table's own live region, already in place: one mounted with its text is often not read. */}
-      <span className="sr-only">Loading…</span>
-      {Array.from({ length: rows }, (_, row) => (
-        <div
-          key={row}
-          aria-hidden
-          className="flex flex-col gap-2 py-2 opacity-(--opacity)"
-          style={{ "--opacity": 1 - row / (rows * 2) } as React.CSSProperties}
-        >
-          <Skeleton className="h-2 w-1/3" />
-          <Skeleton className="h-2 w-1/5" />
-        </div>
-      ))}
-    </div>
-  );
-};
+export const DataTableLoadingState = ({ rows = 3 }: { rows?: number }) => (
+  <div className="flex flex-col">
+    {/* Said by the table's own live region, already in place: one mounted with its text is often not read. */}
+    <span className="sr-only">Loading…</span>
+    {Array.from({ length: rows }, (_, row) => (
+      <div
+        key={row}
+        aria-hidden
+        className="flex flex-col gap-2 py-2 opacity-(--opacity)"
+        style={{ "--opacity": 1 - row / (rows * 2) } as React.CSSProperties}
+      >
+        <Skeleton className="h-2 w-1/3" />
+        <Skeleton className="h-2 w-1/5" />
+      </div>
+    ))}
+  </div>
+);
 
 /**
  * What the body of a table shows when it has no row, in its `empty` slot. With `searchTerm` or `filtered`, it says
@@ -44,18 +50,14 @@ export const DataTableEmptyState = ({
   filtered?: boolean;
   onReset?: () => void;
 }) => {
-  const narrowed = filtered || !!searchTerm;
+  const narrowed = filtered || Boolean(searchTerm);
 
   return (
     <div className="flex flex-col items-center justify-center gap-1 py-4 text-center text-sm text-muted-foreground">
       <div data-slot="data-table-state-message">
-        {narrowed
-          ? searchTerm
-            ? `No results for “${searchTerm}”`
-            : "No results"
-          : (children ?? "No data")}
+        {narrowed ? noResultsMessage(searchTerm) : (children ?? "No data")}
       </div>
-      {narrowed && !!onReset && (
+      {narrowed && onReset && (
         <Button variant="ghost" size="sm" onClick={onReset}>
           <XIcon />
           Clear filters
@@ -83,36 +85,34 @@ export const DataTableErrorState = ({
   retrying?: boolean;
   /** Changes with each failure: the alert is read again, the rest stays as it is. */
   failure?: React.Key;
-}) => {
-  return (
-    <div className="flex flex-col items-center justify-center py-4 text-center">
-      {/* Mounted anew for each failure, alone: an alert is read when it appears. */}
-      <div key={failure} role="alert" className="flex w-full flex-col items-center gap-1">
-        <div className="flex w-full items-center justify-center gap-2 text-sm font-medium">
-          <CircleAlertIcon className="size-4 text-muted-foreground" />
-          {title ?? "Something went wrong"}
-        </div>
-        {!!children && <div className="text-sm text-muted-foreground">{children}</div>}
+}) => (
+  <div className="flex flex-col items-center justify-center py-4 text-center">
+    {/* Mounted anew for each failure, alone: an alert is read when it appears. */}
+    <div key={failure} role="alert" className="flex w-full flex-col items-center gap-1">
+      <div className="flex w-full items-center justify-center gap-2 text-sm font-medium">
+        <CircleAlertIcon className="size-4 text-muted-foreground" />
+        {title ?? "Something went wrong"}
       </div>
-      {!!retry && (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="mt-1"
-          onClick={retry}
-          disabled={retrying}
-          // Busy, it keeps the focus it had.
-          focusableWhenDisabled
-        >
-          <RefreshCwIcon
-            className={retrying ? "animate-spin motion-reduce:animate-none" : undefined}
-          />
-          Try again
-        </Button>
-      )}
+      {Boolean(children) && <div className="text-sm text-muted-foreground">{children}</div>}
     </div>
-  );
-};
+    {retry && (
+      <Button
+        variant="ghost"
+        size="sm"
+        className="mt-1"
+        onClick={retry}
+        disabled={retrying}
+        // Busy, it keeps the focus it had.
+        focusableWhenDisabled
+      >
+        <RefreshCwIcon
+          className={retrying ? "animate-spin motion-reduce:animate-none" : undefined}
+        />
+        Try again
+      </Button>
+    )}
+  </div>
+);
 
 /**
  * The footer of a table that loads its rows in batches (`useInfiniteQuery`): how many are loaded out of how many,

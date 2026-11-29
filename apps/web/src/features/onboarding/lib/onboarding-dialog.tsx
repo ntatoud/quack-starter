@@ -2,7 +2,7 @@ import { brand } from "@quack/brand/brand";
 import { OnboardingPayload } from "@quack/contracts/users/users-api";
 import type { User } from "@quack/contracts/identity/user";
 import { schemaFormOptions } from "@quack/form/schema-form-options";
-import { SubmitFailed } from "@quack/form/submit-failed";
+import { SubmitFailedError } from "@quack/form/submit-failed";
 import { useAppForm } from "@quack/form/use-app-form";
 import {
   Dialog,
@@ -41,7 +41,7 @@ export function OnboardingDialog({
       const user = await completeOnboarding
         .mutateAsync({ payload: decodeOnboardingPayload(value) })
         .catch((cause: unknown) => {
-          throw new SubmitFailed("Could not save your name. Try again.", { cause });
+          throw new SubmitFailedError("Could not save your name. Try again.", { cause });
         });
 
       await onOnboarded(user);

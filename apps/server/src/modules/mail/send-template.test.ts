@@ -8,7 +8,12 @@ const rendered = { subject: "Hello", html: "<p>Hello</p>", text: "Hello" };
 describe("sendTemplate()", () => {
   it.effect("sends the rendered template to its recipient", () =>
     Effect.gen(function* () {
-      yield* sendTemplate(yield* Mailer, "ada@example.com", async () => rendered);
+      // A template renders after its module loads, a tick later.
+      yield* sendTemplate(yield* Mailer, "ada@example.com", async () => {
+        await Promise.resolve();
+
+        return rendered;
+      });
 
       assert.deepStrictEqual(yield* (yield* SentMails).all, [
         { to: "ada@example.com", ...rendered },

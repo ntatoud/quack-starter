@@ -1,15 +1,17 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import { ChildProcessSpawner } from "effect/process";
+import { ChildProcessSpawner, CommandLine } from "effect/process";
 import type { ChildProcess } from "effect/process";
 
 import { DockerNotRunning, PostgresDidNotStart, devDatabaseUrl } from "#/dev/dev-database.ts";
 
 const commandLine = (command: ChildProcess.Command) =>
-  command._tag === "StandardCommand" ? [command.command, ...command.args].join(" ") : "a pipe";
+  command._tag === "StandardCommand"
+    ? CommandLine.display([command.command, ...command.args])
+    : "a pipe";
 
 const spawnerAnswering = (exitCodeOf: (commandLine: string) => number) => {
-  const ran: Array<string> = [];
+  const ran: string[] = [];
 
   const layer = Layer.succeed(
     ChildProcessSpawner.ChildProcessSpawner,

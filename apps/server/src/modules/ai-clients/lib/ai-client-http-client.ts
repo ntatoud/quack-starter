@@ -1,9 +1,10 @@
 import * as Dns from "node:dns";
-import { BlockList, isIP, type LookupFunction } from "node:net";
+import { BlockList, isIP } from "node:net";
 
 import { NodeHttpClient } from "@effect/platform-node";
 import { Effect, Layer } from "effect";
-import { HttpClient, HttpClientError, type HttpClientRequest } from "effect/http";
+import { HttpClient, HttpClientError } from "effect/http";
+import type { HttpClientRequest } from "effect/http";
 
 import { ServerConfig } from "#/config.ts";
 
@@ -70,7 +71,9 @@ const reachable = (allowLoopback: boolean) => (address: string) => {
 
 /** Resolves as Node does, then refuses the host if any of its addresses is not reachable. */
 const guardedLookup =
-  (isReachable: (address: string) => boolean): LookupFunction =>
+  (
+    isReachable: (address: string) => boolean,
+  ): NonNullable<NodeHttpClient.HttpAgentOptions["lookup"]> =>
   (hostname, options, callback) => {
     Dns.lookup(hostname, { ...options, all: true }, (error, addresses) => {
       const refused = addresses?.find(({ address }) => !isReachable(address));

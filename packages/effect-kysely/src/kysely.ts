@@ -2,39 +2,41 @@ import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import type { SqlError } from "effect/sql/SqlError";
 import {
-  type Compilable,
-  type DeleteResult,
   DummyDriver,
-  type InsertResult,
   Kysely,
-  type KyselyPlugin,
-  type MergeResult,
   PostgresAdapter,
   PostgresIntrospector,
   PostgresQueryCompiler,
-  type UpdateResult,
+} from "kysely";
+import type {
+  Compilable,
+  DeleteResult,
+  InsertResult,
+  KyselyPlugin,
+  MergeResult,
+  UpdateResult,
 } from "kysely";
 
 // Kysely's own `execute` would run nothing and answer no rows: refuse it, so a query run without the executor fails at once.
-class CompileOnlyDriver extends DummyDriver {
-  override acquireConnection(): never {
-    throw new Error(
-      "This Kysely only builds queries: run one with the executor of @quack/effect-kysely/kysely.",
-    );
-  }
+function compileOnlyDriver() {
+  return Object.assign(new DummyDriver(), {
+    acquireConnection: (): never => {
+      throw new Error(
+        "This Kysely only builds queries: run one with the executor of @quack/effect-kysely/kysely.",
+      );
+    },
+  });
 }
 
 /**
  * Queries run by `executor` on the `SqlClient`, not by a driver of Kysely: so a query joins the transaction of its
  * fiber, fails with a `SqlError`, and is traced as any `sql` template.
  */
-export const postgres = <Database>(
-  options: { readonly plugins?: ReadonlyArray<KyselyPlugin> } = {},
-) =>
+export const postgres = <Database>(options: { readonly plugins?: readonly KyselyPlugin[] } = {}) =>
   new Kysely<Database>({
     dialect: {
       createAdapter: () => new PostgresAdapter(),
-      createDriver: () => new CompileOnlyDriver(),
+      createDriver: compileOnlyDriver,
       createIntrospector: (db) => new PostgresIntrospector(db),
       createQueryCompiler: () => new PostgresQueryCompiler(),
     },
@@ -51,7 +53,7 @@ export type RowOf<Row> = [Row] extends [InsertResult | UpdateResult | DeleteResu
 
 export type Execute = <Row>(
   query: Compilable<Row>,
-) => Effect.Effect<ReadonlyArray<RowOf<Row>>, SqlError>;
+) => Effect.Effect<readonly RowOf<Row>[], SqlError>;
 
 /**
  * The `execute` of the `SqlClient` in context, read once where a Layer is built, as an adapter reads `sql`: a query
@@ -65,7 +67,7 @@ export const executor: Effect.Effect<Execute, never, SqlClient.SqlClient> = Effe
       const { sql: text, parameters } = query.compile();
 
       return sql.unsafe<Row & object>(text, parameters) as Effect.Effect<
-        ReadonlyArray<RowOf<Row>>,
+        readonly RowOf<Row>[],
         SqlError
       >;
     },

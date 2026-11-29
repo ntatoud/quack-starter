@@ -2,7 +2,7 @@ import type { ValidationError } from "@tanstack/react-form";
 
 export type Message = { message?: string };
 
-export type IssuesByPath = Readonly<Record<string, ReadonlyArray<Message>>>;
+export type IssuesByPath = Readonly<Record<string, readonly Message[]>>;
 
 const isText = (error: ValidationError): error is string => typeof error === "string";
 

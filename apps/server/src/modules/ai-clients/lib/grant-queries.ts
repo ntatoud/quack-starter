@@ -1,7 +1,8 @@
 import { UserId } from "@quack/contracts/identity/user";
 import { Permission } from "@quack/contracts/permission";
 import { executor } from "@quack/effect-kysely/kysely";
-import { type DateTime, Effect, Option, Schema, Struct } from "effect";
+import { Effect, Option, Schema, Struct } from "effect";
+import type { DateTime } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { db, isStorableId } from "#/database/db.ts";
@@ -378,7 +379,7 @@ export const grantQueries = Effect.gen(function* () {
      * approves them in their settings. None when the User gave no Grant of this id.
      */
     changePermissionsOf: Effect.fn("grantQueries.changePermissionsOf")(
-      (userId: UserId, id: string, permissions: ReadonlyArray<Permission>) =>
+      (userId: UserId, id: string, permissions: readonly Permission[]) =>
         isStorableId(userId) && isStorableId(id)
           ? changePermissionsOf({ id, userId, permissions }).pipe(Effect.orDie)
           : Effect.succeedNone,

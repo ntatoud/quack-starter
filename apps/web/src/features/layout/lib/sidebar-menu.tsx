@@ -1,7 +1,8 @@
 import { Menu, MenuContent, MenuItem, createMenuController } from "@quack/ui/components/menu";
 import { SidebarContent } from "@quack/ui/components/sidebar";
 import { PanelLeftIcon, PanelRightIcon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
+import type { ReactNode } from "react";
 
 import { useSidebarFrame } from "#/features/layout/lib/sidebar-frame.tsx";
 

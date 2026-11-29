@@ -4,18 +4,10 @@ import type { AuthorizationRequestParams } from "@quack/contracts/oauth/authoriz
 import type { AuthorizationErrorCode } from "@quack/contracts/oauth/oauth-errors";
 import type { TokenRequestParams } from "@quack/contracts/oauth/token-request";
 import type { Permission } from "@quack/contracts/permission";
-import {
-  Context,
-  DateTime,
-  Deferred,
-  Duration,
-  Effect,
-  Fiber,
-  Layer,
-  Redacted,
-  Schema,
-} from "effect";
-import { HttpClient, type HttpClientRequest, HttpClientResponse } from "effect/http";
+import { Context, DateTime, Deferred, Duration, Effect, Fiber, Layer, Redacted } from "effect";
+import type { Schema } from "effect";
+import { HttpClient, HttpClientResponse } from "effect/http";
+import type { HttpClientRequest } from "effect/http";
 import { TestClock } from "effect/testing";
 
 import { grantModelWalks, isLive } from "#/modules/ai-clients/grant-model.ts";
@@ -27,7 +19,7 @@ const resource = `${publicOrigin}/api/mcp`;
 
 /** What the AI Clients' servers answer, by URL. Each test serves its own URLs: tests run shuffled. */
 const served = new Map<string, () => Response>();
-const fetched: Array<HttpClientRequest.HttpClientRequest> = [];
+const fetched: HttpClientRequest.HttpClientRequest[] = [];
 const fetchesOf = (url: string) => fetched.filter((request) => request.url === url).length;
 
 const serve = (url: string, answer: () => Response) => served.set(url, answer);
@@ -36,9 +28,7 @@ const serve = (url: string, answer: () => Response) => served.set(url, answer);
 type DocumentFields = Readonly<Record<string, Schema.Json | undefined>>;
 
 const json = (body: DocumentFields, headers: Record<string, string> = {}) =>
-  new Response(JSON.stringify(body), {
-    headers: { "content-type": "application/json", ...headers },
-  });
+  Response.json(body, { headers });
 
 const documentOf = (clientId: string, fields: DocumentFields = {}) => ({
   client_id: clientId,
@@ -135,7 +125,7 @@ const listGrants = Effect.flatMap(client, (api) => api.grants.list());
 const revokeGrant = (id: GrantId) =>
   Effect.flatMap(client, (api) => api.grants.revoke({ params: { id } }));
 
-const changePermissions = (id: GrantId, permissions: readonly [Permission, ...Array<Permission>]) =>
+const changePermissions = (id: GrantId, permissions: readonly [Permission, ...Permission[]]) =>
   Effect.flatMap(client, (api) =>
     api.grants.changePermissions({ params: { id }, payload: { permissions } }),
   );
@@ -364,7 +354,7 @@ it.effect(
     Effect.gen(function* () {
       const clientId = anAiClient();
 
-      const invalid: ReadonlyArray<[Record<string, string | undefined>, AuthorizationErrorCode]> = [
+      const invalid: readonly [Record<string, string | undefined>, AuthorizationErrorCode][] = [
         [{ response_type: "token" }, "unsupported_response_type"],
         [{ code_challenge_method: "plain" }, "invalid_request"],
         [{ code_challenge: undefined }, "invalid_request"],
@@ -467,7 +457,7 @@ it.effect("accepts an http document on this machine, but no other http one", () 
 const approve = (
   payload: AuthorizationRequestParams & {
     readonly csrfToken: string;
-    readonly permissions: ReadonlyArray<Permission>;
+    readonly permissions: readonly Permission[];
   },
 ) => Effect.flatMap(client, (api) => api.oauth.approveAuthorization({ payload }));
 
@@ -478,10 +468,7 @@ const deny = (payload: AuthorizationRequestParams & { readonly csrfToken: string
  * Checks the request as the consent page does, and answers it with the page's CSRF token and the Permissions the
  * User ticks: by default, those the request asks for.
  */
-const onTheConsentPage = (
-  payload: AuthorizationRequestParams,
-  ticked?: ReadonlyArray<Permission>,
-) =>
+const onTheConsentPage = (payload: AuthorizationRequestParams, ticked?: readonly Permission[]) =>
   Effect.map(check(payload), ({ csrfToken, permissions }) => ({
     ...payload,
     csrfToken,
@@ -611,7 +598,7 @@ const codeVerifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
  * The User approves the request, with the Permissions they tick (by default, those it asks for): answers the code, and the
  * token request that exchanges it.
  */
-const approvedCode = (params: ReturnType<typeof requestOf>, ticked?: ReadonlyArray<Permission>) =>
+const approvedCode = (params: ReturnType<typeof requestOf>, ticked?: readonly Permission[]) =>
   Effect.gen(function* () {
     const decision = yield* onTheConsentPage(params, ticked);
     const code = new URL((yield* approve(decision)).redirectTo).searchParams.get("code") ?? "";
@@ -655,7 +642,7 @@ it.effect.each([
       const grant = yield* grantListed(clientId);
       const response = yield* token(exchange);
 
-      const expected: ReadonlyArray<Permission> =
+      const expected: readonly Permission[] =
         ticked.length === 1 ? ["todos:write"] : ["todos:list", "todos:delete"];
 
       assert.deepStrictEqual(grant?.permissions, expected);
@@ -1482,7 +1469,7 @@ it.effect("the Grant of an AI Client answers every transition of its model as th
       const clientId = anAiClient();
       let tokens: { readonly access_token: string; readonly refresh_token: string } | undefined;
       let replaced = "";
-      const taken: Array<string> = [];
+      const taken: string[] = [];
 
       const steps = {
         approve: () =>

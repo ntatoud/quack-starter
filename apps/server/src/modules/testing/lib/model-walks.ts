@@ -28,7 +28,7 @@ export const coveringWalks = <TSnapshot, TEvent>(
   adjacency: AdjacencyMap<TSnapshot, TEvent>,
   initial: TSnapshot,
   keyOf: (snapshot: TSnapshot) => string,
-): ReadonlyArray<ReadonlyArray<ModelStep<TSnapshot, TEvent>>> => {
+): readonly (readonly ModelStep<TSnapshot, TEvent>[])[] => {
   const transitionsOf = (key: string) =>
     Object.entries(adjacency[key as keyof typeof adjacency]?.transitions ?? {});
 
@@ -40,7 +40,7 @@ export const coveringWalks = <TSnapshot, TEvent>(
 
   /** The steps from `from` to, and through, the nearest transition not taken yet. */
   const routeToUntaken = (from: string) => {
-    const routes = new Map<string, ReadonlyArray<ModelStep<TSnapshot, TEvent>>>([[from, []]]);
+    const routes = new Map<string, readonly ModelStep<TSnapshot, TEvent>[]>([[from, []]]);
     const queue = [from];
 
     for (let key = queue.shift(); key !== undefined; key = queue.shift()) {
@@ -63,10 +63,10 @@ export const coveringWalks = <TSnapshot, TEvent>(
     return undefined;
   };
 
-  const walks: Array<ReadonlyArray<ModelStep<TSnapshot, TEvent>>> = [];
+  const walks: (readonly ModelStep<TSnapshot, TEvent>[])[] = [];
 
   while (untaken.size > 0) {
-    const walk: Array<ModelStep<TSnapshot, TEvent>> = [];
+    const walk: ModelStep<TSnapshot, TEvent>[] = [];
     let at = keyOf(initial);
 
     for (let route = routeToUntaken(at); route !== undefined; route = routeToUntaken(at)) {

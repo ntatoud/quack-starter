@@ -8,7 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus
 
 import { fetchCurrentUser } from "#/features/identity/lib/fetch-current-user.server.ts";
 
-let received: Array<{ readonly url: string | undefined; readonly headers: IncomingHttpHeaders }>;
+let received: { readonly url: string | undefined; readonly headers: IncomingHttpHeaders }[];
 let answer: (response: ServerResponse) => void;
 
 const upstream = createServer((request, response) => {
@@ -19,7 +19,9 @@ const upstream = createServer((request, response) => {
 let apiUrl: URL;
 
 beforeAll(async () => {
-  await new Promise<void>((resolve) => upstream.listen(0, "127.0.0.1", resolve));
+  await new Promise<void>((resolve) => {
+    upstream.listen(0, "127.0.0.1", resolve);
+  });
   apiUrl = new URL(`http://127.0.0.1:${(upstream.address() as AddressInfo).port}`);
 });
 
@@ -31,7 +33,7 @@ const json =
   (
     status: number,
     body: Readonly<Record<string, string | null>>,
-    headers: Record<string, string | Array<string>> = {},
+    headers: Record<string, string | string[]> = {},
   ) =>
   (response: ServerResponse) => {
     response.writeHead(status, { "content-type": "application/json", ...headers });

@@ -8,7 +8,7 @@ import { RequiredPermission } from "#/permission.ts";
 
 describe("the Api", () => {
   it("declares the Permission of every endpoint behind Authentication", () => {
-    const undeclared: Array<string> = [];
+    const undeclared: string[] = [];
     HttpApi.reflect(Api, {
       onGroup: () => {
         // A group declares no Permission: only its endpoints do.

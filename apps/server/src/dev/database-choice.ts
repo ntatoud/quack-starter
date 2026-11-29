@@ -23,8 +23,8 @@ export const databaseFor = ({
 }: {
   readonly devDatabase: string | undefined;
   readonly branch: string;
-  readonly migrations: ReadonlyArray<string>;
-  readonly defaultMigrations: ReadonlyArray<string>;
+  readonly migrations: readonly string[];
+  readonly defaultMigrations: readonly string[];
 }): string => {
   const addsMigrations = migrations.some((migration) => !defaultMigrations.includes(migration));
 
@@ -41,8 +41,8 @@ export const checkRecorded = ({
   migrations,
   recorded,
 }: {
-  readonly migrations: ReadonlyArray<string>;
-  readonly recorded: ReadonlyArray<AppliedMigration>;
+  readonly migrations: readonly string[];
+  readonly recorded: readonly AppliedMigration[];
 }) => {
   const files = migrations.flatMap((file) => {
     const parsed = parseMigrationFileName(file);

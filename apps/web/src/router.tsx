@@ -1,13 +1,11 @@
 import { Unauthenticated } from "@quack/contracts/identity/identity-errors";
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { createRouter, type RouterHistory } from "@tanstack/react-router";
+import { createRouter } from "@tanstack/react-router";
+import type { RouterHistory } from "@tanstack/react-router";
 
 import { setCurrentUserData, signInLocation } from "#/features/identity/index.ts";
-import {
-  cookiePreferences,
-  type Preferences,
-  PreferencesContext,
-} from "#/features/preferences/index.ts";
+import { cookiePreferences, PreferencesContext } from "#/features/preferences/index.ts";
+import type { Preferences } from "#/features/preferences/index.ts";
 import { routeTree } from "#/routeTree.gen.ts";
 
 export interface RouterContext {

@@ -8,7 +8,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
  */
 export const runWithEnv = <E>(
   usage: string,
-  argv: ReadonlyArray<string>,
+  argv: readonly string[],
   env: Effect.Effect<Record<string, string>, E, NodeServices.NodeServices>,
 ) =>
   Effect.gen(function* () {

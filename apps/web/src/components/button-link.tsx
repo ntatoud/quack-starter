@@ -1,4 +1,5 @@
-import { type Button, buttonVariants } from "@quack/ui/components/button";
+import { buttonVariants } from "@quack/ui/components/button";
+import type { Button } from "@quack/ui/components/button";
 import { createLink } from "@tanstack/react-router";
 import type { ComponentProps } from "react";
 

@@ -3,7 +3,8 @@ import { describe, expect, it } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { currentUserQueryOptions } from "#/features/identity/index.ts";
-import { type ApiHandler, renderApp, testUser } from "#/testing/render-app.tsx";
+import { renderApp, testUser } from "#/testing/render-app.tsx";
+import type { ApiHandler } from "#/testing/render-app.tsx";
 
 type EncodedUser = typeof User.Encoded;
 
@@ -21,8 +22,7 @@ const adaWithProfile = { ...ada, profile: adaProfile };
 
 /** The Profile of the Current User, kept in memory: a test replaces how it answers in `overrides`. */
 const profileApi = (user: EncodedUser) => {
-  const requests: Array<{ readonly method: string; readonly url: URL; readonly body: unknown }> =
-    [];
+  const requests: { readonly method: string; readonly url: URL; readonly body: unknown }[] = [];
 
   const overrides: Partial<Record<"update", ApiHandler>> = {};
 

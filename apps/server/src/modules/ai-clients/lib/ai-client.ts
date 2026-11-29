@@ -1,12 +1,11 @@
 import { grantablePermissions } from "@quack/contracts/grants/grant";
 import type { AuthorizationRequestParams } from "@quack/contracts/oauth/authorization-request";
-import {
-  type AuthorizationErrorCode,
-  AuthorizationRequestRefused,
-} from "@quack/contracts/oauth/oauth-errors";
+import { AuthorizationRequestRefused } from "@quack/contracts/oauth/oauth-errors";
+import type { AuthorizationErrorCode } from "@quack/contracts/oauth/oauth-errors";
 import { Effect, Option, Schema } from "effect";
 
-import { type GrantTerms, grantableOf } from "#/modules/ai-clients/lib/grant.ts";
+import { grantableOf } from "#/modules/ai-clients/lib/grant.ts";
+import type { GrantTerms } from "#/modules/ai-clients/lib/grant.ts";
 import { isLoopback, redirectUriMatches } from "#/modules/ai-clients/lib/redirect-uri.ts";
 
 /** The document an AI Client is known by, served at its `client_id` (Client ID Metadata Document). */

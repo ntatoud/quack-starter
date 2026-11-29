@@ -4,7 +4,7 @@ import { defineRule } from "vite-plus/lint/plugins";
 
 const isTest = (path: string) => /\.test\.tsx?$/u.test(path);
 
-type Options = ReadonlyArray<{ readonly allow: string[] }>;
+type Options = readonly { readonly allow: string[] }[];
 
 export default defineRule({
   meta: {

@@ -20,7 +20,7 @@ export type DataTableOptionsStatus = {
 };
 
 /** The label of `value` among `options`, or `undefined` when they do not hold it. */
-export const labelOf = (options: ReadonlyArray<DataTableFilterOption<string>>, value: string) =>
+export const labelOf = (options: readonly DataTableFilterOption<string>[], value: string) =>
   options.find((option) => option.value === value)?.label;
 
 /**
@@ -29,6 +29,14 @@ export const labelOf = (options: ReadonlyArray<DataTableFilterOption<string>>, v
  */
 const awaited = (status: DataTableOptionsStatus, count: number) =>
   status.loading === true && (count === 0 || status.error !== undefined);
+
+function phaseOf(status: DataTableOptionsStatus, count: number): "failed" | "loaded" | "loading" {
+  if (awaited(status, count)) {
+    return "loading";
+  }
+
+  return status.error === undefined ? "loaded" : "failed";
+}
 
 /** A value the options do not hold: not loaded yet, failed to load, or gone since the URL was written. */
 export function UnknownValue({
@@ -41,11 +49,11 @@ export function UnknownValue({
   /** How many options there are. */
   count: number;
 }) {
-  const reason = awaited(status, count)
-    ? "loading"
-    : status.error === undefined
-      ? "not an option"
-      : "could not load";
+  const reason = {
+    failed: "could not load",
+    loaded: "not an option",
+    loading: "loading",
+  }[phaseOf(status, count)];
 
   return (
     <span className="text-muted-foreground italic">
@@ -128,11 +136,11 @@ export function OptionsAnnouncement({
   /** Whether the menu is open: a closed one has nothing to say. */
   open: boolean;
 }) {
-  const announcement = awaited(status, count)
-    ? "Loading the options"
-    : status.error === undefined
-      ? `${count} option${count === 1 ? "" : "s"}`
-      : "Could not load the options";
+  const announcement = {
+    failed: "Could not load the options",
+    loaded: `${count} option${count === 1 ? "" : "s"}`,
+    loading: "Loading the options",
+  }[phaseOf(status, count)];
 
   return (
     // Mounted while closed too, empty: a live region already in place is the one screen readers follow.

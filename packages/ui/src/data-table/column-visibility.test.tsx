@@ -2,12 +2,8 @@ import { useState } from "react";
 import { describe, expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
-import {
-  DataTable,
-  type DataTableColumnFor,
-  DataTableColumnVisibility,
-  useDataTable,
-} from "@quack/ui/data-table";
+import { DataTable, DataTableColumnVisibility, useDataTable } from "@quack/ui/data-table";
+import type { DataTableColumnFor } from "@quack/ui/data-table";
 
 import { render } from "vitest-browser-react";
 import { checkboxBox } from "@quack/ui/testing/dom";
@@ -22,10 +18,10 @@ type State = {
   readonly page?: number | undefined;
   readonly orderBy?: "name" | "net" | undefined;
   readonly dir?: "asc" | "desc" | undefined;
-  readonly hidden?: ReadonlyArray<string> | undefined;
+  readonly hidden?: readonly string[] | undefined;
 };
 
-const columns: ReadonlyArray<DataTableColumnFor<Product, State>> = [
+const columns: readonly DataTableColumnFor<Product, State>[] = [
   { id: "name", accessorKey: "name", title: "Name", sortable: true },
   {
     id: "prices",
@@ -48,7 +44,7 @@ function Products({
   held?: boolean;
 }) {
   const [state, setState] = useState<State>(initial);
-  const [waiting] = useState<Array<(state: State) => State>>([]);
+  const [waiting] = useState<((state: State) => State)[]>([]);
 
   const table = useDataTable({
     store: {
@@ -60,7 +56,14 @@ function Products({
 
   return (
     <>
-      <button type="button" onClick={() => waiting.splice(0).forEach((next) => setState(next))}>
+      <button
+        type="button"
+        onClick={() => {
+          for (const next of waiting.splice(0)) {
+            setState(next);
+          }
+        }}
+      >
         Land the changes
       </button>
       <DataTableColumnVisibility table={table} columns={columns} />
@@ -133,7 +136,7 @@ describe("the DataTableColumnVisibility", () => {
   it("counts the titled columns only to tell a URL that hides them all", async () => {
     type Person = { readonly name: string; readonly role: string };
 
-    const people: ReadonlyArray<DataTableColumnFor<Person, State>> = [
+    const people: readonly DataTableColumnFor<Person, State>[] = [
       { id: "name", accessorKey: "name", title: "Name" },
       { id: "role", accessorKey: "role", title: "Role" },
       // No title: the menu does not offer it, so it does not count.
@@ -169,7 +172,7 @@ describe("the DataTableColumnVisibility", () => {
   it("ticks its columns in boxes, shown unticked too, and names a nested column by its whole path", async () => {
     type Invoice = { readonly q1: number; readonly q2: number };
 
-    const billing: ReadonlyArray<DataTableColumnFor<Invoice, State>> = [
+    const billing: readonly DataTableColumnFor<Invoice, State>[] = [
       {
         id: "billing",
         title: "Billing",

@@ -4,12 +4,12 @@ import { HttpServer } from "effect/http";
 import {
   HttpApi,
   HttpApiBuilder,
-  type HttpApiClient,
   HttpApiEndpoint,
   HttpApiGroup,
   HttpApiSchema,
   HttpApiTest,
 } from "effect/http-api";
+import type { HttpApiClient } from "effect/http-api";
 import { afterAll, describe, expect, it } from "vite-plus/test";
 
 import { makeHttpApiProcedures } from "#/http-api-procedures.ts";

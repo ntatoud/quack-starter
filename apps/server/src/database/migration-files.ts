@@ -1,5 +1,5 @@
 import * as Fs from "node:fs/promises";
-import * as Path from "node:path";
+import Path from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { Array, Effect, Order } from "effect";
@@ -16,7 +16,7 @@ export const parseMigrationFileName = (
   return id === undefined || name === undefined ? undefined : { id: Number(id), name };
 };
 
-export const migrationFileNames = async (directory: string): Promise<ReadonlyArray<string>> => {
+export const migrationFileNames = async (directory: string): Promise<readonly string[]> => {
   const names = await Fs.readdir(directory);
 
   return names.filter((name) => !name.startsWith("."));
@@ -33,9 +33,7 @@ export interface MigrationExports {
   readonly down?: Effect.Effect<unknown, unknown, unknown>;
 }
 
-export const loadMigrationFiles = async (
-  directory: string,
-): Promise<ReadonlyArray<MigrationFile>> => {
+export const loadMigrationFiles = async (directory: string): Promise<readonly MigrationFile[]> => {
   const names = await migrationFileNames(directory);
 
   return Promise.all(
@@ -48,7 +46,7 @@ export const loadMigrationFiles = async (
   );
 };
 
-const exportProblems = ({ name, exports }: MigrationFile): ReadonlyArray<string> => [
+const exportProblems = ({ name, exports }: MigrationFile): readonly string[] => [
   ...(Effect.isEffect(exports.default)
     ? []
     : [`${name} exports no default Effect: it is the migration's up.`]),
@@ -57,7 +55,7 @@ const exportProblems = ({ name, exports }: MigrationFile): ReadonlyArray<string>
     : [`${name} exports no down Effect: every migration can be reverted.`]),
 ];
 
-export const migrationProblems = (files: ReadonlyArray<MigrationFile>): ReadonlyArray<string> => {
+export const migrationProblems = (files: readonly MigrationFile[]): readonly string[] => {
   const named = files.flatMap((file) => {
     const id = NAME.exec(file.name)?.[1];
 

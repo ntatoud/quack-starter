@@ -16,7 +16,7 @@ const Config = ConfigProvider.layer(
 );
 
 /** The URLs Quack fetched, each answered with its document in `documents`, or one that matches none. */
-const fetched: Array<string> = [];
+const fetched: string[] = [];
 const documents = new Map<string, Schema.Json>();
 
 const RecordingHttpClient = Layer.succeed(
@@ -441,7 +441,10 @@ describe("server routes", () => {
       ),
     );
 
-    const statuses = responses.map((response) => response.status).toSorted();
+    const statuses = responses
+      .map((response) => response.status)
+      .toSorted((left, right) => left - right);
+
     expect(statuses).toEqual([
       ...Array.from({ length: 5 }, () => 401),
       ...Array.from({ length: 7 }, () => 429),
@@ -645,7 +648,7 @@ describe("server routes of an AI Client", () => {
 
   const post = (
     path: string,
-    body: Readonly<Record<string, string | ReadonlyArray<string>>>,
+    body: Readonly<Record<string, string | readonly string[]>>,
     cookie: string,
   ) =>
     handler(
@@ -666,7 +669,7 @@ describe("server routes of an AI Client", () => {
 
     const { csrfToken, permissions } = (await check.json()) as {
       csrfToken: string;
-      permissions: ReadonlyArray<string>;
+      permissions: readonly string[];
     };
 
     const approved = await post(
@@ -774,7 +777,7 @@ describe("server routes of an AI Client", () => {
       new Request("http://api.test/api/grants", { headers: { cookie } }),
     );
 
-    const [grant] = (await listed.json()) as Array<{ id: string }>;
+    const [grant] = (await listed.json()) as { id: string }[];
 
     const revoked = await handler(
       new Request(`http://api.test/api/grants/${grant?.id}`, {
@@ -797,7 +800,7 @@ describe("server routes of an AI Client", () => {
       new Request("http://api.test/api/grants", { headers: { cookie } }),
     );
 
-    const [grant] = (await listed.json()) as Array<{ id: string }>;
+    const [grant] = (await listed.json()) as { id: string }[];
 
     const narrowed = await handler(
       new Request(`http://api.test/api/grants/${grant?.id}`, {
@@ -829,7 +832,7 @@ describe("server routes of an AI Client", () => {
       new Request("http://api.test/api/grants", { headers: { cookie } }),
     );
 
-    const [grant] = (await listed.json()) as Array<{ id: string }>;
+    const [grant] = (await listed.json()) as { id: string }[];
 
     const changed = await handler(
       new Request(`http://api.test/api/grants/${grant?.id}`, {
@@ -1072,7 +1075,7 @@ describe("server routes, with Users stored", () => {
 
     const suspended = (await suspendedPage.json()) as {
       total: number;
-      items: Array<{ status: string }>;
+      items: { status: string }[];
     };
 
     expect(suspended.total).toBeGreaterThan(0);

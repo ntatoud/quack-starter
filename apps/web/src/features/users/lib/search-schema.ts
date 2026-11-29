@@ -29,8 +29,10 @@ const SearchText = Schema.Union([Schema.String, Schema.Finite, Schema.Boolean]).
 // A filter that needs no service to decode, as `validateSearch` runs without any.
 export type DataTableFilterSchemas = Readonly<Record<string, Schema.Decoder<unknown>>>;
 
-type OptionalFilters<Filters extends DataTableFilterSchemas> = {
-  readonly [Key in keyof Filters]: ReturnType<typeof orUndefined<Filters[Key]>>;
+type OptionalFilters<Filters extends object> = {
+  readonly [Key in keyof Filters]: ReturnType<
+    typeof orUndefined<Extract<Filters[Key], Schema.Decoder<unknown>>>
+  >;
 };
 
 /**
@@ -40,19 +42,20 @@ type OptionalFilters<Filters extends DataTableFilterSchemas> = {
  */
 export const dataTableSearchSchema = <
   const Column extends string,
-  const Filters extends DataTableFilterSchemas = Record<never, never>,
+  const Filters extends object = object,
 >({
   columns,
   pageSizes,
   filters,
 }: {
-  columns: readonly [Column, ...ReadonlyArray<Column>];
+  columns: readonly [Column, ...(readonly Column[])];
   /**
    * The page sizes the table offers: any other size in the URL is dropped. Without them, a size up to 100. Share one
    * constant with `DataTablePagination`'s `pageSizes`, so the two do not drift apart.
    */
-  pageSizes?: ReadonlyArray<number>;
-  filters?: Filters;
+  pageSizes?: readonly number[];
+  // `Filters` alone infers the literal type of the schemas given; the intersection checks each is a schema.
+  filters?: Filters & DataTableFilterSchemas;
 }) =>
   Schema.Struct({
     page: orUndefined(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))),
@@ -69,7 +72,10 @@ export const dataTableSearchSchema = <
     hidden: orUndefined(Schema.Array(Schema.String)),
     pinned: orUndefined(Schema.Array(Schema.String)),
     ...(Object.fromEntries(
-      Object.entries(filters ?? {}).map(([key, schema]) => [key, orUndefined(schema)]),
+      Object.entries<Schema.Decoder<unknown>>(filters ?? {}).map(([key, schema]) => [
+        key,
+        orUndefined(schema),
+      ]),
     ) as OptionalFilters<Filters>),
   });
 

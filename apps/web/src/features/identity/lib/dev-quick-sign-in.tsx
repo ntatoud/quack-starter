@@ -8,7 +8,7 @@ import { Schema } from "effect";
 import { api } from "#/lib/api.ts";
 
 const decodeSignInPayload = Schema.decodeSync(SignInPayload);
-const roles: ReadonlyArray<Role> = ["user", "admin"];
+const roles: readonly Role[] = ["user", "admin"];
 
 export function DevQuickSignIn({
   onSignedIn,

@@ -1,6 +1,7 @@
 import { Field } from "@quack/ui/components/field";
 import { useStore } from "@tanstack/react-form";
-import { type ComponentProps, createContext, use, useId, useState } from "react";
+import { createContext, use, useId, useState } from "react";
+import type { ComponentProps } from "react";
 
 import { useFieldContext } from "#/context.ts";
 import type { Size } from "#/size.ts";
