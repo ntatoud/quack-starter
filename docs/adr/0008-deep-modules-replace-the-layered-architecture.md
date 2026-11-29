@@ -28,6 +28,7 @@ Each bounded context of the server was cut into `domain/`, `application/`, `infr
 | Web server-side boundaries: `api-relay`, `fetch-current-user.server`, `frame-ancestors`, the route redirects | They run in the server render, which a page test in the browser does not reach                           | a page test reaches them                                 |
 | A package, through its `exports`                                                                             | What its users import                                                                                    | the package goes                                         |
 | Each rule of `oxlint-plugin`, as the linter runs it                                                          | A rule is its own interface                                                                              | the rule goes                                            |
+| What the lint-config guard of `checks` judges a change to loosen, and the suppressions it finds in a diff    | The guard is the interface; its git side is a thin shell over these two                                  | the guard goes                                           |
 
 - A pure function is tested through the interface that uses it: a table of cases becomes one `it.effect.each` over the endpoint. A table too awkward to drive through the `Api` is a sign the logic wants a module of its own.
 - The flows across requests keep their `xstate/fsm` models, replayed against the `Api` on the database.

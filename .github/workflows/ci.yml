@@ -20,11 +20,19 @@ jobs:
     timeout-minutes: 2
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The guard reads the trailers of the PR's commits, and the base's configs.
+          fetch-depth: 0
       - uses: ./.github/actions/setup
         with:
           task-cache-key: lint
       - name: Format and lint
         run: vp check
+      # A loosened lint or fallow config, an added suppression, or a changed lint rule fails here unless a commit
+      # that changes its file carries a human's Lint-approved-by trailer. On main, the PR already passed it.
+      - name: Lint config guard
+        if: github.event_name == 'pull_request'
+        run: node packages/checks/src/lint-guard-main.ts --base ${{ github.event.pull_request.base.sha }}
       - name: Unused code, duplication, and complexity
         run: vp run -w fallow
 

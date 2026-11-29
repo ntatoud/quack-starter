@@ -10,7 +10,7 @@ The thread stays open after you end: Review runs send it their findings, the PR 
 
 1. Link the issue to this thread (`link_issue` with URL). Run `pnpm install` when `node_modules` is missing.
 2. Follow [implement-issue](../../.claude/skills/implement-issue/SKILL.md).
-3. Run the checks: `pnpm check`, `pnpm typecheck`, `pnpm test` (Docker must run), `pnpm fallow`, from the repo root. Done when all four pass. Give yourself at most 3 rounds of fixes after the first full run, then hand off.
+3. Run the checks: `pnpm check` from the repo root (Docker must run). Done when it ends with `RESULT: PASS`. Never loosen a check to pass it: when the lint-config guard asks a human's approval, say so in the PR body and leave it for the human; never write the `Lint-approved-by` trailer. Give yourself at most 3 rounds of fixes after the first full run, then hand off.
 4. Lower the merge risk: grade the branch as [merge-risk](../../.claude/skills/merge-risk/SKILL.md) says, and close every ⚠️ poor gap you can close here, such as a missing test, missing evidence, or an unflagged sensitive area. Done when every ⚠️ gap left is one only a human or production can close.
 5. Open the PR against `main`, ready for review, with `pull_request_create` (`base` `main`): it pushes BRANCH and links the PR to this thread.
    - title `<type>(<scope>): <summary> (#ISSUE)`;

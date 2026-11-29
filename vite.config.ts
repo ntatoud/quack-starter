@@ -31,10 +31,12 @@ export default defineConfig({
         themeImports: ["^@quack/ui/", "^@quack/brand/"],
       },
     },
+    // A warning that nothing fails is never fixed: any warning fails the run, and so does a stale `oxlint-disable`.
+    options: { denyWarnings: true, reportUnusedDisableDirectives: "error" },
     categories: {
       correctness: "error",
-      suspicious: "warn",
-      perf: "warn",
+      suspicious: "error",
+      perf: "error",
     },
     rules: {
       ...antiSlop.rules,
@@ -70,6 +72,26 @@ export default defineConfig({
       "unicorn/no-array-sort": "off",
       "unicorn/filename-case": ["error", { case: "kebabCase" }],
       "quack/no-useless-comments": "error",
+      // These hold the architecture and the safety of the SQL: code that breaks them changes, or the config does, in
+      // a commit the lint-config guard asks approval for.
+      "quack/disable-directives": [
+        "error",
+        {
+          never: [
+            "quack/disable-directives",
+            "quack/module-boundaries",
+            "quack/test-placement",
+            "quack/no-relative-imports",
+            "quack/no-sql-unsafe",
+            "eslint/no-restricted-imports",
+          ],
+        },
+      ],
+      // A `@ts-expect-error` says what it expects; `@ts-ignore` and `@ts-nocheck` never pass.
+      "typescript/ban-ts-comment": [
+        "error",
+        { "ts-expect-error": "allow-with-description", "ts-ignore": true, "ts-nocheck": true },
+      ],
       // Effect discriminates on `_tag`.
       "eslint/no-underscore-dangle": "off",
     },
@@ -145,6 +167,8 @@ export default defineConfig({
                 "packages/ui/src/styles/*.test.tsx",
                 // Each rule, as the linter runs it.
                 "packages/oxlint-plugin/src/rules/*.test.ts",
+                // What the lint-config guard judges a change to loosen.
+                "packages/checks/src/*.test.ts",
               ],
             },
           ],

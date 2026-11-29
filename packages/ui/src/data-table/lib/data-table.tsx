@@ -56,7 +56,7 @@ const ariaSort = { asc: "ascending", desc: "descending" } as const;
 export type ColumnDefOf<TData extends RowData> = ColumnDef<
   typeof features,
   TData,
-  // oxlint-disable-next-line typescript/no-explicit-any -- the columns of one table hold values of different types
+  // The columns of one table hold values of different types.
   any
 >;
 

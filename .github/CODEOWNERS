@@ -1,0 +1,12 @@
+# What decides how strict the checks are. With "Require review from Code Owners" on main, a PR that changes one of
+# these needs the owner's review, or an admin's bypass.
+/vite.config.ts @ntatoud
+/.fallowrc.jsonc @ntatoud
+/tsconfig*.json @ntatoud
+/packages/oxlint-plugin/ @ntatoud
+/packages/checks/ @ntatoud
+/.vite-hooks/ @ntatoud
+/.github/ @ntatoud
+/package.json @ntatoud
+/apps/*/vite.config.ts @ntatoud
+/packages/*/vite.config.ts @ntatoud
