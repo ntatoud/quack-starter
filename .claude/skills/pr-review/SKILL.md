@@ -58,9 +58,9 @@ When the prompt that sent you here says to publish, post one review and one stat
 **Review**: `gh api repos/{owner}/{repo}/pulls/<n>/reviews --input <file>`, with `{"commit_id": SHA, "event": "COMMENT", "body": ..., "comments": [...]}`.
 
 - ROUND is the round the prompt that sent you here gives, or 1. The body opens with `🤖 Claude review · round <ROUND>: pass` or `🤖 Claude review · round <ROUND>: fail`, then one line per finding, numbered per axis and prefixed by the round (`R<ROUND>-BUG-1`, `R<ROUND>-STD-1`, `R<ROUND>-SPEC-1`, `R<ROUND>-RISK-1`), blocking kinds first. A finding kept from an earlier round keeps its ID.
-- Each finding on a line of the diff is a comment `{"path", "line", "side": "RIGHT", "body"}` that opens with its ID: `**<ID> · <kind> · <title>**`, the problem, then `**Fix:** <fix>`. A finding outside the diff lives in the body alone.
+- Each finding on a line of the diff is a comment `{"path", "line", "side": "RIGHT", "body"}` in the finding shape of [adhd-writing](../adhd-writing/SKILL.md): its ID and title, its fix, then the problem. A finding outside the diff lives in the body alone.
 - Every blocking finding is posted. `judgement` and `creep` findings: the three that matter most, then a `+N more` line in the body.
-- Write the way the repo writes: plain sentences, no praise, no summary of the PR, no em dashes.
+- Write every text, the body, each comment, and the answer to a contested finding, as [adhd-writing](../adhd-writing/SKILL.md) says.
 
 **Status**: `gh api repos/{owner}/{repo}/statuses/SHA -f context=review/claude -f state=<success on pass, failure on fail> -f description=<under 140 characters>`. The description opens with `Claude review:` and counts the findings: `Claude review: 1 bug, 2 hard`.
 

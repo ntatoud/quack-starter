@@ -27,7 +27,7 @@ Use this template for the PR body:
 
 ## Sections
 
-Skip all preambles and keep prose brief. Use the user's domain language from `GLOSSARY.md`.
+Write the prose as [adhd-writing](../adhd-writing/SKILL.md) says. Use the user's domain language from `GLOSSARY.md`.
 
 ### Summary
 

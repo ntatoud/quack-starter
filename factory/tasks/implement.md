@@ -29,7 +29,7 @@ A Review run sends you the PR, the commit it reviewed, its review, its round, ho
    - **fix** it, or
    - **contest** it, when the code proves it wrong: reply under its comment with the evidence, a `path:line`, a test, or the rule it misreads. Find its review thread in `pull_request_read` with `include: ["threads"]`, by the ID that opens its first comment, and reply with `pull_request_respond` (`reviewThreadId`, `body`). A finding with no comment lives in the review's body: answer it in one PR comment, by its ID (`pull_request_respond` with `body` alone).
 
-   Fix a non-blocking finding when the fix is small, or leave it. Name a finding by its ID as the review writes it, round included: `R2-RISK-1`.
+   Fix a non-blocking finding when the fix is small, or leave it. Name a finding by its ID as the review writes it, round included: `R2-RISK-1`. Write every reply and comment as [adhd-writing](../../.claude/skills/adhd-writing/SKILL.md) says.
 
 4. Run the checks as in Build step 3.
 5. Commit the fixes (`fix: <finding IDs> (#ISSUE)`) and push.
@@ -59,4 +59,4 @@ Ask for no Review round: the human reviews the commits you pushed, and a round u
 
 ## Hand off
 
-Commit and push what you have. Comment on the issue what blocks you and what a human must decide (`gh issue comment ISSUE --repo ntatoud/quack-starter`, plain sentences, no em dashes). Swap its labels: `gh issue edit ISSUE --repo ntatoud/quack-starter --remove-label factory:building --add-label factory:needs-human`. Open no PR; one already open stays as it is, and you stop watching it (`unwatch_pull_request`). End with the comment's URL.
+Commit and push what you have. Comment on the issue what blocks you and what a human must decide (`gh issue comment ISSUE --repo ntatoud/quack-starter`), as [adhd-writing](../../.claude/skills/adhd-writing/SKILL.md) says. Swap its labels: `gh issue edit ISSUE --repo ntatoud/quack-starter --remove-label factory:building --add-label factory:needs-human`. Open no PR; one already open stays as it is, and you stop watching it (`unwatch_pull_request`). End with the comment's URL.
