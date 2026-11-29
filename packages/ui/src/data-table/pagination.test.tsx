@@ -28,13 +28,12 @@ function Pages({
   pageSizes?: readonly number[];
 } & ({ pages: number } | { total: number })) {
   const store = useMemoryDataTableStore<State>(initial);
+  const [busy, setBusy] = useState(initiallyBusy);
 
   const table = useDataTable({
     defaultSorting: { column: "name", direction: "asc" },
     store,
   });
-
-  const [busy, setBusy] = useState(initiallyBusy);
 
   return (
     <>
@@ -57,14 +56,15 @@ function Pages({
   );
 }
 
-const shownPages = () =>
-  page
+function shownPages() {
+  return page
     .getByRole("button", { name: /^Page \d+$/u })
     .elements()
     .map((element) => element.textContent);
+}
 
 /** The pages of the list a wide footer shows, in order, with "…" for a gap. */
-const pageList = () => {
+function pageList() {
   const list = [
     ...page.getByRole("navigation", { name: "Pages" }).element().querySelectorAll("ul"),
   ].find((element) => getComputedStyle(element).display !== "none");
@@ -72,7 +72,7 @@ const pageList = () => {
   return [...(list?.children ?? [])].map((item) =>
     item.querySelector("button") === null ? "…" : item.textContent,
   );
-};
+}
 
 const baseTable = {
   goToPage: vi.fn<() => void>(),
@@ -195,7 +195,7 @@ describe("the DataTablePagination", () => {
         // A box with no width is no part of a line.
         return Array.from({ length: Number(box.width > 0) }, () => box);
       })
-      .sort((a, b) => a.top - b.top);
+      .sort((first, second) => first.top - second.top);
 
     const startsLine: boolean[] = [];
     let bottom = -Infinity;

@@ -1,7 +1,7 @@
 import { assert, it } from "@effect/vitest";
 import type { Permission } from "@quack/contracts/permission";
 import { Api } from "@quack/contracts/api";
-import { Effect, Layer } from "effect";
+import { Effect, Layer, Schema } from "effect";
 import { McpProtocol, McpServer, McpTest } from "effect/ai";
 
 import { contractTools } from "#/modules/mcp/lib/contract-tools.ts";
@@ -12,8 +12,8 @@ import { aUser, testApi } from "#/modules/testing/index.ts";
 const everyTodosPermission: readonly Permission[] = ["todos:list", "todos:write", "todos:delete"];
 
 /** An MCP client whose every request comes from a Grant of a new stored User, holding `permissions`. */
-const clientWith = (permissions: readonly Permission[] = everyTodosPermission) =>
-  Effect.gen(function* runClientWith() {
+function clientWith(permissions: readonly Permission[] = everyTodosPermission) {
+  return Effect.gen(function* runClientWith() {
     const user = yield* aUser();
 
     const asCaller = McpServer.middleware<{ provides: McpCaller }>()((effect) =>
@@ -28,9 +28,21 @@ const clientWith = (permissions: readonly Permission[] = everyTodosPermission) =
 
     return { client, user };
   });
+}
 
-const textOf = (content: readonly unknown[]) =>
-  content.map((block) => (block as { readonly text: string }).text).join("");
+const TextBlock = Schema.Struct({ text: Schema.String });
+const isTextBlocks = Schema.is(Schema.Array(TextBlock));
+
+const CreatedTodo = Schema.Struct({ createdAt: Schema.String, id: Schema.String });
+const isCreatedTodo = Schema.is(CreatedTodo);
+
+function textOf(content: readonly unknown[]): string {
+  const blocks: unknown = content;
+
+  assert(isTextBlocks(blocks), "the tool answers with text");
+
+  return blocks.map(({ text }) => text).join("");
+}
 
 it.layer(testApi())("ContractTools", (test) => {
   test.effect("lists the tools of the Todos, with their description, input, and hints", () =>
@@ -101,7 +113,12 @@ it.layer(testApi())("ContractTools", (test) => {
         ownerId: user.id,
         title: "Ship it",
       });
-      assert.isString((created.structuredContent as { readonly createdAt: unknown }).createdAt);
+      const content = created.structuredContent;
+
+      assert(isCreatedTodo(content), "the tool answers with the created Todo");
+
+      const { createdAt } = content;
+      assert.isString(createdAt);
       assert.deepStrictEqual(listed.structuredContent, { items: [created.structuredContent] });
     }),
   );
@@ -115,7 +132,11 @@ it.layer(testApi())("ContractTools", (test) => {
         name: "todos_create",
       });
 
-      const { id } = created.structuredContent as { readonly id: string };
+      const content = created.structuredContent;
+
+      assert(isCreatedTodo(content), "the tool answers with the created Todo");
+
+      const { id } = content;
 
       const removed = yield* client.callTool({ arguments: { id }, name: "todos_remove" });
       const listed = yield* client.callTool({ arguments: {}, name: "todos_list" });
@@ -136,7 +157,11 @@ it.layer(testApi())("ContractTools", (test) => {
         name: "todos_create",
       });
 
-      const { id } = created.structuredContent as { readonly id: string };
+      const content = created.structuredContent;
+
+      assert(isCreatedTodo(content), "the tool answers with the created Todo");
+
+      const { id } = content;
 
       const result = yield* other.client.callTool({ arguments: { id }, name: "todos_complete" });
 

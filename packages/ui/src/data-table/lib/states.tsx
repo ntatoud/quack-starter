@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import type { CSSProperties, Key, ReactElement, ReactNode } from "react";
+import type { Key, ReactElement, ReactNode } from "react";
 import { CircleAlertIcon, Loader2Icon, RefreshCwIcon, XIcon } from "lucide-react";
 
 import { Button } from "@quack/ui/components/button";
@@ -22,12 +22,12 @@ export function DataTableLoadingState({ rows = 3 }: { rows?: number }): ReactEle
     <div className="flex flex-col">
       {/* Said by the table's own live region, already in place: one mounted with its text is often not read. */}
       <span className="sr-only">Loading…</span>
-      {Array.from({ length: rows }, (_, row) => (
+      {Array.from({ length: rows }, (_item, row) => (
         <div
           key={row}
           aria-hidden
           className="flex flex-col gap-2 py-2 opacity-(--opacity)"
-          style={{ "--opacity": 1 - row / (rows * 2) } as CSSProperties}
+          style={{ "--opacity": 1 - row / (rows * 2) }}
         >
           <Skeleton className="h-2 w-1/3" />
           <Skeleton className="h-2 w-1/5" />
@@ -88,14 +88,20 @@ export function DataTableErrorState({
   /** Changes with each failure: the alert is read again, the rest stays as it is. */
   failure?: Key;
 }): ReactElement {
+  function failureTitle(): ReactElement {
+    return (
+      <div className="flex w-full items-center justify-center gap-2 text-sm font-medium">
+        <CircleAlertIcon className="size-4 text-muted-foreground" />
+        {title ?? "Something went wrong"}
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col items-center justify-center py-4 text-center">
       {/* Mounted anew for each failure, alone: an alert is read when it appears. */}
       <div key={failure} role="alert" className="flex w-full flex-col items-center gap-1">
-        <div className="flex w-full items-center justify-center gap-2 text-sm font-medium">
-          <CircleAlertIcon className="size-4 text-muted-foreground" />
-          {title ?? "Something went wrong"}
-        </div>
+        {failureTitle()}
         {Boolean(children) && <div className="text-sm text-muted-foreground">{children}</div>}
       </div>
       {retry && (
@@ -138,10 +144,12 @@ export function DataTableLoadMore({
   const status = useRef<HTMLOutputElement>(null);
 
   // The last batch takes the button away: the focus it had goes to the count rather than to the page.
-  const button = (node: HTMLButtonElement | null) => () => {
-    if (node !== null && document.activeElement === node)
-      queueMicrotask(() => status.current?.focus());
-  };
+  function button(node: HTMLButtonElement | null) {
+    return () => {
+      if (node !== null && document.activeElement === node)
+        queueMicrotask(() => status.current?.focus());
+    };
+  }
 
   return (
     <div className="flex items-center justify-between gap-2">

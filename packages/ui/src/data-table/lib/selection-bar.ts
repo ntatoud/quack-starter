@@ -56,15 +56,15 @@ export const selectionBar = definePrimitive({
       bind: (el, part) => {
         let hadFocus = false;
 
-        const focused = () => {
+        function focused() {
           hadFocus = true;
-        };
+        }
 
-        const left = () => {
+        function left() {
           // Hidden with the focus inside, the bar loses it to nothing: that blur is the one to act on. Any other (a
           // click on the page) lets the focus go for good.
           if (el.hidden === false) hadFocus = false;
-        };
+        }
 
         // Once the bar hides, after the page shows that: the focus is gone or about to.
         const hiding = new MutationObserver(() => {

@@ -22,14 +22,18 @@ const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
 const indicatorOffset = 127_397;
 
 // A flag is two regional indicator symbols, one per letter of the code.
-const flagOf = (code: string) =>
-  String.fromCodePoint(
+function flagOf(code: string) {
+  return String.fromCodePoint(
     ...Array.from(code, (letter) => indicatorOffset + (letter.codePointAt(0) ?? 0)),
   );
+}
 
 const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
 const dateTimeFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
-const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+function capitalized(text: string) {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
 
 export function NameCell({ user }: { user: User }): ReactElement {
   const { profile } = user;

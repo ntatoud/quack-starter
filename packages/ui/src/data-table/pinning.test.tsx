@@ -34,8 +34,18 @@ type State = {
   readonly pinned?: readonly string[] | undefined;
 };
 
-const titled = (id: Exclude<keyof Person, "id" | "net" | "gross">, title: string) =>
-  ({ accessorKey: id, id, title }) as const;
+interface Titled<Id extends string> {
+  readonly accessorKey: Id;
+  readonly id: Id;
+  readonly title: string;
+}
+
+function titled<Id extends Exclude<keyof Person, "id" | "net" | "gross">>(
+  id: Id,
+  title: string,
+): Titled<Id> {
+  return { accessorKey: id, id, title };
+}
 
 const columns: readonly DataTableColumnFor<Person, State>[] = [
   titled("name", "Name"),
@@ -101,14 +111,32 @@ function People({
   );
 }
 
-const header = (name: string) =>
-  elementOf(HTMLElement, page.getByRole("columnheader", { exact: true, name }).element());
+function header(name: string) {
+  return elementOf(HTMLElement, page.getByRole("columnheader", { exact: true, name }).element());
+}
 
 /** The headers of the first header row, in their order: the columns outside a group, and the groups. */
-const order = () => document.querySelectorAll("thead tr:first-child th");
-const viewport = () => slot("scroll-area-viewport");
-const state = () => page.getByRole("status", { name: "State" });
-const box = (name: string) => header(name).getBoundingClientRect();
+function order() {
+  return document.querySelectorAll("thead tr:first-child th");
+}
+
+function viewport() {
+  return slot("scroll-area-viewport");
+}
+
+function state() {
+  return page.getByRole("status", { name: "State" });
+}
+
+function box(name: string) {
+  return header(name).getBoundingClientRect();
+}
+
+function pinStartOf(name: string): number {
+  const pinStart = getComputedStyle(header(name)).getPropertyValue("--pin-start");
+
+  return Number(pinStart.replace(/px$/u, ""));
+}
 
 // The line a pinned cell draws on its end side: a horizontal inset shadow, unlike the line under the header.
 const endEdge = { ltr: /\) -1px 0px 0px/u, rtl: /\) 1px 0px 0px/u };
@@ -162,12 +190,7 @@ describe("the DataTable pinned columns", () => {
     // arriving) is not yet held where it sits: scrolling before then would hold it short.
     await expect
       .poll(() =>
-        Math.abs(
-          Number(
-            getComputedStyle(header("Email")).getPropertyValue("--pin-start").replace(/px$/u, ""),
-          ) -
-            (box("Email").left - select.getBoundingClientRect().left),
-        ),
+        Math.abs(pinStartOf("Email") - (box("Email").left - select.getBoundingClientRect().left)),
       )
       .toBeLessThan(0.5);
     expect(getComputedStyle(header("Email")).boxShadow).not.toMatch(endEdge.ltr);

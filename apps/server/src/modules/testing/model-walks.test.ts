@@ -18,7 +18,9 @@ const door = createFSM<MachineContext, Event>({
   },
 });
 
-const keyOf = (snapshot: typeof door.initialState) => snapshot.value;
+function keyOf(snapshot: typeof door.initialState) {
+  return snapshot.value;
+}
 
 const adjacency = getAdjacencyMap(door, {
   events: [{ type: "open" }, { type: "close" }, { type: "lock" }],

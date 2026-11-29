@@ -46,9 +46,9 @@ export function useAddedFilters<Key extends string>(
   // A filter that goes, on Back say, closes: Forward does not bring it back open.
   if (open !== null && !hasValue(open) && !next.has(open)) setOpen(null);
 
-  const waitForEmpty = (key: Key) => {
+  function waitForEmpty(key: Key) {
     setAdded((keys) => new Map(keys).set(key, { seenEmpty: false }));
-  };
+  }
 
   return {
     // A filter that already holds a value is shown by it: opening it adds nothing to wait for.

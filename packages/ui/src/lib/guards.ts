@@ -1,4 +1,13 @@
-export const isFunction = <T>(value: T): value is Extract<T, (...args: readonly never[]) => void> =>
-  typeof value === "function";
+export function isFunction<Value>(
+  value: Value,
+): value is Extract<Value, (...args: readonly never[]) => void> {
+  return typeof value === "function";
+}
 
-export const isText = (value: unknown): value is string => typeof value === "string";
+export function isText(value: unknown): value is string {
+  return typeof value === "string";
+}
+
+export function isNumber(value: unknown): value is number {
+  return typeof value === "number";
+}

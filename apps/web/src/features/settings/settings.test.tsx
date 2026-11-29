@@ -3,11 +3,11 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { renderApp } from "#/testing/render-app.tsx";
-import type { ApiHandler, RenderAppOptions } from "#/testing/render-app.tsx";
+import type { RenderAppOptions } from "#/testing/render-app.tsx";
 
 vi.setConfig({ testTimeout: 15_000 });
 
-const api: ApiHandler = (request) => {
+function api(request: Request): Response {
   const { pathname } = new URL(request.url);
 
   if (pathname === "/api/grants") return Response.json([]);
@@ -15,15 +15,27 @@ const api: ApiHandler = (request) => {
   if (pathname === "/api/sign-out") return new Response(null, { status: 204 });
 
   return new Response(null, { status: 404 });
-};
+}
 
-const visit = async (url: string, options: Omit<RenderAppOptions, "api"> = {}) =>
-  await renderApp(url, { api, ...options });
+async function visit(url: string, options: Omit<RenderAppOptions, "api"> = {}) {
+  return await renderApp(url, { api, ...options });
+}
 
-const heading = () => page.getByRole("heading", { level: 1 });
-const menu = () => page.getByRole("navigation", { name: "Settings" });
-const link = (name: string) => menu().getByRole("link", { name });
-const themeChoice = () => page.getByRole("radiogroup", { name: "Theme" });
+function heading() {
+  return page.getByRole("heading", { level: 1 });
+}
+
+function menu() {
+  return page.getByRole("navigation", { name: "Settings" });
+}
+
+function link(name: string) {
+  return menu().getByRole("link", { name });
+}
+
+function themeChoice() {
+  return page.getByRole("radiogroup", { name: "Theme" });
+}
 
 describe("the settings", () => {
   it("name the section shown, and mark it in the menu", async () => {

@@ -1,6 +1,7 @@
 import { NodeServices } from "@effect/platform-node";
+import { it } from "@effect/vitest";
 import { Effect } from "effect";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, vi } from "vite-plus/test";
 
 import {
   loadMigrationFiles,
@@ -10,10 +11,12 @@ import {
 
 vi.setConfig({ testTimeout: 5000 });
 
-const migration = (name: string) => ({
-  exports: { default: Effect.void, down: Effect.void },
-  name,
-});
+function migration(name: string) {
+  return {
+    exports: { default: Effect.void, down: Effect.void },
+    name,
+  };
+}
 
 describe("migrationProblems()", () => {
   it("accepts ids that run from 1 with no gap", () => {
@@ -103,13 +106,11 @@ describe("migrationProblems()", () => {
 });
 
 describe("the migrations of the server", () => {
-  it("run from 1 with no gap, and each one can be reverted", async () => {
-    expect.hasAssertions();
+  it.effect("run from 1 with no gap, and each one can be reverted", () =>
+    Effect.gen(function* migrationsRun() {
+      const files = yield* loadMigrationFiles(migrationsDirectory);
 
-    const files = await Effect.runPromise(
-      loadMigrationFiles(migrationsDirectory).pipe(Effect.provide(NodeServices.layer)),
-    );
-
-    expect(migrationProblems(files)).toStrictEqual([]);
-  });
+      expect(migrationProblems(files)).toStrictEqual([]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
 });

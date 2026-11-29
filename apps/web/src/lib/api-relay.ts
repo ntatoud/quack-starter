@@ -23,14 +23,14 @@ async function answerOrNull(send: () => Promise<Response>): Promise<Response | n
 // `fetch` hands an encoded body over decoded, so the headers that describe its encoding no longer hold.
 const encodingHeaders = ["content-encoding", "content-length"];
 
-const without = (source: Headers, names: readonly string[]) => {
+function without(source: Headers, names: readonly string[]) {
   // Copying keeps each `Set-Cookie` as its own header.
   const headers = new Headers(source);
 
   for (const name of names) headers.delete(name);
 
   return headers;
-};
+}
 
 export interface ApiRelayHandlerOptions {
   readonly url: URL;

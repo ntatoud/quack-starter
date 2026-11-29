@@ -1,56 +1,45 @@
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
-
-import { ConfigProvider, Effect, Exit, Layer } from "effect";
-import { HttpClient } from "effect/http";
+import { NodeHttpServer } from "@effect/platform-node";
+import { assert, it } from "@effect/vitest";
+import { ConfigProvider, Effect, Exit, Layer, Option } from "effect";
+import { HttpClient, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { HttpClientResponse } from "effect/http";
-import { expect, it, vi } from "vite-plus/test";
+import { vi } from "vite-plus/test";
 
 import { AiClientHttpClient } from "#/modules/ai-clients/index.ts";
 
 vi.setConfig({ testTimeout: 5000 });
 
-/** A server on this machine, as one Quack must not reach unless told to: `/redirect` sends elsewhere. */
-async function withLocalServer(run: (port: number) => Promise<void>): Promise<void> {
-  const local = createServer((request, response) => {
-    if (request.url === "/redirect") {
-      response.writeHead(302, { location: "/document" }).end();
-    } else {
-      response.writeHead(200, { "content-type": "application/json" }).end("{}");
-    }
-  });
+/** A server on this machine, as one Quack must not reach unless told to: `/redirect` sends elsewhere. Its port. */
+const withLocalServer = Effect.gen(function* withLocalServer() {
+  const server = yield* HttpServer.HttpServer;
 
-  const { promise, resolve } = Promise.withResolvers<null>();
-  local.listen(0, "127.0.0.1", () => {
-    resolve(null);
-  });
-  await promise;
+  yield* HttpServer.serveEffect()(
+    Effect.gen(function* answer() {
+      const request = yield* HttpServerRequest.HttpServerRequest;
 
-  try {
-    await run((local.address() as AddressInfo).port);
-  } finally {
-    local.close();
-    local.closeAllConnections();
-  }
-}
+      if (request.url === "/redirect") {
+        return HttpServerResponse.empty({ headers: { location: "/document" }, status: 302 });
+      }
 
-async function get(
-  url: string,
-  allowLoopback: boolean,
-): Promise<Exit.Exit<HttpClientResponse.HttpClientResponse, unknown>> {
-  return await HttpClient.get(url).pipe(
-    Effect.provide(
-      AiClientHttpClient.pipe(
-        Layer.provide(
-          ConfigProvider.layer(
-            ConfigProvider.fromUnknown({ AI_CLIENT_LOOPBACK_HTTP: String(allowLoopback) }),
-          ),
-        ),
-      ),
-    ),
-    Effect.runPromiseExit,
+      return HttpServerResponse.jsonUnsafe({});
+    }),
   );
-}
+
+  const { address } = server;
+
+  if (address._tag === "UnixPathAddress") {
+    return yield* Effect.die("the local server listens on a socket, not a port");
+  }
+
+  return address.port;
+});
+
+const get = Effect.fn("get")(function* get(url: string, allowLoopback: boolean) {
+  const config = ConfigProvider.fromUnknown({ AI_CLIENT_LOOPBACK_HTTP: String(allowLoopback) });
+  const client = AiClientHttpClient.pipe(Layer.provide(ConfigProvider.layer(config)));
+
+  return yield* Effect.exit(HttpClient.get(url).pipe(Effect.provide(client)));
+});
 
 function failureOf(exit: Exit.Exit<unknown, unknown>): string {
   return Exit.match(exit, { onFailure: String, onSuccess: () => "" });
@@ -62,87 +51,86 @@ function statusOf(
   return Exit.match(exit, { onFailure: () => "failed", onSuccess: (response) => response.status });
 }
 
-async function refusalOf(url: string, allowLoopback = false): Promise<string> {
-  const exit = await get(url, allowLoopback);
+const refusalOf = Effect.fn("refusalOf")(function* refusalOf(url: string, allowLoopback: boolean) {
+  const exit = yield* get(url, allowLoopback);
 
   return Exit.match(exit, { onFailure: String, onSuccess: () => "answered" });
-}
-
-it("lets public addresses written in the URL through to the connection", async () => {
-  expect.hasAssertions();
-
-  // No network in tests: the request may never end. A refused address fails at once, before any connection.
-  for (const address of ["160.79.104.10", "8.8.8.8", "[2606:4700::1111]"]) {
-    const exit = await HttpClient.get(`https://${address}/document`).pipe(
-      Effect.timeoutOption("200 millis"),
-      Effect.provide(
-        AiClientHttpClient.pipe(
-          Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({}))),
-        ),
-      ),
-      Effect.runPromiseExit,
-    );
-
-    expect(failureOf(exit)).not.toMatch(/not a public address/u);
-  }
 });
 
-it("refuses a host that resolves to this machine", async () => {
-  expect.hasAssertions();
+it.live("lets public addresses written in the URL through to the connection", () =>
+  Effect.gen(function* publicAddresses() {
+    // No network in tests: the request may never end. A refused address fails at once, before any connection.
+    for (const address of ["160.79.104.10", "8.8.8.8", "[2606:4700::1111]"]) {
+      const outcome = yield* get(`https://${address}/document`, false).pipe(
+        Effect.timeoutOption("200 millis"),
+      );
 
-  await withLocalServer(async (port) => {
-    await expect(refusalOf(`http://localhost:${port}/document`)).resolves.toMatch(
-      /not a public address/u,
-    );
-  });
-});
-
-it("refuses private, loopback, and special-use addresses written in the URL, without connecting", async () => {
-  expect.hasAssertions();
-
-  await withLocalServer(async (port) => {
-    const addresses = [
-      `127.0.0.1:${port}`,
-      "10.0.0.1",
-      "172.16.0.1",
-      "192.168.1.1",
-      "169.254.169.254",
-      "100.64.0.1",
-      "0.0.0.0",
-      "[::1]",
-      "[::ffff:127.0.0.1]",
-      "[::ffff:10.0.0.1]",
-      "[fd00::1]",
-      "[fe80::1]",
-    ];
-
-    for (const address of addresses) {
-      await expect(refusalOf(`https://${address}/document`)).resolves.toMatch(
+      assert.notMatch(
+        Option.match(outcome, { onNone: () => "", onSome: failureOf }),
         /not a public address/u,
       );
     }
-  });
-});
+  }),
+);
 
-it("reaches this machine when loopback AI Clients are allowed, but still no private address", async () => {
-  expect.hasAssertions();
+it.live("refuses a host that resolves to this machine", () =>
+  Effect.gen(function* refusesLocalhost() {
+    const port = yield* withLocalServer;
 
-  await withLocalServer(async (port) => {
-    const exit = await get(`http://localhost:${port}/document`, true);
-
-    expect(statusOf(exit)).toBe(200);
-    await expect(refusalOf("https://10.0.0.1/document", true)).resolves.toMatch(
+    assert.match(
+      yield* refusalOf(`http://localhost:${port}/document`, false),
       /not a public address/u,
     );
-  });
-});
+  }).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
 
-it("follows no redirect", async () => {
-  expect.hasAssertions();
+it.live(
+  "refuses private, loopback, and special-use addresses written in the URL, without connecting",
+  () =>
+    Effect.gen(function* refusesPrivateAddresses() {
+      const port = yield* withLocalServer;
 
-  await withLocalServer(async (port) => {
-    const exit = await get(`http://127.0.0.1:${port}/redirect`, true);
+      const addresses = [
+        `127.0.0.1:${port}`,
+        "10.0.0.1",
+        "172.16.0.1",
+        "192.168.1.1",
+        "169.254.169.254",
+        "100.64.0.1",
+        "0.0.0.0",
+        "[::1]",
+        "[::ffff:127.0.0.1]",
+        "[::ffff:10.0.0.1]",
+        "[fd00::1]",
+        "[fe80::1]",
+      ];
 
-    expect(statusOf(exit)).toBe(302);
-  });
-});
+      for (const address of addresses) {
+        assert.match(
+          yield* refusalOf(`https://${address}/document`, false),
+          /not a public address/u,
+        );
+      }
+    }).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.live(
+  "reaches this machine when loopback AI Clients are allowed, but still no private address",
+  () =>
+    Effect.gen(function* reachesLoopback() {
+      const port = yield* withLocalServer;
+      const exit = yield* get(`http://localhost:${port}/document`, true);
+
+      assert.strictEqual(statusOf(exit), 200);
+      assert.match(yield* refusalOf("https://10.0.0.1/document", true), /not a public address/u);
+    }).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.live("follows no redirect", () =>
+  Effect.gen(function* followsNoRedirect() {
+    const port = yield* withLocalServer;
+    const exit = yield* get(`http://127.0.0.1:${port}/redirect`, true);
+
+    assert.strictEqual(statusOf(exit), 302);
+  }).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);

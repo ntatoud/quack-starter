@@ -6,14 +6,15 @@ import { usersFilters } from "#/features/users/lib/users-filters.ts";
 import { defaultUsersSorting } from "#/features/users/lib/users-search.ts";
 import type { UsersSearch } from "#/features/users/lib/users-search.ts";
 
-export const useUsersTable = (
+export function useUsersTable(
   search: UsersSearch,
-): DataTableController<UsersSearch, typeof usersFilters> =>
-  useRouterDataTable({
+): DataTableController<UsersSearch, typeof usersFilters> {
+  return useRouterDataTable({
     defaultPageSize,
     defaultSorting: defaultUsersSorting,
     filters: usersFilters,
     search,
   });
+}
 
 export type UsersTable = ReturnType<typeof useUsersTable>;

@@ -16,18 +16,27 @@ import {
 
 vi.setConfig({ testTimeout: 15_000 });
 
-const trigger = () => page.getByRole("button", { name: "Edit profile" });
-const dialog = () => page.getByRole("dialog", { name: "Profile" });
+function trigger() {
+  return page.getByRole("button", { name: "Edit profile" });
+}
 
-const open = async ({ showCloseButton = true, footerClose = false } = {}) => {
+function dialog() {
+  return page.getByRole("dialog", { name: "Profile" });
+}
+
+async function open({ showCloseButton = true, footerClose = false } = {}) {
+  const header = (
+    <DialogHeader>
+      <DialogTitle>Profile</DialogTitle>
+      <DialogDescription>Change your name.</DialogDescription>
+    </DialogHeader>
+  );
+
   await render(
     <Dialog>
       <DialogTrigger render={<Button />}>Edit profile</DialogTrigger>
       <DialogContent showCloseButton={showCloseButton}>
-        <DialogHeader>
-          <DialogTitle>Profile</DialogTitle>
-          <DialogDescription>Change your name.</DialogDescription>
-        </DialogHeader>
+        {header}
         <input aria-label="Name" />
         <DialogFooter showCloseButton={footerClose} />
       </DialogContent>
@@ -35,7 +44,7 @@ const open = async ({ showCloseButton = true, footerClose = false } = {}) => {
   );
   await trigger().click();
   await expect.element(dialog()).toBeVisible();
-};
+}
 
 describe("the Dialog", () => {
   it("follows the dialog pattern, named and described by its title and description", async () => {

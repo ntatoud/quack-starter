@@ -1,4 +1,5 @@
-import type { Grant } from "@quack/contracts/grants/grant";
+import { Grant } from "@quack/contracts/grants/grant";
+import { Effect, Schema } from "effect";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -11,23 +12,29 @@ const hour = 60 * 60 * 1000;
 
 const day = 24 * hour;
 
-const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+function ago(ms: number) {
+  return new Date(Date.now() - ms).toISOString();
+}
 
-const ahead = (ms: number) => new Date(Date.now() + ms).toISOString();
+function ahead(ms: number) {
+  return new Date(Date.now() + ms).toISOString();
+}
 
-const grant = (
+function grant(
   id: string,
   name: string,
   fields: Partial<typeof Grant.Encoded> = {},
-): typeof Grant.Encoded => ({
-  aiClient: { host: `${id}.example.com`, id: `https://${id}.example.com/client.json`, name },
-  expiresAt: ahead(29 * day),
-  id,
-  lastUsedAt: ago(2 * hour),
-  loopbackOnly: false,
-  permissions: ["todos:list"],
-  ...fields,
-});
+): typeof Grant.Encoded {
+  return {
+    aiClient: { host: `${id}.example.com`, id: `https://${id}.example.com/client.json`, name },
+    expiresAt: ahead(29 * day),
+    id,
+    lastUsedAt: ago(2 * hour),
+    loopbackOnly: false,
+    permissions: ["todos:list"],
+    ...fields,
+  };
+}
 
 const claude = grant("claude", "Claude", {
   permissions: ["todos:list", "todos:write", "todos:delete"],
@@ -37,15 +44,17 @@ const agent = grant("agent", "My Agent", { lastUsedAt: null, loopbackOnly: true 
 
 type Endpoint = "list" | "changePermissions" | "revoke";
 
-const endpointOf = (request: Request): Endpoint | undefined => {
+function endpointOf(request: Request): Endpoint | undefined {
   if (!new URL(request.url).pathname.startsWith("/api/grants")) return undefined;
 
   if (request.method === "PATCH") return "changePermissions";
 
   return request.method === "DELETE" ? "revoke" : "list";
-};
+}
 
-const idOf = (request: Request) => new URL(request.url).pathname.split("/").at(-1);
+function idOf(request: Request) {
+  return new URL(request.url).pathname.split("/").at(-1);
+}
 
 interface SentRequest {
   readonly endpoint: Endpoint;
@@ -57,7 +66,11 @@ interface SentRequest {
  * The Grants of the API, kept in memory: a PATCH narrows one and a DELETE removes it. A test replaces how one endpoint
  * answers in `overrides`, and reads what the page sent with `sent`.
  */
-const grantsApi = (...initial: readonly (typeof Grant.Encoded)[]) => {
+const PermissionsChange = Schema.Struct({ permissions: Grant.fields.permissions });
+
+const decodeChange = Schema.decodeEffect(Schema.fromJsonString(PermissionsChange));
+
+function grantsApi(...initial: readonly (typeof Grant.Encoded)[]) {
   let listed = [...initial];
 
   const requests: SentRequest[] = [];
@@ -66,10 +79,8 @@ const grantsApi = (...initial: readonly (typeof Grant.Encoded)[]) => {
 
   const answer: Record<Endpoint, ApiHandler> = {
     changePermissions: async (request) => {
-      const { permissions } = (await request.clone().json()) as Pick<
-        typeof Grant.Encoded,
-        "permissions"
-      >;
+      const body = await request.clone().text();
+      const { permissions } = await Effect.runPromise(decodeChange(body));
 
       const found = listed.find((each) => each.id === idOf(request));
 
@@ -88,7 +99,7 @@ const grantsApi = (...initial: readonly (typeof Grant.Encoded)[]) => {
     },
   };
 
-  const handler: ApiHandler = async (request) => {
+  async function handler(request: Request): Promise<Response> {
     const endpoint = endpointOf(request);
 
     if (endpoint === undefined) return new Response(null, { status: 404 });
@@ -101,25 +112,32 @@ const grantsApi = (...initial: readonly (typeof Grant.Encoded)[]) => {
     });
 
     return await (overrides[endpoint] ?? answer[endpoint])(request);
-  };
+  }
 
-  const sent = (endpoint: Endpoint) =>
-    requests.flatMap((request) => (request.endpoint === endpoint ? [request] : []));
+  function sent(endpoint: Endpoint) {
+    return requests.flatMap((request) => (request.endpoint === endpoint ? [request] : []));
+  }
 
   return { handler, overrides, sent };
-};
+}
 
 type GrantsApi = ReturnType<typeof grantsApi>;
 
-const visit = async (api: GrantsApi) =>
-  await renderApp("/app/settings/ai-clients", { api: api.handler });
+async function visit(api: GrantsApi) {
+  return await renderApp("/app/settings/ai-clients", { api: api.handler });
+}
 
-const failed: ApiHandler = () => new Response(null, { status: 500 });
+function failed(): Response {
+  return new Response(null, { status: 500 });
+}
 
-const entry = (name: string) => page.getByRole("listitem", { name });
+function entry(name: string) {
+  return page.getByRole("listitem", { name });
+}
 
-const editButton = (name: string) =>
-  page.getByRole("button", { name: `Edit ${name}'s permissions` });
+function editButton(name: string) {
+  return page.getByRole("button", { name: `Edit ${name}'s permissions` });
+}
 
 const chatgpt = grant("chatgpt", "ChatGPT", {
   // An hour over: the days are rounded, and the test takes some time.
@@ -127,7 +145,9 @@ const chatgpt = grant("chatgpt", "ChatGPT", {
   lastUsedAt: ago(26 * day),
 });
 
-const group = (name: string) => page.getByRole("region", { name });
+function group(name: string) {
+  return page.getByRole("region", { name });
+}
 
 describe("the AI Clients page", () => {
   it("says it is loading while the Grants are on their way", async () => {
@@ -195,7 +215,9 @@ describe("the AI Clients page", () => {
   it("says a Grant expired, rather than when, once its end is past", async () => {
     expect.hasAssertions();
 
-    await visit(grantsApi(grant("gone", "Gone", { expiresAt: ago(2 * 60 * 1000) })));
+    const gone = grant("gone", "Gone", { expiresAt: ago(2 * 60 * 1000) });
+
+    await visit(grantsApi(gone));
 
     await expect.element(entry("Gone").getByText("Expired", { exact: true })).toBeVisible();
   });
@@ -233,11 +255,11 @@ describe("the AI Clients page", () => {
     ]);
     expect(
       entry("Claude").getByText("todos:delete").element().closest<HTMLElement>("[data-variant]")
-        ?.dataset.variant,
+        ?.dataset["variant"],
     ).toBe("destructive");
     expect(
       entry("Claude").getByText("todos:list").element().closest<HTMLElement>("[data-variant]")
-        ?.dataset.variant,
+        ?.dataset["variant"],
     ).not.toBe("destructive");
   });
 
@@ -260,10 +282,10 @@ describe("the AI Clients page", () => {
 });
 
 describe("editing the Permissions of a Grant", () => {
-  const editing = async (api: GrantsApi, name: string) => {
+  async function editing(api: GrantsApi, name: string) {
     await visit(api);
     await editButton(name).click();
-  };
+  }
 
   it("lists every Permission a Grant may hold to edit, those it holds ticked", async () => {
     expect.hasAssertions();
@@ -312,7 +334,7 @@ describe("editing the Permissions of a Grant", () => {
     expect(
       [...review.element().querySelectorAll<HTMLElement>("[data-variant]")].map((badge) => [
         badge.textContent,
-        badge.dataset.variant,
+        badge.dataset["variant"],
       ]),
     ).toStrictEqual([
       ["todos:delete", "destructive"],

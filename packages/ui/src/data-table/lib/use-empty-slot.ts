@@ -5,7 +5,7 @@ import { releaseFocusTo } from "#/data-table/lib/use-row-focus.ts";
 
 // The message of an empty slot, as its state marks it, or its text but that of its controls (a "Clear filters" button
 // is no part of "No results").
-const messageOf = (slot: HTMLElement) => {
+function messageOf(slot: HTMLElement) {
   const marked = slot.querySelectorAll("[data-slot=data-table-state-message]");
 
   if (marked.length > 0) return [...marked].map((node) => node.textContent.trim()).join(" ");
@@ -17,7 +17,7 @@ const messageOf = (slot: HTMLElement) => {
       parts.push((node.textContent ?? "").trim());
 
   return parts.filter((part) => part !== "").join(" ");
-};
+}
 
 interface EmptySlotOptions {
   viewport: RefObject<HTMLDivElement | null>;
@@ -39,7 +39,7 @@ export function useEmptySlot({ viewport, rowCount, empty }: EmptySlotOptions): E
   const lastText = useRef("");
   const [message, setMessage] = useState("");
   useLayoutEffect(() => {
-    const read = () => {
+    function read() {
       const slot = slotRef.current;
 
       const text =
@@ -49,7 +49,7 @@ export function useEmptySlot({ viewport, rowCount, empty }: EmptySlotOptions): E
       lastText.current = text;
       // Rows back, the message goes: it would be stale, and the same one later would be no change to announce.
       setMessage(text);
-    };
+    }
 
     read();
     // The slot's content may change on its own (a new language, a state of the app's): it is read again then.
@@ -67,14 +67,14 @@ export function useEmptySlot({ viewport, rowCount, empty }: EmptySlotOptions): E
   }, [rowCount, empty]);
 
   // The slot goes once rows come (a retry that worked): the focus it held (its button) goes to the scroll area.
-  const keepFocusInTable = (node: HTMLDivElement | null) => {
+  function keepFocusInTable(node: HTMLDivElement | null) {
     slotRef.current = node;
 
     return () => {
       slotRef.current = null;
       releaseFocusTo(viewport, node);
     };
-  };
+  }
 
   return { keepFocusInTable, message };
 }

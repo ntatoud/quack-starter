@@ -1,6 +1,7 @@
 import { assert, it } from "@effect/vitest";
 import { Email } from "@quack/contracts/identity/user";
 import { Duration, Effect, Redacted } from "effect";
+import { SecureRandom } from "effect/crypto";
 import { TestClock } from "effect/testing";
 
 import { emailChangeModelWalks } from "#/modules/email-change/email-change-model.ts";
@@ -18,15 +19,20 @@ import {
 } from "#/modules/testing/index.ts";
 
 /** A fresh database and fresh counters, with the limits of `env` over those of an unset config. */
-const withApi = (env: Record<string, string> = {}) =>
-  Effect.provide(testApi({ env: { PUBLIC_URL: "https://quack.test/ignored", ...env } }));
+function withApi(env: Record<string, string> = {}) {
+  return Effect.provide(testApi({ env: { PUBLIC_URL: "https://quack.test/ignored", ...env } }));
+}
 
 const wrongPassword = Redacted.make("not the password of anyone");
 
 /** An email no User of the test has: tests run shuffled, on databases of their own, but share no mails. */
-const anEmail = () => Email.make(`${crypto.randomUUID()}@example.com`);
+function anEmail() {
+  return Email.make(`${SecureRandom.uuidV4Unsafe()}@example.com`);
+}
 
-const tokenOf = (email: string, nth = 1) => mailedTokenOf(email, "/confirm-email", nth);
+function tokenOf(email: string, nth = 1) {
+  return mailedTokenOf(email, "/confirm-email", nth);
+}
 
 /** A User of the test's own, with a client of their Session. */
 const aSignedInUser = Effect.gen(function* aSignedInUser() {
@@ -37,22 +43,30 @@ const aSignedInUser = Effect.gen(function* aSignedInUser() {
 
 type Client = Effect.Success<typeof aSignedInUser>["client"];
 
-const requestChange = (client: Client, newEmail: Email, password = knownPassword) =>
-  client.emailChange.requestEmailChange({ payload: { newEmail, password } });
+function requestChange(client: Client, newEmail: Email, password = knownPassword) {
+  return client.emailChange.requestEmailChange({ payload: { newEmail, password } });
+}
 
-const confirmChange = (client: Client, token: string) =>
-  client.emailChange.confirmEmailChange({ payload: { token } });
+function confirmChange(client: Client, token: string) {
+  return client.emailChange.confirmEmailChange({ payload: { token } });
+}
 
-const emailOf = (client: Client) => Effect.map(client.sessions.me(), (me) => me.email);
+function emailOf(client: Client) {
+  return Effect.map(client.sessions.me(), (me) => me.email);
+}
 
-const pendingEmailOf = (client: Client) =>
-  Effect.map(client.sessions.me(), (me) => me.pendingEmail);
+function pendingEmailOf(client: Client) {
+  return Effect.map(client.sessions.me(), (me) => me.pendingEmail);
+}
 
-const signIn = (client: Client, email: Email) =>
-  client.sessions.signIn({ payload: { email, password: knownPassword } });
+function signIn(client: Client, email: Email) {
+  return client.sessions.signIn({ payload: { email, password: knownPassword } });
+}
 
 /** The email as typed, not normalized: the server must normalize it. */
-const asTyped = (email: string) => email as Email;
+function asTyped(email: string) {
+  return Email.make(email);
+}
 
 it.effect("refuses a wrong current password, and mails nothing", () =>
   Effect.gen(function* refusesWrongCurrentPassword() {

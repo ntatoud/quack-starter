@@ -1,6 +1,6 @@
 import { ConfigProvider, Effect, Layer, Redacted, Schema } from "effect";
-import { HttpClient, HttpClientResponse, HttpRouter, HttpServer } from "effect/http";
-import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
+import { HttpClient, HttpClientResponse, HttpRouter, HttpServer, UrlParams } from "effect/http";
+import { assert, describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 
 import { Email } from "@quack/contracts/identity/user";
 
@@ -49,6 +49,45 @@ const RecordingHttpClient = Layer.succeed(
   ),
 );
 
+/** The body of `response`, decoded by `schema`: a body of another shape fails the test where it is read. */
+async function jsonAs<Decoded extends Schema.Decoder<unknown>>(
+  response: Response,
+  schema: Decoded,
+): Promise<Decoded["Type"]> {
+  const body: unknown = await response.json();
+
+  assert(Schema.is(schema)(body), "the body has the shape the test expects");
+
+  return body;
+}
+
+const WithId = Schema.Struct({ id: Schema.String });
+
+// With the other fields kept: the test compares the whole body.
+const WithCreatedAt = Schema.StructWithRest(Schema.Struct({ createdAt: Schema.String }), [
+  Schema.Record(Schema.String, Schema.Unknown),
+]);
+
+const WithRetryAfter = Schema.StructWithRest(Schema.Struct({ retryAfter: Schema.Finite }), [
+  Schema.Record(Schema.String, Schema.Unknown),
+]);
+
+const AccessToken = Schema.Struct({ access_token: Schema.String });
+
+const Tokens = Schema.Struct({ access_token: Schema.String, refresh_token: Schema.String });
+
+const AuthorizationCheck = Schema.Struct({
+  csrfToken: Schema.String,
+  permissions: Schema.Array(Schema.String),
+});
+
+const Approval = Schema.Struct({ redirectTo: Schema.String });
+
+const UsersPage = Schema.Struct({
+  items: Schema.Array(Schema.Struct({ status: Schema.String })),
+  total: Schema.Finite,
+});
+
 interface App {
   readonly handler: (request: Request) => Promise<Response>;
   readonly dispose: () => Promise<void>;
@@ -80,9 +119,8 @@ async function get(path: string): Promise<Response> {
   return await handler(new Request(new URL(path, "http://api.test")));
 }
 
-const attempt =
-  (path: "/api/sign-up" | "/api/sign-in") =>
-  async (
+function attempt(path: "/api/sign-up" | "/api/sign-in") {
+  return async (
     email: string,
     { from, password = "correct horse battery staple", timeZone = "Europe/Paris" }: Attempt = {},
   ) => {
@@ -98,19 +136,28 @@ const attempt =
       }),
     );
   };
+}
 
-const decodeOpenApi = Schema.decodeUnknownSync(
-  Schema.Struct({
-    components: Schema.Struct({ securitySchemes: Schema.Record(Schema.String, Schema.Json) }),
-    paths: Schema.Record(
+const OpenApiDocument = Schema.Struct({
+  components: Schema.Struct({ securitySchemes: Schema.Record(Schema.String, Schema.Json) }),
+  paths: Schema.Record(
+    Schema.String,
+    Schema.Record(
       Schema.String,
-      Schema.Record(
-        Schema.String,
-        Schema.Struct({ security: Schema.optional(Schema.Array(Schema.Json)) }),
-      ),
+      Schema.Struct({ security: Schema.optional(Schema.Array(Schema.Json)) }),
     ),
-  }),
-);
+  ),
+});
+
+const isOpenApiDocument = Schema.is(OpenApiDocument);
+
+async function openApiOf(response: Response): Promise<typeof OpenApiDocument.Type> {
+  const body: unknown = await response.json();
+
+  assert(isOpenApiDocument(body), "the response is an OpenAPI document");
+
+  return body;
+}
 
 interface Attempt {
   readonly from?: string;
@@ -125,33 +172,33 @@ function cookieOf({ headers }: Response): string {
   return headers.getSetCookie()[0]?.split(";")[0] ?? "";
 }
 
-const sessionCookieOf = async (email: string, from: string) =>
-  cookieOf(await signUp(email, { from }));
+async function sessionCookieOf(email: string, from: string) {
+  return cookieOf(await signUp(email, { from }));
+}
 
 async function signedUpUser(
   email: string,
 ): Promise<{ readonly cookie: string; readonly user: { readonly id: string } }> {
   const response = await signUp(email);
 
-  return { cookie: cookieOf(response), user: (await response.json()) as { id: string } };
+  return { cookie: cookieOf(response), user: await jsonAs(response, WithId) };
 }
 
-async function openApiDocument(): Promise<ReturnType<typeof decodeOpenApi>> {
-  const described = await get("/api/openapi.json");
-
-  return decodeOpenApi(await described.json());
+async function openApiDocument(): Promise<typeof OpenApiDocument.Type> {
+  return await openApiOf(await get("/api/openapi.json"));
 }
 
 const signIn = attempt("/api/sign-in");
 
-const askForPasswordReset = async (email: string, from: string) =>
-  await handler(
+async function askForPasswordReset(email: string, from: string) {
+  return await handler(
     new Request("http://api.test/api/password-reset", {
       body: JSON.stringify({ email }),
       headers: { "content-type": "application/json", "x-forwarded-for": from },
       method: "POST",
     }),
   );
+}
 
 // A stateless request (MCP 2026-07-28) says what initialize used to: the version it speaks, as its header
 // does, and what its AI Client can do.
@@ -160,8 +207,8 @@ const statelessMeta = {
   "io.modelcontextprotocol/protocolVersion": "2026-07-28",
 };
 
-const mcpCall = async (headers: Record<string, string> = {}) =>
-  await handler(
+async function mcpCall(headers: Record<string, string> = {}) {
+  return await handler(
     new Request("http://api.test/api/mcp", {
       body: JSON.stringify({
         id: 1,
@@ -179,6 +226,7 @@ const mcpCall = async (headers: Record<string, string> = {}) =>
       method: "POST",
     }),
   );
+}
 
 describe("server routes", () => {
   it("serves the todos of the Current User under /api: the Session of a sign-up opens them", async () => {
@@ -217,7 +265,7 @@ describe("server routes", () => {
       }),
     );
 
-    const { id } = (await created.json()) as { id: string };
+    const { id } = await jsonAs(created, WithId);
 
     const response = await handler(
       new Request(`http://api.test/api/todos/${id}/complete`, {
@@ -288,7 +336,7 @@ describe("server routes", () => {
     const response = await get("/api/openapi.json");
 
     expect(response.status).toBe(200);
-    const { paths } = decodeOpenApi(await response.json());
+    const { paths } = await openApiOf(response);
     expect(Object.keys(paths)).toContain("/api/todos");
   });
 
@@ -300,7 +348,10 @@ describe("server routes", () => {
     expect(openapi.components.securitySchemes).toStrictEqual({
       session: { in: "cookie", name: "session", type: "apiKey" },
     });
-    const securityOf = (path: string, method: string) => openapi.paths[path]?.[method]?.security;
+
+    function securityOf(path: string, method: string) {
+      return openapi.paths[path]?.[method]?.security;
+    }
 
     const protectedEndpoints = [
       ["/api/me", "get"],
@@ -330,7 +381,7 @@ describe("server routes", () => {
 
     const response = await signUp("Ada@Example.com");
     expect(response.status).toBe(200);
-    const user = (await response.json()) as { createdAt: string };
+    const user = await jsonAs(response, WithCreatedAt);
     expect(user).toStrictEqual({
       createdAt: aString,
       email: "ada@example.com",
@@ -389,8 +440,9 @@ describe("server routes", () => {
     const signedUp = await signUp("mary@example.com");
     const cookie = cookieOf(signedUp);
 
-    const me = async () =>
-      await handler(new Request("http://api.test/api/me", { headers: { cookie } }));
+    async function me() {
+      return await handler(new Request("http://api.test/api/me", { headers: { cookie } }));
+    }
 
     await expect(me()).resolves.toHaveProperty("status", 200);
 
@@ -460,7 +512,7 @@ describe("server routes", () => {
     const asked = await Promise.all(
       Array.from(
         { length: 20 },
-        async (_, visitor) =>
+        async (_item, visitor) =>
           await askForPasswordReset(`forgetful-${visitor}@example.com`, "203.0.113.90"),
       ),
     );
@@ -482,7 +534,7 @@ describe("server routes", () => {
     const signedUp = await Promise.all(
       Array.from(
         { length: 10 },
-        async (_, visitor) =>
+        async (_item, visitor) =>
           await signUp(`visitor-${visitor}@example.com`, { from: "203.0.113.7" }),
       ),
     );
@@ -494,7 +546,7 @@ describe("server routes", () => {
     const refused = await signUp("visitor-10@example.com", { from: "203.0.113.7" });
     const fromAnotherAddress = await signUp("visitor-10@example.com", { from: "203.0.113.8" });
 
-    const body = (await refused.json()) as { readonly retryAfter: number };
+    const body = await jsonAs(refused, WithRetryAfter);
 
     expect({
       body,
@@ -519,7 +571,7 @@ describe("server routes", () => {
     const failed = await Promise.all(
       Array.from(
         { length: 5 },
-        async (_, failure) =>
+        async (_item, failure) =>
           await signIn("hedy@example.com", {
             from: `203.0.113.${21 + failure}`,
             password: "not the password of hedy",
@@ -532,7 +584,7 @@ describe("server routes", () => {
     const response = await signIn("hedy@example.com", { from: "203.0.113.30" });
 
     expect(response.status).toBe(429);
-    const body = (await response.json()) as { readonly retryAfter: number };
+    const body = await jsonAs(response, WithRetryAfter);
     expect(body).toStrictEqual({ _tag: "TooManyAttempts", retryAfter: aNumber });
     expect(body.retryAfter).toBeGreaterThan(800);
     expect(body.retryAfter).toBeLessThanOrEqual(900);
@@ -624,10 +676,12 @@ describe("server routes", () => {
 
     const origin = { origin: "https://ai-client.example" };
 
+    const url = new URL(path, "http://api.test");
+
     const [read, preflight] = await Promise.all([
-      handler(new Request(new URL(path, "http://api.test"), { headers: origin })),
+      handler(new Request(url, { headers: origin })),
       handler(
-        new Request(new URL(path, "http://api.test"), {
+        new Request(url, {
           headers: {
             ...origin,
             "access-control-request-headers": "mcp-protocol-version",
@@ -655,7 +709,7 @@ describe("server routes", () => {
     ["the public origin and no token", { origin: "https://quack.test" }],
   ])(
     "answers /api/mcp with 401 and the challenge naming its resource metadata, to %s",
-    async (_, headers) => {
+    async (_label, headers) => {
       expect.hasAssertions();
 
       const response = await mcpCall(headers);
@@ -726,8 +780,8 @@ describe("server routes", () => {
 });
 
 describe("server routes of the authorization server", () => {
-  const checkAuthorization = async (clientId: string, cookie?: string) =>
-    await handler(
+  async function checkAuthorization(clientId: string, cookie?: string) {
+    return await handler(
       new Request("http://api.test/api/oauth/authorize/check", {
         body: JSON.stringify({ client_id: clientId }),
         headers:
@@ -737,6 +791,7 @@ describe("server routes of the authorization server", () => {
         method: "POST",
       }),
     );
+  }
 
   it("answers 401 to a visitor who asks to check an authorization request, and fetches nothing", async () => {
     expect.hasAssertions();
@@ -778,31 +833,29 @@ describe("server routes of an AI Client", () => {
     scope: "todos:list todos:write",
   };
 
-  const post = async (
+  async function post(
     path: string,
     body: Readonly<Record<string, string | readonly string[]>>,
     cookie: string,
-  ) =>
-    await handler(
+  ) {
+    return await handler(
       new Request(new URL(path, "http://api.test"), {
         body: JSON.stringify(body),
         headers: { "content-type": "application/json", cookie },
         method: "POST",
       }),
     );
+  }
 
   /**
    * The User of `cookie` approves the AI Client on the consent page, with the Permissions it asks for: answers the
    * code it gets back.
    */
-  const approvedCode = async (cookie: string, scope = authorizationRequest.scope) => {
+  async function approvedCode(cookie: string, scope = authorizationRequest.scope) {
     const request = { ...authorizationRequest, scope };
     const check = await post("/api/oauth/authorize/check", request, cookie);
 
-    const { csrfToken, permissions } = (await check.json()) as {
-      csrfToken: string;
-      permissions: readonly string[];
-    };
+    const { csrfToken, permissions } = await jsonAs(check, AuthorizationCheck);
 
     const approved = await post(
       "/api/oauth/authorize/approve",
@@ -810,22 +863,23 @@ describe("server routes of an AI Client", () => {
       cookie,
     );
 
-    const { redirectTo } = (await approved.json()) as { redirectTo: string };
+    const { redirectTo } = await jsonAs(approved, Approval);
 
     return new URL(redirectTo).searchParams.get("code") ?? "";
-  };
+  }
 
-  const tokenRequest = async (params: Readonly<Record<string, string>>, headers = {}) =>
-    await handler(
+  async function tokenRequest(params: Readonly<Record<string, string>>, headers = {}) {
+    return await handler(
       new Request("http://api.test/api/oauth/token", {
-        body: new URLSearchParams(params),
+        body: UrlParams.toString(params),
         headers: { "content-type": "application/x-www-form-urlencoded", ...headers },
         method: "POST",
       }),
     );
+  }
 
-  const exchange = async (code: string, headers: Record<string, string> = {}) =>
-    await tokenRequest(
+  async function exchange(code: string, headers: Record<string, string> = {}) {
+    return await tokenRequest(
       {
         client_id: clientId,
         code,
@@ -836,18 +890,15 @@ describe("server routes of an AI Client", () => {
       },
       headers,
     );
+  }
 
-  const refresh = async (refreshToken: string) =>
-    await tokenRequest({
+  async function refresh(refreshToken: string) {
+    return await tokenRequest({
       client_id: clientId,
       grant_type: "refresh_token",
       refresh_token: refreshToken,
       resource,
     });
-
-  interface Tokens {
-    readonly access_token: string;
-    readonly refresh_token: string;
   }
 
   async function statusOfFailedExchange(
@@ -858,22 +909,22 @@ describe("server routes of an AI Client", () => {
     return response.status;
   }
 
-  async function tokensOfApproval(cookie: string, scope?: string): Promise<Tokens> {
+  async function tokensOfApproval(cookie: string, scope?: string): Promise<typeof Tokens.Type> {
     const response = await exchange(await approvedCode(cookie, scope));
 
-    return (await response.json()) as Tokens;
+    return await jsonAs(response, Tokens);
   }
 
   /** A header given as `undefined` is left out of the request. */
-  const callTool = async (
+  async function callTool(
     name: string,
     accessToken: string,
     extra: {
       readonly overrides?: Readonly<Record<string, string | undefined>>;
       readonly toolArguments?: Readonly<Record<string, string>>;
     } = {},
-  ) =>
-    await handler(
+  ) {
+    return await handler(
       new Request("http://api.test/api/mcp", {
         body: JSON.stringify({
           id: 1,
@@ -897,6 +948,7 @@ describe("server routes of an AI Client", () => {
         method: "POST",
       }),
     );
+  }
 
   it("an AI Client exchanges the code the User approved, then lists their Todos through MCP", async () => {
     expect.hasAssertions();
@@ -911,7 +963,7 @@ describe("server routes of an AI Client", () => {
       pragma: token.headers.get("pragma"),
       status: token.status,
     }).toStrictEqual({ cacheControl: "no-store", pragma: "no-cache", status: 200 });
-    const { access_token } = (await token.json()) as { access_token: string };
+    const { access_token } = await jsonAs(token, AccessToken);
 
     const listed = await callTool("todos_list", access_token);
 
@@ -924,14 +976,14 @@ describe("server routes of an AI Client", () => {
 
     const cookie = await sessionCookieOf("ai-client-revoked@example.com", "203.0.113.81");
     const exchanged = await exchange(await approvedCode(cookie));
-    const { access_token } = (await exchanged.json()) as Tokens;
+    const { access_token } = await jsonAs(exchanged, Tokens);
     await expect(callTool("todos_list", access_token)).resolves.toHaveProperty("status", 200);
 
     const listed = await handler(
       new Request("http://api.test/api/grants", { headers: { cookie } }),
     );
 
-    const [grant] = (await listed.json()) as { id: string }[];
+    const [grant] = await jsonAs(listed, Schema.Array(WithId));
 
     const revoked = await handler(
       new Request(`http://api.test/api/grants/${grant?.id}`, {
@@ -949,14 +1001,14 @@ describe("server routes of an AI Client", () => {
 
     const cookie = await sessionCookieOf("ai-client-narrowed@example.com", "203.0.113.92");
     const token = await exchange(await approvedCode(cookie, "todos:list todos:write todos:delete"));
-    const { access_token } = (await token.json()) as Tokens;
+    const { access_token } = await jsonAs(token, Tokens);
     await expect(callTool("todos_remove", access_token)).resolves.not.toHaveProperty("status", 403);
 
     const listed = await handler(
       new Request("http://api.test/api/grants", { headers: { cookie } }),
     );
 
-    const [grant] = (await listed.json()) as { id: string }[];
+    const [grant] = await jsonAs(listed, Schema.Array(WithId));
 
     const narrowed = await handler(
       new Request(`http://api.test/api/grants/${grant?.id}`, {
@@ -982,12 +1034,13 @@ describe("server routes of an AI Client", () => {
 
     const cookie = await sessionCookieOf("ai-client-widened@example.com", "203.0.113.93");
     const token = await exchange(await approvedCode(cookie, "todos:list"));
-    const { access_token } = (await token.json()) as Tokens;
+    const { access_token } = await jsonAs(token, Tokens);
 
-    const create = async () =>
-      await callTool("todos_create", access_token, {
+    async function create() {
+      return await callTool("todos_create", access_token, {
         toolArguments: { title: "Feed the ducks" },
       });
+    }
 
     await expect(create()).resolves.toHaveProperty("status", 403);
 
@@ -995,7 +1048,7 @@ describe("server routes of an AI Client", () => {
       new Request("http://api.test/api/grants", { headers: { cookie } }),
     );
 
-    const [grant] = (await listed.json()) as { id: string }[];
+    const [grant] = await jsonAs(listed, Schema.Array(WithId));
 
     const changed = await handler(
       new Request(`http://api.test/api/grants/${grant?.id}`, {
@@ -1018,7 +1071,7 @@ describe("server routes of an AI Client", () => {
 
     const cookie = await sessionCookieOf("ai-client-refresh@example.com", "203.0.113.83");
     const exchanged = await exchange(await approvedCode(cookie));
-    const first = (await exchanged.json()) as Tokens;
+    const first = await jsonAs(exchanged, Tokens);
     await expect(callTool("todos_list", first.access_token)).resolves.toHaveProperty("status", 200);
 
     const refreshed = await refresh(first.refresh_token);
@@ -1027,7 +1080,7 @@ describe("server routes of an AI Client", () => {
       cacheControl: refreshed.headers.get("cache-control"),
       status: refreshed.status,
     }).toStrictEqual({ cacheControl: "no-store", status: 200 });
-    const second = (await refreshed.json()) as Tokens;
+    const second = await jsonAs(refreshed, Tokens);
     await expect(callTool("todos_list", second.access_token)).resolves.toHaveProperty(
       "status",
       200,
@@ -1054,7 +1107,7 @@ describe("server routes of an AI Client", () => {
 
     const cookie = await sessionCookieOf("ai-client-list-only@example.com", "203.0.113.82");
     const token = await exchange(await approvedCode(cookie, "todos:list"));
-    const { access_token } = (await token.json()) as { access_token: string };
+    const { access_token } = await jsonAs(token, AccessToken);
 
     const listed = await mcpCall({ authorization: `Bearer ${access_token}` });
 
@@ -1069,7 +1122,7 @@ describe("server routes of an AI Client", () => {
 
     const cookie = await sessionCookieOf("ai-client-step-up@example.com", "203.0.113.87");
     const token = await exchange(await approvedCode(cookie, "todos:delete todos:list"));
-    const { access_token } = (await token.json()) as { access_token: string };
+    const { access_token } = await jsonAs(token, AccessToken);
 
     const response = await callTool("todos_create", access_token);
 
@@ -1084,7 +1137,7 @@ describe("server routes of an AI Client", () => {
 
     const cookie = await sessionCookieOf("ai-client-no-method@example.com", "203.0.113.86");
     const token = await exchange(await approvedCode(cookie, "todos:list"));
-    const { access_token } = (await token.json()) as { access_token: string };
+    const { access_token } = await jsonAs(token, AccessToken);
 
     const response = await callTool("todos_create", access_token, {
       overrides: { "mcp-method": undefined },
@@ -1099,7 +1152,7 @@ describe("server routes of an AI Client", () => {
 
     const cookie = await sessionCookieOf("ai-client-unknown-tool@example.com", "203.0.113.85");
     const token = await exchange(await approvedCode(cookie, "todos:list"));
-    const { access_token } = (await token.json()) as { access_token: string };
+    const { access_token } = await jsonAs(token, AccessToken);
 
     const response = await callTool("todos_archive", access_token);
 
@@ -1198,7 +1251,7 @@ describe("server routes of an AI Client", () => {
 
     const cookie = await sessionCookieOf("ai-client-bearer@example.com", "203.0.113.81");
     const token = await exchange(await approvedCode(cookie));
-    const { access_token } = (await token.json()) as { access_token: string };
+    const { access_token } = await jsonAs(token, AccessToken);
 
     const response = await handler(
       new Request("http://api.test/api/todos", {
@@ -1217,16 +1270,12 @@ const StoredUsers = Layer.effectDiscard(
   Effect.all([aUser({ email: admin, role: "admin" }), aUser(), aUser({ status: "suspended" })]),
 );
 
-const makeSeeded = () =>
-  HttpRouter.toWebHandler(
+function makeSeeded() {
+  return HttpRouter.toWebHandler(
     Layer.mergeAll(Routes, StoredUsers).pipe(
       Layer.provide([HttpServer.layerServices, Storage, Config, RecordingHttpClient]),
     ),
   );
-
-interface UsersPage {
-  total: number;
-  items: { status: string }[];
 }
 
 /** The `usersAt` of an Admin signed in on an app of its own, with Users stored. */
@@ -1234,13 +1283,15 @@ async function asAdmin(): Promise<(search: string) => Promise<Response>> {
   const seeded = makeSeeded();
   onTestFinished(seeded.dispose);
 
-  const signedIn = await seeded.handler(
-    new Request("http://api.test/api/sign-in", {
-      body: JSON.stringify({ email: admin, password: Redacted.value(knownPassword) }),
-      headers: { "content-type": "application/json" },
-      method: "POST",
-    }),
-  );
+  const credentials = { email: admin, password: Redacted.value(knownPassword) };
+
+  const signInRequest = new Request("http://api.test/api/sign-in", {
+    body: JSON.stringify(credentials),
+    headers: { "content-type": "application/json" },
+    method: "POST",
+  });
+
+  const signedIn = await seeded.handler(signInRequest);
 
   const cookie = cookieOf(signedIn);
 
@@ -1278,7 +1329,7 @@ describe("server routes, with Users stored", () => {
     await expect(byRoleDesc.json()).resolves.toMatchObject({ items: [{ role: "user" }] });
 
     const suspendedPage = await usersAt("?status=suspended&pageSize=100");
-    const suspended = (await suspendedPage.json()) as UsersPage;
+    const suspended = await jsonAs(suspendedPage, UsersPage);
     const suspendedStatuses = new Set(suspended.items.map(({ status }) => status));
     expect(suspendedStatuses).toStrictEqual(new Set(["suspended"]));
     await expect(usersAt("?status=deleted")).resolves.toHaveProperty("status", 400);

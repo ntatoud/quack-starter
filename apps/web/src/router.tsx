@@ -17,8 +17,9 @@ interface RouterContext {
 }
 
 // A call without a Session would fail again: retrying only delays the sign-in page.
-const retry = (failureCount: number, error: Error): boolean =>
-  !Schema.is(Unauthenticated)(error) && failureCount < 3;
+function retry(failureCount: number, error: Error): boolean {
+  return !Schema.is(Unauthenticated)(error) && failureCount < 3;
+}
 
 /** A test passes its own history and Preferences, which then live in memory, not in the URL bar and the cookies. */
 interface RouterOptions {
@@ -27,7 +28,7 @@ interface RouterOptions {
 }
 
 function getRouter({ history, preferences = cookiePreferences() }: RouterOptions = {}): AppRouter {
-  const onError = (error: Error): void => {
+  function onError(error: Error): void {
     if (!Schema.is(Unauthenticated)(error)) return;
     setCurrentUserData(queryClient, null);
     const { pathname, href } = router.state.location;
@@ -36,7 +37,7 @@ function getRouter({ history, preferences = cookiePreferences() }: RouterOptions
     // Several calls can fail at once: the first one already led to the sign-in page.
     if (pathname === signIn.to) return;
     inBackground(router.navigate(signIn));
-  };
+  }
 
   // One client per router: on the server that is one per request, so no cache is shared between users.
   const queryClient = new QueryClient({

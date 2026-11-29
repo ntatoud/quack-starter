@@ -6,13 +6,13 @@ import type { Types } from "effect";
 import type { UsersTable } from "#/features/users/lib/users-table.ts";
 import { api } from "#/lib/api.ts";
 
-export const usersQueryOptions = ({
+export function usersQueryOptions({
   state,
   page,
   pageSize,
   sorting,
-}: UsersTable): ReturnType<typeof api.users.list.queryOptions> => {
-  const search = state.q?.trim() ?? "";
+}: UsersTable): ReturnType<typeof api.users.list.queryOptions> {
+  const search = state.search?.trim() ?? "";
 
   // A filter that is not set stays out of the query, since an absent property is not an `undefined` one.
   const query: Types.Mutable<UserListQuery> = {
@@ -36,7 +36,8 @@ export const usersQueryOptions = ({
     input: { query },
     placeholderData: keepPreviousData,
   });
-};
+}
 
-export const userQueryOptions = (id: UserId): ReturnType<typeof api.users.get.queryOptions> =>
-  api.users.get.queryOptions({ input: { params: { id } } });
+export function userQueryOptions(id: UserId): ReturnType<typeof api.users.get.queryOptions> {
+  return api.users.get.queryOptions({ input: { params: { id } } });
+}

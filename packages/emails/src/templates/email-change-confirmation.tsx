@@ -43,10 +43,11 @@ EmailChangeConfirmationEmail.PreviewProps = {
 
 export default EmailChangeConfirmationEmail;
 
-export const emailChangeConfirmation = async (
+export async function emailChangeConfirmation(
   props: EmailChangeConfirmationProps,
-): Promise<RenderedEmail> =>
-  await renderEmail(
+): Promise<RenderedEmail> {
+  return await renderEmail(
     `Confirm your new ${brand.name} email`,
     <EmailChangeConfirmationEmail url={props.url} lifetime={props.lifetime} />,
   );
+}

@@ -19,27 +19,29 @@ import type {
   UserListQuery,
 } from "@quack/contracts/users/users-api";
 import { Context, DateTime, Effect, Layer, Option, Struct } from "effect";
+import { SecureRandom } from "effect/crypto";
 
 import { hashPassword, isPasswordOf } from "#/modules/users/lib/password.ts";
 import { userQueries } from "#/modules/users/lib/user-queries.ts";
 import { statusSetByAdmin } from "#/modules/users/lib/user-status.ts";
 
 // Logged: a User refused for their Status answers as an unknown one, so the log is what tells the two apart.
-const whileActive = (user: User) =>
-  user.status === "active"
+function whileActive(user: User) {
+  return user.status === "active"
     ? Effect.succeedSome(user)
     : Effect.logInfo(`Refused a User ${user.status}`).pipe(
         Effect.annotateLogs({ userId: user.id }),
         Effect.as(Option.none<User>()),
       );
+}
 
 /** Sets the name of the Profile, creating it when the User has none. A second onboarding keeps the first date. */
-const onboarded = (user: User, name: OnboardingPayload, at: DateTime.Utc): User => {
+function onboarded(user: User, name: OnboardingPayload, at: DateTime.Utc): User {
   const blank = { avatarUrl: null, country: null, jobTitle: "", team: null };
   const profile = Profile.make(Struct.assign(Struct.assign(blank, user.profile ?? {}), name));
 
   return User.make(Struct.assign(user, { onboardedAt: user.onboardedAt ?? at, profile }));
-};
+}
 
 type UserKey = { readonly id: UserId } | { readonly email: Email };
 
@@ -103,6 +105,7 @@ export class Users extends Context.Service<
     Users,
     Effect.gen(function* layer() {
       const queries = yield* userQueries;
+      const random = yield* SecureRandom.SecureRandom;
 
       const verifyPassword = Effect.fn("Users.verifyPassword")(function* verifyPassword(
         email: Email,
@@ -206,7 +209,7 @@ export class Users extends Context.Service<
           const user = User.make({
             createdAt: now,
             email,
-            id: UserId.make(globalThis.crypto.randomUUID()),
+            id: UserId.make(yield* random.uuidV4()),
             lastSignInAt: now,
             onboardedAt: null,
             profile: null,

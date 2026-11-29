@@ -2,17 +2,25 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { renderApp } from "#/testing/render-app.tsx";
-import type { ApiHandler, RenderAppOptions } from "#/testing/render-app.tsx";
+import type { RenderAppOptions } from "#/testing/render-app.tsx";
 
 vi.setConfig({ testTimeout: 15_000 });
 
-const api: ApiHandler = () => new Response(null, { status: 404 });
+function api(): Response {
+  return new Response(null, { status: 404 });
+}
 
-const visit = async (options: Omit<RenderAppOptions, "api"> = {}) =>
-  await renderApp("/app/settings/preferences", { api, ...options });
+async function visit(options: Omit<RenderAppOptions, "api"> = {}) {
+  return await renderApp("/app/settings/preferences", { api, ...options });
+}
 
-const theme = () => page.getByRole("radiogroup", { name: "Theme" });
-const sidebar = () => page.getByRole("radiogroup", { name: "Sidebar" });
+function theme() {
+  return page.getByRole("radiogroup", { name: "Theme" });
+}
+
+function sidebar() {
+  return page.getByRole("radiogroup", { name: "Sidebar" });
+}
 
 describe("the preferences page", () => {
   it("follows the operating system's theme, with the sidebar on the left, by default", async () => {

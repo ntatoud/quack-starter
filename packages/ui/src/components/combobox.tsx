@@ -3,24 +3,18 @@
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 
 import {
-  ComboboxClear as ComboboxClearPrimitive,
   ComboboxContent as ComboboxContentPrimitive,
   ComboboxEmpty as ComboboxEmptyPrimitive,
   ComboboxInput as ComboboxInputPrimitive,
   ComboboxItem as ComboboxItemPrimitive,
   ComboboxItemIndicator,
   ComboboxList as ComboboxListPrimitive,
-  ComboboxTrigger,
 } from "@ui-sdk/react/combobox";
 import { cn } from "cn";
-import { CheckIcon, ChevronDownIcon, XIcon } from "lucide-react";
+import { CheckIcon } from "lucide-react";
 
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  inputGroupInputClassName,
-} from "@quack/ui/components/input-group";
+import { InputGroup, inputGroupInputClassName } from "@quack/ui/components/input-group";
+import { ComboboxInputButtons } from "#/lib/combobox-input-buttons.tsx";
 
 function ComboboxInput({
   className,
@@ -38,26 +32,7 @@ function ComboboxInput({
   return (
     <InputGroup size={size} className={cn("w-auto", className)}>
       <ComboboxInputPrimitive className={inputGroupInputClassName} disabled={disabled} {...props} />
-      <InputGroupAddon align="inline-end">
-        {showClear && (
-          <ComboboxClearPrimitive
-            render={<InputGroupButton variant="ghost" size="icon-xs" />}
-            aria-label="Clear"
-            disabled={disabled}
-          >
-            <XIcon aria-hidden="true" />
-          </ComboboxClearPrimitive>
-        )}
-        {showTrigger && !showClear && (
-          <ComboboxTrigger
-            render={<InputGroupButton variant="ghost" size="icon-xs" />}
-            aria-label="Show options"
-            disabled={disabled}
-          >
-            <ChevronDownIcon aria-hidden="true" className="text-muted-foreground" />
-          </ComboboxTrigger>
-        )}
-      </InputGroupAddon>
+      <ComboboxInputButtons disabled={disabled} showClear={showClear} showTrigger={showTrigger} />
     </InputGroup>
   );
 }
@@ -92,11 +67,11 @@ function ComboboxList({
   );
 }
 
-function ComboboxItem<T = string>({
+function ComboboxItem<Value = string>({
   className,
   children,
   ...props
-}: WithClassName<ComponentProps<typeof ComboboxItemPrimitive<T>>>): ReactElement {
+}: WithClassName<ComponentProps<typeof ComboboxItemPrimitive<Value>>>): ReactElement {
   return (
     <ComboboxItemPrimitive
       className={cn(

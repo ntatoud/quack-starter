@@ -7,7 +7,7 @@ import { timeAgo } from "#/lib/time-ago.ts";
 const expiresSoon = Duration.days(7);
 
 /** Why a Grant needs a look from its User, if it does: an empty list for one that does not. */
-export const attentionOf = (grant: Grant, now: Date): readonly string[] => {
+export function attentionOf(grant: Grant, now: Date): readonly string[] {
   const expiresAt = DateTime.toDateUtc(grant.expiresAt);
   // Past already on a page left open: the server lists no expired Grant.
   const expiry = expiresAt > now ? `Expires ${timeAgo(expiresAt, now)} if unused` : "Expired";
@@ -16,4 +16,4 @@ export const attentionOf = (grant: Grant, now: Date): readonly string[] => {
     ...(expiresAt.getTime() - now.getTime() <= Duration.toMillis(expiresSoon) ? [expiry] : []),
     ...(grant.loopbackOnly ? ["Runs on this machine"] : []),
   ];
-};
+}

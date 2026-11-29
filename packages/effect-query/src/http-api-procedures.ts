@@ -17,26 +17,25 @@ type RuntimeInput = EndpointRequest | undefined;
 
 type RuntimeCall = (input: RuntimeInput) => Effect.Effect<unknown, unknown>;
 
-/** The client nests its methods like the groups and endpoints of the API. */
-interface ClientNode {
-  readonly [name: string]: ClientNode | RuntimeCall;
-}
-
 type RuntimeProcedure = Procedure<RuntimeInput, unknown, unknown>;
 
 interface ProcedureNode {
   [name: string]: ProcedureNode | RuntimeProcedure | (() => ProcedureKey);
 }
 
-/** The client nests its methods exactly like the path. */
-function endpointOf(client: ClientNode, path: readonly string[], name: string): RuntimeCall {
-  let owner = client;
+const isCall = (value: unknown): value is RuntimeCall => typeof value === "function";
 
-  for (const key of path.slice(0, -1)) {
-    owner = owner[key] as ClientNode;
+/** The client nests its methods like the groups and endpoints of the API: exactly like the path. */
+function endpointOf(client: unknown, path: readonly string[], name: string): RuntimeCall {
+  let owner: unknown = client;
+
+  for (const key of [...path.slice(0, -1), name]) {
+    owner = typeof owner === "object" && owner !== null ? Reflect.get(owner, key) : undefined;
   }
 
-  return owner[name] as RuntimeCall;
+  return isCall(owner)
+    ? owner
+    : () => Effect.die(`The client has no endpoint "${path.join(".")}".`);
 }
 
 export type EndpointProcedure<Endpoint extends HttpApiEndpoint.ConstraintRequest, ER> =
@@ -46,7 +45,7 @@ export type EndpointProcedure<Endpoint extends HttpApiEndpoint.ConstraintRequest
     never,
     "decoded-only",
     never
-  > extends Effect.Effect<infer A, infer E, infer _R>
+  > extends Effect.Effect<infer Success, infer Failure, infer _R>
     ? Procedure<
         HttpApiEndpoint.ClientRequest<
           Endpoint["~Params"],
@@ -55,8 +54,8 @@ export type EndpointProcedure<Endpoint extends HttpApiEndpoint.ConstraintRequest
           Endpoint["~Headers"],
           "decoded-only"
         >,
-        A,
-        E | ER
+        Success,
+        Failure | ER
       >
     : never;
 
@@ -81,18 +80,18 @@ export type HttpApiProcedures<Groups extends HttpApiGroup.Constraint, ER = never
   ]: EndpointProcedure<Endpoint, ER>;
 };
 
-export const makeHttpApiProcedures = <
+export function makeHttpApiProcedures<
   ApiId extends string,
   Groups extends HttpApiGroup.Constraint,
-  R,
+  Requirements,
   ER,
 >(
   api: HttpApi.HttpApi<ApiId, Groups>,
   options: {
-    readonly client: Effect.Effect<HttpApiClient.Client<Groups>, never, R>;
-    readonly runtime: ManagedRuntime.ManagedRuntime<R, ER>;
+    readonly client: Effect.Effect<HttpApiClient.Client<Groups>, never, Requirements>;
+    readonly runtime: ManagedRuntime.ManagedRuntime<Requirements, ER>;
   },
-): HttpApiProcedures<Groups, ER> => {
+): HttpApiProcedures<Groups, ER> {
   const root: ProcedureNode = {};
 
   for (const group of Object.values(api.groups) as readonly RuntimeGroup[]) {
@@ -110,13 +109,11 @@ export const makeHttpApiProcedures = <
       node[name] = makeProcedure(
         path,
         (input: RuntimeInput) =>
-          options.client.pipe(
-            Effect.flatMap((client) => endpointOf(client as ClientNode, path, name)(input)),
-          ),
+          options.client.pipe(Effect.flatMap((client) => endpointOf(client, path, name)(input))),
         async (effect, runOptions) => await options.runtime.runPromiseExit(effect, runOptions),
       );
     }
   }
 
   return root as HttpApiProcedures<Groups, ER>;
-};
+}

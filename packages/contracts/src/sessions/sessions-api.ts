@@ -10,6 +10,12 @@ import {
 import { Email, Password, TimeZone, User, Me } from "#/identity/user.ts";
 import { RequiredPermission } from "#/permission.ts";
 
+const EmailAlreadyTakenConflict = EmailAlreadyTaken.pipe(HttpApiSchema.status(409));
+
+const InvalidCredentialsUnauthorized = InvalidCredentials.pipe(HttpApiSchema.status(401));
+
+const TooManyAttemptsThrottled = TooManyAttempts.pipe(HttpApiSchema.status(429));
+
 /** What a visitor types to sign up or in. A password no User can have is refused before it is checked. */
 export const Credentials = Schema.Struct({ email: Email, password: Password });
 
@@ -20,18 +26,12 @@ export const SignUpPayload = Schema.Struct({ ...Credentials.fields, timeZone: Ti
 
 export class SessionsApi extends HttpApiGroup.make("sessions").add(
   HttpApiEndpoint.post("signUp", "/sign-up", {
-    error: [
-      EmailAlreadyTaken.pipe(HttpApiSchema.status(409)),
-      TooManyAttempts.pipe(HttpApiSchema.status(429)),
-    ],
+    error: [EmailAlreadyTakenConflict, TooManyAttemptsThrottled],
     payload: SignUpPayload,
     success: User,
   }),
   HttpApiEndpoint.post("signIn", "/sign-in", {
-    error: [
-      InvalidCredentials.pipe(HttpApiSchema.status(401)),
-      TooManyAttempts.pipe(HttpApiSchema.status(429)),
-    ],
+    error: [InvalidCredentialsUnauthorized, TooManyAttemptsThrottled],
     payload: SignInPayload,
     success: User,
   }),

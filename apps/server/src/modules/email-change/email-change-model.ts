@@ -115,14 +115,15 @@ type EmailChangeModelState = typeof emailChangeModel.initialState;
 
 type EmailChangeModelEvent = Parameters<typeof emailChangeModel.transition>[1];
 
-const keyOf = ({ value, context: { answer: _, ...context } }: EmailChangeModelState) =>
-  JSON.stringify([value, context]);
+function keyOf({ value, context: { answer: _answer, ...context } }: EmailChangeModelState) {
+  return JSON.stringify([value, context]);
+}
 
 /**
  * The User presents only a link or an email they hold, and another User takes the new email only once, while it is
  * pending: otherwise it changes nothing the model tells apart.
  */
-const holds = ({ value, context }: EmailChangeModelState, { type }: EmailChangeModelEvent) => {
+function holds({ value, context }: EmailChangeModelState, { type }: EmailChangeModelEvent) {
   const held: Record<EmailChangeModelEvent["type"], boolean> = {
     cancel: true,
     confirm: context.holdsLink,
@@ -137,10 +138,11 @@ const holds = ({ value, context }: EmailChangeModelState, { type }: EmailChangeM
   };
 
   return held[type];
-};
+}
 
-const canSend = (snapshot: EmailChangeModelState, event: EmailChangeModelEvent) =>
-  takesEvent(emailChangeModel, snapshot, event) && holds(snapshot, event);
+function canSend(snapshot: EmailChangeModelState, event: EmailChangeModelEvent) {
+  return takesEvent(emailChangeModel, snapshot, event) && holds(snapshot, event);
+}
 
 export const emailChangeModelWalks = coveringWalks(
   getAdjacencyMap(emailChangeModel, {

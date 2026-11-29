@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { renderApp, testUser } from "#/testing/render-app.tsx";
-import type { ApiHandler, RenderAppOptions } from "#/testing/render-app.tsx";
+import type { RenderAppOptions } from "#/testing/render-app.tsx";
 
 vi.setConfig({ testTimeout: 15_000 });
 
@@ -24,7 +24,7 @@ const ada = testUser({
 });
 
 /** The Todos and the Users of the API: none, and Ada alone. Any other call fails. */
-const api: ApiHandler = (request) => {
+function api(request: Request): Response {
   const { pathname } = new URL(request.url);
 
   if (pathname === "/api/todos") return Response.json([]);
@@ -34,36 +34,43 @@ const api: ApiHandler = (request) => {
   if (pathname === `/api/users/${ada.id}`) return Response.json(ada);
 
   return new Response(null, { status: 404 });
-};
+}
 
-const open = async (url: string, options: Omit<RenderAppOptions, "api"> = {}) =>
-  await renderApp(url, { api, ...options });
+async function open(url: string, options: Omit<RenderAppOptions, "api"> = {}) {
+  return await renderApp(url, { api, ...options });
+}
 
-const sidebar = () => {
+function sidebar() {
   const panel = document.querySelector("[data-slot=sidebar-container]");
 
   if (!(panel instanceof HTMLElement)) throw new TypeError("No sidebar is drawn.");
 
   return panel;
-};
+}
 
 /** How far the sidebar is from the edge of the window it sits on. */
-const edgeOf = (side: "left" | "right") => {
+function edgeOf(side: "left" | "right") {
   const { left, right } = sidebar().getBoundingClientRect();
 
   return { left, right: window.innerWidth - right }[side];
-};
+}
 
 // Anew each time: the sidebar moves to the other end of the page, a new element.
-const rightClickEmptySpace = async () => {
+async function rightClickEmptySpace() {
   const content = sidebar().querySelector("[data-slot=sidebar-content]");
 
   if (!(content instanceof HTMLElement)) throw new TypeError("The sidebar has no content.");
   const menu = content.querySelector("[data-sidebar=menu]")?.getBoundingClientRect();
-  const below = { x: 40, y: (menu?.bottom ?? 0) - content.getBoundingClientRect().top + 40 };
+
+  const offset = 40;
+
+  const below = new DOMPoint(
+    offset,
+    (menu?.bottom ?? 0) - content.getBoundingClientRect().top + offset,
+  );
 
   await page.elementLocator(content).click({ button: "right", position: below });
-};
+}
 
 async function chooseFromSidebarMenu(item: string): Promise<void> {
   await rightClickEmptySpace();
@@ -78,8 +85,9 @@ function tableScroller(): HTMLElement {
   return scroller;
 }
 
-const sidebarSide = () =>
-  document.querySelector<HTMLElement>("[data-slot=sidebar][data-side]")?.dataset.side;
+function sidebarSide() {
+  return document.querySelector<HTMLElement>("[data-slot=sidebar][data-side]")?.dataset["side"];
+}
 
 describe("the sidebar of the app", () => {
   it("links to the todos and to the administration, for an Admin", async () => {
@@ -170,7 +178,9 @@ describe("the sidebar of the administration", () => {
 });
 
 describe("the tab bar of a phone", () => {
-  const tabBar = () => page.getByRole("navigation", { name: "Main" });
+  function tabBar() {
+    return page.getByRole("navigation", { name: "Main" });
+  }
 
   it("leads to the pages of the app from the bottom of the screen, with no sidebar to open", async () => {
     expect.hasAssertions();

@@ -8,19 +8,22 @@ import { createContext, use } from "react";
 
 type StorageOf = (name: string) => ValueStorage;
 
-const storageOption = (storageOf: StorageOf | undefined, name: string) =>
-  storageOf === undefined ? {} : { storage: storageOf(name) };
+function storageOption(storageOf: StorageOf | undefined, name: string) {
+  return storageOf === undefined ? {} : { storage: storageOf(name) };
+}
 
 /** Without a storage, a choice lasts until the page closes, as in a test. */
-const createPreferences = (storageOf?: StorageOf): Preferences => ({
-  colorScheme: createColorScheme({ global: true, ...storageOption(storageOf, "color-scheme") }),
-  sidebarSide: createPreference({
-    attribute: "data-sidebar-side",
-    defaultValue: "left",
-    values: ["left", "right"],
-    ...storageOption(storageOf, "sidebar-side"),
-  }),
-});
+function createPreferences(storageOf?: StorageOf): Preferences {
+  return {
+    colorScheme: createColorScheme({ global: true, ...storageOption(storageOf, "color-scheme") }),
+    sidebarSide: createPreference({
+      attribute: "data-sidebar-side",
+      defaultValue: "left",
+      values: ["left", "right"],
+      ...storageOption(storageOf, "sidebar-side"),
+    }),
+  };
+}
 
 interface Preferences {
   readonly colorScheme: ColorScheme;
@@ -28,7 +31,7 @@ interface Preferences {
 }
 
 type PreferenceValues = {
-  readonly [K in keyof Preferences]: ReturnType<Preferences[K]["get"]>["value"];
+  readonly [Key in keyof Preferences]: ReturnType<Preferences[Key]["get"]>["value"];
 };
 
 // The browser storage reads `document.cookie` itself.
@@ -40,23 +43,25 @@ const requestCookie = createIsomorphicFn()
  * In cookies, not in the browser storage: the server render reads them, so it draws the page as the browser will.
  * Created once per request on the server, so a visitor never gets the choices of another.
  */
-const cookiePreferences = (): Preferences => {
+function cookiePreferences(): Preferences {
   const cookie = requestCookie() ?? null;
 
   return createPreferences((name) => createCookieStorage(name, { cookie }));
-};
+}
 
 const PreferencesContext = createContext<Preferences | null>(null);
 
-const usePreferences = (): Preferences => {
+function usePreferences(): Preferences {
   const preferences = use(PreferencesContext);
 
   if (preferences === null) throw new Error("usePreferences needs a PreferencesContext.");
 
   return preferences;
-};
+}
 
-const useSidebarSide = (): "left" | "right" => usePreference(usePreferences().sidebarSide).value;
+function useSidebarSide(): "left" | "right" {
+  return usePreference(usePreferences().sidebarSide).value;
+}
 
 export { cookiePreferences, createPreferences, PreferencesContext, usePreferences, useSidebarSide };
 

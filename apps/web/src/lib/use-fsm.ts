@@ -5,13 +5,13 @@ import { useCallback, useRef, useState } from "react";
  * an event answers whether the machine took it, so a request starts only from a state that allows it. Asking whether
  * the rendered snapshot would take an event disables a control by the machine's own rule, not by a copy of it.
  */
-export const useFsm = <TSnapshot, TEvent>(machine: {
+export function useFsm<TSnapshot, TEvent>(machine: {
   readonly initialState: TSnapshot;
   readonly transition: (
     snapshot: TSnapshot,
     event: TEvent,
   ) => readonly [TSnapshot, readonly unknown[]];
-}): readonly [TSnapshot, (event: TEvent) => boolean, (event: TEvent) => boolean] => {
+}): readonly [TSnapshot, (event: TEvent) => boolean, (event: TEvent) => boolean] {
   const [snapshot, setSnapshot] = useState(machine.initialState);
   // Two events sent in one handler see each other, which a snapshot read from a render would not.
   const current = useRef(snapshot);
@@ -31,7 +31,9 @@ export const useFsm = <TSnapshot, TEvent>(machine: {
     [machine],
   );
 
-  const can = (event: TEvent) => machine.transition(snapshot, event)[0] !== snapshot;
+  function can(event: TEvent) {
+    return machine.transition(snapshot, event)[0] !== snapshot;
+  }
 
   return [snapshot, send, can] as const;
-};
+}

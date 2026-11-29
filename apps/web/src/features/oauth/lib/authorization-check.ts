@@ -6,7 +6,7 @@ import { api } from "#/lib/api.ts";
 
 const paramNames = Struct.keys(AuthorizationRequestParams.fields);
 
-export const authorizationParamsOf = (searchStr: string): AuthorizationRequestParams => {
+export function authorizationParamsOf(searchStr: string): AuthorizationRequestParams {
   const search = new URLSearchParams(searchStr);
 
   return Object.fromEntries(
@@ -16,28 +16,29 @@ export const authorizationParamsOf = (searchStr: string): AuthorizationRequestPa
       return value === null ? [] : [[name, value]];
     }),
   );
-};
+}
 
-export const authorizationCheckOptions = (
+export function authorizationCheckOptions(
   params: AuthorizationRequestParams,
-): ReturnType<typeof api.oauth.checkAuthorization.queryOptions> =>
-  api.oauth.checkAuthorization.queryOptions({
+): ReturnType<typeof api.oauth.checkAuthorization.queryOptions> {
+  return api.oauth.checkAuthorization.queryOptions({
     input: { payload: params },
     refetchOnWindowFocus: false,
     // A refused request is refused again; the CSRF token lasts as long as the Session.
     retry: false,
     staleTime: Infinity,
   });
+}
 
 /**
  * Where to send the User when Quack remembers their consent: the request is approved before the page
  * shows. None when the page must ask, which is also what a failed check or approval leads to,
  * so the page shows the failure or asks.
  */
-export const rememberedConsentRedirect = async (
+export async function rememberedConsentRedirect(
   queryClient: QueryClient,
   params: AuthorizationRequestParams,
-): Promise<Option.Option<string>> => {
+): Promise<Option.Option<string>> {
   try {
     const request = await queryClient.query({
       ...authorizationCheckOptions(params),
@@ -63,4 +64,4 @@ export const rememberedConsentRedirect = async (
   } catch {
     return Option.none();
   }
-};
+}

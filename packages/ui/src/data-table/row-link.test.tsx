@@ -34,41 +34,41 @@ const people: readonly Person[] = [
 
 const wide = "inline-block w-80";
 
-const columnsWith = (
-  onAction: (id: string) => void,
-): readonly DataTableColumnFor<Person, State>[] => [
-  {
-    accessorKey: "name",
-    cell: ({ getValue }) => <span className={wide}>{String(getValue())}</span>,
-    id: "name",
-    title: "Name",
-  },
-  {
-    accessorKey: "city",
-    cell: ({ getValue }) => <span className={wide}>{String(getValue())}</span>,
-    id: "city",
-    title: "City",
-  },
-  {
-    cell: ({ row }) => (
-      <button
-        type="button"
-        onClick={() => {
-          onAction(row.original.id);
-        }}
-      >
-        Edit {row.original.name}
-      </button>
-    ),
-    header: () => <span className="sr-only">Actions</span>,
-    id: "actions",
-    sticky: "end",
-  },
-];
+function columnsWith(onAction: (id: string) => void): readonly DataTableColumnFor<Person, State>[] {
+  return [
+    {
+      accessorKey: "name",
+      cell: ({ getValue }) => <span className={wide}>{String(getValue())}</span>,
+      id: "name",
+      title: "Name",
+    },
+    {
+      accessorKey: "city",
+      cell: ({ getValue }) => <span className={wide}>{String(getValue())}</span>,
+      id: "city",
+      title: "City",
+    },
+    {
+      cell: ({ row }) => (
+        <button
+          type="button"
+          onClick={() => {
+            onAction(row.original.id);
+          }}
+        >
+          Edit {row.original.name}
+        </button>
+      ),
+      header: () => <span className="sr-only">Actions</span>,
+      id: "actions",
+      sticky: "end",
+    },
+  ];
+}
 
-const linkOf = (person: Person, props: RowLinkProps) => (
-  <a href={`#${person.id}`} aria-label={person.name} {...props} />
-);
+function linkOf(person: Person, props: RowLinkProps) {
+  return <a href={`#${person.id}`} aria-label={person.name} {...props} />;
+}
 
 function People({
   onAction,
@@ -98,7 +98,7 @@ function People({
   );
 }
 
-const setup = async (props: { pinned?: readonly string[]; selectable?: boolean } = {}) => {
+async function setup(props: { pinned?: readonly string[]; selectable?: boolean } = {}) {
   const onAction = vi.fn<(id: string) => void>();
   const { pathname, search } = location;
   onTestFinished(() => {
@@ -108,16 +108,18 @@ const setup = async (props: { pinned?: readonly string[]; selectable?: boolean }
   await expect.element(page.getByText("Alan Turing", { exact: true })).toBeVisible();
 
   return { onAction };
-};
+}
 
 /** What a click at the center of `element` lands on. */
-const centerOf = (element: Element) => {
+function centerOf(element: Element) {
   const box = element.getBoundingClientRect();
 
   return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-};
+}
 
-const rowOf = (name: string) => page.getByRole("row").filter({ hasText: name });
+function rowOf(name: string) {
+  return page.getByRole("row").filter({ hasText: name });
+}
 
 describe("the DataTable with rowLink", () => {
   it("links each row once for assistive tech, by its accessible name", async () => {
@@ -177,7 +179,11 @@ describe("the DataTable with rowLink", () => {
     await setup({ pinned: ["name"], selectable: true });
     const name = elementOf(HTMLElement, rowOf("Ada Lovelace").getByRole("cell").nth(1).element());
     const checkbox = page.getByRole("checkbox", { name: "Select row" }).first();
-    const city = () => rowOf("Ada Lovelace").getByText("London").element().getBoundingClientRect();
+
+    function city() {
+      return rowOf("Ada Lovelace").getByText("London").element().getBoundingClientRect();
+    }
+
     const nameRight = name.getBoundingClientRect().right;
 
     slot("scroll-area-viewport").scrollLeft = 300;
@@ -185,7 +191,9 @@ describe("the DataTable with rowLink", () => {
     // The city slides under the pinned name: what is hit there is the name's cell, not the city's link.
     await expect.poll(() => city().left).toBeLessThan(nameRight);
     expect(name.contains(centerOf(name))).toBe(true);
-    expect(checkbox.element().contains(centerOf(checkbox.element()))).toBe(true);
+    const checkboxElement = checkbox.element();
+
+    expect(checkboxElement.contains(centerOf(checkboxElement))).toBe(true);
     await checkbox.click();
     await expect.element(checkbox).toBeChecked();
     expect(location.hash).toBe("");

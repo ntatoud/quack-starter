@@ -6,6 +6,12 @@ import { GrantNotFound, PermissionNotGrantable } from "#/grants/grant-errors.ts"
 import { Authentication } from "#/identity/authentication.ts";
 import { Permission, RequiredPermission } from "#/permission.ts";
 
+const GrantNotFoundMissing = GrantNotFound.pipe(HttpApiSchema.status(404));
+
+const PermissionNotGrantableRefused = PermissionNotGrantable.pipe(HttpApiSchema.status(400));
+
+const changePermissionsPayload = Schema.Struct({ permissions: Schema.NonEmptyArray(Permission) });
+
 /** The Current User's own Grants: no McpTool, so no AI Client lists, changes, or revokes them. */
 export class GrantsApi extends HttpApiGroup.make("grants")
   .add(
@@ -18,17 +24,14 @@ export class GrantsApi extends HttpApiGroup.make("grants")
      * them from its next call. Never none: revoking covers that.
      */
     HttpApiEndpoint.patch("changePermissions", "/:id", {
-      error: [
-        GrantNotFound.pipe(HttpApiSchema.status(404)),
-        PermissionNotGrantable.pipe(HttpApiSchema.status(400)),
-      ],
+      error: [GrantNotFoundMissing, PermissionNotGrantableRefused],
       params: { id: GrantId },
-      payload: Schema.Struct({ permissions: Schema.NonEmptyArray(Permission) }),
+      payload: changePermissionsPayload,
       success: Grant,
     }).annotate(RequiredPermission, "none"),
     /** Cuts the AI Client off at once: its tokens go with the Grant. */
     HttpApiEndpoint.delete("revoke", "/:id", {
-      error: GrantNotFound.pipe(HttpApiSchema.status(404)),
+      error: GrantNotFoundMissing,
       params: { id: GrantId },
       success: HttpApiSchema.NoContent,
     }).annotate(RequiredPermission, "none"),

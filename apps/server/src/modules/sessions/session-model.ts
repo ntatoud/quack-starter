@@ -117,14 +117,15 @@ type SessionModelState = typeof sessionModel.initialState;
 
 type SessionModelEvent = Parameters<typeof sessionModel.transition>[1];
 
-const keyOf = ({ value, context: { answer: _, ...context } }: SessionModelState) =>
-  JSON.stringify([value, context]);
+function keyOf({ value, context: { answer: _answer, ...context } }: SessionModelState) {
+  return JSON.stringify([value, context]);
+}
 
 /**
  * The User presents only a link or a password they hold, and an hour passes only while a link is live: otherwise it
  * changes nothing the model tells apart.
  */
-const holds = ({ context }: SessionModelState, { type }: SessionModelEvent) => {
+function holds({ context }: SessionModelState, { type }: SessionModelEvent) {
   const held: Record<SessionModelEvent["type"], boolean> = {
     changePassword: true,
     confirmReplacedLink: context.holdsReplacedLink,
@@ -139,10 +140,11 @@ const holds = ({ context }: SessionModelState, { type }: SessionModelEvent) => {
   };
 
   return held[type];
-};
+}
 
-const canSend = (snapshot: SessionModelState, event: SessionModelEvent) =>
-  takesEvent(sessionModel, snapshot, event) && holds(snapshot, event);
+function canSend(snapshot: SessionModelState, event: SessionModelEvent) {
+  return takesEvent(sessionModel, snapshot, event) && holds(snapshot, event);
+}
 
 export const sessionModelWalks = coveringWalks(
   getAdjacencyMap(sessionModel, {

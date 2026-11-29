@@ -24,7 +24,7 @@ import { api } from "#/lib/api.ts";
 const decodePayload = Schema.decodeSync(EmailChangeRequestPayload);
 
 // A refusal of one field shows on it; the others are about the form as a whole.
-const failure = (cause: unknown) => {
+function failure(cause: unknown) {
   if (Schema.is(WrongPassword)(cause))
     return new FieldRefusedError("password", "This is not your current password.", { cause });
 
@@ -39,7 +39,7 @@ const failure = (cause: unknown) => {
       : "Could not send the link. Try again.",
     { cause },
   );
-};
+}
 
 /** Asks for an Email Change: the new email takes effect once the link mailed to it is opened. */
 export function EmailChangeForm({ currentEmail }: { currentEmail: string }): ReactElement {

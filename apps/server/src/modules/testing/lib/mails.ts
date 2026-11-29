@@ -1,17 +1,11 @@
 import { Effect } from "effect";
+import { TestClock } from "effect/testing";
 
 import { SentMails } from "#/modules/mail/index.ts";
 
 const maxPolls = 100;
 
-const realPause = Effect.promise(async () => {
-  const { promise, resolve } = Promise.withResolvers<null>();
-  setTimeout(() => {
-    resolve(null);
-  }, 10);
-
-  return await promise;
-});
+const realPause = Effect.as(TestClock.withLive(Effect.sleep("10 millis")), null);
 
 /**
  * The mails sent to `email`, once there are `count` of them, or after a second: a request may answer before its

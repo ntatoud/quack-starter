@@ -1,4 +1,6 @@
 import type { Todo } from "@quack/contracts/todos/todo";
+import { Effect, Schema } from "effect";
+import { elementOf } from "@quack/ui/testing/dom";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -7,17 +9,23 @@ import type { ApiHandler } from "#/testing/render-app.tsx";
 
 vi.setConfig({ testTimeout: 15_000 });
 
-const todo = (id: string, title: string, completed = false): typeof Todo.Encoded => ({
-  completed,
-  createdAt: "2026-01-01T00:00:00.000Z",
-  id,
-  ownerId: "user-1",
-  title,
-});
+function todo(id: string, title: string, completed = false): typeof Todo.Encoded {
+  return {
+    completed,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    id,
+    ownerId: "user-1",
+    title,
+  };
+}
+
+const NewTodo = Schema.Struct({ title: Schema.String });
+
+const decodeNewTodo = Schema.decodeEffect(Schema.fromJsonString(NewTodo));
 
 type Endpoint = "list" | "create" | "complete" | "remove";
 
-const endpointOf = (request: Request): Endpoint => {
+function endpointOf(request: Request): Endpoint {
   const { pathname } = new URL(request.url);
 
   if (request.method === "GET") return "list";
@@ -25,13 +33,16 @@ const endpointOf = (request: Request): Endpoint => {
   if (request.method === "DELETE") return "remove";
 
   return pathname.endsWith("/complete") ? "complete" : "create";
-};
+}
 
-const idOf = (request: Request) =>
-  new URL(request.url).pathname
-    .replace(/\/complete$/u, "")
-    .split("/")
-    .at(-1) ?? "";
+function idOf(request: Request) {
+  return (
+    new URL(request.url).pathname
+      .replace(/\/complete$/u, "")
+      .split("/")
+      .at(-1) ?? ""
+  );
+}
 
 /** The handler `answer`, once `release` has settled. */
 function answerAfter(release: Promise<void>, answer: ApiHandler): ApiHandler {
@@ -46,7 +57,7 @@ function answerAfter(release: Promise<void>, answer: ApiHandler): ApiHandler {
  * The Todos of the API, kept in memory. A test replaces how one endpoint answers in `overrides`, at any time, and
  * reaches the usual answer through `answer`.
  */
-const todosApi = (...initial: readonly (typeof Todo.Encoded)[]) => {
+function todosApi(...initial: readonly (typeof Todo.Encoded)[]) {
   let todos = [...initial];
   let lastId = todos.length;
   const requests: { readonly endpoint: Endpoint; readonly url: string; body: unknown }[] = [];
@@ -59,7 +70,7 @@ const todosApi = (...initial: readonly (typeof Todo.Encoded)[]) => {
       return Response.json(todos.find((one) => one.id === idOf(request)));
     },
     create: async (request) => {
-      const { title } = (await request.json()) as { title: string };
+      const { title } = await Effect.runPromise(decodeNewTodo(await request.text()));
       lastId += 1;
       const created = todo(String(lastId), title);
       todos = [...todos, created];
@@ -74,60 +85,63 @@ const todosApi = (...initial: readonly (typeof Todo.Encoded)[]) => {
     },
   };
 
-  const handler: ApiHandler = async (request) => {
+  async function handler(request: Request): Promise<Response> {
     const endpoint = endpointOf(request);
     const body: unknown = endpoint === "create" ? await request.clone().json() : undefined;
     requests.push({ body, endpoint, url: request.url });
 
     return await (overrides[endpoint] ?? answer[endpoint])(request);
-  };
+  }
 
   /** Holds every request to `endpoint` until the returned function lets them through, answered as usual. */
-  const hold = (endpoint: Endpoint) => {
+  function hold(endpoint: Endpoint) {
     const release: PromiseWithResolvers<void> = Promise.withResolvers();
     overrides[endpoint] = answerAfter(release.promise, answer[endpoint]);
 
-    return () => {
-      release.resolve();
-    };
-  };
+    return release.resolve;
+  }
 
-  const sent = (endpoint: Endpoint) => requests.filter((request) => request.endpoint === endpoint);
+  function sent(endpoint: Endpoint) {
+    return requests.filter((request) => request.endpoint === endpoint);
+  }
 
   return { answer, handler, hold, overrides, sent };
-};
+}
 
-const failed: ApiHandler = () => new Response(null, { status: 500 });
+function failed(): Response {
+  return new Response(null, { status: 500 });
+}
 
-const open = async (
-  api: ReturnType<typeof todosApi>,
-  viewport: "desktop" | "phone" = "desktop",
-) => {
+async function open(api: ReturnType<typeof todosApi>, viewport: "desktop" | "phone" = "desktop") {
   await renderApp("/app", { api: api.handler, viewport });
 
   return {
     add: page.getByRole("button", { name: "Add" }),
     input: page.getByRole("textbox", { name: "New todo" }),
   };
-};
+}
 
-const said = () =>
-  page
+function said() {
+  return page
     .getByRole("status")
     .elements()
     .map((status) => status.textContent);
+}
 
 // The alerts of the list, not the live region of the toasts, also an alert, empty.
-const todoAlerts = () => page.getByRole("list").getByRole("alert");
+function todoAlerts() {
+  return page.getByRole("list").getByRole("alert");
+}
 
 const addFailed = "Could not add the todo. Try again.";
 
 /** The error of the form as shown, not as its status announces it. */
-const shown = (text: string) =>
-  page
+function shown(text: string) {
+  return page
     .getByText(text)
     .elements()
     .filter((element) => element.tagName !== "OUTPUT");
+}
 
 describe("the Todos page", () => {
   it("counts the todos left to do", async () => {
@@ -340,7 +354,7 @@ describe("adding a todo", () => {
     await expect.element(add).toHaveAttribute("aria-disabled", "true");
     await userEvent.keyboard(" and more{Enter}");
     // The button ignores Enter and clicks while submitting; a script or another control may still submit.
-    (input.element() as HTMLInputElement).form?.requestSubmit();
+    elementOf(HTMLInputElement, input.element()).form?.requestSubmit();
     release();
 
     await expect.element(add).not.toHaveAttribute("aria-disabled");

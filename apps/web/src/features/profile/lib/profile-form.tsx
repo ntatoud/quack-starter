@@ -24,7 +24,7 @@ const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
 
 const countryOptions = countryCodes
   .map((code) => ({ label: regionNames.of(code) ?? code, value: code }))
-  .toSorted((a, b) => a.label.localeCompare(b.label, "en"));
+  .toSorted((first, second) => first.label.localeCompare(second.label, "en"));
 
 export function ProfileForm({ currentUser }: { currentUser: typeof User.Encoded }): ReactElement {
   const updateCurrentUser = useUpdateCurrentUser();

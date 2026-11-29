@@ -80,15 +80,20 @@ function Products({
   );
 }
 
-const header = (name: string) => page.getByRole("columnheader", { exact: true, name });
-const toggle = (name: string) => page.getByRole("menuitemcheckbox", { exact: true, name });
+function header(name: string) {
+  return page.getByRole("columnheader", { exact: true, name });
+}
+
+function toggle(name: string) {
+  return page.getByRole("menuitemcheckbox", { exact: true, name });
+}
 
 /** The state the table wrote, as the harness shows it. */
-const expectState = async (state: State) => {
+async function expectState(state: State) {
   await expect
     .element(page.getByRole("status", { name: "State" }))
     .toHaveTextContent(JSON.stringify(state));
-};
+}
 
 interface Person {
   readonly name: string;
@@ -243,7 +248,11 @@ describe("the DataTableColumnVisibility", () => {
     const q2 = toggle("Billing · Q2 · Amount");
     await expect.element(q1).toBeChecked();
     await expect.element(q2).not.toBeChecked();
-    const box = (item: typeof q1) => checkboxBox(item.element());
+
+    function box(item: typeof q1) {
+      return checkboxBox(item.element());
+    }
+
     expect(box(q2).getBoundingClientRect().width).toBeGreaterThan(0);
     expect(box(q2).querySelector("svg")).toBeNull();
     expect(box(q1).querySelector("svg")).not.toBeNull();

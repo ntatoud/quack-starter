@@ -11,7 +11,7 @@ import {
 } from "@quack/ui/components/input-group";
 import { isFunction } from "#/lib/guards.ts";
 
-const setRef = <T,>(ref: Ref<T> | undefined, value: T) => {
+function setRef<Value>(ref: Ref<Value> | undefined, value: Value) {
   if (isFunction(ref)) {
     const cleanup = ref(value);
 
@@ -23,7 +23,7 @@ const setRef = <T,>(ref: Ref<T> | undefined, value: T) => {
   return () => {
     if (ref) ref.current = null;
   };
-};
+}
 
 /**
  * Calls `onSearch` with the trimmed text once the typing pauses for `delay` ms, at once on Enter, on blur, or when
@@ -65,25 +65,25 @@ function SearchInput({
     setValue(defaultValue);
   }, [defaultValue]);
 
-  const search = (text: string) => {
+  function search(text: string) {
     clearTimeout(timer.current);
     const trimmed = text.trim();
 
     if (trimmed === searched.current) return;
     searched.current = trimmed;
     onSearch(trimmed);
-  };
+  }
 
   // A search that is still waiting must not run once the input is gone. The compiler keeps it stable while `ref` is,
   // so React runs its cleanup on unmount only, not on every render.
-  const attach = (node: HTMLInputElement | null) => {
+  function attach(node: HTMLInputElement | null) {
     const detach = setRef(ref, node);
 
     return () => {
       clearTimeout(timer.current);
       detach();
     };
-  };
+  }
 
   return (
     <InputGroup size={size} className={className}>

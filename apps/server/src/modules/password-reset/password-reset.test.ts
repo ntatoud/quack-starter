@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest";
-import type { Email } from "@quack/contracts/identity/user";
+import { Email } from "@quack/contracts/identity/user";
 import { Duration, Effect, Exit, Redacted } from "effect";
 import { TestClock } from "effect/testing";
 
@@ -15,28 +15,37 @@ import {
 const password = Redacted.make("correct horse battery staple");
 
 /** The email as typed, not normalized: the server must normalize it. */
-const asTyped = (email: string) => email as Email;
+function asTyped(email: string) {
+  return Email.make(email);
+}
 
-const passwordResetApi = (env: Record<string, string>) =>
-  testApi({ env: { PUBLIC_URL: "https://quack.test/ignored", ...env } });
+function passwordResetApi(env: Record<string, string>) {
+  return testApi({ env: { PUBLIC_URL: "https://quack.test/ignored", ...env } });
+}
 
 // Every browser of these tests has the same address, none.
 const roomyLimits = { PASSWORD_RESETS_PER_IP: "1000", SIGN_UPS_PER_IP: "1000" };
 
-const withApi = (env: Record<string, string> = roomyLimits) =>
-  Effect.provide(passwordResetApi(env));
+function withApi(env: Record<string, string> = roomyLimits) {
+  return Effect.provide(passwordResetApi(env));
+}
 
 const newPassword = Redacted.make("a brand new password, chosen");
 
-const resetTokenOf = (email: string, nth = 1) => mailedTokenOf(email, "/reset-password", nth);
+function resetTokenOf(email: string, nth = 1) {
+  return mailedTokenOf(email, "/reset-password", nth);
+}
 
-const aUserWithStatus = (email: string, status: "invited" | "suspended") =>
-  aUser({ email: asTyped(email), status });
+function aUserWithStatus(email: string, status: "invited" | "suspended") {
+  return aUser({ email: asTyped(email), status });
+}
 
-const refusal = (error: { readonly _tag: string; readonly retryAfter?: number } | undefined) => ({
-  _tag: error?._tag,
-  retryAfter: error?.retryAfter,
-});
+function refusal(error: { readonly _tag: string; readonly retryAfter?: number } | undefined) {
+  return {
+    _tag: error?._tag,
+    retryAfter: error?.retryAfter,
+  };
+}
 
 it.effect("answers an unknown email and a known one the same: 202, and mails only the User", () =>
   Effect.gen(function* answersUnknownEmailKnown() {
@@ -171,9 +180,11 @@ it.effect("leaves one working link when the User asks twice at once", () =>
       { concurrency: "unbounded" },
     );
 
-    const tokens = (yield* mailsTo("reset.asked.twice@example.com", 2)).map(
-      (mail) => /\/reset-password\?token=(?<token>[\w-]+)/u.exec(mail.text)?.groups?.token ?? "",
-    );
+    const tokens = (yield* mailsTo("reset.asked.twice@example.com", 2)).map((mail) => {
+      const { token } = /\/reset-password\?token=(?<token>[\w-]+)/u.exec(mail.text)?.groups ?? {};
+
+      return token ?? "";
+    });
 
     const confirms = yield* Effect.all(
       tokens.map((token) => Effect.exit(browser.confirmPasswordReset(token, newPassword))),

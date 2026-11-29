@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { checkPattern } from "@ui-sdk/core/testing";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -23,8 +24,8 @@ const roles = [
   { label: "Guest", value: "guest" },
 ];
 
-const setup = async (onValueChange = vi.fn<OnValueChange>()) =>
-  await render(
+async function setup(onValueChange = vi.fn<OnValueChange>()) {
+  return await render(
     <Select items={roles} placeholder="Pick a role" onValueChange={onValueChange}>
       <SelectTrigger aria-label="Role">
         <SelectValue />
@@ -38,16 +39,18 @@ const setup = async (onValueChange = vi.fn<OnValueChange>()) =>
       </SelectContent>
     </Select>,
   );
+}
 
-const trigger = () => page.getByRole("combobox", { name: "Role" });
+function trigger() {
+  return page.getByRole("combobox", { name: "Role" });
+}
 
 describe("the Select", () => {
   it("opens a list as wide as its trigger in a Field, not as the page", async () => {
     expect.hasAssertions();
 
-    await page.viewport(1280, 800);
-    await render(
-      <Field className="w-48">
+    function roleSelect(): ReactElement {
+      return (
         <Select items={roles} placeholder="Pick a role">
           <SelectTrigger aria-label="Role">
             <SelectValue />
@@ -60,8 +63,11 @@ describe("the Select", () => {
             ))}
           </SelectContent>
         </Select>
-      </Field>,
-    );
+      );
+    }
+
+    await page.viewport(1280, 800);
+    await render(<Field className="w-48">{roleSelect()}</Field>);
 
     await trigger().click();
     const listbox = page.getByRole("listbox");

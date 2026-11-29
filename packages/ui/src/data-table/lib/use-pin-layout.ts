@@ -41,9 +41,11 @@ export function usePinLayout({
   const [pinOffsets, setPinOffsets] = useState<Readonly<Record<string, number>>>({});
   const [heldEdges, setHeldEdges] = useState({ end: 0, start: 0 });
   useLayoutEffect(() => {
-    const endHead = () => head.current?.querySelector<HTMLElement>("th[data-sticky=end]");
+    function endHead() {
+      return head.current?.querySelector<HTMLElement>("th[data-sticky=end]");
+    }
 
-    const measure = () => {
+    function measure() {
       let start = 0;
       const next: Record<string, number> = {};
 
@@ -59,7 +61,7 @@ export function usePinLayout({
       setHeldEdges((current) =>
         current.start === start && current.end === end ? current : { end, start },
       );
-    };
+    }
 
     measure();
     const observer = new ResizeObserver(measure);
@@ -80,16 +82,18 @@ export function usePinLayout({
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the sticky end cell comes and goes with hasStickyEnd, and is a new node to measure.
   }, [pinChain, hasStickyEnd, head]);
 
-  const pinOf = (id: string): Pin | undefined => {
+  function pinOf(id: string): Pin | undefined {
     const at = pinChain.indexOf(id);
 
     return at === -1 ? undefined : { edge: at === pinChain.length - 1, start: pinOffsets[id] ?? 0 };
-  };
+  }
 
-  const pinHead = (id: string) => (cell: HTMLTableCellElement | null) => {
-    if (cell === null) pinHeads.current.delete(id);
-    else pinHeads.current.set(id, cell);
-  };
+  function pinHead(id: string) {
+    return (cell: HTMLTableCellElement | null) => {
+      if (cell === null) pinHeads.current.delete(id);
+      else pinHeads.current.set(id, cell);
+    };
+  }
 
   return { heldEdges, pins: { head: pinHead, of: pinOf } };
 }

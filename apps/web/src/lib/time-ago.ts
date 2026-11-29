@@ -10,7 +10,7 @@ const units: readonly [Intl.RelativeTimeFormatUnit, number][] = [
 ];
 
 /** In the largest unit that fits, past or to come: "3 days ago", "last month", "in 2 hours". */
-export const timeAgo = (date: Date, now: Date): string => {
+export function timeAgo(date: Date, now: Date): string {
   const seconds = Math.round((date.getTime() - now.getTime()) / 1000);
 
   for (const [unit, size] of units) {
@@ -18,4 +18,4 @@ export const timeAgo = (date: Date, now: Date): string => {
   }
 
   return "just now";
-};
+}

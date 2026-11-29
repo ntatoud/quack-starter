@@ -13,10 +13,10 @@ interface PermissionsChange {
   readonly removed: readonly Permission[];
 }
 
-const permissionsChange = (
+function permissionsChange(
   held: readonly Permission[],
   ticked: ReadonlySet<Permission>,
-): PermissionsChange => {
+): PermissionsChange {
   const chosen = grantablePermissions.filter((permission) => ticked.has(permission));
 
   return {
@@ -24,14 +24,14 @@ const permissionsChange = (
     chosen,
     removed: held.filter((permission) => !ticked.has(permission)),
   };
-};
+}
 
 /** Never none, which revoking covers, and never the same as before, which would change nothing. */
-const canReview = (held: readonly Permission[], ticked: ReadonlySet<Permission>) => {
+function canReview(held: readonly Permission[], ticked: ReadonlySet<Permission>) {
   const { chosen, added, removed } = permissionsChange(held, ticked);
 
   return chosen.length > 0 && added.length + removed.length > 0;
-};
+}
 
 /**
  * The dialog that edits the Permissions of a Grant: closed, then the User ticks them, then reviews the change before

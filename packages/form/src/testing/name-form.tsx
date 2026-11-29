@@ -3,6 +3,7 @@ import { Schema } from "effect";
 
 import { schemaFormOptions } from "#/schema-form-options.ts";
 import { useAppForm } from "#/use-app-form.ts";
+import type { FieldComponents } from "#/use-app-form.ts";
 
 const Name = Schema.Struct({
   name: Schema.String.check(Schema.isNonEmpty({ message: "Name is required" })),
@@ -23,17 +24,19 @@ export function NameForm({
 }): ReactElement {
   const form = useAppForm({ ...schemaFormOptions(Name, { name: "" }), onSubmit });
 
+  function renderName(field: FieldComponents): ReactElement {
+    return (
+      <field.Root size={size}>
+        <field.Label className={labelClassName}>Name</field.Label>
+        <field.Text />
+      </field.Root>
+    );
+  }
+
   return (
     <form.AppForm>
       <form.Root className="flex w-80 flex-col gap-2 p-4">
-        <form.AppField name="name">
-          {(field) => (
-            <field.Root size={size}>
-              <field.Label className={labelClassName}>Name</field.Label>
-              <field.Text />
-            </field.Root>
-          )}
-        </form.AppField>
+        <form.AppField name="name">{renderName}</form.AppField>
         <form.SubmitButton size={size}>Save</form.SubmitButton>
       </form.Root>
     </form.AppForm>

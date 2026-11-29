@@ -8,6 +8,7 @@ import type {
 import type { Password, UserStatus } from "@quack/contracts/identity/user";
 import { DateTime, Effect, Option, Redacted, Struct } from "effect";
 import type { Layer, Schema } from "effect";
+import { SecureRandom } from "effect/crypto";
 import { Cookies, HttpClientRequest } from "effect/http";
 import type { HttpClientError } from "effect/http";
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api";
@@ -30,10 +31,11 @@ const hashOfKnownPassword = Effect.gen(function* hashOfKnownPassword() {
 
 type ApiGroups = typeof Api extends HttpApi.HttpApi<string, infer Groups> ? Groups : never;
 
-const withCookie = (cookie?: string) =>
-  HttpApiMiddleware.layerClient(Authentication, ({ next, request }) =>
+function withCookie(cookie?: string) {
+  return HttpApiMiddleware.layerClient(Authentication, ({ next, request }) =>
     next(cookie === undefined ? request : HttpClientRequest.setHeader(request, "cookie", cookie)),
   );
+}
 
 type ApiId = typeof Api extends HttpApi.HttpApi<infer Id, infer _Groups> ? Id : never;
 
@@ -53,7 +55,7 @@ export const aUser = Effect.fn("aUser")(function* aUser(
   passwordHash?: string,
 ) {
   const { create } = yield* userQueries;
-  const id = fields.id ?? UserId.make(crypto.randomUUID());
+  const id = fields.id ?? UserId.make(SecureRandom.uuidV4Unsafe());
 
   const user = User.make({
     createdAt: yield* DateTime.now,
@@ -93,16 +95,18 @@ export const passwordHashOf = Effect.fn("passwordHashOf")(function* passwordHash
 });
 
 /** A client of the `groups` of the `Api`, with no Session. */
-export const aVisitor = <const Identifiers extends readonly HttpApiGroup.Identifier<ApiGroups>[]>(
+export function aVisitor<const Identifiers extends readonly HttpApiGroup.Identifier<ApiGroups>[]>(
   groups: Identifiers,
 ): Effect.Effect<
   Effect.Success<GroupsClient<Identifiers>>,
   never,
   Exclude<Effect.Services<GroupsClient<Identifiers>>, Layer.Success<WithCookie>>
-> => HttpApiTest.groups(Api, groups).pipe(Effect.provide(withCookie()));
+> {
+  return HttpApiTest.groups(Api, groups).pipe(Effect.provide(withCookie()));
+}
 
 /** A client of the `groups` of the `Api`, with the Session `user` opens by signing in with `knownPassword`. */
-export const signedIn = <const Identifiers extends readonly HttpApiGroup.Identifier<ApiGroups>[]>(
+export function signedIn<const Identifiers extends readonly HttpApiGroup.Identifier<ApiGroups>[]>(
   user: User,
   groups: Identifiers,
 ): Effect.Effect<
@@ -110,8 +114,8 @@ export const signedIn = <const Identifiers extends readonly HttpApiGroup.Identif
   HttpClientError.HttpClientError | Schema.SchemaError | InvalidCredentials | TooManyAttempts,
   | Exclude<Effect.Services<GroupsClient<Identifiers>>, Layer.Success<WithCookie>>
   | HttpApiGroup.ToService<ApiId, Extract<ApiGroups, { readonly identifier: "sessions" }>>
-> =>
-  Effect.gen(function* runSignedIn() {
+> {
+  return Effect.gen(function* runSignedIn() {
     const visitor = yield* aVisitor(["sessions"]);
 
     const [, response] = yield* visitor.sessions.signIn({
@@ -121,17 +125,14 @@ export const signedIn = <const Identifiers extends readonly HttpApiGroup.Identif
 
     const session = Cookies.getValue(response.cookies, "session");
 
-    return yield* HttpApiTest.groups(Api, groups).pipe(
-      Effect.provide(
-        withCookie(
-          session.pipe(
-            Option.map((token) => `session=${token}`),
-            Option.getOrUndefined,
-          ),
-        ),
-      ),
+    const cookie = session.pipe(
+      Option.map((token) => `session=${token}`),
+      Option.getOrUndefined,
     );
+
+    return yield* HttpApiTest.groups(Api, groups).pipe(Effect.provide(withCookie(cookie)));
   });
+}
 
 export { knownPassword };
 

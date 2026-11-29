@@ -1,27 +1,34 @@
 import { assert, it } from "@effect/vitest";
-import type { Email } from "@quack/contracts/identity/user";
+import { Email } from "@quack/contracts/identity/user";
 import { Duration, Effect, Exit, Redacted } from "effect";
 import { TestClock } from "effect/testing";
 
 import { makeBrowser, testApi } from "#/modules/testing/index.ts";
 
 /** The email as typed, not normalized: the server must normalize it. */
-const asTyped = (email: string) => email as Email;
+function asTyped(email: string) {
+  return Email.make(email);
+}
 
 const wrongPassword = Redacted.make("not the password of anyone");
 
 /** A fresh database and fresh counters, with the limits of `env` over those of an unset config. */
-const withLimits = (env: Record<string, string> = {}) => Effect.provide(testApi({ env }));
+function withLimits(env: Record<string, string> = {}) {
+  return Effect.provide(testApi({ env }));
+}
 
-const refusal = (error: { readonly _tag: string; readonly retryAfter?: number } | undefined) => ({
-  _tag: error?._tag,
-  retryAfter: error?.retryAfter,
-});
+function refusal(error: { readonly _tag: string; readonly retryAfter?: number } | undefined) {
+  return {
+    _tag: error?._tag,
+    retryAfter: error?.retryAfter,
+  };
+}
 
-const failSignIn = (browser: Effect.Success<typeof makeBrowser>, email: string, times: number) =>
-  Effect.forEach(Array.from({ length: times }), () =>
+function failSignIn(browser: Effect.Success<typeof makeBrowser>, email: string, times: number) {
+  return Effect.forEach(Array.from({ length: times }), () =>
     Effect.flip(browser.signIn(asTyped(email), wrongPassword)),
   );
+}
 
 it.effect("refuses a sign-in after 5 failures on the email in 15 minutes: TooManyAttempts", () =>
   Effect.gen(function* refusesSignAfter5() {

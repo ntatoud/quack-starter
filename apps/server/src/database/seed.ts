@@ -1,8 +1,9 @@
 import { Api } from "@quack/contracts/api";
 import { Authentication } from "@quack/contracts/identity/authentication";
 import { devAccounts, devPassword } from "@quack/contracts/identity/dev-accounts";
-import { Email, Role, TimeZone } from "@quack/contracts/identity/user";
-import { ConfigProvider, Effect, Layer, Option, Redacted, Schema } from "effect";
+import { Email, Role } from "@quack/contracts/identity/user";
+import type { TimeZone } from "@quack/contracts/identity/user";
+import { ConfigProvider, DateTime, Effect, Layer, Option, Redacted, Schema } from "effect";
 import { Cookies, HttpClient, HttpClientRequest, HttpServer } from "effect/http";
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api";
 import { SqlClient, SqlSchema } from "effect/sql";
@@ -33,46 +34,46 @@ const truncateTables = Effect.gen(function* truncateTables() {
 
 // The Api the seed calls in process, as a browser would. Signing up mails nothing and fetches no document, and the
 // seed runs without PUBLIC_URL, which the Api reads when it is built: the links it would print go nowhere.
+const NoHttpClient = Layer.succeed(
+  HttpClient.HttpClient,
+  HttpClient.make(() => Effect.die("the seed fetches nothing")),
+);
+
+const SeedConfig = ConfigProvider.layerAdd(
+  ConfigProvider.fromUnknown({ PUBLIC_URL: "http://localhost" }),
+);
+
 const SeedApi = ApiHandlers.pipe(
-  Layer.provide([
-    MailerMemory,
-    Layer.succeed(
-      HttpClient.HttpClient,
-      HttpClient.make(() => Effect.die("the seed fetches nothing")),
-    ),
-  ]),
+  Layer.provide([MailerMemory, NoHttpClient]),
   Layer.provideMerge(HttpServer.layerServices),
-  Layer.provide(
-    ConfigProvider.layerAdd(ConfigProvider.fromUnknown({ PUBLIC_URL: "http://localhost" })),
-  ),
+  Layer.provide(SeedConfig),
 );
 
 // As the clients of the testing module, which the seed, run outside tests, cannot import.
-const withCookie = (cookie?: string) =>
-  HttpApiMiddleware.layerClient(Authentication, ({ next, request }) =>
+function withCookie(cookie?: string) {
+  return HttpApiMiddleware.layerClient(Authentication, ({ next, request }) =>
     next(cookie === undefined ? request : HttpClientRequest.setHeader(request, "cookie", cookie)),
   );
+}
 
 const password = Redacted.make(devPassword);
 
-const paris = Schema.decodeSync(TimeZone)("Europe/Paris");
+const paris: TimeZone = DateTime.zoneMakeNamedUnsafe("Europe/Paris");
 
 const makeVisitor = HttpApiTest.groups(Api, ["sessions"]).pipe(Effect.provide(withCookie()));
 
-const clientWithSession = (response: { readonly cookies: Cookies.Cookies }) => {
+function clientWithSession(response: { readonly cookies: Cookies.Cookies }) {
   const session = Cookies.getValue(response.cookies, "session");
 
-  return HttpApiTest.groups(Api, ["sessions", "todos", "users"]).pipe(
-    Effect.provide(
-      withCookie(
-        session.pipe(
-          Option.map((token) => `session=${token}`),
-          Option.getOrUndefined,
-        ),
-      ),
-    ),
+  const cookie = session.pipe(
+    Option.map((token) => `session=${token}`),
+    Option.getOrUndefined,
   );
-};
+
+  return HttpApiTest.groups(Api, ["sessions", "todos", "users"]).pipe(
+    Effect.provide(withCookie(cookie)),
+  );
+}
 
 /** Signs the dev account up through the Api, as a browser would, and answers a client with its Session. */
 const signUpDevAccount = Effect.fn("signUpDevAccount")(function* signUpDevAccount(role: Role) {
@@ -107,7 +108,7 @@ const reset = Effect.gen(function* reset() {
 
 const NotLocalDatabase = Schema.TaggedStruct("NotLocalDatabase", { url: Schema.String });
 
-export const isLocalDatabaseUrl = (url: string): boolean => {
+export function isLocalDatabaseUrl(url: string): boolean {
   const parsed = URL.parse(url);
 
   return (
@@ -118,7 +119,7 @@ export const isLocalDatabaseUrl = (url: string): boolean => {
     !parsed.searchParams.has("host") &&
     !parsed.searchParams.has("hostaddr")
   );
-};
+}
 
 export type NotLocalDatabase = typeof NotLocalDatabase.Type;
 

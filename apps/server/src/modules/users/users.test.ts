@@ -4,8 +4,8 @@ import { Authentication } from "@quack/contracts/identity/authentication";
 import { Forbidden, Unauthenticated } from "@quack/contracts/identity/identity-errors";
 import { CountryCode, Profile } from "@quack/contracts/identity/profile";
 import type { Team } from "@quack/contracts/identity/profile";
-import { Email, TimeZone, User, UserId } from "@quack/contracts/identity/user";
-import type { Role, UserStatus } from "@quack/contracts/identity/user";
+import { Email, User, UserId } from "@quack/contracts/identity/user";
+import type { Role, TimeZone, UserStatus } from "@quack/contracts/identity/user";
 import { TodoId, TodoTitle } from "@quack/contracts/todos/todo";
 import {
   CannotChangeOwnAccess,
@@ -16,6 +16,7 @@ import {
 import { OnboardingPayload } from "@quack/contracts/users/users-api";
 import type { UserOrder } from "@quack/contracts/users/users-api";
 import { DateTime, Effect, Redacted, Schema, Struct } from "effect";
+import { SecureRandom } from "effect/crypto";
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api";
 import { TestClock } from "effect/testing";
 
@@ -29,12 +30,16 @@ import {
 
 const UsersApi = testApi();
 
-/** Day `n` of January 2026, at midnight UTC. */
-const day = (n: number) => DateTime.makeUnsafe(`2026-01-${String(n).padStart(2, "0")}T00:00:00Z`);
+/** The day of the month in January 2026, at midnight UTC. */
+function day(dayOfMonth: number) {
+  return DateTime.makeUnsafe(`2026-01-${String(dayOfMonth).padStart(2, "0")}T00:00:00Z`);
+}
 
-const dayOrNull = (n: number | null) => (n === null ? null : day(n));
+function dayOrNull(dayOfMonth: number | null) {
+  return dayOfMonth === null ? null : day(dayOfMonth);
+}
 
-const userOf = (
+function userOf(
   name: string,
   {
     role = "user",
@@ -51,25 +56,27 @@ const userOf = (
     onboardedOn?: number | null;
     profile: { lastName: string; team: Team; country: string } | null;
   },
-) => ({
-  createdAt: day(createdOn),
-  email: Email.make(`${name}@example.com`),
-  lastSignInAt: dayOrNull(lastSignInOn),
-  onboardedAt: dayOrNull(onboardedOn),
-  profile:
-    profile === null
-      ? null
-      : Profile.make({
-          avatarUrl: null,
-          country: CountryCode.make(profile.country),
-          firstName: name[0]?.toUpperCase() + name.slice(1),
-          jobTitle: "",
-          lastName: profile.lastName,
-          team: profile.team,
-        }),
-  role,
-  status,
-});
+) {
+  return {
+    createdAt: day(createdOn),
+    email: Email.make(`${name}@example.com`),
+    lastSignInAt: dayOrNull(lastSignInOn),
+    onboardedAt: dayOrNull(onboardedOn),
+    profile:
+      profile === null
+        ? null
+        : Profile.make({
+            avatarUrl: null,
+            country: CountryCode.make(profile.country),
+            firstName: name[0]?.toUpperCase() + name.slice(1),
+            jobTitle: "",
+            lastName: profile.lastName,
+            team: profile.team,
+          }),
+    role,
+    status,
+  };
+}
 
 // Grace signs in after every date of the others: her last sign-in stays the latest.
 const signInDay = day(20);
@@ -135,9 +142,13 @@ const visitor = HttpApiTest.groups(Api, ["users"]).pipe(
   ),
 );
 
-const emailsOf = (...list: readonly User[]) => list.map(({ email }) => email);
+function emailsOf(...list: readonly User[]) {
+  return list.map(({ email }) => email);
+}
 
-const emailsSortedOf = (...list: readonly User[]) => emailsOf(...list).toSorted();
+function emailsSortedOf(...list: readonly User[]) {
+  return emailsOf(...list).toSorted();
+}
 
 it.effect("lists every User for an admin, sorted by email, with their total", () =>
   Effect.gen(function* listsEveryUserAdmin() {
@@ -158,12 +169,13 @@ it.effect("pages the Users: the last page is partial, a page beyond it is empty"
     const { client, ...users } = yield* fiveUsers;
     const sorted = emailsSortedOf(...Object.values(users));
 
-    const pageOf = (page: number) =>
-      client.users
+    function pageOf(page: number) {
+      return client.users
         .list({ query: { ...firstPage, page, pageSize: 2 } })
         .pipe(
           Effect.map(({ items, total }) => ({ emails: items.map(({ email }) => email), total })),
         );
+    }
 
     assert.deepStrictEqual(yield* pageOf(1), { emails: sorted.slice(0, 2), total: 5 });
     assert.deepStrictEqual(yield* pageOf(2), { emails: sorted.slice(2, 4), total: 5 });
@@ -178,10 +190,11 @@ it.effect("sorts by the field and in the direction asked, ties by email, ascendi
     const sorted = emailsSortedOf(grace, ...Object.values(others));
     const userEmails = emailsSortedOf(...Object.values(others));
 
-    const emailsBy = (orderBy: "email" | "role", dir: "asc" | "desc") =>
-      client.users
+    function emailsBy(orderBy: "email" | "role", dir: "asc" | "desc") {
+      return client.users
         .list({ query: { ...firstPage, dir, orderBy } })
         .pipe(Effect.map(({ items }) => items.map(({ email }) => email)));
+    }
 
     assert.deepStrictEqual(yield* emailsBy("email", "desc"), sorted.toReversed());
     assert.deepStrictEqual(yield* emailsBy("role", "asc"), [grace.email, ...userEmails]);
@@ -193,12 +206,13 @@ it.effect("keeps the Users whose email or full name contains the search, whateve
   Effect.gen(function* keepsUsersWhoseEmail() {
     const { client, ada, barbara, edsger, linus } = yield* fiveUsers;
 
-    const search = (text: string, page = 1) =>
-      client.users
+    function search(text: string, page = 1) {
+      return client.users
         .list({ query: { ...firstPage, page, pageSize: 1, search: text } })
         .pipe(
           Effect.map(({ items, total }) => ({ emails: items.map(({ email }) => email), total })),
         );
+    }
 
     assert.deepStrictEqual(yield* search(" R"), { emails: [barbara.email], total: 4 });
     assert.deepStrictEqual(yield* search(" R", 2), { emails: [edsger.email], total: 4 });
@@ -214,12 +228,13 @@ it.effect("keeps the Users of the Role asked, along with the search", () =>
   Effect.gen(function* keepsUsersRoleAsked() {
     const { client, grace, ada, edsger, linus } = yield* fiveUsers;
 
-    const filter = (query: { role: Role; search?: string }) =>
-      client.users
+    function filter(query: { role: Role; search?: string }) {
+      return client.users
         .list({ query: { ...firstPage, ...query } })
         .pipe(
           Effect.map(({ items, total }) => ({ emails: items.map(({ email }) => email), total })),
         );
+    }
 
     assert.deepStrictEqual(yield* filter({ role: "admin" }), { emails: [grace.email], total: 1 });
     assert.deepStrictEqual(yield* filter({ role: "user", search: "d" }), {
@@ -252,10 +267,11 @@ it.effect("sorts by a date, and puts the Users who have none last in either dire
   Effect.gen(function* sortsDatePutsUsers() {
     const { client, grace, ada, edsger, linus, barbara } = yield* fiveUsers;
 
-    const emailsBy = (orderBy: "createdAt" | "lastSignInAt", dir: "asc" | "desc") =>
-      client.users
+    function emailsBy(orderBy: "createdAt" | "lastSignInAt", dir: "asc" | "desc") {
+      return client.users
         .list({ query: { ...firstPage, dir, orderBy } })
         .pipe(Effect.map(({ items }) => items.map(({ email }) => email)));
+    }
 
     assert.deepStrictEqual(
       yield* emailsBy("lastSignInAt", "desc"),
@@ -276,10 +292,11 @@ it.effect("keeps the Users of the status asked", () =>
   Effect.gen(function* keepsUsersStatusAsked() {
     const { client, grace, ada, linus, barbara } = yield* fiveUsers;
 
-    const emailsWith = (status: UserStatus) =>
-      client.users
+    function emailsWith(status: UserStatus) {
+      return client.users
         .list({ query: { ...firstPage, status } })
         .pipe(Effect.map(({ items }) => items.map(({ email }) => email)));
+    }
 
     assert.deepStrictEqual(yield* emailsWith("suspended"), [linus.email]);
     assert.deepStrictEqual(yield* emailsWith("active"), emailsOf(ada, barbara, grace));
@@ -290,10 +307,11 @@ it.effect("sorts by name, last name first, and by country, those with no Profile
   Effect.gen(function* sortsNameLastName() {
     const { client, grace, ada, edsger, linus, barbara } = yield* fiveUsers;
 
-    const emailsBy = (orderBy: UserOrder, dir: "asc" | "desc") =>
-      client.users
+    function emailsBy(orderBy: UserOrder, dir: "asc" | "desc") {
+      return client.users
         .list({ query: { ...firstPage, dir, orderBy } })
         .pipe(Effect.map(({ items }) => items.map(({ email }) => email)));
+    }
 
     assert.deepStrictEqual(
       yield* emailsBy("name", "asc"),
@@ -314,10 +332,11 @@ it.effect("keeps the Users of the team asked, along with the status", () =>
   Effect.gen(function* keepsUsersTeamAsked() {
     const { client, grace, linus } = yield* fiveUsers;
 
-    const emailsWhere = (filters: { status?: UserStatus; team: Team }) =>
-      client.users
+    function emailsWhere(filters: { status?: UserStatus; team: Team }) {
+      return client.users
         .list({ query: { ...firstPage, ...filters } })
         .pipe(Effect.map(({ items }) => items.map(({ email }) => email)));
+    }
 
     assert.deepStrictEqual(yield* emailsWhere({ team: "engineering" }), emailsOf(grace, linus));
     assert.deepStrictEqual(yield* emailsWhere({ status: "active", team: "engineering" }), [
@@ -330,10 +349,11 @@ it.effect("keeps the Users onboarded, or those not yet", () =>
   Effect.gen(function* keepsUsersOnboardedOr() {
     const { client, grace, ada, edsger, linus, barbara } = yield* fiveUsers;
 
-    const emailsWhere = (onboarded: boolean) =>
-      client.users
+    function emailsWhere(onboarded: boolean) {
+      return client.users
         .list({ query: { ...firstPage, onboarded } })
         .pipe(Effect.map(({ items }) => items.map(({ email }) => email)));
+    }
 
     assert.deepStrictEqual(yield* emailsWhere(true), emailsOf(ada, grace));
     assert.deepStrictEqual(yield* emailsWhere(false), emailsOf(barbara, edsger, linus));
@@ -355,7 +375,7 @@ it.effect("gives an admin a User by their id, with their Profile", () =>
 it.effect("answers UserNotFound, 404, for an id no User has", () =>
   Effect.gen(function* answersUserNotFound404Id() {
     const { client } = yield* anAdmin;
-    const id = UserId.make(crypto.randomUUID());
+    const id = UserId.make(SecureRandom.uuidV4Unsafe());
 
     const error = yield* client.users.get({ params: { id } }).pipe(Effect.flip);
     const response = yield* client.users.get({ params: { id }, responseMode: "response-only" });
@@ -514,7 +534,7 @@ it.effect("refuses an admin a change of their own access, 403", () =>
 it.effect("answers UserNotFound, 404, for a change to an id no User has", () =>
   Effect.gen(function* answersUserNotFound404Change() {
     const { client } = yield* anAdmin;
-    const id = UserId.make(crypto.randomUUID());
+    const id = UserId.make(SecureRandom.uuidV4Unsafe());
 
     const error = yield* client.users
       .update({ params: { id }, payload: { role: "admin" } })
@@ -555,7 +575,7 @@ it.effect("refuses an admin to delete themself, 403, and deletes nothing", () =>
 it.effect("answers UserNotFound, 404, to delete an id no User has", () =>
   Effect.gen(function* answersUserNotFound404Delete() {
     const { client } = yield* anAdmin;
-    const id = UserId.make(crypto.randomUUID());
+    const id = UserId.make(SecureRandom.uuidV4Unsafe());
 
     const error = yield* client.users.remove({ params: { id } }).pipe(Effect.flip);
 
@@ -563,18 +583,23 @@ it.effect("answers UserNotFound, 404, to delete an id no User has", () =>
   }).pipe(Effect.provide(UsersApi)),
 );
 
-const zone = Schema.decodeSync(TimeZone);
+function zone(name: string): TimeZone {
+  return DateTime.zoneMakeNamedUnsafe(name);
+}
 
 const paris = zone("Europe/Paris");
 
 type SignedInClient = Effect.Success<typeof aSignedInUser>["client"];
 
 /** The Current User, as the other endpoints answer it. */
-const currentUserOf = (client: SignedInClient) =>
-  Effect.map(client.sessions.me(), ({ pendingEmail: _, ...user }) => User.make(user));
+function currentUserOf(client: SignedInClient) {
+  return Effect.map(client.sessions.me(), ({ pendingEmail: _pendingEmail, ...user }) =>
+    User.make(user),
+  );
+}
 
-const aProfile = (firstName: string) =>
-  Profile.make({
+function aProfile(firstName: string) {
+  return Profile.make({
     avatarUrl: null,
     country: CountryCode.make("GB"),
     firstName,
@@ -582,18 +607,17 @@ const aProfile = (firstName: string) =>
     lastName: "Lovelace",
     team: "engineering",
   });
+}
 
-const nameOfAda = Schema.decodeSync(OnboardingPayload)({
-  firstName: " Ada ",
-  lastName: "Lovelace",
-});
+const nameOfAda = OnboardingPayload.make({ firstName: "Ada", lastName: "Lovelace" });
 
 /** The Permission an endpoint refused the caller, or `allowed` when it let them past, whatever it answered then. */
-const permissionRefused = <A, E>(call: Effect.Effect<A, E>) =>
-  Effect.match(call, {
+function permissionRefused<Success, Failure>(call: Effect.Effect<Success, Failure>) {
+  return Effect.match(call, {
     onFailure: (error) => (Schema.is(Forbidden)(error) ? error.permission : "allowed"),
     onSuccess: () => "allowed",
   });
+}
 
 const sessionsVisitor = HttpApiTest.groups(Api, ["sessions"]).pipe(
   Effect.provide(
@@ -602,8 +626,8 @@ const sessionsVisitor = HttpApiTest.groups(Api, ["sessions"]).pipe(
 );
 
 /** The User the credentials sign in, or the tag of the error that refused them. */
-const signInWith = (email: Email, password: typeof knownPassword) =>
-  sessionsVisitor.pipe(
+function signInWith(email: Email, password: typeof knownPassword) {
+  return sessionsVisitor.pipe(
     Effect.flatMap((client) =>
       client.sessions.signIn({ payload: { email, password } }).pipe(
         Effect.map(({ id }) => id),
@@ -611,6 +635,7 @@ const signInWith = (email: Email, password: typeof knownPassword) =>
       ),
     ),
   );
+}
 
 // Computed apart from this module, with `argon2Sync` of node:crypto, the password `knownPassword` and the salt
 // 00 01 02 ... 0f.
@@ -771,7 +796,7 @@ it.effect.each([
           client.todos.create({ payload: { title: TodoTitle.make("Ship") } }),
         ),
         yield* permissionRefused(
-          client.todos.remove({ params: { id: TodoId.make(crypto.randomUUID()) } }),
+          client.todos.remove({ params: { id: TodoId.make(SecureRandom.uuidV4Unsafe()) } }),
         ),
         yield* permissionRefused(client.users.list({ query: firstPage })),
         yield* permissionRefused(client.users.get({ params })),

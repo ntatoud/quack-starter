@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 
 import { parseMigrationFileName } from "#/database/migration-files.ts";
+import type { MigrationId } from "#/database/migration-files.ts";
 import type { AppliedMigration } from "#/database/rollback.ts";
 
 const MAX_IDENTIFIER_LENGTH = 63;
@@ -9,22 +10,23 @@ interface RecordedCheck {
   readonly behind: readonly AppliedMigration[];
   readonly diverged: readonly {
     readonly file: string;
-    readonly id: number;
+    readonly id: MigrationId;
     readonly recorded: string;
   }[];
 }
 
 export const sharedDatabase = "quack";
 
-export const ownDatabaseName = (branch: string): string =>
-  `${sharedDatabase}_${branch
+export function ownDatabaseName(branch: string): string {
+  return `${sharedDatabase}_${branch
     .toLowerCase()
     .replaceAll(/[^a-z0-9]+/gu, "_")
     .replaceAll(/^_+/gu, "")}`
     .slice(0, MAX_IDENTIFIER_LENGTH)
     .replace(/_+$/u, "");
+}
 
-export const databaseFor = ({
+export function databaseFor({
   devDatabase,
   branch,
   migrations,
@@ -34,11 +36,11 @@ export const databaseFor = ({
   readonly branch: string;
   readonly migrations: readonly string[];
   readonly defaultMigrations: readonly string[];
-}): string => {
+}): string {
   const addsMigrations = migrations.some((migration) => !defaultMigrations.includes(migration));
 
   return devDatabase === "own" || addsMigrations ? ownDatabaseName(branch) : sharedDatabase;
-};
+}
 
 export const Divergence = Schema.Struct({
   file: Schema.String,
@@ -46,13 +48,13 @@ export const Divergence = Schema.Struct({
   recorded: Schema.String,
 });
 
-export const checkRecorded = ({
+export function checkRecorded({
   migrations,
   recorded,
 }: {
   readonly migrations: readonly string[];
   readonly recorded: readonly AppliedMigration[];
-}): RecordedCheck => {
+}): RecordedCheck {
   const files = migrations.flatMap((file) => {
     const parsed = parseMigrationFileName(file);
 
@@ -67,6 +69,6 @@ export const checkRecorded = ({
       ),
     ),
   };
-};
+}
 
 export type { RecordedCheck };

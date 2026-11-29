@@ -1,3 +1,4 @@
+import { AiClientId } from "@quack/contracts/grants/grant";
 import { UserId } from "@quack/contracts/identity/user";
 import { Permission } from "@quack/contracts/permission";
 import { executor } from "@quack/effect-kysely/kysely";
@@ -8,7 +9,7 @@ import { db } from "#/database/db.ts";
 import type { AuthorizationCode } from "#/modules/ai-clients/lib/authorization-code.ts";
 
 const AuthorizationCodeRow = Schema.Struct({
-  aiClientId: Schema.String,
+  aiClientId: AiClientId,
   aiClientName: Schema.String,
   codeChallenge: Schema.String,
   codeHash: Schema.String,

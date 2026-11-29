@@ -33,11 +33,13 @@ function Badge({
   ...props
 }: Omit<PartProps<"span">, "className"> &
   VariantProps<typeof badgeVariants> & { className?: string | undefined }): ReactElement {
+  const variantClassName = badgeVariants({ variant });
+
   return renderElement(
     "span",
     mergeProps(
       {
-        className: cn(badgeVariants({ variant }), className),
+        className: cn(variantClassName, className),
         "data-slot": "badge",
         "data-variant": variant,
       },

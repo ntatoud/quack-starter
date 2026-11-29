@@ -3,6 +3,7 @@ import { Schema } from "effect";
 
 import { schemaFormOptions } from "#/schema-form-options.ts";
 import { useAppForm } from "#/use-app-form.ts";
+import type { FieldComponents } from "#/use-app-form.ts";
 
 const Passwords = Schema.Struct({
   confirmation: Schema.String,
@@ -12,6 +13,24 @@ const Passwords = Schema.Struct({
     message: "Passwords must match",
   }),
 );
+
+function renderPassword(field: FieldComponents): ReactElement {
+  return (
+    <field.Root>
+      <field.Label>Password</field.Label>
+      <field.Text />
+    </field.Root>
+  );
+}
+
+function renderConfirmation(field: FieldComponents): ReactElement {
+  return (
+    <field.Root>
+      <field.Label>Confirmation</field.Label>
+      <field.Text />
+    </field.Root>
+  );
+}
 
 function ignore(): void {
   // Submits nowhere: the tests that leave out `onSubmit` check the form, not what it sends.
@@ -33,22 +52,8 @@ export function PasswordsForm({
   return (
     <form.AppForm>
       <form.Root className="flex w-80 flex-col gap-2 p-4">
-        <form.AppField name="password">
-          {(field) => (
-            <field.Root>
-              <field.Label>Password</field.Label>
-              <field.Text />
-            </field.Root>
-          )}
-        </form.AppField>
-        <form.AppField name="confirmation">
-          {(field) => (
-            <field.Root>
-              <field.Label>Confirmation</field.Label>
-              <field.Text />
-            </field.Root>
-          )}
-        </form.AppField>
+        <form.AppField name="password">{renderPassword}</form.AppField>
+        <form.AppField name="confirmation">{renderConfirmation}</form.AppField>
         <form.SubmitButton>Save</form.SubmitButton>
         <button
           type="button"

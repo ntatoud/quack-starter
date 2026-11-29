@@ -16,15 +16,15 @@ export interface FetchedCurrentUser {
 }
 
 /** `setCookie` is what the API wants the browser to store: the caller sends it on, or the browser never sees it. */
-export const fetchCurrentUser = async ({
+export async function fetchCurrentUser({
   apiUrl,
   cookie,
   clientIp,
-}: FetchCurrentUserOptions): Promise<FetchedCurrentUser> => {
+}: FetchCurrentUserOptions): Promise<FetchedCurrentUser> {
   const setCookie: string[] = [];
   const forwardedHeaders: Record<string, string> = {};
 
-  if (cookie !== undefined) forwardedHeaders.cookie = cookie;
+  if (cookie !== undefined) forwardedHeaders["cookie"] = cookie;
 
   if (clientIp !== undefined) forwardedHeaders["x-forwarded-for"] = clientIp;
 
@@ -52,4 +52,4 @@ export const fetchCurrentUser = async ({
   );
 
   return { setCookie, user };
-};
+}

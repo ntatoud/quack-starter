@@ -5,12 +5,13 @@ const maxPageSize = 100;
 
 // A value that does not validate is replaced by `undefined`, not dropped: the router keeps the raw value of a key that
 // validation drops. The state then takes its default, in the one form it has.
-const orUndefined = <S extends Schema.Top>(schema: S) =>
-  Schema.optional(
+function orUndefined<Field extends Schema.Top>(schema: Field) {
+  return Schema.optional(
     Schema.UndefinedOr(schema).pipe(Schema.catchDecoding(() => Effect.asSome(Effect.undefined))),
   );
+}
 
-// The router parses `?q=42` as a number: it is the search "42". A search of blanks is no search, as the toolbar
+// The router parses `?search=42` as a number: it is the search "42". A search of blanks is no search, as the toolbar
 // sends it.
 const SearchText = Schema.Union([Schema.String, Schema.Finite, Schema.Boolean]).pipe(
   Schema.decodeTo(
@@ -44,7 +45,7 @@ type DataTableSearchSchema<Column extends string, Filters extends object> = Sche
     readonly page: ReturnType<typeof orUndefined<Schema.Int>>;
     readonly pinned: ReturnType<typeof orUndefined<Schema.$Array<Schema.String>>>;
     readonly size: ReturnType<typeof orUndefined<Schema.Int | Schema.Finite>>;
-  } & Record<"q", ReturnType<typeof orUndefined<typeof SearchText>>> &
+  } & Record<"search", ReturnType<typeof orUndefined<typeof SearchText>>> &
     OptionalFilters<Filters>
 >;
 
@@ -55,7 +56,7 @@ export type DataTableFilterSchemas = Readonly<Record<string, Schema.Decoder<unkn
  * text searched, the sorting among `columns`, the hidden and pinned columns, and one filter per schema of `filters`.
  * A key left out stays out.
  */
-export const dataTableSearchSchema = <
+export function dataTableSearchSchema<
   const Column extends string,
   const Filters extends object = object,
 >({
@@ -71,21 +72,26 @@ export const dataTableSearchSchema = <
   pageSizes?: readonly number[];
   // `Filters` alone infers the literal type of the schemas given; the intersection checks each is a schema.
   filters?: Filters & DataTableFilterSchemas;
-}): DataTableSearchSchema<Column, Filters> =>
-  Schema.Struct({
+}): DataTableSearchSchema<Column, Filters> {
+  const offeredSize = Schema.makeFilter(
+    (size: number) => pageSizes?.includes(size) === true || "a page size of the table",
+  );
+
+  const pageNumber = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1));
+
+  const sizeSchema =
+    pageSizes === undefined
+      ? Schema.Int.check(Schema.isBetween({ maximum: maxPageSize, minimum: 1 }))
+      : Schema.Finite.check(offeredSize);
+
+  return Schema.Struct({
     dir: orUndefined(Schema.Literals(["asc", "desc"])),
     hidden: orUndefined(Schema.Array(Schema.String)),
     orderBy: orUndefined(Schema.Literals(columns)),
-    page: orUndefined(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))),
+    page: orUndefined(pageNumber),
     pinned: orUndefined(Schema.Array(Schema.String)),
-    q: orUndefined(SearchText),
-    size: orUndefined(
-      pageSizes === undefined
-        ? Schema.Int.check(Schema.isBetween({ maximum: maxPageSize, minimum: 1 }))
-        : Schema.Finite.check(
-            Schema.makeFilter((size) => pageSizes.includes(size) || "a page size of the table"),
-          ),
-    ),
+    search: orUndefined(SearchText),
+    size: orUndefined(sizeSchema),
     ...(Object.fromEntries(
       Object.entries<Schema.Decoder<unknown>>(filters ?? {}).map(([key, schema]) => [
         key,
@@ -93,7 +99,8 @@ export const dataTableSearchSchema = <
       ]),
     ) as OptionalFilters<Filters>),
   });
+}
 
-export type DataTableSearch<S extends Schema.Top> = S["Type"];
+export type DataTableSearch<Field extends Schema.Top> = Field["Type"];
 
 export type { DataTableSearchSchema, OptionalFilters };

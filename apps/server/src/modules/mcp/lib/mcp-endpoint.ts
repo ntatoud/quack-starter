@@ -18,23 +18,23 @@ const instructions = `${brand.name} manages the Todos of the User who connected 
 // RFC 6750 s2.1: the scheme is case-insensitive.
 const bearer = /^Bearer +(?<token>\S+)$/iu;
 
-const callerOf = (grants: Grants["Service"], authorization: string | undefined) => {
-  const token = bearer.exec(authorization ?? "")?.groups?.token;
+function callerOf(grants: Grants["Service"], authorization: string | undefined) {
+  const { token } = bearer.exec(authorization ?? "")?.groups ?? {};
 
   return token === undefined
     ? Effect.succeedNone
     : grants.authenticate(Redacted.make(token)).pipe(Effect.option);
-};
+}
 
 /**
  * What a `tools/call` must ask the User for before the caller may make it, read from its `Mcp-Name` header
  * (MCP 2026-07-28). A tool no endpoint stands for is left to the MCP server to refuse.
  */
-const stepUpOf = (
+function stepUpOf(
   endpoints: ReadonlyMap<string, HttpApiEndpoint.Top>,
   headers: Headers.Headers,
   caller: Caller,
-) => {
+) {
   const name = headers["mcp-name"];
 
   const endpoint =
@@ -47,21 +47,22 @@ const stepUpOf = (
     : Effect.map(accessTo(endpoint, caller), (access) =>
         access._tag === "StepUp" ? Option.some(access.scope) : Option.none(),
       );
-};
+}
 
 /**
  * Lets through to the MCP server only a request from no origin or the public one, carrying the access
  * token of an active Grant that holds the Permission of the tool it calls. Anything else gets its answer
  * over HTTP, before any JSON-RPC.
  */
-const accessToken = (publicOrigin: string, endpoints: ReadonlyMap<string, HttpApiEndpoint.Top>) => {
+function accessToken(publicOrigin: string, endpoints: ReadonlyMap<string, HttpApiEndpoint.Top>) {
   const resourceMetadata = `resource_metadata="${publicOrigin}/.well-known/oauth-protected-resource${MCP_PATH}"`;
 
-  const challenge = (status: 401 | 403, ...params: readonly string[]) =>
-    HttpServerResponse.empty({
+  function challenge(status: 401 | 403, ...params: readonly string[]) {
+    return HttpServerResponse.empty({
       headers: { "www-authenticate": `Bearer ${[...params, resourceMetadata].join(", ")}` },
       status,
     });
+  }
 
   return HttpRouter.middleware(
     Effect.gen(function* readBearerToken() {
@@ -70,17 +71,18 @@ const accessToken = (publicOrigin: string, endpoints: ReadonlyMap<string, HttpAp
       return (toMcpServer) =>
         Effect.gen(function* readAccessToken() {
           const { headers } = yield* HttpServerRequest.HttpServerRequest;
+          const { authorization, origin } = headers;
 
           // A page of another origin is refused before anything else: a browser sends its Origin (DNS rebinding).
-          if (headers.origin !== undefined && headers.origin !== publicOrigin) {
+          if (origin !== undefined && origin !== publicOrigin) {
             return HttpServerResponse.empty({ status: 403 });
           }
 
-          const caller = yield* callerOf(grants, headers.authorization);
+          const caller = yield* callerOf(grants, authorization);
 
           // RFC 6750 s3: a request with no token gets no error code; one whose token opens nothing, invalid_token.
           if (Option.isNone(caller)) {
-            return headers.authorization === undefined
+            return authorization === undefined
               ? challenge(401)
               : challenge(401, 'error="invalid_token"');
           }
@@ -93,7 +95,7 @@ const accessToken = (publicOrigin: string, endpoints: ReadonlyMap<string, HttpAp
         });
     }),
   );
-};
+}
 
 /**
  * Runs each MCP request as the McpCaller of the Grant whose token it carries, reading the token again: the
@@ -103,9 +105,9 @@ const asGrantCaller = McpServer.middleware<{ provides: McpCaller }>()(
   Effect.gen(function* asGrantCaller() {
     const grants = yield* Grants;
 
-    return (effect, { headers }) =>
+    return (effect, { headers: { authorization } }) =>
       // The token passed `accessToken` an instant ago: only a Grant that ended since finds no caller.
-      Effect.flatMap(callerOf(grants, headers.authorization), (caller) =>
+      Effect.flatMap(callerOf(grants, authorization), (caller) =>
         Option.isSome(caller)
           ? Effect.provideService(effect, McpCaller, caller.value)
           : Effect.fail(

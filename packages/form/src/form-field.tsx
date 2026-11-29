@@ -16,16 +16,18 @@ interface FieldLayout {
 
 const FieldLayoutContext = createContext<FieldLayout | null>(null);
 
-export const useFormFieldLayout = (): FieldLayout | null => use(FieldLayoutContext);
+export function useFormFieldLayout(): FieldLayout | null {
+  return use(FieldLayoutContext);
+}
 
 /** The layout of the `field.Root` around a part that has no meaning outside it, such as its label. */
-export const useRequiredFieldLayout = (part: string): FieldLayout => {
+export function useRequiredFieldLayout(part: string): FieldLayout {
   const layout = use(FieldLayoutContext);
 
   if (layout === null) throw new Error(`${part} must be rendered in a field.Root`);
 
   return layout;
-};
+}
 
 export function FormField({
   size = "md",

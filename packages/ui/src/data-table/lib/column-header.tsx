@@ -68,6 +68,42 @@ export function DataTableColumnHeader({
   const HeaderIcon = sorted === undefined ? ChevronsUpDownIcon : sortIcons[sorted];
   const icon = <HeaderIcon className={cn(sorted === undefined && "text-muted-foreground")} />;
 
+  function sortItems(onChange: (direction: SortDirection) => void): ReactElement {
+    return (
+      <MenuRadioGroup
+        value={sorted ?? null}
+        onValueChange={(direction) => {
+          onChange(direction);
+        }}
+      >
+        <MenuRadioItem value="asc" closeOnSelect>
+          <ArrowUpIcon className="text-muted-foreground" />
+          Ascending
+        </MenuRadioItem>
+        <MenuRadioItem value="desc" closeOnSelect>
+          <ArrowDownIcon className="text-muted-foreground" />
+          Descending
+        </MenuRadioItem>
+      </MenuRadioGroup>
+    );
+  }
+
+  function filterItem(): ReactElement {
+    return (
+      <>
+        <MenuSeparator />
+        <MenuItem
+          onSelect={() => {
+            filtering.current = true;
+          }}
+        >
+          <ListFilterIcon className="text-muted-foreground" />
+          Filter
+        </MenuItem>
+      </>
+    );
+  }
+
   return (
     <Menu
       onOpenChange={(next) => {
@@ -98,34 +134,8 @@ export function DataTableColumnHeader({
         className="min-w-36"
         finalFocus={() => (filtering.current ? null : triggerRef.current)}
       >
-        <MenuRadioGroup
-          value={sorted ?? null}
-          onValueChange={(direction) => {
-            onSort(direction);
-          }}
-        >
-          <MenuRadioItem value="asc" closeOnSelect>
-            <ArrowUpIcon className="text-muted-foreground" />
-            Ascending
-          </MenuRadioItem>
-          <MenuRadioItem value="desc" closeOnSelect>
-            <ArrowDownIcon className="text-muted-foreground" />
-            Descending
-          </MenuRadioItem>
-        </MenuRadioGroup>
-        {onFilter !== undefined && (
-          <>
-            <MenuSeparator />
-            <MenuItem
-              onSelect={() => {
-                filtering.current = true;
-              }}
-            >
-              <ListFilterIcon className="text-muted-foreground" />
-              Filter
-            </MenuItem>
-          </>
-        )}
+        {sortItems(onSort)}
+        {onFilter !== undefined && filterItem()}
       </MenuContent>
     </Menu>
   );

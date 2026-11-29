@@ -25,10 +25,12 @@ const usersFilterOptions: UsersFilterOptions = {
 
 export type UsersFilterKey = "status" | "role" | "team";
 
-export const labelOf = <Key extends UsersFilterKey>(
+export function labelOf<Key extends UsersFilterKey>(
   key: Key,
   value: NonNullable<UsersSearch[Key]>,
-): string => usersFilterOptions[key].find((option) => option.value === value)?.label ?? value;
+): string {
+  return usersFilterOptions[key].find((option) => option.value === value)?.label ?? value;
+}
 
 export const usersFilters = {
   onboarded: booleanFilter({ title: "Onboarded" }),

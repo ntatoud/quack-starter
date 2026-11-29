@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest";
-import { GrantId } from "@quack/contracts/grants/grant";
+import { AiClientId, GrantId } from "@quack/contracts/grants/grant";
 import type { AuthorizationRequestParams } from "@quack/contracts/oauth/authorization-request";
 import type { AuthorizationErrorCode } from "@quack/contracts/oauth/oauth-errors";
 import type { TokenRequestParams } from "@quack/contracts/oauth/token-request";
@@ -18,6 +18,7 @@ import {
 import type { Schema } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import type { HttpClientRequest } from "effect/http";
+import { SecureRandom } from "effect/crypto";
 import { TestClock } from "effect/testing";
 
 import { grantModelWalks, isLive } from "#/modules/ai-clients/grant-model.ts";
@@ -33,31 +34,38 @@ const served = new Map<string, () => Response>();
 
 const fetched: HttpClientRequest.HttpClientRequest[] = [];
 
-const fetchesOf = (url: string) => fetched.filter((request) => request.url === url).length;
+function fetchesOf(url: string) {
+  return fetched.filter((request) => request.url === url).length;
+}
 
-const serve = (url: string, answer: () => Response) => served.set(url, answer);
+function serve(url: string, answer: () => Response) {
+  return served.set(url, answer);
+}
 
 // A field set to undefined is left out of the JSON: how a test serves a document without it.
 type DocumentFields = Readonly<Record<string, Schema.Json | undefined>>;
 
-const json = (body: DocumentFields, headers: Record<string, string> = {}) =>
-  Response.json(body, { headers });
+function json(body: DocumentFields, headers: Record<string, string> = {}) {
+  return Response.json(body, { headers });
+}
 
-const documentOf = (clientId: string, fields: DocumentFields = {}) => ({
-  client_id: clientId,
-  client_name: "Claude",
-  redirect_uris: ["https://claude.ai/api/mcp/auth_callback"],
-  token_endpoint_auth_method: "none",
-  ...fields,
-});
+function documentOf(clientId: string, fields: DocumentFields = {}) {
+  return {
+    client_id: clientId,
+    client_name: "Claude",
+    redirect_uris: ["https://claude.ai/api/mcp/auth_callback"],
+    token_endpoint_auth_method: "none",
+    ...fields,
+  };
+}
 
 /** Serves the document of a new AI Client, unique to the test, and answers its URL. */
-const anAiClient = (fields: DocumentFields = {}, headers: Record<string, string> = {}) => {
-  const clientId = `https://ai-${crypto.randomUUID()}.example.com/oauth/client.json`;
+function anAiClient(fields: DocumentFields = {}, headers: Record<string, string> = {}) {
+  const clientId = `https://ai-${SecureRandom.uuidV4Unsafe()}.example.com/oauth/client.json`;
   serve(clientId, () => json(documentOf(clientId, fields), headers));
 
   return clientId;
-};
+}
 
 /** Completed when a request reaches a URL that never answers, by URL. */
 const silentReached = new Map<string, Deferred.Deferred<void>>();
@@ -81,16 +89,18 @@ const StubHttpClient = Layer.succeed(
   ),
 );
 
-const requestOf = (clientId: string, params: AuthorizationRequestParams = {}) => ({
-  client_id: clientId,
-  code_challenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
-  code_challenge_method: "S256",
-  redirect_uri: "https://claude.ai/api/mcp/auth_callback",
-  resource,
-  response_type: "code",
-  scope: "todos:list todos:write",
-  ...params,
-});
+function requestOf(clientId: string, params: AuthorizationRequestParams = {}) {
+  return {
+    client_id: clientId,
+    code_challenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+    code_challenge_method: "S256",
+    redirect_uri: "https://claude.ai/api/mcp/auth_callback",
+    resource,
+    response_type: "code",
+    scope: "todos:list todos:write",
+    ...params,
+  };
+}
 
 /** A User of the test's own, signed in, with a client of the endpoints AI Clients and their settings call. */
 const aSignedInUser = Effect.gen(function* aSignedInUser() {
@@ -110,16 +120,17 @@ class Browser extends Context.Service<Browser, SignedInUser>()("ai-clients.test/
 const client = Browser.pipe(Effect.map(({ api }) => api));
 
 /** Runs `effect` in the browser of `user`. */
-const as =
-  (user: SignedInUser) =>
-  <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+function as(user: SignedInUser) {
+  return <Success, Failure, Requirements>(effect: Effect.Effect<Success, Failure, Requirements>) =>
     Effect.provideService(effect, Browser, user);
+}
 
-const check = (payload: AuthorizationRequestParams) =>
-  client.pipe(Effect.flatMap((api) => api.oauth.checkAuthorization({ payload })));
+function check(payload: AuthorizationRequestParams) {
+  return client.pipe(Effect.flatMap((api) => api.oauth.checkAuthorization({ payload })));
+}
 
-const refusal = (payload: AuthorizationRequestParams) =>
-  check(payload).pipe(
+function refusal(payload: AuthorizationRequestParams) {
+  return check(payload).pipe(
     Effect.flip,
     Effect.map((error) => {
       assert.strictEqual(error._tag, "AuthorizationRequestRefused");
@@ -129,29 +140,35 @@ const refusal = (payload: AuthorizationRequestParams) =>
         : undefined;
     }),
   );
+}
 
 const listGrants = client.pipe(Effect.flatMap((api) => api.grants.list()));
 
-const revokeGrant = (id: GrantId) =>
-  client.pipe(Effect.flatMap((api) => api.grants.revoke({ params: { id } })));
+function revokeGrant(id: GrantId) {
+  return client.pipe(Effect.flatMap((api) => api.grants.revoke({ params: { id } })));
+}
 
-const changePermissions = (id: GrantId, permissions: readonly [Permission, ...Permission[]]) =>
-  client.pipe(
+function changePermissions(id: GrantId, permissions: readonly [Permission, ...Permission[]]) {
+  return client.pipe(
     Effect.flatMap((api) =>
       api.grants.changePermissions({ params: { id }, payload: { permissions } }),
     ),
   );
+}
 
 /** The User's Grant to the AI Client, as their settings list it. */
-const grantListed = (clientId: string) =>
-  listGrants.pipe(Effect.map((grants) => grants.find((grant) => grant.aiClient.id === clientId)));
+function grantListed(clientId: string) {
+  return listGrants.pipe(
+    Effect.map((grants) => grants.find((grant) => grant.aiClient.id === clientId)),
+  );
+}
 
 // Under the Session's extension threshold, so a call at each step extends the Session before it ends.
 const step = Duration.days(14);
 
 /** Lets `days` pass for the User, who calls their settings at least every two weeks: their Session lasts. */
-const daysLater = (days: number) =>
-  Effect.gen(function* runDaysLater() {
+function daysLater(days: number) {
+  return Effect.gen(function* runDaysLater() {
     for (let left = Duration.days(days); Duration.isGreaterThan(left, Duration.zero);) {
       const next = Duration.min(left, step);
       yield* listGrants;
@@ -159,46 +176,61 @@ const daysLater = (days: number) =>
       left = Duration.subtract(left, next);
     }
   });
+}
 
-const aiClientsApi = (env: Record<string, string>) =>
-  testApi({ env: { PUBLIC_URL: publicOrigin, ...env }, httpClient: StubHttpClient });
+function aiClientsApi(env: Record<string, string>) {
+  return testApi({ env: { PUBLIC_URL: publicOrigin, ...env }, httpClient: StubHttpClient });
+}
 
 /** A fresh database and services of the test's own, with the attempt limits of `env`, and a User signed in. */
-const withLimits = (env: Record<string, string> = {}) =>
-  Effect.provide(Layer.effect(Browser, aSignedInUser).pipe(Layer.provideMerge(aiClientsApi(env))));
+function withLimits(env: Record<string, string> = {}) {
+  const api = aiClientsApi(env);
+
+  return Effect.provide(Layer.effect(Browser, aSignedInUser).pipe(Layer.provideMerge(api)));
+}
 
 /** A fresh database and services of the test's own, with limits no test reaches unless it means to. */
-const withApi = (env: Record<string, string> = {}) =>
-  withLimits({ CLIENT_DOCUMENT_FETCHES_PER_USER: "10000", TOKEN_FAILURES_PER_IP: "10000", ...env });
+function withApi(env: Record<string, string> = {}) {
+  return withLimits({
+    CLIENT_DOCUMENT_FETCHES_PER_USER: "10000",
+    TOKEN_FAILURES_PER_IP: "10000",
+    ...env,
+  });
+}
 
 const redirectUri = "https://claude.ai/api/mcp/auth_callback";
 
-const approve = (
+function approve(
   payload: AuthorizationRequestParams & {
     readonly csrfToken: string;
     readonly permissions: readonly Permission[];
   },
-) => client.pipe(Effect.flatMap((api) => api.oauth.approveAuthorization({ payload })));
+) {
+  return client.pipe(Effect.flatMap((api) => api.oauth.approveAuthorization({ payload })));
+}
 
 /**
  * Checks the request as the consent page does, and answers it with the page's CSRF token and the Permissions the
  * User ticks: by default, those the request asks for.
  */
-const onTheConsentPage = (payload: AuthorizationRequestParams, ticked?: readonly Permission[]) =>
-  Effect.map(check(payload), ({ csrfToken, permissions }) => ({
+function onTheConsentPage(payload: AuthorizationRequestParams, ticked?: readonly Permission[]) {
+  return Effect.map(check(payload), ({ csrfToken, permissions }) => ({
     ...payload,
     csrfToken,
     permissions: ticked ?? permissions,
   }));
+}
 
-const token = (payload: TokenRequestParams) =>
-  client.pipe(Effect.flatMap((api) => api.oauth.token({ payload })));
+function token(payload: TokenRequestParams) {
+  return client.pipe(Effect.flatMap((api) => api.oauth.token({ payload })));
+}
 
-const tokenRefusal = (payload: TokenRequestParams) =>
-  token(payload).pipe(
+function tokenRefusal(payload: TokenRequestParams) {
+  return token(payload).pipe(
     Effect.flip,
     Effect.map((error) => (error._tag === "TokenRequestRefused" ? error.error : error._tag)),
   );
+}
 
 /** The verifier of the challenge `requestOf` sends (RFC 7636 appendix B). */
 const codeVerifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
@@ -207,8 +239,8 @@ const codeVerifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
  * The User approves the request, with the Permissions they tick (by default, those it asks for): answers the code, and the
  * token request that exchanges it.
  */
-const approvedCode = (params: ReturnType<typeof requestOf>, ticked?: readonly Permission[]) =>
-  Effect.gen(function* runApprovedCode() {
+function approvedCode(params: ReturnType<typeof requestOf>, ticked?: readonly Permission[]) {
+  return Effect.gen(function* runApprovedCode() {
     const decision = yield* onTheConsentPage(params, ticked);
     const code = new URL((yield* approve(decision)).redirectTo).searchParams.get("code") ?? "";
 
@@ -221,37 +253,41 @@ const approvedCode = (params: ReturnType<typeof requestOf>, ticked?: readonly Pe
       resource: params.resource,
     } satisfies TokenRequestParams;
   });
+}
 
 /** The Permissions an access token opens, as `/api/mcp` will act with them. */
-const permissionsOf = (accessToken: string) =>
-  Effect.gen(function* runPermissionsOf() {
+function permissionsOf(accessToken: string) {
+  return Effect.gen(function* runPermissionsOf() {
     const { permissions } = yield* (yield* Grants).authenticate(Redacted.make(accessToken));
 
     return [...permissions].toSorted();
   });
+}
 
 /** Whether `/api/mcp` takes the access token. */
-const opens = (accessToken: string) =>
-  permissionsOf(accessToken).pipe(
+function opens(accessToken: string) {
+  return permissionsOf(accessToken).pipe(
     Effect.as(true),
     Effect.catchTag("Unauthenticated", () => Effect.succeed(false)),
   );
+}
 
 /** The User approves a new AI Client and it exchanges the code: answers the tokens, and its client id. */
-const tokensOfANewAiClient = (scope = "todos:list todos:write") =>
-  Effect.gen(function* runTokensOfANewAiClient() {
+function tokensOfANewAiClient(scope = "todos:list todos:write") {
+  return Effect.gen(function* runTokensOfANewAiClient() {
     const clientId = anAiClient();
     const tokens = yield* token(yield* approvedCode(requestOf(clientId, { scope })));
 
     return { clientId, ...tokens };
   });
+}
 
 /** The refresh of `tokens`: a field `change` sets to undefined is left out. */
-const refreshing = (
+function refreshing(
   { clientId, refresh_token }: { clientId: string; refresh_token: string },
   change: Readonly<Record<string, string | undefined>> = {},
-): TokenRequestParams =>
-  Object.fromEntries(
+): TokenRequestParams {
+  return Object.fromEntries(
     Object.entries<string | undefined>({
       client_id: clientId,
       grant_type: "refresh_token",
@@ -260,13 +296,14 @@ const refreshing = (
       ...change,
     }).filter((entry): entry is [string, string] => entry[1] !== undefined),
   );
+}
 
 /** "ok" when the token endpoint answers tokens, "refused" when it answers `invalid_grant`, the error otherwise. */
-const answerOf = (
+function answerOf(
   payload: TokenRequestParams,
   received?: (tokens: Effect.Success<ReturnType<typeof token>>) => void,
-) =>
-  token(payload).pipe(
+) {
+  return token(payload).pipe(
     Effect.map((tokens) => {
       received?.(tokens);
 
@@ -276,6 +313,7 @@ const answerOf = (
       Effect.succeed(error === "invalid_grant" ? "refused" : error),
     ),
   );
+}
 
 it.effect("answers with what the consent page shows of a valid request", () =>
   Effect.gen(function* answersWhatConsentPage() {
@@ -309,7 +347,7 @@ it.effect("asks for the document as JSON", () =>
 
     const request = fetched.find(({ url }) => url === clientId);
     assert.strictEqual(request?.method, "GET");
-    assert.strictEqual(request?.headers.accept, "application/json");
+    assert.strictEqual(request?.headers["accept"], "application/json");
   }).pipe(withApi()),
 );
 
@@ -334,7 +372,7 @@ it.effect("refuses a client_id that is no https URL with a path, before it fetch
       assert.strictEqual(fetchesOf(clientId), 0, clientId);
     }
 
-    const { client_id: _, ...withoutClientId } = requestOf("");
+    const { client_id: _clientId, ...withoutClientId } = requestOf("");
     assert.strictEqual((yield* refusal(withoutClientId))?.error, "invalid_request");
   }).pipe(withApi()),
 );
@@ -366,7 +404,7 @@ it.effect(
       };
 
       for (const [name, answer] of Object.entries(failing)) {
-        const clientId = `https://ai-${crypto.randomUUID()}.example.com/${name}.json`;
+        const clientId = `https://ai-${SecureRandom.uuidV4Unsafe()}.example.com/${name}.json`;
         serve(clientId, answer);
 
         assert.deepStrictEqual(yield* refusal(requestOf(clientId)), {
@@ -569,8 +607,9 @@ it.effect("accepts an http document on this machine, but no other http one", () 
   }).pipe(withApi({ AI_CLIENT_LOOPBACK_HTTP: "true" })),
 );
 
-const deny = (payload: AuthorizationRequestParams & { readonly csrfToken: string }) =>
-  client.pipe(Effect.flatMap((api) => api.oauth.denyAuthorization({ payload })));
+function deny(payload: AuthorizationRequestParams & { readonly csrfToken: string }) {
+  return client.pipe(Effect.flatMap((api) => api.oauth.denyAuthorization({ payload })));
+}
 
 it.effect(
   "approving sends the User back to the AI Client with a code, the state, and Quack as the issuer",
@@ -721,9 +760,8 @@ it.effect("refuses an approval of nothing, or of a Permission no Grant may hold"
     const clientId = anAiClient();
 
     for (const ticked of [[], ["users:list"], ["todos:list", "users:list"]] as const) {
-      const error = yield* Effect.flip(
-        approve(yield* onTheConsentPage(requestOf(clientId), ticked)),
-      );
+      const page = yield* onTheConsentPage(requestOf(clientId), ticked);
+      const error = yield* Effect.flip(approve(page));
 
       assert.deepStrictEqual(
         error._tag === "AuthorizationRequestRefused" ? error.error : error._tag,
@@ -854,7 +892,7 @@ it.effect.each([
   ["another AI Client", { client_id: "https://evil.example.com/client.json" }, "invalid_grant"],
   ["another resource", { resource: "https://other.test/api/mcp" }, "invalid_target"],
   ["no resource", { resource: undefined }, "invalid_target"],
-] as const)("refuses a code exchanged with %s", ([_, change, error]) =>
+] as const)("refuses a code exchanged with %s", ([_label, change, error]) =>
   Effect.gen(function* invalidGrant() {
     const exchange = yield* approvedCode(requestOf(anAiClient()));
 
@@ -920,7 +958,11 @@ it.effect("lists the Grants of the Current User, as the AI Clients section shows
         permissions: grant.permissions,
       },
       {
-        aiClient: { host: new URL(clientId).hostname, id: clientId, name: "Claude" },
+        aiClient: {
+          host: new URL(clientId).hostname,
+          id: AiClientId.make(clientId),
+          name: "Claude",
+        },
         expiresAt: DateTime.add(now, { days: 30 }),
         lastUsedAt: null,
         loopbackOnly: false,
@@ -1035,7 +1077,9 @@ it.effect(
 
       assert.isFalse(yield* opens(approvedAgain.access_token));
       assert.isTrue(yield* opens(other.access_token));
-      assert.isTrue(yield* opens((yield* token(refreshing(other))).access_token));
+      const refreshed = yield* token(refreshing(other));
+
+      assert.isTrue(yield* opens(refreshed.access_token));
     }).pipe(withApi()),
 );
 
@@ -1276,13 +1320,15 @@ it.effect.each([
   ["another resource", { resource: "https://other.test/api/mcp" }, "invalid_target"],
 ] as const)(
   "refuses a refresh with %s, and leaves the refresh token as it was",
-  ([_, change, error]) =>
+  ([_label, change, error]) =>
     Effect.gen(function* refusesRefreshLeavesRefresh() {
       const tokens = yield* tokensOfANewAiClient();
 
       assert.strictEqual(yield* tokenRefusal(refreshing(tokens, change)), error);
 
-      assert.isTrue(yield* opens((yield* token(refreshing(tokens))).access_token));
+      const refreshedAgain = yield* token(refreshing(tokens));
+
+      assert.isTrue(yield* opens(refreshedAgain.access_token));
     }).pipe(withApi()),
 );
 
@@ -1472,11 +1518,14 @@ it.effect("refuses to change a Grant of another User, an expired one, or an unkn
     yield* approvedCode(requestOf(expiring));
     const expired = yield* grantListed(expiring);
 
-    const notFound = (id: GrantId | undefined) =>
-      Effect.map(
-        Effect.flip(changePermissions(id ?? GrantId.make(""), ["todos:list"])),
+    const emptyGrantId = GrantId.make("");
+
+    function notFound(id: GrantId | undefined) {
+      return Effect.map(
+        Effect.flip(changePermissions(id ?? emptyGrantId, ["todos:list"])),
         ({ _tag }) => _tag,
       );
+    }
 
     assert.strictEqual(yield* notFound(others?.id), "GrantNotFound");
     assert.strictEqual(yield* notFound(GrantId.make("unknown")), "GrantNotFound");

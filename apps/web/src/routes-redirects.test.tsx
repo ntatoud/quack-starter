@@ -8,7 +8,7 @@ import { testProviders } from "#/testing/test-providers.tsx";
 
 vi.setConfig({ testTimeout: 15_000 });
 
-const routerAt = async (path: string, who: Role | "visitor") => {
+async function routerAt(path: string, who: Role | "visitor") {
   const { queryClient } = testProviders();
   queryClient.setQueryData(
     currentUserQueryOptions.queryKey,
@@ -36,13 +36,13 @@ const routerAt = async (path: string, who: Role | "visitor") => {
   await router.load();
 
   return router.state.location;
-};
+}
 
-const landingOf = async (path: string, who: Role | "visitor") => {
+async function landingOf(path: string, who: Role | "visitor") {
   const { pathname } = await routerAt(path, who);
 
   return pathname;
-};
+}
 
 describe("the roots of the app", () => {
   it.each([
@@ -62,7 +62,9 @@ describe("the roots of the app", () => {
   });
 });
 
-const paramsOf = (search: string) => [...new URLSearchParams(search)];
+function paramsOf(search: string) {
+  return [...new URLSearchParams(search)];
+}
 
 describe("the authorization page of an AI Client", () => {
   // As AI Clients write it: a state that reads as a number, a scope with a space, URLs as values.

@@ -17,9 +17,11 @@ import { routeTree } from "#/routeTree.gen.ts";
 
 type ApiHandler = (request: Request) => Response | Promise<Response>;
 
-let handle: ApiHandler = () => {
+function unset(): never {
   throw new Error("renderApp sets how the API answers.");
-};
+}
+
+let handle: ApiHandler = unset;
 
 // The API client keeps the `fetch` it first saw, so one stub serves every test and each render sets its handler.
 const fetch = vi.fn<typeof globalThis.fetch>(
@@ -41,18 +43,20 @@ function Body({ children }: { children: ReactNode }) {
 // The test runs in a page of its own, where the app's `<html>` would render inside a `<div>`: the app renders its body.
 Object.assign(routeTree.options, { shellComponent: Body });
 
-const testUser = (overrides: Partial<typeof User.Encoded> = {}): typeof User.Encoded => ({
-  createdAt: "2026-01-01T00:00:00.000Z",
-  email: "someone@quack.dev",
-  id: "user-1",
-  lastSignInAt: null,
-  onboardedAt: "2026-01-01T00:00:00.000Z",
-  profile: null,
-  role: "user",
-  status: "active",
-  timeZone: "Europe/Paris",
-  ...overrides,
-});
+function testUser(overrides: Partial<typeof User.Encoded> = {}): typeof User.Encoded {
+  return {
+    createdAt: "2026-01-01T00:00:00.000Z",
+    email: "someone@quack.dev",
+    id: "user-1",
+    lastSignInAt: null,
+    onboardedAt: "2026-01-01T00:00:00.000Z",
+    profile: null,
+    role: "user",
+    status: "active",
+    timeZone: "Europe/Paris",
+    ...overrides,
+  };
+}
 
 const viewports = { desktop: [1280, 800], phone: [375, 800] } as const;
 
@@ -76,7 +80,7 @@ interface RenderedApp {
  * Renders the whole app at `url`, as a User would open it, with the API answered by `api`. The Current User comes in
  * with the page, from the web server, which a test has not: it is given.
  */
-const renderApp = async (
+async function renderApp(
   url: string,
   {
     api,
@@ -84,7 +88,7 @@ const renderApp = async (
     viewport = "desktop",
     preferences: values = {},
   }: RenderAppOptions,
-): Promise<RenderedApp> => {
+): Promise<RenderedApp> {
   handle = api;
   fetch.mockClear();
   const [width, height] = viewports[viewport];
@@ -110,7 +114,7 @@ const renderApp = async (
   await render(<RouterProvider router={router} />);
 
   return { fetch, preferences, queryClient, router };
-};
+}
 
 export { renderApp, testUser };
 

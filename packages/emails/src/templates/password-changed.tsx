@@ -36,8 +36,9 @@ PasswordChangedEmail.PreviewProps = {
 
 export default PasswordChangedEmail;
 
-export const passwordChanged = async (props: PasswordChangedProps): Promise<RenderedEmail> =>
-  await renderEmail(
+export async function passwordChanged(props: PasswordChangedProps): Promise<RenderedEmail> {
+  return await renderEmail(
     `Your ${brand.name} password changed`,
     <PasswordChangedEmail resetUrl={props.resetUrl} />,
   );
+}

@@ -4,15 +4,13 @@ import type { ComponentProps, ReactElement, ReactNode } from "react";
 
 import {
   DrawerBackdrop as SheetBackdropPrimitive,
-  DrawerClose as SheetClose,
   DrawerContent as SheetContentPrimitive,
   DrawerDescription as SheetDescriptionPrimitive,
   DrawerTitle as SheetTitlePrimitive,
 } from "@ui-sdk/react/drawer";
 import { cn } from "cn";
 
-import { Button } from "@quack/ui/components/button";
-import { XIcon } from "lucide-react";
+import { SheetCloseButton } from "#/lib/sheet-close-button.tsx";
 
 /** The drawer slides itself from `side`, a prop of `Sheet`: the content leaves its position and translate to it. */
 function SheetContent({
@@ -38,14 +36,7 @@ function SheetContent({
         {...props}
       >
         {children}
-        {showCloseButton && (
-          <SheetClose
-            render={<Button variant="ghost" className="absolute top-3 right-3" size="icon-sm" />}
-          >
-            <XIcon />
-            <span className="sr-only">Close</span>
-          </SheetClose>
-        )}
+        {showCloseButton && <SheetCloseButton />}
       </SheetContentPrimitive>
     </>
   );
@@ -101,8 +92,4 @@ function SheetDescription({
 
 export { SheetContent, SheetHeader, SheetFooter, SheetTitle, SheetDescription };
 
-export {
-  Drawer as Sheet,
-  DrawerClose as SheetClose,
-  DrawerTrigger as SheetTrigger,
-} from "@ui-sdk/react/drawer";
+export { Drawer as Sheet, DrawerTrigger as SheetTrigger } from "@ui-sdk/react/drawer";

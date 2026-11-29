@@ -18,7 +18,7 @@ interface Row {
 const data: readonly Row[] = [{ amount: 3, email: "ada@example.com", tags: "vip" }];
 
 /** A table whose headers sort by `sorted`, and open their filter through `openFilter`. */
-const headers = ({
+function headers({
   sorted,
   onSort = vi.fn<(column: string, direction: "asc" | "desc") => void>(),
   openFilter = vi.fn<(key: string) => void>(),
@@ -26,24 +26,27 @@ const headers = ({
   sorted: "asc" | "desc" | undefined;
   onSort?: (column: string, direction: "asc" | "desc") => void;
   openFilter?: (key: string) => void;
-}): DataTableHeaders => ({
-  openFilter,
-  sortHeader: (column) => ({
-    onSort: (direction) => {
-      onSort(column, direction);
-    },
-    sorted: column === "email" ? sorted : undefined,
-  }),
-  sorting: { column: "email", direction: sorted ?? "asc" },
-});
+}): DataTableHeaders {
+  return {
+    openFilter,
+    sortHeader: (column) => ({
+      onSort: (direction) => {
+        onSort(column, direction);
+      },
+      sorted: column === "email" ? sorted : undefined,
+    }),
+    sorting: { column: "email", direction: sorted ?? "asc" },
+  };
+}
 
-const renderTable = async (table: DataTableHeaders, columns: readonly DataTableColumn<Row>[]) =>
-  await render(
+async function renderTable(table: DataTableHeaders, columns: readonly DataTableColumn<Row>[]) {
+  return await render(
     <>
       <DataTable table={table} columns={columns} data={data} />
       <input id="filter" aria-label="Filter" />
     </>,
   );
+}
 
 const email: DataTableColumn<Row> = {
   accessorKey: "email",
@@ -53,7 +56,7 @@ const email: DataTableColumn<Row> = {
   title: "Email",
 };
 
-const setup = async () => {
+async function setup() {
   const onSort = vi.fn<(column: string, direction: "asc" | "desc") => void>();
 
   const openFilter = vi.fn<(key: string) => void>(() => {
@@ -63,7 +66,7 @@ const setup = async () => {
   await renderTable(headers({ onSort, openFilter, sorted: "asc" }), [email]);
 
   return { onSort, openFilter, trigger: headerButton("Email") };
-};
+}
 
 describe("the DataTable column header", () => {
   it("sorts the other way, and gives the focus back to the header", async () => {
@@ -132,7 +135,9 @@ describe("the DataTable column header", () => {
 
     const screen = await renderTable(headers({ sorted: undefined }), columns);
 
-    const icon = () => elementOf(SVGElement, headerButton("Email").element().querySelector("svg"));
+    function icon() {
+      return elementOf(SVGElement, headerButton("Email").element().querySelector("svg"));
+    }
 
     expect(icon()).toHaveClass("lucide-chevrons-up-down");
     await screen.rerender(

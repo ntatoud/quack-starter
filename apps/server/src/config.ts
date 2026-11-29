@@ -1,12 +1,13 @@
 import { Config, Duration, Schema } from "effect";
 
-const attemptLimit = (name: string, limit: number, window: Duration.Duration) =>
-  Config.all({
-    limit: Config.schema(Schema.Int.check(Schema.isGreaterThan(0)), name).pipe(
-      Config.withDefault(limit),
-    ),
+const PositiveInt = Schema.Int.check(Schema.isGreaterThan(0));
+
+function attemptLimit(name: string, limit: number, window: Duration.Duration) {
+  return Config.all({
+    limit: Config.schema(PositiveInt, name).pipe(Config.withDefault(limit)),
     window: Config.Duration(`${name}_WINDOW`).pipe(Config.withDefault(window)),
   });
+}
 
 // A record of Configs, not one: each reader reads only its own variables, so a test provides only those.
 export const ServerConfig = {
@@ -47,10 +48,9 @@ export const ServerConfig = {
 };
 
 export const DatabaseConfig = Config.all({
-  maxConnections: Config.schema(
-    Schema.Int.check(Schema.isGreaterThan(0)),
-    "DATABASE_MAX_CONNECTIONS",
-  ).pipe(Config.withDefault(10)),
+  maxConnections: Config.schema(PositiveInt, "DATABASE_MAX_CONNECTIONS").pipe(
+    Config.withDefault(10),
+  ),
   url: Config.Redacted("DATABASE_URL"),
 });
 

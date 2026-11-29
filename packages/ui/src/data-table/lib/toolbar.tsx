@@ -71,13 +71,15 @@ export function DataTableToolbar({
       onSearchShown(false);
     };
   }, [onSearchShown, searchShown]);
-  const count = selection?.count ?? 0;
-  const selecting = useSelecting(count, revealRequests);
+  const selecting = useSelecting(selection?.count ?? 0, revealRequests);
   const root = useRef<HTMLDivElement>(null);
   const controls = useRef<HTMLDivElement>(null);
 
-  const focusOnEmpty = () =>
-    controls.current?.querySelector<HTMLElement>("input:not(:disabled), button:not(:disabled)");
+  function focusOnEmpty() {
+    return controls.current?.querySelector<HTMLElement>(
+      "input:not(:disabled), button:not(:disabled)",
+    );
+  }
 
   // Rows selected from a control of the toolbar (an action, a shortcut) hide it: its focus goes to the bar.
   useLayoutEffect(() => {
@@ -86,6 +88,40 @@ export function DataTableToolbar({
       ?.querySelector<HTMLElement>("[data-slot=data-table-selection-bar] button:not(:disabled)")
       ?.focus();
   }, [selecting]);
+
+  function filterControls(): ReactElement {
+    return (
+      <div className="flex min-w-0 flex-1 basis-64 flex-wrap items-center gap-2">
+        {search !== undefined && (
+          <SearchInput
+            size="md"
+            className="w-64 max-w-full"
+            delay={300}
+            {...search}
+            ref={searchRef}
+            defaultValue={text}
+            onSearch={onSearch}
+          />
+        )}
+        {chips.map(({ key, ...chip }) => (
+          <DataTableFilterChip key={key} {...chip} />
+        ))}
+        <DataTableAddFilter ref={attachAddFilter} filters={addable} onAdd={onAdd} />
+        {table.isFiltered && (
+          <Button
+            variant="ghost"
+            size="default"
+            onClick={() => {
+              table.reset();
+            }}
+          >
+            <XIcon />
+            Clear filters
+          </Button>
+        )}
+      </div>
+    );
+  }
 
   // The bar and the controls share one cell: the taller sets its height, so the table does not move when they swap.
   return (
@@ -96,7 +132,7 @@ export function DataTableToolbar({
     >
       {selection !== undefined && (
         <DataTableSelectionBar
-          count={selecting ? count : 0}
+          count={selecting ? selection.count : 0}
           onClear={() => {
             selection.clear();
           }}
@@ -111,35 +147,7 @@ export function DataTableToolbar({
         className={cn("flex flex-wrap items-start gap-2", selecting && "invisible")}
       >
         {/* The filters wrap in their own box: the app's actions keep their place at the end of the first line. */}
-        <div className="flex min-w-0 flex-1 basis-64 flex-wrap items-center gap-2">
-          {search !== undefined && (
-            <SearchInput
-              size="md"
-              className="w-64 max-w-full"
-              delay={300}
-              {...search}
-              ref={searchRef}
-              defaultValue={text}
-              onSearch={onSearch}
-            />
-          )}
-          {chips.map(({ key, ...chip }) => (
-            <DataTableFilterChip key={key} {...chip} />
-          ))}
-          <DataTableAddFilter ref={attachAddFilter} filters={addable} onAdd={onAdd} />
-          {table.isFiltered && (
-            <Button
-              variant="ghost"
-              size="default"
-              onClick={() => {
-                table.reset();
-              }}
-            >
-              <XIcon />
-              Clear filters
-            </Button>
-          )}
-        </div>
+        {filterControls()}
         {children !== undefined && (
           <div className="ms-auto flex flex-wrap items-center justify-end gap-2">{children}</div>
         )}

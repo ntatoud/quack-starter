@@ -58,14 +58,15 @@ const sessionCookieOf = Effect.fn(function* sessionCookieOf(email: string) {
   return Cookies.toCookieHeader(response.cookies);
 });
 
-const probeAs = (cookie: string) =>
-  HttpApiTest.groups(ProbeApi, ["probe"]).pipe(
+function probeAs(cookie: string) {
+  return HttpApiTest.groups(ProbeApi, ["probe"]).pipe(
     Effect.provide(
       HttpApiMiddleware.layerClient(Authentication, ({ next, request }) =>
         next(HttpClientRequest.setHeader(request, "cookie", cookie)),
       ),
     ),
   );
+}
 
 const TestLayer = ProbeHandlers.pipe(Layer.provideMerge(testApi()));
 
@@ -102,8 +103,9 @@ it.layer(TestLayer)("AuthenticationMiddleware", (test) => {
           timeZone: DateTime.zoneMakeNamedUnsafe("Europe/Paris"),
         });
 
-        const as = (permissions: readonly ("todos:list" | "todos:write")[]) =>
-          Effect.provideService(McpCaller, { permissions: new Set(permissions), user });
+        function as(permissions: readonly ("todos:list" | "todos:write")[]) {
+          return Effect.provideService(McpCaller, { permissions: new Set(permissions), user });
+        }
 
         const allowed = yield* probe.probe
           .listTodos({ responseMode: "response-only" })

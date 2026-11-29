@@ -24,8 +24,13 @@ const UserWithHash = Schema.Struct({ passwordHash: Schema.String, user: User });
 
 const UserPage = Schema.Struct({ items: Schema.Array(User), total: Schema.Int });
 
-const byStorableId = <A, E>(id: UserId, query: Effect.Effect<A, E>, none: A): Effect.Effect<A> =>
-  isStorableId(id) ? Effect.orDie(query) : Effect.succeed(none);
+function byStorableId<Success, Failure>(
+  id: UserId,
+  query: Effect.Effect<Success, Failure>,
+  none: Success,
+): Effect.Effect<Success> {
+  return isStorableId(id) ? Effect.orDie(query) : Effect.succeed(none);
+}
 
 function ifStorableId<Failure>(
   id: UserId,
@@ -38,7 +43,9 @@ function ifStorableId<Failure>(
   return Effect.orDie(query);
 }
 
-const escapeLike = (text: string) => text.replaceAll(/[\\%_]/gu, String.raw`\$&`);
+function escapeLike(text: string) {
+  return text.replaceAll(/[\\%_]/gu, String.raw`\$&`);
+}
 
 type UsersWithProfiles = ExpressionBuilder<Tables, "users" | "userProfiles">;
 
@@ -47,8 +54,8 @@ const usersWithProfiles = db
   .leftJoin("userProfiles", "userProfiles.userId", "users.id");
 
 // Built as the encoded User, so the contract's schema decodes it, Profile and dates included.
-const userJson = (eb: UsersWithProfiles) =>
-  jsonBuildObject({
+function userJson(eb: UsersWithProfiles) {
+  return jsonBuildObject({
     createdAt: eb.ref("createdAt"),
     email: eb.ref("email"),
     id: eb.ref("users.id"),
@@ -68,6 +75,7 @@ const userJson = (eb: UsersWithProfiles) =>
     status: eb.ref("status"),
     timeZone: eb.ref("timeZone"),
   });
+}
 
 const sortKeys: Record<UserOrder, readonly ((eb: UsersWithProfiles) => Expression<unknown>)[]> = {
   country: [(eb) => eb.ref("country")],
@@ -82,18 +90,20 @@ const sortKeys: Record<UserOrder, readonly ((eb: UsersWithProfiles) => Expressio
 };
 
 // Either way, a User with no value sorts last.
-const order = (ob: OrderByItemBuilder, direction: "asc" | "desc") =>
-  direction === "asc" ? ob.asc().nullsLast() : ob.desc().nullsLast();
+function order(ob: OrderByItemBuilder, direction: "asc" | "desc") {
+  return direction === "asc" ? ob.asc().nullsLast() : ob.desc().nullsLast();
+}
 
-const findUser = (where: (eb: UsersWithProfiles) => Expression<SqlBool>) =>
-  usersWithProfiles.select((eb) => [userJson(eb).as("user"), "passwordHash"]).where(where);
+function findUser(where: (eb: UsersWithProfiles) => Expression<SqlBool>) {
+  return usersWithProfiles.select((eb) => [userJson(eb).as("user"), "passwordHash"]).where(where);
+}
 
 // Writes the Profile of the User the statement wrote, whose id the `written` CTE returns.
-const writeProfile = (
-  written: QueryCreator<Tables & { written: { id: string } }>,
+function writeProfile(
+  written: QueryCreator<Tables & { written: { id: UserId } }>,
   { profile }: typeof User.Encoded,
-) =>
-  profile === null
+) {
+  return profile === null
     ? written
         .deleteFrom("userProfiles")
         .where("userId", "in", (eb) => eb.selectFrom("written").select("id"))
@@ -123,10 +133,11 @@ const writeProfile = (
             team: eb.ref("excluded.team"),
           })),
         );
+}
 
 // The one SqlError that is no defect: another User has the email.
-const failIfEmailTaken = (write: Effect.Effect<void, SqlError | Schema.SchemaError>) =>
-  write.pipe(
+function failIfEmailTaken(write: Effect.Effect<void, SqlError | Schema.SchemaError>) {
+  return write.pipe(
     Effect.catchTags({
       SchemaError: Effect.die,
       SqlError: (error) =>
@@ -135,6 +146,7 @@ const failIfEmailTaken = (write: Effect.Effect<void, SqlError | Schema.SchemaErr
           : Effect.die(error),
     }),
   );
+}
 
 /**
  * The queries of the Users table, read from the `SqlClient` once. The Users service runs them, and the testing module
@@ -162,20 +174,13 @@ export const userQueries = Effect.gen(function* userQueries() {
     execute: ({ page, pageSize, orderBy, dir, search = "", status, role, team, onboarded }) => {
       const pattern = `%${escapeLike(search)}%`;
 
-      const matches = (eb: UsersWithProfiles) =>
-        eb.and([
+      function matches(eb: UsersWithProfiles) {
+        const fullName = sql<string>`${eb.ref("firstName")} || ' ' || ${eb.ref("lastName")}`;
+
+        return eb.and([
           ...(search === ""
             ? []
-            : [
-                eb.or([
-                  eb("email", "ilike", pattern),
-                  eb(
-                    sql<string>`${eb.ref("firstName")} || ' ' || ${eb.ref("lastName")}`,
-                    "ilike",
-                    pattern,
-                  ),
-                ]),
-              ]),
+            : [eb.or([eb("email", "ilike", pattern), eb(fullName, "ilike", pattern)])]),
           ...(status === undefined ? [] : [eb("status", "=", status)]),
           ...(role === undefined ? [] : [eb("role", "=", role)]),
           ...(team === undefined ? [] : [eb("team", "=", team)]),
@@ -183,6 +188,7 @@ export const userQueries = Effect.gen(function* userQueries() {
             ? []
             : [eb("onboardedAt", onboarded ? "is not" : "is", null)]),
         ]);
+      }
 
       const keys = [
         ...sortKeys[orderBy].map((key) => ({ direction: dir, key })),

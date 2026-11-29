@@ -1,6 +1,5 @@
 import { createServer } from "node:http";
 import type { IncomingHttpHeaders, ServerResponse } from "node:http";
-import type { AddressInfo } from "node:net";
 
 import { User } from "@quack/contracts/identity/user";
 import { Schema } from "effect";
@@ -10,16 +9,16 @@ import { fetchCurrentUser } from "#/features/identity/lib/fetch-current-user.ser
 
 vi.setConfig({ testTimeout: 5000 });
 
-const json =
-  (
-    status: number,
-    body: Readonly<Record<string, string | null>>,
-    headers: Record<string, string | string[]> = {},
-  ) =>
-  (response: ServerResponse) => {
+function json(
+  status: number,
+  body: Readonly<Record<string, string | null>>,
+  headers: Record<string, string | string[]> = {},
+) {
+  return (response: ServerResponse) => {
     response.writeHead(status, { "content-type": "application/json", ...headers });
     response.end(JSON.stringify(body));
   };
+}
 
 const ada = {
   createdAt: "2026-01-01T00:00:00.000Z",
@@ -46,6 +45,7 @@ const upstream = createServer((request, response) => {
 });
 
 const { promise: listening, resolve: listened } = Promise.withResolvers<URL>();
+const isAddress = Schema.is(Schema.Struct({ port: Schema.Finite }));
 
 async function startUpstream(): Promise<void> {
   received.length = 0;
@@ -55,7 +55,9 @@ async function startUpstream(): Promise<void> {
     // Never closed: the worker's end takes it down, and `unref` keeps it from holding the worker up.
     upstream.unref();
     upstream.listen(0, "127.0.0.1", () => {
-      listened(new URL(`http://127.0.0.1:${(upstream.address() as AddressInfo).port}`));
+      const address = upstream.address();
+
+      if (isAddress(address)) listened(new URL(`http://127.0.0.1:${address.port}`));
     });
   }
 

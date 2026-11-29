@@ -10,13 +10,18 @@ export const GrantId = Schema.String.pipe(Schema.brand("GrantId"));
 
 export type GrantId = typeof GrantId.Type;
 
+/** The address of the document that describes an AI Client. */
+export const AiClientId = Schema.String.pipe(Schema.brand("AiClientId"));
+
+export type AiClientId = typeof AiClientId.Type;
+
 /** A Grant of the Current User, as their settings show it. */
 export const Grant = Schema.Struct({
   aiClient: Schema.Struct({
     /** The hostname of `id`: the only part of the AI Client Quack has verified. */
     host: Schema.String,
     /** The address of its document, which is the AI Client. */
-    id: Schema.String,
+    id: AiClientId,
     /** What the AI Client said it was when the User last approved, unverified. */
     name: Schema.String,
   }),

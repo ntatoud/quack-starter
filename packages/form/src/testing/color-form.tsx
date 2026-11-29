@@ -3,23 +3,29 @@ import { Schema, SchemaTransformation } from "effect";
 
 import { schemaFormOptions } from "#/schema-form-options.ts";
 import { useAppForm } from "#/use-app-form.ts";
+import type { FieldComponents } from "#/use-app-form.ts";
 
 const ColorLiteral = Schema.Literals(["red", "blue", "green"]);
 
+const ChosenColor = ColorLiteral.annotate({ message: "Choose a color" });
+
 const Color = Schema.Struct({
-  color: Schema.String.pipe(Schema.decodeTo(ColorLiteral.annotate({ message: "Choose a color" }))),
+  color: Schema.String.pipe(Schema.decodeTo(ChosenColor)),
+});
+
+const NullableText = Schema.NullOr(Schema.String);
+
+const NullableColor = Schema.NullOr(ColorLiteral);
+
+const emptyAsNull = SchemaTransformation.transform<string | null, string>({
+  decode: (color) => (color === "" ? null : color),
+  encode: (color) => color ?? "",
 });
 
 const OptionalColor = Schema.Struct({
   color: Schema.String.pipe(
-    Schema.decodeTo(
-      Schema.NullOr(Schema.String),
-      SchemaTransformation.transform<string | null, string>({
-        decode: (color) => (color === "" ? null : color),
-        encode: (color) => color ?? "",
-      }),
-    ),
-    Schema.decodeTo(Schema.NullOr(ColorLiteral)),
+    Schema.decodeTo(NullableText, emptyAsNull),
+    Schema.decodeTo(NullableColor),
   ),
 });
 
@@ -49,22 +55,24 @@ export function ColorForm({
     },
   });
 
+  function renderColor(field: FieldComponents): ReactElement {
+    return (
+      <field.Root>
+        <field.Label>Color</field.Label>
+        <field.Description>Your favorite.</field.Description>
+        {control === "Select" ? (
+          <field.Select options={colors} placeholder="Choose a color" />
+        ) : (
+          <field.Combobox options={colors} placeholder="Search a color" />
+        )}
+      </field.Root>
+    );
+  }
+
   return (
     <form.AppForm>
       <form.Root className="flex w-80 flex-col gap-2 p-4">
-        <form.AppField name="color">
-          {(field) => (
-            <field.Root>
-              <field.Label>Color</field.Label>
-              <field.Description>Your favorite.</field.Description>
-              {control === "Select" ? (
-                <field.Select options={colors} placeholder="Choose a color" />
-              ) : (
-                <field.Combobox options={colors} placeholder="Search a color" />
-              )}
-            </field.Root>
-          )}
-        </form.AppField>
+        <form.AppField name="color">{renderColor}</form.AppField>
         <form.SubmitButton>Save</form.SubmitButton>
       </form.Root>
     </form.AppForm>
@@ -88,21 +96,23 @@ export function OptionalColorForm({
     },
   });
 
+  function renderColor(field: FieldComponents): ReactElement {
+    return (
+      <field.Root>
+        <field.Label>Color</field.Label>
+        {control === "Select" ? (
+          <field.Select options={colors} placeholder="Choose a color" noneLabel="No color" />
+        ) : (
+          <field.Combobox options={colors} placeholder="Search a color" clearable />
+        )}
+      </field.Root>
+    );
+  }
+
   return (
     <form.AppForm>
       <form.Root className="flex w-80 flex-col gap-2 p-4">
-        <form.AppField name="color">
-          {(field) => (
-            <field.Root>
-              <field.Label>Color</field.Label>
-              {control === "Select" ? (
-                <field.Select options={colors} placeholder="Choose a color" noneLabel="No color" />
-              ) : (
-                <field.Combobox options={colors} placeholder="Search a color" clearable />
-              )}
-            </field.Root>
-          )}
-        </form.AppField>
+        <form.AppField name="color">{renderColor}</form.AppField>
         <form.SubmitButton>Save</form.SubmitButton>
       </form.Root>
     </form.AppForm>

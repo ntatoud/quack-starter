@@ -1,4 +1,5 @@
 import { grantablePermissions } from "@quack/contracts/grants/grant";
+import type { AiClientId } from "@quack/contracts/grants/grant";
 import type { TooManyAttempts } from "@quack/contracts/identity/identity-errors";
 import type { UserId } from "@quack/contracts/identity/user";
 import { MCP_PATH } from "@quack/contracts/api";
@@ -65,9 +66,11 @@ export class AuthorizationRequests extends Context.Service<
        * `beforeFetch` runs when the document is not in the cache, before Quack fetches it: only `check`
        * counts the fetches, since `approve` and `deny` follow a request `check` already counted.
        */
-      const validate = Effect.fn("AuthorizationRequests.validate")(function* validate<E = never>(
+      const validate = Effect.fn("AuthorizationRequests.validate")(function* validate<
+        Failure = never,
+      >(
         params: AuthorizationRequestParams,
-        beforeFetch: Effect.Effect<void, E> = Effect.void,
+        beforeFetch: Effect.Effect<void, Failure> = Effect.void,
       ) {
         const url = yield* aiClientUrlOf(params.client_id, server);
         const cached = yield* documents.cached(url);
@@ -94,7 +97,7 @@ export class AuthorizationRequests extends Context.Service<
       });
 
       // RFC 9207: `iss` tells the AI Client which authorization server answers, against mix-up attacks.
-      const redirectOf = (request: ValidAuthorizationRequest, params: Record<string, string>) => {
+      function redirectOf(request: ValidAuthorizationRequest, params: Record<string, string>) {
         const url = new URL(request.redirectUri);
 
         for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value);
@@ -103,16 +106,17 @@ export class AuthorizationRequests extends Context.Service<
         url.searchParams.set("iss", issuer);
 
         return url.href;
-      };
+      }
 
-      const activeGrantOf = (userId: UserId, aiClientId: string) =>
-        Effect.gen(function* runActiveGrantOf() {
+      function activeGrantOf(userId: UserId, aiClientId: AiClientId) {
+        return Effect.gen(function* runActiveGrantOf() {
           const now = yield* DateTime.now;
 
           return (yield* grants.findOf(userId, aiClientId)).pipe(
             Option.filter((grant) => DateTime.isLessThan(now, grant.expiresAt)),
           );
         });
+      }
 
       return AuthorizationRequests.of({
         approve: Effect.fn("AuthorizationRequests.approve")(

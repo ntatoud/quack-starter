@@ -23,20 +23,28 @@ interface Argon2Hash {
 }
 
 // The base64 of a PHC string has no padding.
-const encodeBase64 = (bytes: Uint8Array) => Base64.encode(bytes).replace(/[=]+$/u, "");
+function encodeBase64(bytes: Uint8Array) {
+  return Base64.encode(bytes).replace(/[=]+$/u, "");
+}
 
-const decodeBase64 = (text: string) =>
-  Result.getOrUndefined(Base64.decode(text.padEnd(Math.ceil(text.length / 4) * 4, "=")));
+function decodeBase64(text: string) {
+  const padded = text.padEnd(Math.ceil(text.length / 4) * 4, "=");
+
+  return Result.getOrUndefined(Base64.decode(padded));
+}
 
 /** `$argon2id$v=19$m=19456,t=2,p=1$<salt>$<tag>`. */
-const formatPhc = ({ costs, salt, tag }: Argon2Hash) =>
-  `$argon2id$v=19$m=${costs.memory},t=${costs.passes},p=${costs.parallelism}` +
-  `$${encodeBase64(salt)}$${encodeBase64(tag)}`;
+function formatPhc({ costs, salt, tag }: Argon2Hash) {
+  return (
+    `$argon2id$v=19$m=${costs.memory},t=${costs.passes},p=${costs.parallelism}` +
+    `$${encodeBase64(salt)}$${encodeBase64(tag)}`
+  );
+}
 
 const phc =
   /^\$argon2id\$v=19\$m=(?<memory>\d+),t=(?<passes>\d+),p=(?<parallelism>\d+)\$(?<salt>[A-Za-z0-9+/]+)\$(?<tag>[A-Za-z0-9+/]+)$/u;
 
-const parsePhc = (hash: string): Option.Option<Argon2Hash> => {
+function parsePhc(hash: string): Option.Option<Argon2Hash> {
   const match = phc.exec(hash);
 
   if (match === null) return Option.none();
@@ -51,7 +59,7 @@ const parsePhc = (hash: string): Option.Option<Argon2Hash> => {
     salt: saltBytes,
     tag: tagBytes,
   });
-};
+}
 
 // A failure here is a runtime without Argon2id or a cost out of bounds: a defect, not a wrong password.
 const derive = Effect.fnUntraced(function* derive(

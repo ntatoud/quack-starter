@@ -1,3 +1,4 @@
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import type { QueryObserverResult } from "@tanstack/react-query";
 import { Option } from "effect";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -10,8 +11,8 @@ type Loaded = Exclude<UiState<string, Error>, { readonly _tag: "Idle" }>;
 
 const offline = new Error("offline");
 
-const describeState = (state: UiState<string, Error>) =>
-  UiState.match(state, {
+function describeState(state: UiState<string, Error>) {
+  return UiState.match(state, {
     Error: ({ error }) => `failed: ${error.message}`,
     Idle: () => "idle",
     Pending: () => "loading",
@@ -21,19 +22,56 @@ const describeState = (state: UiState<string, Error>) =>
         onSome: (error) => `loaded ${data}, refresh failed: ${error.message}`,
       }),
   });
+}
 
-const result = (fields: Partial<QueryObserverResult<string>>) =>
-  ({
-    data: undefined,
-    error: null,
-    isLoadingError: false,
-    isPending: false,
-    isRefetchError: false,
-    ...fields,
-  }) as QueryObserverResult<string>;
+const queryKey = ["value"];
 
-const describeQuery = (query: QueryObserverResult<string>) =>
-  matchQuery(query, {
+async function failingQuery(): Promise<string> {
+  return await Promise.reject(offline);
+}
+
+/** The result of a real observer, since the library gives no other way to build every state of it. */
+function observed(client: QueryClient): QueryObserverResult<string> {
+  return new QueryObserver<string>(client, {
+    enabled: false,
+    queryFn: failingQuery,
+    queryKey,
+    retry: false,
+  }).getCurrentResult();
+}
+
+async function failToFetch(client: QueryClient): Promise<void> {
+  await client.query({ queryFn: failingQuery, queryKey, retry: false }).catch(() => null);
+}
+
+function pendingResult(): QueryObserverResult<string> {
+  return observed(new QueryClient());
+}
+
+function loadedResult(data: string): QueryObserverResult<string> {
+  const client = new QueryClient();
+  client.setQueryData(queryKey, data);
+
+  return observed(client);
+}
+
+async function loadingErrorResult(): Promise<QueryObserverResult<string>> {
+  const client = new QueryClient();
+  await failToFetch(client);
+
+  return observed(client);
+}
+
+async function refetchErrorResult(data: string): Promise<QueryObserverResult<string>> {
+  const client = new QueryClient();
+  client.setQueryData(queryKey, data);
+  await failToFetch(client);
+
+  return observed(client);
+}
+
+function describeQuery(query: QueryObserverResult<string>) {
+  return matchQuery(query, {
     Error: ({ error }) => `failed: ${error.message}`,
     Pending: () => "loading",
     Success: ({ data, refreshError }) =>
@@ -42,6 +80,7 @@ const describeQuery = (query: QueryObserverResult<string>) =>
         onSome: (error) => `loaded ${data}, refresh failed: ${error.message}`,
       }),
   });
+}
 
 describe("the UiState.match", () => {
   it("runs the case of the current state", () => {
@@ -51,30 +90,32 @@ describe("the UiState.match", () => {
     expect(describeState(UiState.pending())).toBe("loading");
     expect(describeState(UiState.error(offline))).toBe("failed: offline");
     expect(describeState(UiState.success("todos"))).toBe("loaded todos");
-    expect(describeState(UiState.success("todos", Option.some(offline)))).toBe(
-      "loaded todos, refresh failed: offline",
-    );
+    const refreshFailed = UiState.success("todos", Option.some(offline));
+
+    expect(describeState(refreshFailed)).toBe("loaded todos, refresh failed: offline");
   });
 
   it("takes one case per state the type can hold, no more, no less", () => {
     expect.hasAssertions();
 
-    const describeLoaded = (state: Loaded) =>
-      UiState.match(state, {
+    function describeLoaded(state: Loaded) {
+      return UiState.match(state, {
         Error: () => "failed",
         // @ts-expect-error: this state is never Idle.
         Idle: () => "idle",
         Pending: () => "loading",
         Success: () => "loaded",
       });
+    }
 
-    const describeWithoutIdle = (state: UiState<string, Error>) =>
+    function describeWithoutIdle(state: UiState<string, Error>) {
       // @ts-expect-error: the Idle case is missing.
-      UiState.match(state, {
+      return UiState.match(state, {
         Error: () => "failed",
         Pending: () => "loading",
         Success: () => "loaded",
       });
+    }
 
     expect(describeLoaded(UiState.pending())).toBe("loading");
     expect(describeWithoutIdle(UiState.pending())).toBe("loading");
@@ -85,25 +126,25 @@ describe("matchQuery()", () => {
   it("is pending while the first load runs", () => {
     expect.hasAssertions();
 
-    expect(describeQuery(result({ isPending: true }))).toBe("loading");
+    expect(describeQuery(pendingResult())).toBe("loading");
   });
 
-  it("fails when the first load fails", () => {
+  it("fails when the first load fails", async () => {
     expect.hasAssertions();
 
-    expect(describeQuery(result({ error: offline, isLoadingError: true }))).toBe("failed: offline");
+    expect(describeQuery(await loadingErrorResult())).toBe("failed: offline");
   });
 
   it("succeeds with the data", () => {
     expect.hasAssertions();
 
-    expect(describeQuery(result({ data: "todos" }))).toBe("loaded todos");
+    expect(describeQuery(loadedResult("todos"))).toBe("loaded todos");
   });
 
-  it("keeps the data when a refetch fails", () => {
+  it("keeps the data when a refetch fails", async () => {
     expect.hasAssertions();
 
-    expect(describeQuery(result({ data: "todos", error: offline, isRefetchError: true }))).toBe(
+    expect(describeQuery(await refetchErrorResult("todos"))).toBe(
       "loaded todos, refresh failed: offline",
     );
   });
@@ -112,12 +153,12 @@ describe("matchQuery()", () => {
     expect.hasAssertions();
 
     // @ts-expect-error: the Error case is missing.
-    const withoutError = matchQuery(result({ data: "todos" }), {
+    const withoutError = matchQuery(loadedResult("todos"), {
       Pending: () => "loading",
       Success: () => "loaded",
     });
 
-    const withIdle = matchQuery(result({ data: "todos" }), {
+    const withIdle = matchQuery(loadedResult("todos"), {
       Error: () => "failed",
       // @ts-expect-error: a query is never Idle.
       Idle: () => "idle",

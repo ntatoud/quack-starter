@@ -39,8 +39,10 @@ const addedLines = (hunks: readonly string[]) => {
   for (const row of hunks) {
     const hunk = /^@@ -\d+(?:,\d+)? \+(?<start>\d+)(?:,\d+)? @@/u.exec(row);
 
-    if (hunk !== null) line = Number(hunk.groups?.start);
-    else if (row.startsWith("+")) {
+    if (hunk !== null) {
+      const { start } = hunk.groups ?? {};
+      line = Number(start);
+    } else if (row.startsWith("+")) {
       lines.push({ line, text: row.slice(1) });
       line += 1;
     }

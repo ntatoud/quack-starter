@@ -1,6 +1,7 @@
 import type { UserId } from "@quack/contracts/identity/user";
 import type { Permission } from "@quack/contracts/permission";
 import { grantablePermissions } from "@quack/contracts/grants/grant";
+import type { AiClientId, GrantId } from "@quack/contracts/grants/grant";
 import { Duration, Option } from "effect";
 import type { DateTime } from "effect";
 
@@ -10,32 +11,35 @@ import { redirectUriMatches } from "#/modules/ai-clients/lib/redirect-uri.ts";
  * The Permissions `names` give a Grant, once each in the order of `grantablePermissions`. None when they name nothing,
  * or something no Grant may hold.
  */
-export const grantableOf = (names: Iterable<string>): Option.Option<readonly Permission[]> => {
+export function grantableOf(names: Iterable<string>): Option.Option<readonly Permission[]> {
   const named = new Set(names);
   const grantable: ReadonlySet<string> = new Set(grantablePermissions);
 
   return named.size > 0 && [...named].every((name) => grantable.has(name))
     ? Option.some(grantablePermissions.filter((permission) => named.has(permission)))
     : Option.none();
-};
+}
 
 /** What an AI Client asks for when nothing says what it needs: the least that lets it do anything. */
 export const basicPermissions = ["todos:list"] as const;
 
 /** What a Grant was given for: what a request must match for the User's consent to be remembered. */
 export interface GrantTerms {
-  readonly aiClientId: string;
+  readonly aiClientId: AiClientId;
   readonly resource: string;
   readonly redirectUri: string;
   readonly permissions: readonly Permission[];
 }
 
 /** The active Grant already holds all the request asks for: asking the User again would tell them nothing. */
-export const remembersConsent = (grant: GrantTerms, request: GrantTerms): boolean =>
-  grant.aiClientId === request.aiClientId &&
-  grant.resource === request.resource &&
-  redirectUriMatches(grant.redirectUri, request.redirectUri) &&
-  request.permissions.every((permission) => grant.permissions.includes(permission));
+export function remembersConsent(grant: GrantTerms, request: GrantTerms): boolean {
+  return (
+    grant.aiClientId === request.aiClientId &&
+    grant.resource === request.resource &&
+    redirectUriMatches(grant.redirectUri, request.redirectUri) &&
+    request.permissions.every((permission) => grant.permissions.includes(permission))
+  );
+}
 
 /** How long a Grant lasts from the last approval or refresh, as a Session lasts from its last use. */
 export const grantLifetime = Duration.days(30);
@@ -61,7 +65,7 @@ export interface GrantDraft extends GrantTerms {
 }
 
 export interface Grant extends GrantDraft {
-  readonly id: string;
+  readonly id: GrantId;
   /** When an access token of the Grant last opened `/api/mcp`, `null` until one does. */
   readonly lastUsedAt: DateTime.Utc | null;
 }
@@ -78,7 +82,7 @@ export interface TokenTerms {
 export interface AccessToken extends TokenTerms {
   /** SHA-256 of the token, in hex. */
   readonly tokenHash: string;
-  readonly grantId: string;
+  readonly grantId: GrantId;
   readonly expiresAt: DateTime.Utc;
 }
 
@@ -89,6 +93,6 @@ export interface AccessToken extends TokenTerms {
 export interface RefreshToken extends TokenTerms {
   /** SHA-256 of the token, in hex. */
   readonly tokenHash: string;
-  readonly grantId: string;
+  readonly grantId: GrantId;
   readonly replaced: boolean;
 }

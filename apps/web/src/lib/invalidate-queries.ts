@@ -15,8 +15,10 @@ export type InvalidatingOptions = Required<
 >;
 
 /** Settled or failed, what the mutation touched may have changed: its queries refetch. */
-export const invalidating = (queryKey: QueryKey): InvalidatingOptions => ({
-  onSettled: async (...settled: SettledArguments) => {
-    await settled[contextIndex].client.invalidateQueries({ queryKey });
-  },
-});
+export function invalidating(queryKey: QueryKey): InvalidatingOptions {
+  return {
+    onSettled: async (...settled: SettledArguments) => {
+      await settled[contextIndex].client.invalidateQueries({ queryKey });
+    },
+  };
+}

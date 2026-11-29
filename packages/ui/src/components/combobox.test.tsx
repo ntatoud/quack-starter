@@ -20,6 +20,12 @@ const fruits = ["Apple", "Banana", "Cherry"];
 function Fruit(props: { showClear?: boolean; disabled?: boolean; options?: readonly string[] }) {
   const [value, setValue] = useState<string | null>(null);
 
+  const items = (props.options ?? fruits).map((fruit) => (
+    <ComboboxItem key={fruit} value={fruit}>
+      {fruit}
+    </ComboboxItem>
+  ));
+
   return (
     <Combobox value={value} onValueChange={setValue}>
       <ComboboxInput
@@ -29,21 +35,23 @@ function Fruit(props: { showClear?: boolean; disabled?: boolean; options?: reado
       />
       <ComboboxContent>
         <ComboboxEmpty>No fruit.</ComboboxEmpty>
-        <ComboboxList>
-          {(props.options ?? fruits).map((fruit) => (
-            <ComboboxItem key={fruit} value={fruit}>
-              {fruit}
-            </ComboboxItem>
-          ))}
-        </ComboboxList>
+        <ComboboxList>{items}</ComboboxList>
       </ComboboxContent>
     </Combobox>
   );
 }
 
-const input = () => page.getByRole("combobox", { name: "Fruit" });
-const showOptions = () => page.getByRole("button", { name: "Show options" });
-const clear = () => page.getByRole("button", { name: "Clear" });
+function input() {
+  return page.getByRole("combobox", { name: "Fruit" });
+}
+
+function showOptions() {
+  return page.getByRole("button", { name: "Show options" });
+}
+
+function clear() {
+  return page.getByRole("button", { name: "Clear" });
+}
 
 describe("the Combobox", () => {
   it("follows the combobox pattern", async () => {
@@ -97,7 +105,7 @@ describe("the Combobox", () => {
   it("scrolls a list longer than its popup down to the last option", async () => {
     expect.hasAssertions();
 
-    const many = Array.from({ length: 100 }, (_, index) => `Fruit ${index + 1}`);
+    const many = Array.from({ length: 100 }, (_item, index) => `Fruit ${index + 1}`);
     await render(<Fruit options={many} />);
 
     await showOptions().click();
