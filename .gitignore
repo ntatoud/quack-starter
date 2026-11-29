@@ -11,3 +11,5 @@ dist/
 .env*
 !.env.example
 .idea/
+# The lint-config guard imports the base's vite.config.ts from here, then removes it.
+.lint-guard-*/

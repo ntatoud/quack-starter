@@ -11,7 +11,9 @@ Read the guide of the part you change before you change it:
 
 ## Commands
 
-Work is done when `pnpm check`, `pnpm typecheck`, `pnpm test`, and `pnpm fallow` pass, from the repo root. `pnpm test` needs Docker running, as `pnpm dev` does: the server's tests run on Postgres. `pnpm fmt` fixes formatting.
+Work is done when `pnpm check` ends with `RESULT: PASS`, from the repo root. It runs the lint-config guard, format and lint (`vp check`), `pnpm typecheck`, `pnpm fallow` and `pnpm test`, every one of them, and its last line names the steps that failed. `pnpm test` needs Docker running, as `pnpm dev` does: the server's tests run on Postgres. `pnpm fmt` fixes formatting.
+
+A warning fails lint as an error does, and so does an `oxlint-disable` that disables nothing. Fix what the checks report: never loosen them to pass. The lint-config guard (`pnpm lint-guard`, ADR 0009) refuses, against `origin/main`, a looser lint config in `vite.config.ts` or `.fallowrc.jsonc` (a rule turned down, an ignore, override, or allowed entry added), an added suppression (`oxlint-disable`, `@ts-ignore`, `@ts-expect-error` outside a test, `fallow-ignore`), and a change to an existing rule of `@quack/oxlint-plugin` or to the guard. Each passes only with a human's approval: a commit that changes the file and carries the trailer `Lint-approved-by: <who, and where>`. Only that human writes it; an agent that needs one asks for it in its PR, and never writes it itself.
 
 One package: `vp run --filter @quack/server test`. One file: `vp test run src/path/file.test.ts` from the package.
 
