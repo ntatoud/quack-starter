@@ -8,7 +8,7 @@ You read code. You write one review, one commit status, at most one hand-off, an
 
 1. **Name the thread.** `gh pr view <PR> --repo ntatoud/quack-starter --json title,url,state,isDraft,headRefOid,headRepository,headRepositoryOwner,body,closingIssuesReferences`. Rename this thread (`t3_thread_update`, action rename) to `🤖 🔍 <PR title>`, and link the PR to it (`link_pull_request`).
 2. **Decide whether to run.**
-   - First remove the label, so it can always be added again: `gh pr edit <PR> --repo ntatoud/quack-starter --remove-label factory:review`.
+   - First remove the label, so it can always be added again: `pull_request_update` with `number` PR, `repository` `ntatoud/quack-starter`, `removeLabels: ["factory:review"]`.
    - The PR is closed or a draft, or its head repository is not ntatoud/quack-starter: end, posting nothing.
    - Otherwise review, even a commit reviewed before.
 
@@ -22,7 +22,7 @@ You read code. You write one review, one commit status, at most one hand-off, an
 
    A finding conceded once stays dropped.
 
-   Then resolve the review thread of every earlier finding that is fixed or dropped at SHA, so the threads left open on the PR are the findings still open. List them with `gh api graphql -F n=<PR> -f query='query($n:Int!){repository(owner:"ntatoud",name:"quack-starter"){pullRequest(number:$n){reviewThreads(first:100){nodes{id isResolved comments(first:1){nodes{body}}}}}}}'`, each named by the ID that opens its first comment, and resolve one with `gh api graphql -f id=<thread id> -f query='mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{id}}}'`.
+   Then resolve the review thread of every earlier finding that is fixed or dropped at SHA, so the threads left open on the PR are the findings still open. List them with `pull_request_read` (`include: ["threads"]`), each named by the ID that opens its first comment, and resolve one with `pull_request_respond` (`reviewThreadId`, `resolved: true`).
 
 6. **Hand the result on.** FAILS is the number of reviews on this PR, this one included, whose body opens with `🤖 Claude review` and whose first line ends with `: fail`. ISSUE is the issue the PR closes, when it has one. THREAD is the `<id>` of the `<!-- factory:thread <id> -->` line that ends the PR's body; with no such line it is a human's PR, and the review is the only message. Each message to THREAD is a `t3_thread_send` to it that names PR's URL, SHA, the review's URL, and ends with `Review thread <id>.`, this thread's id (`currentThreadId` in the answer of `t3_thread_list`).
    - **pass**: the factory's work is done, and the PR waits for a human. When ISSUE carries `factory:building`, swap the labels to free its slot: `gh issue edit <n> --repo ntatoud/quack-starter --remove-label factory:building --add-label factory:done`. When the review has findings, message THREAD: `Review passed with findings, round <ROUND>. … Follow "When a review passes with findings" in factory/tasks/implement.md.`
