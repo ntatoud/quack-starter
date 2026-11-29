@@ -10,7 +10,7 @@ The agents that turn an issue labelled `factory:ready` into a reviewed PR. Each 
 | Implement | Dispatch launches it; a Review with findings messages it again; its PR wakes it                            | [`tasks/implement.md`](tasks/implement.md) | `🤖 🏗️ <issue title>`, one per issue, in a worktree of its own |
 | Review    | `factory:review` added to a PR; later rounds, the Implement thread                                         | [`tasks/review.md`](tasks/review.md)       | `🤖 🔍 <PR title>`, one per PR, a fresh context per round      |
 
-The skills the runs follow live in `.claude/skills/`: `implement-issue`, `test-first`, `open-pr` and `merge-risk` for Implement, `pr-review` for Review.
+The skills the runs follow live in `.claude/skills/`: `implement-issue`, `test-first`, `open-pr` and `merge-risk` for Implement, `pr-review` for Review, and `adhd-writing` for every text both post.
 
 ## How an issue moves
 
