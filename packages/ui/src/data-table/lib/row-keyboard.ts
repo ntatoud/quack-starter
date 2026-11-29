@@ -1,12 +1,17 @@
 import type { KeyboardEvent, RefObject } from "react";
 
 // Alt and Ctrl with a key belong to the browser and the app; Cmd with an arrow goes to the end, as on macOS.
-const belongsToBrowser = (event: RowKeyEvent) =>
-  event.altKey || event.ctrlKey || (event.metaKey && !["ArrowUp", "ArrowDown"].includes(event.key));
+function belongsToBrowser(event: RowKeyEvent) {
+  return (
+    event.altKey ||
+    event.ctrlKey ||
+    (event.metaKey && !["ArrowUp", "ArrowDown"].includes(event.key))
+  );
+}
 
 // As many rows as show below the header, in the viewport and the window both (a table of unbounded height is as
 // tall as its rows).
-const pageOf = ({ viewport, headerHeight }: RowKeyboard, rowHeight: number) => {
+function pageOf({ viewport, headerHeight }: RowKeyboard, rowHeight: number) {
   const box = viewport.current?.getBoundingClientRect();
 
   const shown =
@@ -15,9 +20,9 @@ const pageOf = ({ viewport, headerHeight }: RowKeyboard, rowHeight: number) => {
       : Math.min(box.bottom, window.innerHeight) - Math.max(box.top + headerHeight, 0);
 
   return Math.max(1, Math.floor(shown / Math.max(1, rowHeight)));
-};
+}
 
-const moveOf = (event: RowKeyEvent, keyboard: RowKeyboard) => {
+function moveOf(event: RowKeyEvent, keyboard: RowKeyboard) {
   const { index, rowCount } = keyboard;
   const page = pageOf(keyboard, event.currentTarget.offsetHeight);
 
@@ -29,7 +34,7 @@ const moveOf = (event: RowKeyEvent, keyboard: RowKeyboard) => {
     PageDown: index + page,
     PageUp: index - page,
   }[event.key];
-};
+}
 
 export type RowKeyEvent = KeyboardEvent<HTMLTableRowElement>;
 
@@ -46,7 +51,7 @@ export interface RowKeyboard {
 }
 
 /** The arrow keys, Page Up and Down, Home and End move between rows; Enter opens one. */
-export const onRowKeyDown = (event: RowKeyEvent, keyboard: RowKeyboard): void => {
+export function onRowKeyDown(event: RowKeyEvent, keyboard: RowKeyboard): void {
   if (event.target !== event.currentTarget || belongsToBrowser(event)) return;
   const move = moveOf(event, keyboard);
 
@@ -58,4 +63,4 @@ export const onRowKeyDown = (event: RowKeyEvent, keyboard: RowKeyboard): void =>
     // Space (and skips the primitive's handler once this one prevents the default).
     if (!keyboard.selecting) event.preventDefault();
   } else if (event.key === "Enter" && !event.repeat) keyboard.open(event);
-};
+}

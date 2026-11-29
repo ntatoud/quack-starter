@@ -22,13 +22,13 @@ function SidebarFrame({
   return <SidebarFrameContext value={frame}>{children}</SidebarFrameContext>;
 }
 
-const useSidebarFrame = (): SidebarFrameProps => {
+function useSidebarFrame(): SidebarFrameProps {
   const frame = use(SidebarFrameContext);
 
   if (frame === null) throw new Error("A SidebarLayout renders inside a SidebarFrame.");
 
   return frame;
-};
+}
 
 export { SidebarFrame, useSidebarFrame };
 

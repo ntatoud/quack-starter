@@ -9,6 +9,8 @@ import { Equal, Schema } from "effect";
 import { api } from "#/lib/api.ts";
 import { invalidating } from "#/lib/invalidate-queries.ts";
 
+const invalidateTodos = invalidating(api.todos.key());
+
 /** Trimmed first: surrounding whitespace is not a mistake to report. */
 const TodoDraft = Schema.Struct({
   title: Schema.Trim.pipe(Schema.decodeTo(TodoTitle)),
@@ -18,7 +20,7 @@ const decodeTodoDraft = Schema.decodeSync(TodoDraft);
 const emptyTodoDraft: typeof TodoDraft.Encoded = { title: "" };
 
 export function TodosForm(): ReactElement {
-  const createTodo = useMutation(api.todos.create.mutationOptions(invalidating(api.todos.key())));
+  const createTodo = useMutation(api.todos.create.mutationOptions(invalidateTodos));
 
   const form = useAppForm({
     ...schemaFormOptions(TodoDraft, emptyTodoDraft),

@@ -20,7 +20,7 @@ import { api } from "#/lib/api.ts";
 
 const decodePayload = Schema.decodeSync(PasswordChangePayload);
 
-const failure = (cause: unknown) => {
+function failure(cause: unknown) {
   if (Schema.is(WrongPassword)(cause))
     return new FieldRefusedError("currentPassword", "This is not your current password.", {
       cause,
@@ -32,7 +32,7 @@ const failure = (cause: unknown) => {
       : "Could not change the password. Try again.",
     { cause },
   );
-};
+}
 
 /** Makes a Password Change: the other devices signed in are signed out, this one stays. */
 export function PasswordChangeForm(): ReactElement {

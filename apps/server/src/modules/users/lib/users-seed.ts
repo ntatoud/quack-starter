@@ -2,9 +2,9 @@ import { base, en, Faker } from "@faker-js/faker";
 import type { Api } from "@quack/contracts/api";
 import { devPassword } from "@quack/contracts/identity/dev-accounts";
 import { CountryCode, Profile, Team } from "@quack/contracts/identity/profile";
-import { Email, TimeZone, User, UserId } from "@quack/contracts/identity/user";
-import type { Role, UserStatus } from "@quack/contracts/identity/user";
-import { DateTime, Effect, Redacted, Schema } from "effect";
+import { Email, User, UserId } from "@quack/contracts/identity/user";
+import type { Role, TimeZone, UserStatus } from "@quack/contracts/identity/user";
+import { DateTime, Effect, Redacted } from "effect";
 import type { HttpApiClient } from "effect/http-api";
 
 import { seedDate } from "#/database/seed-date.ts";
@@ -12,9 +12,11 @@ import { hashPassword } from "#/modules/users/lib/password.ts";
 import { userQueries } from "#/modules/users/lib/user-queries.ts";
 import { Users } from "#/modules/users/lib/users.ts";
 
-const onboardingMillis = 5 * 60 * 1000;
+function zoneNamed(name: string): TimeZone {
+  return DateTime.zoneMakeNamedUnsafe(name);
+}
 
-const paris = Schema.decodeSync(TimeZone)("Europe/Paris");
+const paris = zoneNamed("Europe/Paris");
 
 // Taken in turn, not drawn: a draw of faker would change every User after it.
 const timeZones = [
@@ -25,7 +27,7 @@ const timeZones = [
     "America/Los_Angeles",
     "Asia/Tokyo",
     "Australia/Sydney",
-  ].map((zone) => Schema.decodeSync(TimeZone)(zone)),
+  ].map((zone) => zoneNamed(zone)),
 ];
 
 interface Identity {
@@ -34,7 +36,7 @@ interface Identity {
   readonly lastName: string;
 }
 
-const randomUsers = (faker: Faker, count: number): readonly User[] => {
+function randomUsers(faker: Faker, count: number): readonly User[] {
   const emails = new Set<string>();
   const users: User[] = [];
 
@@ -60,13 +62,16 @@ const randomUsers = (faker: Faker, count: number): readonly User[] => {
       { value: "suspended", weight: 8 },
     ]);
 
-    const createdAt = faker.date.past({ refDate: seedDate, years: 2 });
+    const createdAt = faker.date.past({ refDate: DateTime.toDateUtc(seedDate), years: 2 });
+    const createdAtTime = DateTime.fromDateUnsafe(createdAt);
     const id = UserId.make(faker.string.uuid());
 
     const lastSignInAt =
       status === "invited"
         ? null
-        : DateTime.fromDateUnsafe(faker.date.between({ from: createdAt, to: seedDate }));
+        : DateTime.fromDateUnsafe(
+            faker.date.between({ from: createdAt, to: DateTime.toDateUtc(seedDate) }),
+          );
 
     const profile = faker.datatype.boolean({ probability: 0.1 })
       ? null
@@ -83,15 +88,15 @@ const randomUsers = (faker: Faker, count: number): readonly User[] => {
 
     users.push(
       User.make({
-        createdAt: DateTime.fromDateUnsafe(createdAt),
-        email: Schema.decodeSync(Email)(email),
+        createdAt: createdAtTime,
+        email: Email.make(email),
         id,
         lastSignInAt,
         // Onboarded minutes after signing up, by a constant: a draw of faker would change every User after it.
         onboardedAt:
           profile === null || lastSignInAt === null
             ? null
-            : DateTime.fromDateUnsafe(new Date(createdAt.getTime() + onboardingMillis)),
+            : DateTime.add(createdAtTime, { minutes: 5 }),
         profile,
         role: "user",
         status,
@@ -102,14 +107,14 @@ const randomUsers = (faker: Faker, count: number): readonly User[] => {
   }
 
   return users;
-};
+}
 
-const seededFaker = () => {
+function seededFaker() {
   const faker = new Faker({ locale: [en, base] });
   faker.seed(1);
 
   return faker;
-};
+}
 
 const devProfileOf: Readonly<
   Record<Role, { readonly firstName: string; readonly jobTitle: string }>

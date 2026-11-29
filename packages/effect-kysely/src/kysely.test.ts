@@ -32,18 +32,20 @@ const Postgres = Layer.effectDiscard(
   Layer.orDie,
 );
 
-const insert = (bodyText: string, id = crypto.randomUUID()) =>
-  Effect.gen(function* insertNote() {
+function insert(bodyText: string, id = crypto.randomUUID()) {
+  return Effect.gen(function* insertNote() {
     const execute = yield* executor;
     yield* execute(db.insertInto("notes").values({ bodyText, id }));
 
     return id;
   });
+}
 
-const find = (id: string) =>
-  executor.pipe(
+function find(id: string) {
+  return executor.pipe(
     Effect.flatMap((execute) => execute(db.selectFrom("notes").selectAll().where("id", "=", id))),
   );
+}
 
 // PGlite starts Postgres compiled to WebAssembly: seconds alone, more beside the test files of every package.
 it.layer(Postgres, { timeout: Duration.seconds(30) })("execute", (database) => {
@@ -69,11 +71,11 @@ it.layer(Postgres, { timeout: Duration.seconds(30) })("execute", (database) => {
       const sql = yield* SqlClient.SqlClient;
       const id = crypto.randomUUID();
 
-      yield* sql
-        .withTransaction(
-          insert("dropped with the transaction", id).pipe(Effect.andThen(Effect.fail("halfway"))),
-        )
-        .pipe(Effect.ignore);
+      const failsHalfway = insert("dropped with the transaction", id).pipe(
+        Effect.andThen(Effect.fail("halfway")),
+      );
+
+      yield* sql.withTransaction(failsHalfway).pipe(Effect.ignore);
 
       assert.deepStrictEqual(yield* find(id), []);
     }),

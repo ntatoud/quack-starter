@@ -29,8 +29,9 @@ function menuSideOf(isMobile: boolean, sidebarSide: "left" | "right"): "bottom" 
   return sidebarSide === "right" ? "left" : "right";
 }
 
-const displayName = ({ email, profile }: typeof User.Encoded) =>
-  profile ? fullName(profile) : email;
+function displayName({ email, profile }: typeof User.Encoded) {
+  return profile ? fullName(profile) : email;
+}
 
 function UserIdentity({ currentUser }: { currentUser: typeof User.Encoded }) {
   const { email, profile } = currentUser;

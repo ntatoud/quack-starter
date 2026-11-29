@@ -1,3 +1,4 @@
+import { AiClientId, GrantId } from "@quack/contracts/grants/grant";
 import { UserId } from "@quack/contracts/identity/user";
 import { Permission } from "@quack/contracts/permission";
 import { executor } from "@quack/effect-kysely/kysely";
@@ -9,10 +10,10 @@ import { db, isStorableId } from "#/database/db.ts";
 import type { AccessToken, GrantDraft, RefreshToken } from "#/modules/ai-clients/lib/grant.ts";
 
 const GrantRow = Schema.Struct({
-  aiClientId: Schema.String,
+  aiClientId: AiClientId,
   aiClientName: Schema.String,
   expiresAt: Schema.DateTimeUtcFromDate,
-  id: Schema.String,
+  id: GrantId,
   lastUsedAt: Schema.NullOr(Schema.DateTimeUtcFromDate),
   permissions: Schema.Array(Permission),
   redirectUri: Schema.String,
@@ -24,14 +25,14 @@ const GrantDraftRow = GrantRow.mapFields(Struct.omit(["id", "lastUsedAt"]));
 
 const AccessTokenRow = Schema.Struct({
   expiresAt: Schema.DateTimeUtcFromDate,
-  grantId: Schema.String,
+  grantId: GrantId,
   permissions: Schema.Array(Permission),
   resource: Schema.String,
   tokenHash: Schema.String,
 });
 
 const RefreshTokenRow = Schema.Struct({
-  grantId: Schema.String,
+  grantId: GrantId,
   permissions: Schema.Array(Permission),
   replaced: Schema.Boolean,
   resource: Schema.String,
@@ -194,7 +195,7 @@ export const grantQueries = Effect.gen(function* grantQueries() {
   // rotation to end instead of deadlocking with it.
   const lockGrant = SqlSchema.findAll({
     Request: Schema.String,
-    Result: Schema.Struct({ id: Schema.String }),
+    Result: Schema.Struct({ id: GrantId }),
     execute: (id) =>
       execute(db.selectFrom("grants").select("id").where("id", "=", id).forNoKeyUpdate()),
   });
@@ -259,7 +260,7 @@ export const grantQueries = Effect.gen(function* grantQueries() {
 
   const revokeOf = SqlSchema.findAll({
     Request: GrantRow.mapFields(Struct.pick(["id", "userId"])),
-    Result: Schema.Struct({ id: Schema.String }),
+    Result: Schema.Struct({ id: GrantId }),
     execute: ({ id, userId }) =>
       execute(
         db.deleteFrom("grants").where("id", "=", id).where("userId", "=", userId).returning("id"),
@@ -272,7 +273,7 @@ export const grantQueries = Effect.gen(function* grantQueries() {
      * approves them in their settings. None when the User gave no Grant of this id.
      */
     changePermissionsOf: Effect.fn("grantQueries.changePermissionsOf")(
-      (userId: UserId, id: string, permissions: readonly Permission[]) =>
+      (userId: UserId, id: GrantId, permissions: readonly Permission[]) =>
         isStorableId(userId) && isStorableId(id)
           ? changePermissionsOf({ id, permissions, userId }).pipe(Effect.orDie)
           : Effect.succeedNone,
@@ -329,19 +330,19 @@ export const grantQueries = Effect.gen(function* grantQueries() {
         Effect.orDie,
       ),
     ),
-    findOf: Effect.fn("grantQueries.findOf")((userId: UserId, aiClientId: string) =>
+    findOf: Effect.fn("grantQueries.findOf")((userId: UserId, aiClientId: AiClientId) =>
       isStorableId(userId) ? findOf({ aiClientId, userId }).pipe(Effect.orDie) : Effect.succeedNone,
     ),
     /** Expired ones too, last used first, then those never used. */
     listOf: Effect.fn("grantQueries.listOf")((userId: UserId) =>
       isStorableId(userId) ? listOf(userId).pipe(Effect.orDie) : Effect.succeed([]),
     ),
-    markUsed: Effect.fn("grantQueries.markUsed")((id: string, lastUsedAt: DateTime.Utc) =>
+    markUsed: Effect.fn("grantQueries.markUsed")((id: GrantId, lastUsedAt: DateTime.Utc) =>
       markUsed({ id, lastUsedAt }).pipe(Effect.orDie),
     ),
-    revoke: Effect.fn("grantQueries.revoke")((id: string) => revoke(id).pipe(Effect.orDie)),
+    revoke: Effect.fn("grantQueries.revoke")((id: GrantId) => revoke(id).pipe(Effect.orDie)),
     /** False when the User gave no Grant of this id. */
-    revokeOf: Effect.fn("grantQueries.revokeOf")((userId: UserId, id: string) =>
+    revokeOf: Effect.fn("grantQueries.revokeOf")((userId: UserId, id: GrantId) =>
       isStorableId(userId) && isStorableId(id)
         ? revokeOf({ id, userId }).pipe(
             Effect.map((revoked) => revoked.length > 0),

@@ -1,9 +1,14 @@
-const orDefault = (value: string | undefined, fallback: string) =>
-  value === undefined || value === "" ? fallback : value;
+function orDefault(value: string | undefined, fallback: string) {
+  return value === undefined || value === "" ? fallback : value;
+}
 
-export const devMailEnv = (
+export function devMailEnv(
   env: Readonly<Record<string, string | undefined>>,
-): Record<"MAIL_FROM" | "SMTP_URL", string> => ({
-  MAIL_FROM: orDefault(env.MAIL_FROM, "Quack <no-reply@quack.dev>"),
-  SMTP_URL: orDefault(env.SMTP_URL, "smtp://127.0.0.1:10250"),
-});
+): Record<"MAIL_FROM" | "SMTP_URL", string> {
+  const { MAIL_FROM, SMTP_URL } = env;
+
+  return {
+    MAIL_FROM: orDefault(MAIL_FROM, "Quack <no-reply@quack.dev>"),
+    SMTP_URL: orDefault(SMTP_URL, "smtp://127.0.0.1:10250"),
+  };
+}

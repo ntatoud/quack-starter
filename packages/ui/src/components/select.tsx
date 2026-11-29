@@ -95,11 +95,11 @@ function SelectGroupLabel({
   );
 }
 
-function SelectItem<T = string>({
+function SelectItem<Value = string>({
   className,
   children,
   ...props
-}: WithClassName<Omit<ComponentProps<typeof SelectItemPrimitive<T>>, "children">> & {
+}: WithClassName<Omit<ComponentProps<typeof SelectItemPrimitive<Value>>, "children">> & {
   children?: ReactNode;
 }): ReactElement {
   return (

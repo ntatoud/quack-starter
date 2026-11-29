@@ -8,7 +8,9 @@ import type { HttpClientRequest } from "effect/http";
 
 import { ServerConfig } from "#/config.ts";
 
-const familyOf = (address: string) => (isIP(address) === 6 ? "ipv6" : "ipv4");
+function familyOf(address: string) {
+  return isIP(address) === 6 ? "ipv6" : "ipv4";
+}
 
 // The private, loopback, and special-use ranges of the IANA registries (RFC 6890 and its updates):
 // none is a public server's, and reaching one would let a request probe Quack's own network. One list
@@ -61,13 +63,16 @@ loopback.addSubnet("127.0.0.0", 8, "ipv4");
 
 loopback.addAddress("::1", "ipv6");
 
-const reachable = (allowLoopback: boolean) => (address: string) => {
-  const family = familyOf(address);
+function reachable(allowLoopback: boolean) {
+  return (address: string) => {
+    const family = familyOf(address);
 
-  return (
-    (allowLoopback && loopback.check(address, family)) || !notPublic[family].check(address, family)
-  );
-};
+    return (
+      (allowLoopback && loopback.check(address, family)) ||
+      !notPublic[family].check(address, family)
+    );
+  };
+}
 
 /** Why a host is refused, as the `Error` Node's `lookup` callback takes. */
 const LookupRefused = Schema.TaggedStruct("LookupRefused", { error: Schema.instanceOf(Error) });
@@ -80,11 +85,10 @@ function refuse(message: string): Effect.Effect<never, typeof LookupRefused.Type
  * Resolves as Node does, then refuses the host if any of its addresses is not reachable. Node's `lookup`
  * option takes a callback: the one place this module speaks it.
  */
-const guardedLookup =
-  (
-    isReachable: (address: string) => boolean,
-  ): NonNullable<NodeHttpClient.HttpAgentOptions["lookup"]> =>
-  (hostname, options, reply) => {
+function guardedLookup(
+  isReachable: (address: string) => boolean,
+): NonNullable<NodeHttpClient.HttpAgentOptions["lookup"]> {
+  return (hostname, options, reply) => {
     const resolved = Effect.gen(function* resolve() {
       const addresses = yield* Effect.tryPromise({
         catch: (error) =>
@@ -121,14 +125,16 @@ const guardedLookup =
       }),
     );
   };
+}
 
-const refusedLiteral = (request: HttpClientRequest.HttpClientRequest, address: string) =>
-  new HttpClientError.HttpClientError({
+function refusedLiteral(request: HttpClientRequest.HttpClientRequest, address: string) {
+  return new HttpClientError.HttpClientError({
     reason: new HttpClientError.TransportError({
       description: `${address} is not a public address`,
       request,
     }),
   });
+}
 
 /**
  * The `HttpClient` that fetches AI Clients' documents: through `node:http`, which follows no
@@ -139,6 +145,10 @@ const refusedLiteral = (request: HttpClientRequest.HttpClientRequest, address: s
 export const AiClientHttpClient = Layer.unwrap(
   Effect.gen(function* AiClientHttpClient() {
     const isReachable = reachable(yield* ServerConfig.allowLoopbackHttpAiClients);
+
+    const nodeHttpClient = NodeHttpClient.layerNodeHttpOptions({
+      lookup: guardedLookup(isReachable),
+    });
 
     return Layer.effect(
       HttpClient.HttpClient,
@@ -157,8 +167,6 @@ export const AiClientHttpClient = Layer.unwrap(
           }),
         ),
       ),
-    ).pipe(
-      Layer.provide(NodeHttpClient.layerNodeHttpOptions({ lookup: guardedLookup(isReachable) })),
-    );
+    ).pipe(Layer.provide(nodeHttpClient));
   }),
 );

@@ -40,8 +40,9 @@ PasswordResetEmail.PreviewProps = {
 
 export default PasswordResetEmail;
 
-export const passwordReset = async (props: PasswordResetProps): Promise<RenderedEmail> =>
-  await renderEmail(
+export async function passwordReset(props: PasswordResetProps): Promise<RenderedEmail> {
+  return await renderEmail(
     `Reset your ${brand.name} password`,
     <PasswordResetEmail url={props.url} lifetime={props.lifetime} />,
   );
+}

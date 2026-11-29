@@ -1,4 +1,4 @@
-import { Cache, Clock, Duration, Effect, Exit, Option, Schema, Stream } from "effect";
+import { Cache, Clock, DateTime, Duration, Effect, Exit, Option, Schema, Stream } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import type { HttpClientResponse } from "effect/http";
 
@@ -14,32 +14,42 @@ const AiClientDocumentUnavailable = Schema.TaggedStruct("AiClientDocumentUnavail
   reason: Schema.String,
 });
 
-const unavailable = (reason: string) => AiClientDocumentUnavailable.make({ reason });
+function unavailable(reason: string) {
+  return AiClientDocumentUnavailable.make({ reason });
+}
 
-const secondsIn = (directives: readonly string[], name: string) => {
+function secondsIn(directives: readonly string[], name: string) {
   const directive = directives.find((candidate) => candidate.startsWith(`${name}=`));
   const seconds = Number(directive?.slice(name.length + 1));
 
   return directive !== undefined && Number.isInteger(seconds) ? seconds : undefined;
-};
+}
 
 /** The lifetime `Expires` gives, counted from the response's `Date`, or from now without one. */
-const secondsUntilExpires = (
+function secondsUntilExpires(
   headers: HttpClientResponse.HttpClientResponse["headers"],
   nowMillis: number,
-) => {
-  const expires = Date.parse(headers.expires ?? "");
-  const date = Date.parse(headers.date ?? "");
+) {
+  const { date: dateHeader, expires: expiresHeader } = headers;
+  const expires = Option.flatMap(Option.fromNullishOr(expiresHeader), DateTime.make);
+  const date = Option.flatMap(Option.fromNullishOr(dateHeader), DateTime.make);
 
-  return Number.isNaN(expires) ? 0 : (expires - (Number.isNaN(date) ? nowMillis : date)) / 1000;
-};
+  return Option.match(expires, {
+    onNone: () => 0,
+    onSome: (until) =>
+      (DateTime.toEpochMillis(until) -
+        Option.match(date, { onNone: () => nowMillis, onSome: DateTime.toEpochMillis })) /
+      1000,
+  });
+}
 
 /**
  * How long the document may be reused (RFC 9111 s4.2): its lifetime by `s-maxage`, `max-age`, or
  * `Expires`, less its `Age`. Zero when the headers give none: no heuristic freshness.
  */
-const freshnessOf = (response: HttpClientResponse.HttpClientResponse, nowMillis: number) => {
+function freshnessOf(response: HttpClientResponse.HttpClientResponse, nowMillis: number) {
   const { headers } = response;
+  const { age } = headers;
 
   const directives = (headers["cache-control"] ?? "")
     .split(",")
@@ -55,15 +65,15 @@ const freshnessOf = (response: HttpClientResponse.HttpClientResponse, nowMillis:
     secondsIn(directives, "max-age") ??
     secondsUntilExpires(headers, nowMillis);
 
-  const remaining = lifetime - (Number(headers.age) || 0);
+  const remaining = lifetime - (Number(age) || 0);
 
   return remaining > 0
     ? Duration.min(Duration.seconds(remaining), longestFreshness)
     : Duration.zero;
-};
+}
 
-const bodyOf = (response: HttpClientResponse.HttpClientResponse) =>
-  Stream.runFoldEffect(
+function bodyOf(response: HttpClientResponse.HttpClientResponse) {
+  return Stream.runFoldEffect(
     response.stream,
     () => new Uint8Array(0),
     (body, chunk) =>
@@ -77,6 +87,7 @@ const bodyOf = (response: HttpClientResponse.HttpClientResponse) =>
         : unavailable("its body could not be read"),
     ),
   );
+}
 
 /**
  * Fetches documents through the `HttpClient` it is given, which must follow no redirect and refuse

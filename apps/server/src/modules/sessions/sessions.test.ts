@@ -1,7 +1,7 @@
 import { NodeCrypto } from "@effect/platform-node";
 import { assert, it } from "@effect/vitest";
-import { TimeZone } from "@quack/contracts/identity/user";
-import type { Email, Password } from "@quack/contracts/identity/user";
+import { Email } from "@quack/contracts/identity/user";
+import type { Password } from "@quack/contracts/identity/user";
 import {
   Clock,
   DateTime,
@@ -12,7 +12,6 @@ import {
   Option,
   Redacted,
   References,
-  Schema,
   Struct,
 } from "effect";
 import { Digest } from "effect/crypto";
@@ -38,20 +37,25 @@ const maxAge = Duration.toSeconds(sessionLifetime);
 const password = Redacted.make("correct horse battery staple");
 
 /** The email as typed, not normalized: the server must normalize it. */
-const asTyped = (email: string) => email as Email;
+function asTyped(email: string) {
+  return Email.make(email);
+}
 
-const assertCookieCleared = (setCookie: readonly string[]) => {
+function assertCookieCleared(setCookie: readonly string[]) {
   assert.lengthOf(setCookie, 1);
   assert.match(setCookie[0] ?? "", /^session=; .*Max-Age=0/u);
-};
+}
 
-const sessionsApi = (env: Record<string, string>) =>
-  testApi({ env: { PUBLIC_URL: "https://quack.test/ignored", ...env } });
+function sessionsApi(env: Record<string, string>) {
+  return testApi({ env: { PUBLIC_URL: "https://quack.test/ignored", ...env } });
+}
 
 // Every browser of these tests has the same address, none: the limits are those of `sessions-limits.test.ts`.
 const roomyLimits = { SIGN_UPS_PER_IP: "1000" };
 
-const withApi = (env: Record<string, string> = roomyLimits) => Effect.provide(sessionsApi(env));
+function withApi(env: Record<string, string> = roomyLimits) {
+  return Effect.provide(sessionsApi(env));
+}
 
 it.effect("signs a visitor up as a user, and answers with their public User", () =>
   Effect.gen(function* signsVisitorUpUser() {
@@ -79,7 +83,7 @@ it.effect("signs a visitor up as a user, and answers with their public User", ()
 it.effect("keeps the time zone the browser sent at sign-up", () =>
   Effect.gen(function* keepsTimeZoneBrowser() {
     const browser = yield* makeBrowser;
-    const tokyo = yield* Schema.decodeEffect(TimeZone)("Asia/Tokyo");
+    const tokyo = DateTime.zoneMakeNamedUnsafe("Asia/Tokyo");
 
     const { user } = yield* browser.signUp(asTyped("ada.tokyo@example.com"), tokyo);
 
@@ -297,11 +301,12 @@ it.effect("fails me with Unauthenticated for a Session the server does not know"
 
 const sessionExtensionThreshold = Duration.days(15);
 
-const sha256Hex = (text: string) =>
-  Digest.Digest.pipe(
+function sha256Hex(text: string) {
+  return Digest.Digest.pipe(
     Effect.flatMap((digest) => digest.digestHex(Digest.sha256, new TextEncoder().encode(text))),
     Effect.provide(NodeCrypto.layerDigest),
   );
+}
 
 it.effect(
   "fails me with Unauthenticated once the Session has expired: 30 days with no request",
@@ -506,14 +511,17 @@ it.effect("stores the SHA-256 of the token, never the token, with the expiry of 
 );
 
 /** How `effect` ends, and what it logs on the way, each line as its message and the User it names. */
-const loggedBy = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.gen(function* runLoggedBy() {
+function loggedBy<Success, Failure, Requirements>(
+  effect: Effect.Effect<Success, Failure, Requirements>,
+) {
+  return Effect.gen(function* runLoggedBy() {
     const lines: { message: unknown; userId: unknown }[] = [];
 
     const logger = Logger.make(({ message, fiber }) => {
+      const { userId } = fiber.getRef(References.CurrentLogAnnotations);
       lines.push({
         message: Array.isArray(message) && message.length === 1 ? message[0] : message,
-        userId: fiber.getRef(References.CurrentLogAnnotations).userId,
+        userId,
       });
     });
 
@@ -521,6 +529,7 @@ const loggedBy = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
 
     return { exit, lines };
   });
+}
 
 const modelLimits = {
   PASSWORD_CHANGE_FAILURES_PER_USER: "1000",

@@ -6,20 +6,21 @@ vi.setConfig({ testTimeout: 15_000 });
 
 type ColorScheme = "light" | "dark";
 
-const emulateColorScheme = async (value: ColorScheme) =>
-  await cdp().send("Emulation.setEmulatedMedia", {
+async function emulateColorScheme(value: ColorScheme) {
+  return await cdp().send("Emulation.setEmulatedMedia", {
     features: [{ name: "prefers-color-scheme", value }],
   });
+}
 
 // `null` is a page whose root has no `data-color-scheme`, as before the Preferences are read.
-const setup = async (choice: "system" | ColorScheme | null, system: ColorScheme) => {
+async function setup(choice: "system" | ColorScheme | null, system: ColorScheme) {
   onTestFinished(async () => {
-    delete document.documentElement.dataset.colorScheme;
+    delete document.documentElement.dataset["colorScheme"];
     await emulateColorScheme("light");
   });
   await emulateColorScheme(system);
 
-  if (choice !== null) document.documentElement.dataset.colorScheme = choice;
+  if (choice !== null) document.documentElement.dataset["colorScheme"] = choice;
   await render(
     <div data-testid="box" className="bg-background dark:border-2">
       Box
@@ -31,7 +32,7 @@ const setup = async (choice: "system" | ColorScheme | null, system: ColorScheme)
     background: () => getComputedStyle(box).backgroundColor,
     isDarkVariant: () => getComputedStyle(box).borderTopWidth === "2px",
   };
-};
+}
 
 const lightBackground = "oklch(1 0 0)";
 const darkBackground = "oklch(0.145 0 0)";

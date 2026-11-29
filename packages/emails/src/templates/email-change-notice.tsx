@@ -12,7 +12,9 @@ interface EmailChangeNoticeProps {
 
 // Enough for the User to recognize the email they asked for, too little to give it away to whoever else reads this inbox.
 // The stars are as many whatever the length, which they would otherwise tell.
-const mask = (email: string) => `${email.slice(0, 1)}***${email.slice(email.lastIndexOf("@"))}`;
+function mask(email: string) {
+  return `${email.slice(0, 1)}***${email.slice(email.lastIndexOf("@"))}`;
+}
 
 function EmailChangeNoticeEmail({ newEmail }: EmailChangeNoticeProps): ReactElement {
   return (
@@ -38,8 +40,9 @@ EmailChangeNoticeEmail.PreviewProps = {
 
 export default EmailChangeNoticeEmail;
 
-export const emailChangeNotice = async (props: EmailChangeNoticeProps): Promise<RenderedEmail> =>
-  await renderEmail(
+export async function emailChangeNotice(props: EmailChangeNoticeProps): Promise<RenderedEmail> {
+  return await renderEmail(
     `Your ${brand.name} email is changing`,
     <EmailChangeNoticeEmail newEmail={props.newEmail} />,
   );
+}

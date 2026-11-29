@@ -10,13 +10,13 @@ import { CredentialsForm } from "#/features/identity/lib/credentials-form.tsx";
 import { tooManyAttemptsMessage } from "#/features/identity/lib/too-many-attempts-message.ts";
 import { api } from "#/lib/api.ts";
 
-const submitFailure = (cause: unknown) => {
+function submitFailure(cause: unknown) {
   if (Schema.is(InvalidCredentials)(cause)) return "Wrong email or password.";
 
   if (Schema.is(TooManyAttempts)(cause)) return tooManyAttemptsMessage(cause.retryAfter);
 
   return "Could not sign in. Try again.";
-};
+}
 
 export function SignInForm({
   onSignedIn,

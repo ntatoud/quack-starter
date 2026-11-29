@@ -12,7 +12,7 @@ import {
 import { cn } from "cn";
 
 import { Button } from "@quack/ui/components/button";
-import { XIcon } from "lucide-react";
+import { DialogCloseButton } from "#/lib/dialog-close-button.tsx";
 
 function DialogContent({
   className,
@@ -35,14 +35,7 @@ function DialogContent({
         {...props}
       >
         {children}
-        {showCloseButton && (
-          <DialogClose
-            render={<Button variant="ghost" className="absolute top-2 right-2" size="icon-sm" />}
-          >
-            <XIcon />
-            <span className="sr-only">Close</span>
-          </DialogClose>
-        )}
+        {showCloseButton && <DialogCloseButton />}
       </DialogContentPrimitive>
     </>
   );

@@ -1,15 +1,9 @@
 import type { ReactElement } from "react";
-import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-} from "@quack/ui/components/combobox";
+import { Combobox, ComboboxInput } from "@quack/ui/components/combobox";
 
 import type { FieldOption } from "#/field-option.ts";
 import { FieldControlError } from "#/field-control-error.tsx";
+import { FormComboboxOptions } from "#/form-combobox-options.tsx";
 import { useFieldControl } from "#/use-field-control.ts";
 
 export function FormComboboxField({
@@ -51,16 +45,7 @@ export function FormComboboxField({
           aria-invalid={invalid}
           aria-describedby={describedBy}
         />
-        <ComboboxContent>
-          <ComboboxEmpty>{empty}</ComboboxEmpty>
-          <ComboboxList>
-            {options.map((option) => (
-              <ComboboxItem key={option.value} value={option.value} label={option.label}>
-                {option.label}
-              </ComboboxItem>
-            ))}
-          </ComboboxList>
-        </ComboboxContent>
+        <FormComboboxOptions options={options} empty={empty} />
       </Combobox>
       <FieldControlError control={control} />
     </>

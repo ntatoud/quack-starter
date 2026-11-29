@@ -1,6 +1,14 @@
 import type { ValidationError } from "@tanstack/react-form";
 
-const isText = (error: ValidationError): error is string => typeof error === "string";
+function isText(error: ValidationError): error is string {
+  return typeof error === "string";
+}
+
+function isMessage(error: ValidationError): error is Message {
+  return (
+    typeof error === "object" && error !== null && (!("message" in error) || isText(error.message))
+  );
+}
 
 export interface Message {
   message?: string;
@@ -9,9 +17,13 @@ export interface Message {
 export type IssuesByPath = Readonly<Record<string, readonly Message[]>>;
 
 /** Schema validators report their issues by path; a function validator reports a string, or nothing. */
-export const isIssuesByPath = (error: ValidationError): error is IssuesByPath =>
-  typeof error === "object" && error !== null;
+export function isIssuesByPath(error: ValidationError): error is IssuesByPath {
+  return typeof error === "object" && error !== null;
+}
 
 /** Schema validators report issues; function validators may return a plain string. */
-export const toMessage = (error: ValidationError): Message | undefined =>
-  isText(error) ? { message: error } : (error as Message | undefined);
+export function toMessage(error: ValidationError): Message | undefined {
+  if (isText(error)) return { message: error };
+
+  return isMessage(error) ? error : undefined;
+}

@@ -13,7 +13,11 @@ interface Location {
   readonly rest: string;
 }
 
-const srcOf = (path: string) => /^(?<src>.*\/src)\//u.exec(path)?.groups?.src;
+const srcOf = (path: string) => {
+  const { src } = /^(?<src>.*\/src)\//u.exec(path)?.groups ?? {};
+
+  return src;
+};
 
 const locate = (path: string): Location | undefined => {
   const match = /^.*\/src\/(?<area>modules|features)\/(?<module>[^/]+)\/(?<rest>.+)$/u.exec(path);

@@ -61,16 +61,17 @@ const composeUp = Effect.fn("composeUp")(function* composeUpCommand(
 ) {
   const path = yield* Path.Path;
   const composeFile = path.join(yield* repoRoot, "compose.yaml");
+  const { PORTLESS } = env;
 
   return ChildProcess.make(
-    env.PORTLESS === "0" ? "docker" : "portless",
+    PORTLESS === "0" ? "docker" : "portless",
     ["compose", "-f", composeFile, "up", "-d", "--wait"],
     { stderr: "inherit", stdout: "inherit" },
   );
 });
 
-const git = (args: readonly string[]) =>
-  Effect.gen(function* gitLines() {
+function git(args: readonly string[]) {
+  return Effect.gen(function* gitLines() {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const root = yield* repoRoot;
 
@@ -81,6 +82,7 @@ const git = (args: readonly string[]) =>
     Effect.map((lines) => lines.filter((line) => line !== "")),
     Effect.orElseSucceed((): readonly string[] => []),
   );
+}
 
 const worktreeBranch = Effect.gen(function* branchOrFolder() {
   const path = yield* Path.Path;
@@ -115,11 +117,12 @@ const chooseDatabase = Effect.fn("chooseDatabase")(function* chooseDatabase(
   env: Readonly<Record<string, string | undefined>>,
 ) {
   const migrations = yield* branchMigrations;
+  const { DEV_DATABASE } = env;
 
   const name = databaseFor({
     branch: yield* worktreeBranch,
     defaultMigrations: yield* defaultBranchMigrations,
-    devDatabase: env.DEV_DATABASE,
+    devDatabase: DEV_DATABASE,
     migrations,
   });
 
@@ -132,13 +135,14 @@ const chooseDatabase = Effect.fn("chooseDatabase")(function* chooseDatabase(
   return { migrations, name };
 });
 
-const onServer = (database: string) =>
-  Effect.provide(
+function onServer(database: string) {
+  return Effect.provide(
     PgClient.layer({
       transformResultNames: String.snakeToCamel,
       url: Redacted.make(`${serverUrl}/${database}`),
     }),
   );
+}
 
 const checkMigrationsRecorded = Effect.fn("checkMigrationsRecorded")(
   function* checkMigrationsRecorded(database: string, migrations: readonly string[]) {
@@ -162,15 +166,16 @@ const checkMigrationsRecorded = Effect.fn("checkMigrationsRecorded")(
   (effect, database) => effect.pipe(onServer(database), Effect.scoped),
 );
 
-const recordsNoMigration = (database: string) =>
-  Effect.gen(function* runRecordsNoMigration() {
+function recordsNoMigration(database: string) {
+  return Effect.gen(function* runRecordsNoMigration() {
     if (!(yield* migrationsTableExists)) return true;
 
     return (yield* appliedMigrations).length === 0;
   }).pipe(onServer(database), Effect.scoped);
+}
 
-const createDatabaseIfMissing = (name: string) =>
-  Effect.gen(function* runCreateDatabaseIfMissing() {
+function createDatabaseIfMissing(name: string) {
+  return Effect.gen(function* runCreateDatabaseIfMissing() {
     const sql = yield* SqlClient;
 
     const exists = sql`SELECT 1 FROM pg_database WHERE datname = ${name}`.pipe(
@@ -186,6 +191,7 @@ const createDatabaseIfMissing = (name: string) =>
       ),
     );
   }).pipe(onServer("postgres"), Effect.scoped);
+}
 
 export const startPostgres = Effect.fn("startPostgres")(function* startPostgres(
   env: Readonly<Record<string, string | undefined>>,
@@ -217,7 +223,7 @@ export const devDatabaseUrl = Effect.fn("devDatabaseUrl")(function* devDatabaseU
   env: Readonly<Record<string, string | undefined>>,
   { seed }: { readonly seed: boolean },
 ) {
-  const given = env.DATABASE_URL;
+  const { DATABASE_URL: given } = env;
 
   if (given !== undefined && given !== "") return given;
   yield* startPostgres(env);

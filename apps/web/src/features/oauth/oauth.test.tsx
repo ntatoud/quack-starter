@@ -19,17 +19,19 @@ const params = {
 
 const url = `/oauth/authorize?${new URLSearchParams(params)}`;
 
-const checked = (fields: Partial<typeof AuthorizationRequest.Encoded> = {}) => ({
-  aiClient: { host: "claude.ai", id: clientId, name: "Claude" },
-  consentRemembered: false,
-  csrfToken: "the-csrf-token",
-  grantablePermissions: ["todos:list", "todos:write", "todos:delete"],
-  grantedPermissions: null,
-  loopbackOnly: false,
-  permissions: ["todos:list", "todos:write", "todos:delete"],
-  redirectHost: "claude.ai",
-  ...fields,
-});
+function checked(fields: Partial<typeof AuthorizationRequest.Encoded> = {}) {
+  return {
+    aiClient: { host: "claude.ai", id: clientId, name: "Claude" },
+    consentRemembered: false,
+    csrfToken: "the-csrf-token",
+    grantablePermissions: ["todos:list", "todos:write", "todos:delete"],
+    grantedPermissions: null,
+    loopbackOnly: false,
+    permissions: ["todos:list", "todos:write", "todos:delete"],
+    redirectHost: "claude.ai",
+    ...fields,
+  };
+}
 
 const endpoints = {
   "/api/oauth/authorize/approve": "approve",
@@ -40,20 +42,22 @@ const endpoints = {
 
 type Endpoint = (typeof endpoints)[keyof typeof endpoints];
 
-const endpointOf = (request: Request): Endpoint | undefined =>
-  Object.entries(endpoints).find(([path]) => path === new URL(request.url).pathname)?.[1];
+function endpointOf(request: Request): Endpoint | undefined {
+  return Object.entries(endpoints).find(([path]) => path === new URL(request.url).pathname)?.[1];
+}
 
 /**
  * The API of the consent page: the check answers `request`, and a decision goes back to `returnUrl` (a hash on the
  * test's own page, since the browser cannot be sent to the AI Client's site). A test replaces how one endpoint
  * answers in `overrides`, and reads what the page sent with `sent`.
  */
-const oauthApi = (request: ReturnType<typeof checked> = checked()) => {
+function oauthApi(request: ReturnType<typeof checked> = checked()) {
   const requests: { readonly endpoint: Endpoint; readonly body: unknown }[] = [];
   const overrides: Partial<Record<Endpoint, ApiHandler>> = {};
 
-  const returnUrl = (outcome: string) =>
-    `${location.origin}${location.pathname}${location.search}#${outcome}`;
+  function returnUrl(outcome: string) {
+    return `${location.origin}${location.pathname}${location.search}#${outcome}`;
+  }
 
   const answer: Record<Endpoint, ApiHandler> = {
     approve: () => Response.json({ redirectTo: returnUrl("approved") }),
@@ -62,7 +66,7 @@ const oauthApi = (request: ReturnType<typeof checked> = checked()) => {
     signOut: () => new Response(null, { status: 204 }),
   };
 
-  const handler: ApiHandler = async (incoming) => {
+  async function handler(incoming: Request): Promise<Response> {
     const endpoint = endpointOf(incoming);
 
     if (endpoint === undefined) return new Response(null, { status: 404 });
@@ -71,34 +75,47 @@ const oauthApi = (request: ReturnType<typeof checked> = checked()) => {
     requests.push({ body: body === "" ? undefined : JSON.parse(body), endpoint });
 
     return await (overrides[endpoint] ?? answer[endpoint])(incoming);
-  };
+  }
 
-  const sent = (endpoint: Endpoint) =>
-    requests.flatMap((entry) => (entry.endpoint === endpoint ? [entry.body] : []));
+  function sent(endpoint: Endpoint) {
+    return requests.flatMap((entry) => (entry.endpoint === endpoint ? [entry.body] : []));
+  }
 
   return { handler, overrides, sent };
-};
+}
 
 type OauthApi = ReturnType<typeof oauthApi>;
 
-const visit = async (api: OauthApi, at = url) => {
+async function visit(api: OauthApi, at = url) {
   // The decisions of an earlier test left their hash on the page of the browser.
   history.replaceState(null, "", `${location.pathname}${location.search}`);
 
   return await renderApp(at, { api: api.handler, currentUser: ada });
-};
+}
 
-const failed: ApiHandler = () => new Response(null, { status: 500 });
+function failed(): Response {
+  return new Response(null, { status: 500 });
+}
 
-const permission = (name: string) => page.getByRole("checkbox", { exact: true, name });
+function permission(name: string) {
+  return page.getByRole("checkbox", { exact: true, name });
+}
 
-const approve = () => page.getByRole("button", { name: "Approve" });
+function approve() {
+  return page.getByRole("button", { name: "Approve" });
+}
 
-const deny = () => page.getByRole("button", { name: "Deny" });
+function deny() {
+  return page.getByRole("button", { name: "Deny" });
+}
 
-const sentence = () => page.getByRole("heading", { level: 1 });
+function sentence() {
+  return page.getByRole("heading", { level: 1 });
+}
 
-const alert = () => page.getByRole("alert").filter({ hasText: /\S/u });
+function alert() {
+  return page.getByRole("alert").filter({ hasText: /\S/u });
+}
 
 describe("the authorization page", () => {
   it("says in one sentence who asks for what, and focuses it", async () => {

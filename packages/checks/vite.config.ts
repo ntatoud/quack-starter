@@ -1,8 +1,10 @@
 import { defineConfig } from "vite-plus";
 
+const { CI = "" } = process.env;
+
 export default defineConfig({
   test: {
-    allowOnly: (process.env.CI ?? "") === "",
+    allowOnly: CI === "",
     environment: "node",
     include: ["src/**/*.test.ts"],
     retry: 0,

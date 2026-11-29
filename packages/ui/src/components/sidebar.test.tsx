@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { setPlatform } from "@ui-sdk/core/testing";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -12,21 +13,28 @@ import {
 
 vi.setConfig({ testTimeout: 15_000 });
 
-const renderSidebar = async (
+async function renderSidebar(
   props: Pick<React.ComponentProps<typeof Sidebar>, "side" | "collapsible">,
-) =>
-  await render(
+) {
+  function sidebarContent(): ReactElement {
+    return (
+      <SidebarContent>
+        <a href="/somewhere">Somewhere</a>
+      </SidebarContent>
+    );
+  }
+
+  return await render(
     <SidebarProvider>
-      <Sidebar {...props}>
-        <SidebarContent>
-          <a href="/somewhere">Somewhere</a>
-        </SidebarContent>
-      </Sidebar>
+      <Sidebar {...props}>{sidebarContent()}</Sidebar>
       <SidebarTrigger />
     </SidebarProvider>,
   );
+}
 
-const sidebar = () => document.querySelector<HTMLElement>("[data-slot=sidebar][data-state]");
+function sidebar() {
+  return document.querySelector<HTMLElement>("[data-slot=sidebar][data-state]");
+}
 
 describe("the Sidebar on a narrow screen", () => {
   it.each(["left", "right"] as const)(
@@ -79,10 +87,10 @@ describe("the Sidebar on a wide screen", () => {
       expect(sidebar()).toHaveAttribute("data-state", "expanded");
 
       await userEvent.keyboard(`{${mod}>}b{/${mod}}`);
-      await expect.poll(() => sidebar()?.dataset.state).toBe("collapsed");
+      await expect.poll(() => sidebar()?.dataset["state"]).toBe("collapsed");
 
       await userEvent.keyboard(`{${mod}>}b{/${mod}}`);
-      await expect.poll(() => sidebar()?.dataset.state).toBe("expanded");
+      await expect.poll(() => sidebar()?.dataset["state"]).toBe("expanded");
     },
   );
 });

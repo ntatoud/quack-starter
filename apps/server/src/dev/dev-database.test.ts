@@ -6,12 +6,13 @@ import type { ChildProcess } from "effect/process";
 
 import { devDatabaseUrl, devDatabaseUrlOrDie } from "#/dev/dev-database.ts";
 
-const commandLine = (command: ChildProcess.Command) =>
-  command._tag === "StandardCommand"
+function commandLine(command: ChildProcess.Command) {
+  return command._tag === "StandardCommand"
     ? CommandLine.display([command.command, ...command.args])
     : "a pipe";
+}
 
-const spawnerAnswering = (exitCodeOf: (commandLine: string) => number) => {
+function spawnerAnswering(exitCodeOf: (commandLine: string) => number) {
   const ran: string[] = [];
 
   const layer = Layer.succeed(
@@ -29,9 +30,11 @@ const spawnerAnswering = (exitCodeOf: (commandLine: string) => number) => {
   );
 
   return { layer, ran };
-};
+}
 
-const composeFails = (line: string) => (line.includes("compose") ? 17 : 0);
+function composeFails(line: string) {
+  return line.includes("compose") ? 17 : 0;
+}
 
 describe("devDatabaseUrl()", () => {
   it.effect("answers a DATABASE_URL set by hand as given, with no Docker", () => {

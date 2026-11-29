@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import type { Email } from "@quack/contracts/identity/user";
+import { Email } from "@quack/contracts/identity/user";
 import { Effect, Redacted } from "effect";
 
 import { mailsTo, makeBrowser, testApi } from "#/modules/testing/index.ts";
@@ -7,14 +7,19 @@ import { mailsTo, makeBrowser, testApi } from "#/modules/testing/index.ts";
 const password = Redacted.make("correct horse battery staple");
 
 /** The email as typed, not normalized: the server must normalize it. */
-const asTyped = (email: string) => email as Email;
+function asTyped(email: string) {
+  return Email.make(email);
+}
 
-const withConfig = (env: Record<string, string>) =>
-  testApi({ env: { PUBLIC_URL: "https://quack.test/ignored", ...env } });
+function withConfig(env: Record<string, string>) {
+  return testApi({ env: { PUBLIC_URL: "https://quack.test/ignored", ...env } });
+}
 
 const wrongPassword = Redacted.make("not the password of anyone");
 
-const withLimits = (env: Record<string, string> = {}) => Effect.provide(withConfig(env));
+function withLimits(env: Record<string, string> = {}) {
+  return Effect.provide(withConfig(env));
+}
 
 const newPassword = Redacted.make("a brand new password, chosen");
 

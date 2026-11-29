@@ -16,30 +16,31 @@ import { inBackground } from "#/lib/in-background.ts";
  * (`Route.useSearch()`), and every change of the table navigates. Its pages are links.
  */
 export function useRouterDataTable<
-  S extends DataTableStateValue,
-  const Filters extends DataTableFiltersOf<S> = object,
+  State extends DataTableStateValue,
+  const Filters extends DataTableFiltersOf<State> = object,
 >({
   search,
   ...options
 }: {
-  search: S;
-  defaultSorting: DataTableSorting<NonNullable<S["orderBy"]>>;
+  search: State;
+  defaultSorting: DataTableSorting<NonNullable<State["orderBy"]>>;
   defaultPageSize?: number;
-  filters?: Filters & Record<Exclude<keyof Filters, DataTableFilterKey<S>>, never>;
-}): DataTableController<S, Filters> {
+  filters?: Filters & Record<Exclude<keyof Filters, DataTableFilterKey<State>>, never>;
+}): DataTableController<State, Filters> {
   const router = useRouter();
   const navigate = useNavigate();
 
-  // The router types a search by route; this store keeps the route it is on, whose search is `S`.
-  const to = (next: (state: S) => S, replace?: boolean) =>
-    ({
+  // The router types a search by route; this store keeps the route it is on, whose search is `State`.
+  function to(next: (state: State) => State, replace?: boolean) {
+    return {
       replace,
       resetScroll: false,
-      search: (current: S) => next(current),
+      search: (current: State) => next(current),
       to: ".",
-    }) as never;
+    } as never;
+  }
 
-  const store: DataTableStore<S> = {
+  const store: DataTableStore<State> = {
     link: (next) => ({
       href: router.buildLocation(to(next)).href,
       onClick: (event) => {
@@ -56,5 +57,5 @@ export function useRouterDataTable<
     },
   };
 
-  return useDataTable<S, Filters>({ store, ...options });
+  return useDataTable<State, Filters>({ store, ...options });
 }

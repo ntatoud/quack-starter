@@ -18,10 +18,10 @@ export function DevQuickSignIn({
 }): ReactElement {
   const signIn = useMutation(api.sessions.signIn.mutationOptions({ onSuccess: onSignedIn }));
 
-  const signInAs = (role: Role) => {
+  function signInAs(role: Role) {
     const payload = decodeSignInPayload({ email: devAccounts[role], password: devPassword });
     signIn.mutate({ payload });
-  };
+  }
 
   return (
     <section aria-labelledby="dev-quick-sign-in" className="mt-6 border-t pt-4">

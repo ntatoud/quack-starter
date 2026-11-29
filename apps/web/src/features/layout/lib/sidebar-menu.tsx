@@ -21,7 +21,11 @@ export function SidebarContentWithMenu({ children }: { children: ReactNode }): R
           // context trigger would replace: so the menu opens from here, where the target can be read.
           if (event.target instanceof Element && event.target.closest("a, button")) return;
           event.preventDefault();
-          inBackground(controller.open({ anchor: { x: event.clientX, y: event.clientY } }));
+          inBackground(
+            controller.open({
+              anchor: { getBoundingClientRect: () => new DOMRect(event.clientX, event.clientY) },
+            }),
+          );
         }}
       >
         {children}

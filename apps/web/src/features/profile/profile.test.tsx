@@ -23,12 +23,12 @@ const ada = testUser({ email: "ada@quack.dev", id: "user-ada" });
 const adaWithProfile = { ...ada, profile: adaProfile };
 
 /** The Profile of the Current User, kept in memory: a test replaces how it answers in `overrides`. */
-const profileApi = (user: EncodedUser) => {
+function profileApi(user: EncodedUser) {
   const requests: { readonly method: string; readonly url: URL; readonly body: unknown }[] = [];
 
   const overrides: Partial<Record<"update", ApiHandler>> = {};
 
-  const handler: ApiHandler = async (request) => {
+  async function handler(request: Request): Promise<Response> {
     const url = new URL(request.url);
     requests.push({ body: await request.clone().json(), method: request.method, url });
 
@@ -37,14 +37,16 @@ const profileApi = (user: EncodedUser) => {
     const profile: unknown = await request.json();
 
     return Response.json({ ...user, profile });
-  };
+  }
 
-  const sent = () => requests.filter((request) => request.url.pathname === "/api/me/profile");
+  function sent() {
+    return requests.filter((request) => request.url.pathname === "/api/me/profile");
+  }
 
   return { handler, overrides, sent };
-};
+}
 
-const open = async (user: EncodedUser) => {
+async function open(user: EncodedUser) {
   const api = profileApi(user);
   const app = await renderApp("/app/settings/profile", { api: api.handler, currentUser: user });
 
@@ -60,13 +62,14 @@ const open = async (user: EncodedUser) => {
     save: page.getByRole("button", { name: "Save" }).first(),
     team: page.getByRole("combobox", { name: "Team" }),
   };
-};
+}
 
-const said = () =>
-  page
+function said() {
+  return page
     .getByRole("status")
     .elements()
     .map((status) => status.textContent);
+}
 
 describe("the Profile settings page", () => {
   it("starts from the Profile of the Current User", async () => {

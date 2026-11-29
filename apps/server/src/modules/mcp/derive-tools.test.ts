@@ -8,20 +8,22 @@ import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "
 
 import { deriveTools } from "#/modules/mcp/lib/derive-tools.ts";
 
-const offered = (endpoint: HttpApiEndpoint.Constraint) =>
-  HttpApi.make("probe").add(
+function offered(endpoint: HttpApiEndpoint.Constraint) {
+  return HttpApi.make("probe").add(
     HttpApiGroup.make("probe").add(endpoint).middleware(Authentication).annotate(McpTool, {}),
   );
+}
 
-const defectOf = <Id extends string, Groups extends HttpApiGroup.Constraint>(
+function defectOf<Id extends string, Groups extends HttpApiGroup.Constraint>(
   api: HttpApi.HttpApi<Id, Groups>,
-) =>
-  Effect.gen(function* runDefectOf() {
+) {
+  return Effect.gen(function* runDefectOf() {
     const exit = yield* Effect.exit(deriveTools(api));
     assert.isTrue(Exit.isFailure(exit));
 
     return Exit.isFailure(exit) ? Cause.pretty(exit.cause) : "";
   });
+}
 
 describe("deriveTools()", () => {
   it.effect("derives one tool per endpoint of the Api that opts in, named <group>_<endpoint>", () =>
@@ -47,16 +49,14 @@ describe("deriveTools()", () => {
 
   it.effect("stops at an offered endpoint whose path param and payload share a field", () =>
     Effect.gen(function* stopsOfferedEndpointWhose() {
-      const defect = yield* defectOf(
-        offered(
-          HttpApiEndpoint.post("rename", "/:title", {
-            params: { title: Schema.String },
-            payload: Schema.Struct({ title: Schema.String }),
-          })
-            .annotate(OpenApi.Description, "Probes.")
-            .annotate(RequiredPermission, "todos:list"),
-        ),
-      );
+      const rename = HttpApiEndpoint.post("rename", "/:title", {
+        params: { title: Schema.String },
+        payload: Schema.Struct({ title: Schema.String }),
+      })
+        .annotate(OpenApi.Description, "Probes.")
+        .annotate(RequiredPermission, "todos:list");
+
+      const defect = yield* defectOf(offered(rename));
 
       assert.include(defect, "probe_rename has the input field title twice");
     }),
@@ -64,15 +64,13 @@ describe("deriveTools()", () => {
 
   it.effect("stops at an offered endpoint whose payload is not JSON", () =>
     Effect.gen(function* stopsOfferedEndpointWhose() {
-      const defect = yield* defectOf(
-        offered(
-          HttpApiEndpoint.post("upload", "/", {
-            payload: Schema.String.pipe(HttpApiSchema.asText()),
-          })
-            .annotate(OpenApi.Description, "Probes.")
-            .annotate(RequiredPermission, "todos:list"),
-        ),
-      );
+      const textPayload = Schema.String.pipe(HttpApiSchema.asText());
+
+      const upload = HttpApiEndpoint.post("upload", "/", { payload: textPayload })
+        .annotate(OpenApi.Description, "Probes.")
+        .annotate(RequiredPermission, "todos:list");
+
+      const defect = yield* defectOf(offered(upload));
 
       assert.include(defect, "probe_upload takes a payload that is not a JSON object");
     }),
@@ -82,13 +80,11 @@ describe("deriveTools()", () => {
     "stops at an offered endpoint whose success is neither an object, an array, nor empty",
     () =>
       Effect.gen(function* stopsOfferedEndpointWhose() {
-        const defect = yield* defectOf(
-          offered(
-            HttpApiEndpoint.get("count", "/", { success: Schema.Finite })
-              .annotate(OpenApi.Description, "Probes.")
-              .annotate(RequiredPermission, "todos:list"),
-          ),
-        );
+        const count = HttpApiEndpoint.get("count", "/", { success: Schema.Finite })
+          .annotate(OpenApi.Description, "Probes.")
+          .annotate(RequiredPermission, "todos:list");
+
+        const defect = yield* defectOf(offered(count));
 
         assert.include(defect, "probe_count answers with what a tool cannot wrap in an object");
       }),
@@ -96,17 +92,13 @@ describe("deriveTools()", () => {
 
   it.effect("stops at an offered endpoint that is not behind Authentication", () =>
     Effect.gen(function* stopsOfferedEndpointNot() {
-      const defect = yield* defectOf(
-        HttpApi.make("probe").add(
-          HttpApiGroup.make("probe")
-            .add(
-              HttpApiEndpoint.get("open", "/")
-                .annotate(OpenApi.Description, "Probes.")
-                .annotate(RequiredPermission, "todos:list"),
-            )
-            .annotate(McpTool, {}),
-        ),
-      );
+      const open = HttpApiEndpoint.get("open", "/")
+        .annotate(OpenApi.Description, "Probes.")
+        .annotate(RequiredPermission, "todos:list");
+
+      const unprotectedGroup = HttpApiGroup.make("probe").add(open).annotate(McpTool, {});
+
+      const defect = yield* defectOf(HttpApi.make("probe").add(unprotectedGroup));
 
       assert.include(defect, "probe_open is not behind Authentication");
     }),

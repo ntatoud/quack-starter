@@ -1,17 +1,15 @@
 import type { ReactElement } from "react";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@quack/ui/components/select";
+import { Select, SelectTrigger, SelectValue } from "@quack/ui/components/select";
 import { cn } from "cn";
 
 import type { FieldOption } from "#/field-option.ts";
 import { textSize } from "#/size.ts";
 import { FieldControlError } from "#/field-control-error.tsx";
+import { FormSelectOptions } from "#/form-select-options.tsx";
 import { useFieldControl } from "#/use-field-control.ts";
+
+// Hoisted: the trigger already sits two levels deep in the field.
+const selectedValue = <SelectValue />;
 
 /** Over a dozen options, prefer `field.Combobox`, which searches them. */
 export function FormSelectField({
@@ -27,12 +25,13 @@ export function FormSelectField({
   const control = useFieldControl();
   const { field, id, size, invalid, describedBy } = control;
 
+  const items =
+    noneLabel === undefined ? [...options] : [{ label: noneLabel, value: "" }, ...options];
+
   return (
     <>
       <Select
-        items={
-          noneLabel === undefined ? [...options] : [{ label: noneLabel, value: "" }, ...options]
-        }
+        items={items}
         // `ui-sdk` calls `null` the value of nothing chosen. With a none option the field's `""` is that option's value.
         value={field.state.value === "" && noneLabel === undefined ? null : field.state.value}
         onValueChange={(value) => {
@@ -54,16 +53,9 @@ export function FormSelectField({
           aria-invalid={invalid}
           aria-describedby={describedBy}
         >
-          <SelectValue />
+          {selectedValue}
         </SelectTrigger>
-        <SelectContent>
-          {noneLabel !== undefined && <SelectItem value="">{noneLabel}</SelectItem>}
-          {options.map((option) => (
-            <SelectItem key={option.value} value={option.value}>
-              {option.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
+        <FormSelectOptions options={items} />
       </Select>
       <FieldControlError control={control} />
     </>

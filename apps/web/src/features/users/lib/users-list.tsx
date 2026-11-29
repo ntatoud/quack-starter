@@ -23,17 +23,19 @@ import { usersPageSizes } from "#/features/users/lib/users-search.ts";
 import type { UsersTable } from "#/features/users/lib/users-table.ts";
 import { inBackground } from "#/lib/in-background.ts";
 
-const userLink = (user: User, props: RowLinkProps) => (
-  <Link
-    to="/admin/users/$id"
-    params={{ id: user.id }}
-    aria-label={userLabel(user)}
-    aria-hidden={props["aria-hidden"]}
-    className={props.className}
-    data-slot={props["data-slot"]}
-    tabIndex={props.tabIndex}
-  />
-);
+function userLink(user: User, props: RowLinkProps) {
+  return (
+    <Link
+      to="/admin/users/$id"
+      params={{ id: user.id }}
+      aria-label={userLabel(user)}
+      aria-hidden={props["aria-hidden"]}
+      className={props.className}
+      data-slot={props["data-slot"]}
+      tabIndex={props.tabIndex}
+    />
+  );
+}
 
 // Every state renders it, so the table stays mounted, and keeps the focus, from one to the next.
 function UsersRows({
@@ -108,9 +110,9 @@ function UsersTableOf({
 }) {
   const users = useQuery(usersQueryOptions(table));
 
-  const retry = () => {
+  function retry() {
     inBackground(users.refetch());
-  };
+  }
 
   return matchQuery(users, {
     Error: () => (
@@ -156,7 +158,7 @@ function UsersTableOf({
         refreshFailed={Option.isSome(refreshError)}
         empty={
           <DataTableEmptyState
-            searchTerm={table.state.q?.trim() ?? ""}
+            searchTerm={table.state.search?.trim() ?? ""}
             filtered={table.isFiltered}
             onReset={() => {
               table.reset();

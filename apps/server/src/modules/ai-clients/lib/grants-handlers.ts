@@ -9,8 +9,8 @@ import type { Grant as StoredGrant } from "#/modules/ai-clients/lib/grant.ts";
 import { Grants } from "#/modules/ai-clients/lib/grants.ts";
 import { isLoopback } from "#/modules/ai-clients/lib/redirect-uri.ts";
 
-const grantOf = (grant: StoredGrant) =>
-  Grant.make({
+function grantOf(grant: StoredGrant) {
+  return Grant.make({
     aiClient: {
       host: new URL(grant.aiClientId).hostname,
       id: grant.aiClientId,
@@ -22,6 +22,7 @@ const grantOf = (grant: StoredGrant) =>
     loopbackOnly: isLoopback(new URL(grant.redirectUri)),
     permissions: grant.permissions,
   });
+}
 
 export const GrantsHandlers = HttpApiBuilder.group(
   Api,

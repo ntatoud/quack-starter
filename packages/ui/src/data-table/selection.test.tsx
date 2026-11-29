@@ -91,17 +91,19 @@ function Harness({ rows = people, initial, onRowClick, onAction }: HarnessProps)
 }
 
 /** The columns of `Editable`: the name, and an Edit button. */
-const editableColumns = (onEdit: () => void): readonly DataTableColumn<Person>[] => [
-  ...columns,
-  {
-    cell: () => (
-      <button type="button" onClick={onEdit}>
-        Edit
-      </button>
-    ),
-    id: "edit",
-  },
-];
+function editableColumns(onEdit: () => void): readonly DataTableColumn<Person>[] {
+  return [
+    ...columns,
+    {
+      cell: () => (
+        <button type="button" onClick={onEdit}>
+          Edit
+        </button>
+      ),
+      id: "edit",
+    },
+  ];
+}
 
 /** One row with an Edit button in a cell. */
 function Editable({ columns: shown }: { columns: readonly DataTableColumn<Person>[] }) {
@@ -120,19 +122,28 @@ function Editable({ columns: shown }: { columns: readonly DataTableColumn<Person
   );
 }
 
-const checkbox = (name: string) => page.getByRole("checkbox", { name });
-const selectAll = () => checkbox("Select all rows shown");
+function checkbox(name: string) {
+  return page.getByRole("checkbox", { name });
+}
 
-const tableTop = () => page.getByRole("table").element().getBoundingClientRect().top;
+function selectAll() {
+  return checkbox("Select all rows shown");
+}
+
+function tableTop() {
+  return page.getByRole("table").element().getBoundingClientRect().top;
+}
 
 /** The bar, shown while rows are selected, named by how many. */
-const bar = (count: number) => page.getByRole("region", { name: `${count} selected` });
+function bar(count: number) {
+  return page.getByRole("region", { name: `${count} selected` });
+}
 
 /** Ticks Ada, then clears the selection from the bar. */
-const selectAdaThenClear = async () => {
+async function selectAdaThenClear() {
   await checkbox("Select Ada").click();
   await bar(1).getByRole("button", { name: "Clear selection" }).click();
-};
+}
 
 describe("the DataTable selection", () => {
   it("selects rows one by one, and shows how many with the actions", async () => {
@@ -306,7 +317,7 @@ describe("the DataTable selection under a filter", () => {
 });
 
 type Search = {
-  readonly q?: string | undefined;
+  readonly search?: string | undefined;
   readonly orderBy?: "name" | undefined;
 };
 
@@ -365,7 +376,7 @@ describe("the DataTableToolbar with a selection", () => {
 });
 
 type Filtered = {
-  readonly q?: string | undefined;
+  readonly search?: string | undefined;
   readonly orderBy?: "name" | undefined;
   readonly status?: "active" | "invited" | undefined;
 };
@@ -404,13 +415,13 @@ function CrowdedHarness({ onArchive }: { onArchive?: () => void }) {
     rowLabel: (person) => `Select ${person.name}`,
   });
 
-  const archive = () => {
+  function archive() {
     (onArchive ?? selection.clear)();
-  };
+  }
 
-  const pickTwo = () => {
+  function pickTwo() {
     selection.onSelectedChange(new Set(["p-1", "p-2"]));
-  };
+  }
 
   return (
     <div className="w-80">
@@ -442,11 +453,12 @@ function CrowdedHarness({ onArchive }: { onArchive?: () => void }) {
   );
 }
 
-const controls = () =>
-  elementOf(
+function controls() {
+  return elementOf(
     HTMLElement,
     document.querySelector("[data-slot=data-table-toolbar]")?.lastElementChild,
   );
+}
 
 describe("the DataTableToolbar with a selection, in a narrow page", () => {
   it("keeps the table in place though its controls wrap over several lines, and makes them inert", async () => {
@@ -607,14 +619,14 @@ describe("the DataTableSelectionBar alone", () => {
 });
 
 describe("the DataTableToolbar with a selection, shown again for a filter", () => {
-  const reveal = async () => {
+  async function reveal() {
     await render(<CrowdedHarness />);
     await checkbox("Select Ada").click();
     await headerButton("Status").click();
     await expect.element(page.getByRole("menuitemradio", { name: "Active" })).toBeVisible();
     await userEvent.keyboard("{Escape}");
     await expect.element(bar(1)).not.toBeInTheDocument();
-  };
+  }
 
   it("shows the bar again once another row is ticked, and once it is unticked", async () => {
     expect.hasAssertions();
@@ -679,6 +691,19 @@ describe("the DataTableSelectionBar, where the focus goes once it empties", () =
       rowLabel: (person) => `Select ${person.name}`,
     });
 
+    function archiveBar(): ReactElement {
+      return (
+        <DataTableSelectionBar
+          count={selection.count}
+          onClear={() => {
+            selection.clear();
+          }}
+        >
+          <button type="button">Archive</button>
+        </DataTableSelectionBar>
+      );
+    }
+
     return (
       <div>
         <p>Some text</p>
@@ -690,16 +715,7 @@ describe("the DataTableSelectionBar, where the focus goes once it empties", () =
           <DataTableToolbar table={table} selection={selection} />
         ) : (
           <div>
-            <div>
-              <DataTableSelectionBar
-                count={selection.count}
-                onClear={() => {
-                  selection.clear();
-                }}
-              >
-                <button type="button">Archive</button>
-              </DataTableSelectionBar>
-            </div>
+            <div>{archiveBar()}</div>
           </div>
         )}
         <DataTable
@@ -862,12 +878,14 @@ describe("the DataTableToolbar with a selection, wrapped over three lines", () =
 });
 
 describe("the DataTable selection from a focused row", () => {
-  const row = (name: string) => page.getByRole("row", { name: new RegExp(name, "u") });
+  function row(name: string) {
+    return page.getByRole("row", { name: new RegExp(name, "u") });
+  }
 
-  const focusRow = async (name: string) => {
+  async function focusRow(name: string) {
     elementOf(HTMLElement, row(name).element()).focus();
     await expect.element(row(name)).toHaveFocus();
-  };
+  }
 
   it("selects the focused row with Space, and the rows from the last one with Shift + Space", async () => {
     expect.hasAssertions();

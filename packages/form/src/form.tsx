@@ -12,8 +12,9 @@ import type { Message } from "#/messages.ts";
 import { SubmitFailedError } from "#/submit-failed.ts";
 
 /** The issues of the form itself have the empty path; a `SubmitFailedError` is stored as its message. */
-const toFormMessages = (error: ValidationError): (Message | undefined)[] =>
-  isIssuesByPath(error) ? [...(error[""] ?? [])] : [toMessage(error)];
+function toFormMessages(error: ValidationError): (Message | undefined)[] {
+  return isIssuesByPath(error) ? [...(error[""] ?? [])] : [toMessage(error)];
+}
 
 export function Form({
   children,
@@ -35,15 +36,15 @@ export function Form({
   }
 
   // Filled a frame after the submit emptied it, so a screen reader sees a change and says the same text again.
-  const announce = (messages: readonly (Message | undefined)[]) => {
+  function announce(messages: readonly (Message | undefined)[]) {
     const text = messages.flatMap((issue) => issue?.message ?? []).join(". ");
     requestAnimationFrame(() => {
       setAnnouncement({ text, values: form.state.values });
     });
-  };
+  }
 
   // As a server error of the field, which TanStack Form clears once the field holds a valid value again.
-  const refuseField = (element: HTMLFormElement, error: FieldRefusedError) => {
+  function refuseField(element: HTMLFormElement, error: FieldRefusedError) {
     form.setErrorMap({ onServer: { fields: { [error.field]: error.message } } });
     // A frame later, once the field shows the error it describes itself with.
     requestAnimationFrame(() => {
@@ -52,9 +53,9 @@ export function Form({
       if (control === null || control === document.activeElement) announce([error]);
       else control.focus();
     });
-  };
+  }
 
-  const submit = (event: SubmitEvent<HTMLFormElement>) => {
+  function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
 
     // The button is unavailable while a submission runs; a script or another control may still submit.
@@ -101,7 +102,7 @@ export function Form({
 
     setAnnouncement({ text: "", values });
     Effect.runFork(Effect.promise(settle));
-  };
+  }
 
   return (
     // The schema validates, with its own messages, so the browser's validation is off.

@@ -45,8 +45,14 @@ export const rowSelection = definePrimitive({
   // Typed here: `api` sorts before `state`, which would otherwise infer the options and the state first.
   api: (context: PrimitiveContext<RowSelectionOptions, RowSelectionState, string>) => {
     const change = createChange(context);
-    const rows = () => context.options().rows ?? [];
-    const selectableIds = () => rows().flatMap((row) => (row.selectable ? [row.value] : []));
+
+    function rows() {
+      return context.options().rows ?? [];
+    }
+
+    function selectableIds() {
+      return rows().flatMap((row) => (row.selectable ? [row.value] : []));
+    }
 
     const selection = createSelection(context, {
       key: "selected",
@@ -59,7 +65,7 @@ export const rowSelection = definePrimitive({
     // Shift is held when the box is pressed, not when it changes: the change event of a checkbox does not tell.
     let shiftOnPress = false;
 
-    const press = (id: string, { range = false, event }: PressOptions = {}) => {
+    function press(id: string, { range = false, event }: PressOptions = {}) {
       if (!selectableIds().includes(id)) return;
       const details = { reason: "item-press", ...(event && { event }) } as const;
       const anchor = selection.anchor();
@@ -70,7 +76,7 @@ export const rowSelection = definePrimitive({
           const order = selectableIds();
 
           const [from = 0, to = 0] = [order.indexOf(anchor), order.indexOf(id)].toSorted(
-            (a, b) => a - b,
+            (first, second) => first - second,
           );
 
           const cleared = new Set(order.slice(from, to + 1));
@@ -89,7 +95,7 @@ export const rowSelection = definePrimitive({
       }
 
       selection.toggle(id, details);
-    };
+    }
 
     return {
       /** Clears the selection, the rows of other pages with it. */

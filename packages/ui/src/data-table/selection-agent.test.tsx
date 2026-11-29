@@ -58,15 +58,17 @@ async function renderPeople(): Promise<void> {
   await render(<People />);
 }
 
-const entry = (label: string) => agent.snapshot().find((component) => component.label === label);
+function entry(label: string) {
+  return agent.snapshot().find((component) => component.label === label);
+}
 
 type Step = Parameters<typeof agent.act>[0]["steps"][number];
 
 /** Runs the steps, and fails the test with the agent's reason when it could not. */
-const act = async (...steps: Step[]) => {
+async function act(...steps: Step[]) {
   const result = await agent.act({ steps });
   expect(result.error?.message).toBeUndefined();
-};
+}
 
 describe("the DataTable selection, for an agent", () => {
   it("names every control of the selection, and offers the rows that can be selected", async () => {

@@ -33,8 +33,9 @@ function Toolbar({ initial }: { initial: State }) {
   );
 }
 
-const chip = () =>
-  page.getByRole("group", { name: "Onboarded filter" }).getByRole("button").first();
+function chip() {
+  return page.getByRole("group", { name: "Onboarded filter" }).getByRole("button").first();
+}
 
 describe("booleanFilter()", () => {
   it("holds false, not an empty value, once No is chosen", async () => {

@@ -10,10 +10,16 @@ vi.setConfig({ testTimeout: 15_000 });
 
 const agent = createAgent();
 const delay = 50;
-const searchbox = () => page.getByRole("searchbox", { name: "Search users" });
-const clear = () => page.getByRole("button", { name: "Clear search" });
 
-const setup = async (props: { defaultValue?: string; delay?: number } = {}) => {
+function searchbox() {
+  return page.getByRole("searchbox", { name: "Search users" });
+}
+
+function clear() {
+  return page.getByRole("button", { name: "Clear search" });
+}
+
+async function setup(props: { defaultValue?: string; delay?: number } = {}) {
   const onSearch = vi.fn<(search: string) => void>();
 
   const screen = await render(
@@ -21,16 +27,16 @@ const setup = async (props: { defaultValue?: string; delay?: number } = {}) => {
   );
 
   return { onSearch, screen };
-};
+}
 
-const pause = async (ms: number) => {
+async function pause(ms: number) {
   const { promise, resolve } = Promise.withResolvers<null>();
   setTimeout(() => {
     resolve(null);
   }, ms);
 
   return await promise;
-};
+}
 
 describe("the SearchInput", () => {
   it("searches once, with the text trimmed, when the typing pauses", async () => {
@@ -164,7 +170,11 @@ describe("the SearchInput", () => {
 
     await setup();
     const frame = slot("input-group");
-    const ring = () => getComputedStyle(frame).boxShadow;
+
+    function ring() {
+      return getComputedStyle(frame).boxShadow;
+    }
+
     const resting = ring();
 
     await userEvent.keyboard("{Tab}");

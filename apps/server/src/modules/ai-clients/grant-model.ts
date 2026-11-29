@@ -84,21 +84,26 @@ type GrantModelState = typeof grantModel.initialState;
 type GrantModelEvent = Parameters<typeof grantModel.transition>[1];
 
 // An FSM patches context and never drops a key on leaving a state: the key reads only what the state declares.
-const keyOf = (snapshot: GrantModelState) =>
-  snapshot.value === "granted" || snapshot.value === "ended"
+function keyOf(snapshot: GrantModelState) {
+  return snapshot.value === "granted" || snapshot.value === "ended"
     ? `${snapshot.value} ${String(snapshot.context.holdsTradedToken)}`
     : snapshot.value;
+}
 
 /** The AI Client presents a traded token only when it holds one. */
-const canSend = (snapshot: GrantModelState, event: GrantModelEvent) =>
-  takesEvent(grantModel, snapshot, event) &&
-  (event.type !== "replay" ||
-    snapshot.value === "refreshed" ||
-    (snapshot.value !== "new" && snapshot.context.holdsTradedToken));
+function canSend(snapshot: GrantModelState, event: GrantModelEvent) {
+  return (
+    takesEvent(grantModel, snapshot, event) &&
+    (event.type !== "replay" ||
+      snapshot.value === "refreshed" ||
+      (snapshot.value !== "new" && snapshot.context.holdsTradedToken))
+  );
+}
 
 /** The Grant holds: the settings list it, and the AI Client's last access token opens `/api/mcp`. */
-export const isLive = ({ value }: { readonly value: string }): boolean =>
-  value === "granted" || value === "refreshed";
+export function isLive({ value }: { readonly value: string }): boolean {
+  return value === "granted" || value === "refreshed";
+}
 
 export const grantModelWalks = coveringWalks(
   getAdjacencyMap(grantModel, {

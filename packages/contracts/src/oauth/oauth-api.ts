@@ -22,13 +22,15 @@ import { RequiredPermission } from "#/permission.ts";
  * `TooManyAttempts` as the token endpoint answers it: an OAuth error (RFC 6749 s5.2), whose AI Client may not
  * know Quack's errors, with 429 and `Retry-After` (RFC 6585 s4).
  */
+const throttledBody = Schema.Struct({
+  error: Schema.Literal("invalid_request"),
+  error_description: Schema.String,
+}).pipe(HttpApiSchema.status(429));
+
 const TokenRequestThrottled = TooManyAttempts.pipe(
   HttpApiSchema.encodeToWithHeaders(
     {
-      body: Schema.Struct({
-        error: Schema.Literal("invalid_request"),
-        error_description: Schema.String,
-      }).pipe(HttpApiSchema.status(429)),
+      body: throttledBody,
       headers: { "retry-after": Schema.Int },
     },
     {
@@ -44,8 +46,16 @@ const TokenRequestThrottled = TooManyAttempts.pipe(
   ),
 );
 
+const AuthorizationRequestRefusedBadRequest = AuthorizationRequestRefused.pipe(
+  HttpApiSchema.status(400),
+);
+
+const TooManyAttemptsThrottled = TooManyAttempts.pipe(HttpApiSchema.status(429));
+
+const TokenRequestRefusedBadRequest = TokenRequestRefused.pipe(HttpApiSchema.status(400));
+
 const decisionErrors = [
-  AuthorizationRequestRefused.pipe(HttpApiSchema.status(400)),
+  AuthorizationRequestRefusedBadRequest,
   InvalidCsrfToken.pipe(HttpApiSchema.status(403)),
 ];
 
@@ -58,9 +68,9 @@ export class OAuthApi extends HttpApiGroup.make("oauth")
      */
     HttpApiEndpoint.post("checkAuthorization", "/authorize/check", {
       error: [
-        AuthorizationRequestRefused.pipe(HttpApiSchema.status(400)),
+        AuthorizationRequestRefusedBadRequest,
         // Past the fetches of documents a User may cause: the cached ones do not count.
-        TooManyAttempts.pipe(HttpApiSchema.status(429)),
+        TooManyAttemptsThrottled,
       ],
       payload: AuthorizationRequestParams,
       success: AuthorizationRequest,
@@ -88,7 +98,7 @@ export class OAuthApi extends HttpApiGroup.make("oauth")
      * it skips: the AI Client has no Session, and proves itself by the code and its PKCE verifier.
      */
     HttpApiEndpoint.post("token", "/token", {
-      error: [TokenRequestRefused.pipe(HttpApiSchema.status(400)), TokenRequestThrottled],
+      error: [TokenRequestRefusedBadRequest, TokenRequestThrottled],
       payload: TokenRequestParams,
       success: TokenResponse,
     }),

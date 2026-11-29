@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { renderApp } from "#/testing/render-app.tsx";
-import type { ApiHandler } from "#/testing/render-app.tsx";
 
 vi.setConfig({ testTimeout: 15_000 });
 
@@ -11,19 +10,19 @@ const current = "correct horse battery staple";
 const chosen = "a brand new password, chosen";
 
 /** The API of a Password Change, answering a change with `answer` and keeping what each one sent. */
-const passwordApi = (answer: () => Response = () => new Response(null, { status: 204 })) => {
+function passwordApi(answer: () => Response = () => new Response(null, { status: 204 })) {
   const requests: { readonly url: string; readonly body: unknown }[] = [];
 
-  const handler: ApiHandler = async (request) => {
+  async function handler(request: Request): Promise<Response> {
     requests.push({ body: await request.json(), url: new URL(request.url).pathname });
 
     return answer();
-  };
+  }
 
   return { handler, requests };
-};
+}
 
-const setup = async (answer?: () => Response) => {
+async function setup(answer?: () => Response) {
   const api = passwordApi(answer);
   await renderApp("/app/settings/password", { api: api.handler });
 
@@ -33,7 +32,7 @@ const setup = async (answer?: () => Response) => {
     next: page.getByLabelText("New password"),
     requests: api.requests,
   };
-};
+}
 
 describe("the PasswordChangeForm", () => {
   it("changes the password as the contract spells it, then says the other devices are signed out", async () => {

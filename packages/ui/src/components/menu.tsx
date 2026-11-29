@@ -8,7 +8,6 @@ import {
   MenuContextTrigger as MenuContextTriggerPrimitive,
   MenuGroupLabel as MenuGroupLabelPrimitive,
   MenuItem as MenuItemPrimitive,
-  MenuItemIndicator,
   MenuRadioItem as MenuRadioItemPrimitive,
   MenuSeparator as MenuSeparatorPrimitive,
   MenuShortcut as MenuShortcutPrimitive,
@@ -16,7 +15,10 @@ import {
   MenuSubTrigger as MenuSubTriggerPrimitive,
 } from "@ui-sdk/react/menu";
 import { cn } from "cn";
-import { CheckIcon, ChevronRightIcon } from "lucide-react";
+import { ChevronRightIcon } from "lucide-react";
+
+import { MenuCheckboxIndicator } from "#/lib/menu-checkbox-indicator.tsx";
+import { MenuEndIndicator } from "#/lib/menu-end-indicator.tsx";
 
 const popupClassName =
   "z-50 max-h-(--available-height) min-w-32 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none transition-[opacity,scale] duration-100 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0";
@@ -118,23 +120,8 @@ function MenuCheckboxItem({
       )}
       {...props}
     >
-      {indicator === "end" && (
-        <span className="pointer-events-none absolute right-2 flex items-center justify-center">
-          <MenuItemIndicator>
-            <CheckIcon aria-hidden="true" />
-          </MenuItemIndicator>
-        </span>
-      )}
-      {indicator === "checkbox" && (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute left-1.5 flex size-4 items-center justify-center rounded-[4px] border border-input group-data-checked/checkbox-item:border-primary group-data-checked/checkbox-item:bg-primary group-data-checked/checkbox-item:text-primary-foreground"
-        >
-          <MenuItemIndicator className="flex">
-            <CheckIcon aria-hidden="true" className="size-3" />
-          </MenuItemIndicator>
-        </span>
-      )}
+      {indicator === "end" && <MenuEndIndicator />}
+      {indicator === "checkbox" && <MenuCheckboxIndicator />}
       {children}
     </MenuCheckboxItemPrimitive>
   );
@@ -150,11 +137,7 @@ function MenuRadioItem({
       className={cn(itemClassName, "pr-8 data-highlighted:**:text-accent-foreground", className)}
       {...props}
     >
-      <span className="pointer-events-none absolute right-2 flex items-center justify-center">
-        <MenuItemIndicator>
-          <CheckIcon aria-hidden="true" />
-        </MenuItemIndicator>
-      </span>
+      <MenuEndIndicator />
       {children}
     </MenuRadioItemPrimitive>
   );

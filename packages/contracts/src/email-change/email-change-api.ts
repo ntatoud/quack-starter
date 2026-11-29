@@ -11,6 +11,14 @@ import {
 import { Email, Password } from "#/identity/user.ts";
 import { RequiredPermission } from "#/permission.ts";
 
+const ExpiredLinkGone = ExpiredLink.pipe(HttpApiSchema.status(410));
+
+const EmailAlreadyTakenConflict = EmailAlreadyTaken.pipe(HttpApiSchema.status(409));
+
+const WrongPasswordRefused = WrongPassword.pipe(HttpApiSchema.status(400));
+
+const TooManyAttemptsThrottled = TooManyAttempts.pipe(HttpApiSchema.status(429));
+
 /** The current password proves that whoever holds the Session is the User. */
 export const EmailChangeRequestPayload = Schema.Struct({ newEmail: Email, password: Password });
 
@@ -22,10 +30,7 @@ export class EmailChangeApi extends HttpApiGroup.make("emailChange").add(
    * is the proof.
    */
   HttpApiEndpoint.post("confirmEmailChange", "/email-change/confirm", {
-    error: [
-      ExpiredLink.pipe(HttpApiSchema.status(410)),
-      EmailAlreadyTaken.pipe(HttpApiSchema.status(409)),
-    ],
+    error: [ExpiredLinkGone, EmailAlreadyTakenConflict],
     payload: EmailChangeConfirmPayload,
   }),
   /**
@@ -33,11 +38,7 @@ export class EmailChangeApi extends HttpApiGroup.make("emailChange").add(
    * the same until the link is opened.
    */
   HttpApiEndpoint.post("requestEmailChange", "/me/email-change", {
-    error: [
-      WrongPassword.pipe(HttpApiSchema.status(400)),
-      EmailAlreadyTaken.pipe(HttpApiSchema.status(409)),
-      TooManyAttempts.pipe(HttpApiSchema.status(429)),
-    ],
+    error: [WrongPasswordRefused, EmailAlreadyTakenConflict, TooManyAttemptsThrottled],
     payload: EmailChangeRequestPayload,
     success: HttpApiSchema.Accepted,
   })

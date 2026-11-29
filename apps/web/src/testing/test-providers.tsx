@@ -10,7 +10,7 @@ export interface TestProviders {
   readonly queryClient: QueryClient;
 }
 
-export const testProviders = (values: Partial<PreferenceValues> = {}): TestProviders => {
+export function testProviders(values: Partial<PreferenceValues> = {}): TestProviders {
   const queryClient = new QueryClient();
   const preferences = createPreferences();
 
@@ -27,4 +27,4 @@ export const testProviders = (values: Partial<PreferenceValues> = {}): TestProvi
   }
 
   return { Providers, preferences, queryClient };
-};
+}

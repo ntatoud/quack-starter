@@ -1,6 +1,5 @@
 import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { AddressInfo } from "node:net";
 import { gzipSync } from "node:zlib";
 
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -46,34 +45,37 @@ async function startUpstream(): Promise<void> {
     // Never closed: the worker's end takes it down, and `unref` keeps it from holding the worker up.
     upstream.unref();
     upstream.listen(0, "127.0.0.1", () => {
-      listened(new URL(`http://127.0.0.1:${(upstream.address() as AddressInfo).port}`));
+      const address = upstream.address();
+
+      if (address instanceof Object) listened(new URL(`http://127.0.0.1:${address.port}`));
     });
   }
 
   await listening;
 }
 
-const handle = async (
+async function handle(
   url: URL,
   path: string,
   request: { init?: RequestInit | undefined; clientIp?: string | undefined } = {},
-) =>
-  await new ApiRelayHandler({ url }).handle(
+) {
+  return await new ApiRelayHandler({ url }).handle(
     new Request(new URL(path, "http://web.test"), request.init),
     { context: { clientIp: request.clientIp }, prefix: "/api" },
   );
+}
 
-const relay = async (
+async function relay(
   path: string,
   init?: RequestInit,
   clientIp: string | undefined = "203.0.113.7",
-) => {
+) {
   const { response } = await handle(await listening, path, { clientIp, init });
 
   if (response === undefined) throw new Error(`${path} was not relayed`);
 
   return response;
-};
+}
 
 describe("the ApiRelayHandler", () => {
   it("sends the path and the query to the upstream as they came", async () => {

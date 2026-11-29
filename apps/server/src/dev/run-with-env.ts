@@ -6,11 +6,11 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
  * Runs the command `argv` names with `env` added to the process's own, on its terminal, and exits with its
  * exit code: the launchers of `package.json` chain such scripts, each adding the variables it derives.
  */
-export const runWithEnv = <E>(
+export function runWithEnv<Failure>(
   usage: string,
   argv: readonly string[],
-  env: Effect.Effect<Record<string, string>, E, NodeServices.NodeServices>,
-): void => {
+  env: Effect.Effect<Record<string, string>, Failure, NodeServices.NodeServices>,
+): void {
   NodeRuntime.runMain(
     Effect.gen(function* runRunWithEnv() {
       const [first, ...args] = argv;
@@ -32,4 +32,4 @@ export const runWithEnv = <E>(
       );
     }).pipe(Effect.provide(NodeServices.layer)),
   );
-};
+}

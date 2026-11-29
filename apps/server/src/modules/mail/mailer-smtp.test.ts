@@ -16,6 +16,8 @@ describe("the MailerSmtp", () => {
     Effect.gen(function* logsMailCouldNot() {
       const logged = yield* Queue.unbounded<Logger.Options<unknown>>();
       const capture = Logger.make((options) => Queue.offerUnsafe(logged, options));
+      const smtp = MailerSmtp.pipe(Layer.provide(unreachableSmtp));
+      const services = Layer.merge(smtp, Logger.layer([capture]));
 
       yield* Effect.gen(function* logMailFailure() {
         const mailer = yield* Mailer;
@@ -32,11 +34,7 @@ describe("the MailerSmtp", () => {
         assert.strictEqual(sent._tag, "Success");
         const log = yield* Queue.take(logged);
         assert.strictEqual(log.logLevel, "Error");
-      }).pipe(
-        Effect.provide(
-          Layer.merge(MailerSmtp.pipe(Layer.provide(unreachableSmtp)), Logger.layer([capture])),
-        ),
-      );
+      }).pipe(Effect.provide(services));
     }),
   );
 });

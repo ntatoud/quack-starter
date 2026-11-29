@@ -12,14 +12,18 @@ const EmptyAsNull = Schema.String.pipe(
   ),
 );
 
+const NullableCountryCode = Schema.NullOr(CountryCode);
+
+const NullableTeam = Schema.NullOr(Team);
+
 /** What the Profile form holds: text only, trimmed first, since surrounding whitespace is not a mistake to report. */
 const ProfileDraft = Schema.Struct({
   avatarUrl: Schema.Trim.pipe(Schema.decodeTo(EmptyAsNull)),
-  country: EmptyAsNull.pipe(Schema.decodeTo(Schema.NullOr(CountryCode))),
+  country: EmptyAsNull.pipe(Schema.decodeTo(NullableCountryCode)),
   firstName: Schema.Trim.pipe(Schema.decodeTo(PersonName)),
   jobTitle: Schema.Trim.pipe(Schema.decodeTo(JobTitle)),
   lastName: Schema.Trim.pipe(Schema.decodeTo(PersonName)),
-  team: EmptyAsNull.pipe(Schema.decodeTo(Schema.NullOr(Team))),
+  team: EmptyAsNull.pipe(Schema.decodeTo(NullableTeam)),
 });
 
 const emptyProfileDraft: typeof ProfileDraft.Encoded = {
@@ -31,8 +35,8 @@ const emptyProfileDraft: typeof ProfileDraft.Encoded = {
   team: "",
 };
 
-const profileDraftOf = (profile: typeof Profile.Encoded | null): typeof ProfileDraft.Encoded =>
-  profile === null
+function profileDraftOf(profile: typeof Profile.Encoded | null): typeof ProfileDraft.Encoded {
+  return profile === null
     ? emptyProfileDraft
     : {
         ...profile,
@@ -40,5 +44,6 @@ const profileDraftOf = (profile: typeof Profile.Encoded | null): typeof ProfileD
         country: profile.country ?? "",
         team: profile.team ?? "",
       };
+}
 
 export { ProfileDraft, profileDraftOf };

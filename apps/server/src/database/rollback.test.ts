@@ -1,16 +1,21 @@
 import { Effect, Result } from "effect";
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import { MigrationId } from "#/database/migration-files.ts";
 import { rollbackPlan } from "#/database/rollback.ts";
 
 vi.setConfig({ testTimeout: 5000 });
 
-const downOf = (name: string) => Effect.log(`down of ${name}`);
+function downOf(name: string) {
+  return Effect.log(`down of ${name}`);
+}
 
-const file = (name: string) => ({
-  exports: { default: Effect.void, down: downOf(name) },
-  name,
-});
+function file(name: string) {
+  return {
+    exports: { default: Effect.void, down: downOf(name) },
+    name,
+  };
+}
 
 const files = [
   file("0001_create_users.ts"),
@@ -19,13 +24,14 @@ const files = [
 ];
 
 const applied = [
-  { id: 1, name: "create_users" },
-  { id: 2, name: "create_sessions" },
-  { id: 3, name: "create_todos" },
+  { id: MigrationId.make(1), name: "create_users" },
+  { id: MigrationId.make(2), name: "create_sessions" },
+  { id: MigrationId.make(3), name: "create_todos" },
 ];
 
-const reverted = (plan: ReturnType<typeof rollbackPlan>) =>
-  plan.pipe(Result.map((steps) => steps.map(({ id, name }) => `${id}_${name}`)));
+function reverted(plan: ReturnType<typeof rollbackPlan>) {
+  return plan.pipe(Result.map((steps) => steps.map(({ id, name }) => `${id}_${name}`)));
+}
 
 describe("rollbackPlan()", () => {
   it("reverts the latest applied migration only", () => {

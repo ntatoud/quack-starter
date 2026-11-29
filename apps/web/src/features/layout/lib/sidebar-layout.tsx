@@ -11,7 +11,9 @@ import { useSidebarFrame } from "#/features/layout/lib/sidebar-frame.tsx";
 const MobileHeader = createContext<{ readonly actions: ReactNode } | null>(null);
 
 /** What the top bar of a page shows on a phone, when a tab bar takes the place of the sidebar there. */
-export const useMobileHeader = (): { readonly actions: ReactNode } | null => use(MobileHeader);
+export function useMobileHeader(): { readonly actions: ReactNode } | null {
+  return use(MobileHeader);
+}
 
 /**
  * The pages under a sidebar, which links to `home` from its logo and lists `nav`. With a `tabBar`, a phone shows it in

@@ -8,13 +8,15 @@ interface Context {
 }
 
 // Shared by `asking` and `failed`: it changes the ticks only, with no target to hide from the table.
-const toggle = ({
+function toggle({
   context,
   event,
 }: {
   context: Context;
   event: { readonly permission: Permission; readonly on: boolean };
-}) => ({ context: { ticked: toggled(context.ticked, event.permission, event.on) } });
+}) {
+  return { context: { ticked: toggled(context.ticked, event.permission, event.on) } };
+}
 
 /**
  * The Current User's answer to an AI Client: they tick its Permissions, then approve or deny, once; a failure lets them
@@ -61,5 +63,6 @@ function createConsentMachine(ticked: ReadonlySet<Permission>) {
 
 export type ConsentMachine = ReturnType<typeof createConsentMachine>;
 
-export const consentMachine = (ticked: ReadonlySet<Permission>): ConsentMachine =>
-  createConsentMachine(ticked);
+export function consentMachine(ticked: ReadonlySet<Permission>): ConsentMachine {
+  return createConsentMachine(ticked);
+}

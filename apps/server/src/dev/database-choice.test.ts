@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import { MigrationId } from "#/database/migration-files.ts";
 import { checkRecorded, databaseFor, ownDatabaseName } from "#/dev/database-choice.ts";
 
 vi.setConfig({ testTimeout: 5000 });
@@ -101,7 +102,7 @@ describe("checkRecorded()", () => {
     expect(
       checkRecorded({
         migrations,
-        recorded: [{ id: 1, name: "create_users" }],
+        recorded: [{ id: MigrationId.make(1), name: "create_users" }],
       }),
     ).toStrictEqual({ behind: [], diverged: [] });
   });
@@ -113,12 +114,12 @@ describe("checkRecorded()", () => {
       checkRecorded({
         migrations,
         recorded: [
-          { id: 1, name: "create_users" },
-          { id: 2, name: "create_todos" },
-          { id: 3, name: "add_due_date" },
+          { id: MigrationId.make(1), name: "create_users" },
+          { id: MigrationId.make(2), name: "create_todos" },
+          { id: MigrationId.make(3), name: "add_due_date" },
         ],
       }),
-    ).toStrictEqual({ behind: [{ id: 3, name: "add_due_date" }], diverged: [] });
+    ).toStrictEqual({ behind: [{ id: MigrationId.make(3), name: "add_due_date" }], diverged: [] });
   });
 
   it("finds the branches diverged when a recorded id names another file of the branch", () => {
@@ -128,8 +129,8 @@ describe("checkRecorded()", () => {
       checkRecorded({
         migrations,
         recorded: [
-          { id: 1, name: "create_users" },
-          { id: 2, name: "create_tasks" },
+          { id: MigrationId.make(1), name: "create_users" },
+          { id: MigrationId.make(2), name: "create_tasks" },
         ],
       }),
     ).toStrictEqual({

@@ -13,11 +13,11 @@ export default defineConfig(({ mode }) => {
   // Vite gives .env to the browser bundle only, and only its VITE_ variables: the web server reads API_URL
   // from its process. A value already set in the process wins, as in production.
   const API_URL =
-    process.env.PORTLESS_URL === undefined
-      ? loadEnv(mode, envDir, "").API_URL
+    process.env["PORTLESS_URL"] === undefined
+      ? loadEnv(mode, envDir, "")["API_URL"]
       : execFileSync("portless", ["get", "api.quack"], { encoding: "utf8" }).trim();
 
-  if (API_URL !== undefined) process.env.API_URL = API_URL;
+  if (API_URL !== undefined) process.env["API_URL"] = API_URL;
 
   return {
     envDir,
@@ -25,7 +25,7 @@ export default defineConfig(({ mode }) => {
     // Without portless (`PORTLESS=0 pnpm dev`). Portless passes a port of its own on the command line, which wins.
     server: { port: 3000 },
     test: {
-      allowOnly: (process.env.CI ?? "") === "",
+      allowOnly: (process.env["CI"] ?? "") === "",
       projects: [
         {
           extends: true,

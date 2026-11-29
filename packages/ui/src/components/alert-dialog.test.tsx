@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { checkPattern } from "@ui-sdk/core/testing";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -22,49 +23,66 @@ vi.setConfig({ testTimeout: 15_000 });
 function DeleteUser(props: { onDelete: () => void }) {
   const [open, setOpen] = useState(false);
 
+  function header(): ReactElement {
+    return (
+      <AlertDialogHeader>
+        <AlertDialogTitle>Delete Ada?</AlertDialogTitle>
+        <AlertDialogDescription>She loses access at once.</AlertDialogDescription>
+      </AlertDialogHeader>
+    );
+  }
+
+  function footer(): ReactElement {
+    return (
+      <AlertDialogFooter>
+        <AlertDialogCancel>Cancel</AlertDialogCancel>
+        <AlertDialogAction variant="destructive" onClick={props.onDelete}>
+          Delete
+        </AlertDialogAction>
+        <AlertDialogAction
+          onClick={() => {
+            setOpen(false);
+          }}
+        >
+          Done
+        </AlertDialogAction>
+      </AlertDialogFooter>
+    );
+  }
+
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger render={<Button />}>Delete user</AlertDialogTrigger>
       <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Delete Ada?</AlertDialogTitle>
-          <AlertDialogDescription>She loses access at once.</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" onClick={props.onDelete}>
-            Delete
-          </AlertDialogAction>
-          <AlertDialogAction
-            onClick={() => {
-              setOpen(false);
-            }}
-          >
-            Done
-          </AlertDialogAction>
-        </AlertDialogFooter>
+        {header()}
+        {footer()}
       </AlertDialogContent>
     </AlertDialog>
   );
 }
 
-const trigger = () => page.getByRole("button", { name: "Delete user" });
-const dialog = () => page.getByRole("alertdialog", { name: "Delete Ada?" });
+function trigger() {
+  return page.getByRole("button", { name: "Delete user" });
+}
 
-const open = async () => {
+function dialog() {
+  return page.getByRole("alertdialog", { name: "Delete Ada?" });
+}
+
+async function openDialog() {
   const onDelete = vi.fn<() => void>();
   await render(<DeleteUser onDelete={onDelete} />);
   await trigger().click();
   await expect.element(dialog()).toBeVisible();
 
   return onDelete;
-};
+}
 
 describe("the AlertDialog", () => {
   it("follows the alert dialog pattern, described by its description", async () => {
     expect.hasAssertions();
 
-    await open();
+    await openDialog();
 
     await checkPattern(dialog().element(), "alertdialog");
     await expect.element(dialog()).toHaveAccessibleDescription("She loses access at once.");
@@ -73,7 +91,7 @@ describe("the AlertDialog", () => {
   it("closes on Cancel, without acting, and gives the focus back to its trigger", async () => {
     expect.hasAssertions();
 
-    const onDelete = await open();
+    const onDelete = await openDialog();
 
     await page.getByRole("button", { name: "Cancel" }).click();
 
@@ -85,7 +103,7 @@ describe("the AlertDialog", () => {
   it("stays open on its action, which the caller closes", async () => {
     expect.hasAssertions();
 
-    const onDelete = await open();
+    const onDelete = await openDialog();
 
     await page.getByRole("button", { exact: true, name: "Delete" }).click();
     expect(onDelete).toHaveBeenCalledOnce();
@@ -99,7 +117,7 @@ describe("the AlertDialog", () => {
   it("closes on Escape", async () => {
     expect.hasAssertions();
 
-    await open();
+    await openDialog();
 
     await userEvent.keyboard("{Escape}");
 

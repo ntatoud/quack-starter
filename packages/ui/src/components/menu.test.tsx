@@ -21,15 +21,35 @@ import {
 
 vi.setConfig({ testTimeout: 15_000 });
 
-const setup = async (onRename = vi.fn<() => void>()) =>
-  await render(
+async function setup(onRename = vi.fn<() => void>()) {
+  const renameItem = (
+    <MenuItem onSelect={onRename}>
+      Rename
+      <MenuShortcut>F2</MenuShortcut>
+    </MenuItem>
+  );
+
+  const sortGroup = (
+    <MenuRadioGroup defaultValue="asc">
+      <MenuRadioItem value="asc">Ascending</MenuRadioItem>
+      <MenuRadioItem value="desc">Descending</MenuRadioItem>
+    </MenuRadioGroup>
+  );
+
+  const moveSub = (
+    <MenuSub>
+      <MenuSubTrigger>Move to</MenuSubTrigger>
+      <MenuSubContent>
+        <MenuItem value="archive">Archive</MenuItem>
+      </MenuSubContent>
+    </MenuSub>
+  );
+
+  return await render(
     <Menu>
       <MenuTrigger render={<Button />}>Actions</MenuTrigger>
       <MenuContent>
-        <MenuItem onSelect={onRename}>
-          Rename
-          <MenuShortcut>F2</MenuShortcut>
-        </MenuItem>
+        {renameItem}
         <MenuCheckboxItem value="pinned" defaultChecked>
           Pinned
         </MenuCheckboxItem>
@@ -37,22 +57,20 @@ const setup = async (onRename = vi.fn<() => void>()) =>
           Starred
         </MenuCheckboxItem>
         <MenuSeparator />
-        <MenuRadioGroup defaultValue="asc">
-          <MenuRadioItem value="asc">Ascending</MenuRadioItem>
-          <MenuRadioItem value="desc">Descending</MenuRadioItem>
-        </MenuRadioGroup>
-        <MenuSub>
-          <MenuSubTrigger>Move to</MenuSubTrigger>
-          <MenuSubContent>
-            <MenuItem value="archive">Archive</MenuItem>
-          </MenuSubContent>
-        </MenuSub>
+        {sortGroup}
+        {moveSub}
       </MenuContent>
     </Menu>,
   );
+}
 
-const trigger = () => page.getByRole("button", { name: "Actions" });
-const menu = () => page.getByRole("menu", { name: "Actions" });
+function trigger() {
+  return page.getByRole("button", { name: "Actions" });
+}
+
+function menu() {
+  return page.getByRole("menu", { name: "Actions" });
+}
 
 describe("the Menu", () => {
   it("follows the menu pattern", async () => {

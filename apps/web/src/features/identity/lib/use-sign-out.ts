@@ -5,9 +5,9 @@ import { useSetCurrentUser } from "#/features/identity/lib/current-user.ts";
 import { api } from "#/lib/api.ts";
 import type { ApiMutationResult } from "#/lib/api.ts";
 
-export const useSignOut = (): ApiMutationResult<
+export function useSignOut(): ApiMutationResult<
   ReturnType<typeof api.sessions.signOut.mutationOptions>
-> => {
+> {
   const setCurrentUser = useSetCurrentUser();
   const navigate = useNavigate();
 
@@ -19,9 +19,10 @@ export const useSignOut = (): ApiMutationResult<
       },
     }),
   );
-};
+}
 
-export const signOutLabel = ({ isPending }: { isPending: boolean }): string =>
-  isPending ? "Signing out…" : "Sign out";
+export function signOutLabel({ isPending }: { isPending: boolean }): string {
+  return isPending ? "Signing out…" : "Sign out";
+}
 
 export const signOutFailed = "Could not sign out. Try again.";

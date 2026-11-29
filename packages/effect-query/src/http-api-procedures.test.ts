@@ -20,11 +20,13 @@ const ItemNotFound = Schema.TaggedStruct("ItemNotFound", { id: Schema.String });
 
 const Item = Schema.Struct({ id: Schema.String, name: Schema.String });
 
+const ItemNotFoundMissing = ItemNotFound.pipe(HttpApiSchema.status(404));
+
 const ItemsApi = HttpApiGroup.make("items")
   .add(
     HttpApiEndpoint.get("list", "/", { success: Schema.Array(Item) }),
     HttpApiEndpoint.get("get", "/:id", {
-      error: ItemNotFound.pipe(HttpApiSchema.status(404)),
+      error: ItemNotFoundMissing,
       params: { id: Schema.String },
       success: Item,
     }),
@@ -73,8 +75,9 @@ const api = makeHttpApiProcedures(testApi, { client: Effect.service(TestClient),
 const emptyRuntime = ManagedRuntime.make(Layer.empty);
 
 /** Procedures whose client is the given Effect, for what the API cannot make it do: die, or hang. */
-const withClient = (client: Effect.Effect<never>) =>
-  makeHttpApiProcedures(testApi, { client, runtime: emptyRuntime });
+function withClient(client: Effect.Effect<never>) {
+  return makeHttpApiProcedures(testApi, { client, runtime: emptyRuntime });
+}
 
 describe("makeHttpApiProcedures()", () => {
   it("runs queries and mutations through the typed client", async () => {
@@ -89,7 +92,7 @@ describe("makeHttpApiProcedures()", () => {
 
     const create = api.items.create.mutationOptions().mutationFn;
     await expect(
-      create?.({ payload: { name: "Second" } }, undefined as never),
+      create?.({ payload: { name: "Second" } }, { client: queryClient, meta: undefined }),
     ).resolves.toStrictEqual({
       id: "2",
       name: "Second",
@@ -144,9 +147,9 @@ describe("makeHttpApiProcedures()", () => {
 
     const defect = new Error("unexpected");
 
-    await expect(
-      new QueryClient().query(withClient(Effect.die(defect)).items.list.queryOptions()),
-    ).rejects.toBe(defect);
+    const options = withClient(Effect.die(defect)).items.list.queryOptions();
+
+    await expect(new QueryClient().query(options)).rejects.toBe(defect);
   });
 
   it("interrupts the Effect when the query is cancelled", async () => {
@@ -185,10 +188,11 @@ describe("makeHttpApiProcedures()", () => {
     await queryClient.query(one);
     await queryClient.query(version);
 
-    const stale = () =>
-      [list.queryKey, one.queryKey, version.queryKey].map(
+    function stale() {
+      return [list.queryKey, one.queryKey, version.queryKey].map(
         (queryKey) => queryClient.getQueryState(queryKey)?.isInvalidated,
       );
+    }
 
     await queryClient.invalidateQueries({ queryKey: api.items.get.key(), refetchType: "none" });
     expect(stale()).toStrictEqual([false, true, false]);

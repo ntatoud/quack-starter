@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
@@ -11,21 +12,29 @@ describe("the TableCell", () => {
   it("wraps its text, and mutes it, on demand", async () => {
     expect.hasAssertions();
 
+    function cells(): ReactElement {
+      return (
+        <TableRow>
+          <TableCell>Plain</TableCell>
+          <TableCell wrap tone="muted">
+            Prose
+          </TableCell>
+        </TableRow>
+      );
+    }
+
     await render(
       <Table>
-        <TableBody>
-          <TableRow>
-            <TableCell>Plain</TableCell>
-            <TableCell wrap tone="muted">
-              Prose
-            </TableCell>
-          </TableRow>
-        </TableBody>
+        <TableBody>{cells()}</TableBody>
       </Table>,
     );
+
     const plain = page.getByRole("cell", { name: "Plain" });
     await expect.element(plain).toBeVisible();
-    const style = (name: string) => getComputedStyle(page.getByRole("cell", { name }).element());
+
+    function style(name: string) {
+      return getComputedStyle(page.getByRole("cell", { name }).element());
+    }
 
     expect(style("Plain").whiteSpace).toBe("nowrap");
     expect(style("Prose").whiteSpace).toBe("normal");

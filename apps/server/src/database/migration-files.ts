@@ -1,25 +1,55 @@
-import { Array, Effect, FileSystem, Order, Path } from "effect";
+import { Array, Effect, FileSystem, Order, Path, Schema } from "effect";
+import type { SqlClient } from "effect/sql";
 
 const NAME = /^(?<id>\d{4})_(?<name>[a-z0-9]+(?:_[a-z0-9]+)*)\.ts$/u;
 
-const exportProblems = ({ name, exports }: MigrationFile): readonly string[] => [
-  ...(Effect.isEffect(exports.default)
-    ? []
-    : [`${name} exports no default Effect: it is the migration's up.`]),
-  ...(Effect.isEffect(exports.down)
-    ? []
-    : [`${name} exports no down Effect: every migration can be reverted.`]),
-];
+function exportProblems({ name, exports }: MigrationFile): readonly string[] {
+  return [
+    ...(Effect.isEffect(exports.default)
+      ? []
+      : [`${name} exports no default Effect: it is the migration's up.`]),
+    ...(Effect.isEffect(exports.down)
+      ? []
+      : [`${name} exports no down Effect: every migration can be reverted.`]),
+  ];
+}
+
+// A migration needs the SqlClient only, as the Migrator provides it.
+function isMigration(value: unknown): value is Required<MigrationExports>["down"] {
+  return Effect.isEffect(value);
+}
+
+function exportOf(loaded: unknown, key: keyof MigrationExports) {
+  const value: unknown =
+    typeof loaded === "object" && loaded !== null ? Reflect.get(loaded, key) : undefined;
+
+  return isMigration(value) ? value : undefined;
+}
+
+// A dynamic `import()` is typed `any`: read only the two exports a migration may declare.
+function exportsOf(loaded: unknown): MigrationExports {
+  const up = exportOf(loaded, "default");
+  const down = exportOf(loaded, "down");
+
+  return { ...(up ? { default: up } : {}), ...(down ? { down } : {}) };
+}
+
+/** The number a migration file starts with, which the migrations table records. */
+export const MigrationId = Schema.Int.pipe(Schema.brand("MigrationId"));
+
+export type MigrationId = typeof MigrationId.Type;
 
 export const migrationsDirectory = `${import.meta.dirname}/migrations`;
 
-export const parseMigrationFileName = (
+export function parseMigrationFileName(
   file: string,
-): { readonly id: number; readonly name: string } | undefined => {
+): { readonly id: MigrationId; readonly name: string } | undefined {
   const { id, name } = NAME.exec(file)?.groups ?? {};
 
-  return id === undefined || name === undefined ? undefined : { id: Number(id), name };
-};
+  return id === undefined || name === undefined
+    ? undefined
+    : { id: MigrationId.make(Number(id)), name };
+}
 
 export const migrationFileNames = Effect.fn("migrationFileNames")(function* namesIn(
   directory: string,
@@ -35,10 +65,10 @@ export interface MigrationFile {
   readonly exports: MigrationExports;
 }
 
-/** What a migration file declares it exports; `migrationProblems` checks that they are Effects. */
+/** What a migration file declares it exports; `migrationProblems` reports what is not an Effect. */
 export interface MigrationExports {
-  readonly default?: Effect.Effect<unknown, unknown, unknown>;
-  readonly down?: Effect.Effect<unknown, unknown, unknown>;
+  readonly default?: Effect.Effect<unknown, unknown, SqlClient.SqlClient>;
+  readonly down?: Effect.Effect<unknown, unknown, SqlClient.SqlClient>;
 }
 
 export const loadMigrationFiles = Effect.fn("loadMigrationFiles")(function* loadIn(
@@ -51,16 +81,17 @@ export const loadMigrationFiles = Effect.fn("loadMigrationFiles")(function* load
     names,
     (name) =>
       NAME.test(name)
-        ? Effect.promise(async (): Promise<MigrationFile> => ({
-            exports: (await import(path.join(directory, name))) as MigrationExports,
-            name,
-          }))
+        ? Effect.promise(async (): Promise<MigrationFile> => {
+            const loaded: unknown = await import(path.join(directory, name));
+
+            return { exports: exportsOf(loaded), name };
+          })
         : Effect.succeed<MigrationFile>({ exports: {}, name }),
     { concurrency: "unbounded" },
   );
 });
 
-export const migrationProblems = (files: readonly MigrationFile[]): readonly string[] => {
+export function migrationProblems(files: readonly MigrationFile[]): readonly string[] {
   const named = files.flatMap((file) => {
     const id = NAME.exec(file.name)?.[1];
 
@@ -94,4 +125,4 @@ export const migrationProblems = (files: readonly MigrationFile[]): readonly str
     }),
     ...files.flatMap((file) => (NAME.test(file.name) ? exportProblems(file) : [])),
   ];
-};
+}

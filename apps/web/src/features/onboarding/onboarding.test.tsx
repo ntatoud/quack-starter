@@ -33,7 +33,7 @@ type Endpoint = (typeof endpoints)[keyof typeof endpoints];
  * The API of the page: the Current User has no todos, and onboarding gives back the User with their Profile. A test
  * replaces how one endpoint answers in `overrides`, and reads what was sent with `sent`.
  */
-const onboardingApi = () => {
+function onboardingApi() {
   const requests: {
     readonly endpoint: Endpoint;
     readonly method: string;
@@ -48,7 +48,7 @@ const onboardingApi = () => {
     todos: () => Response.json([]),
   };
 
-  const handler: ApiHandler = async (request) => {
+  async function handler(request: Request): Promise<Response> {
     const path = new URL(request.url).pathname;
     const endpoint = Object.entries(endpoints).find(([known]) => known === path)?.[1];
 
@@ -62,26 +62,39 @@ const onboardingApi = () => {
     });
 
     return await (overrides[endpoint] ?? answer[endpoint])(request);
-  };
+  }
 
-  const sent = (endpoint: Endpoint) => requests.filter((request) => request.endpoint === endpoint);
+  function sent(endpoint: Endpoint) {
+    return requests.filter((request) => request.endpoint === endpoint);
+  }
 
   return { handler, overrides, sent };
-};
+}
 
 const api = onboardingApi().handler;
 
-const said = () =>
-  page
+function said() {
+  return page
     .getByRole("status")
     .elements()
     .map((status) => status.textContent);
+}
 
-const firstName = () => page.getByRole("textbox", { name: "First name" });
-const lastName = () => page.getByRole("textbox", { name: "Last name" });
-const getStarted = () => page.getByRole("button", { name: "Get started" });
+function firstName() {
+  return page.getByRole("textbox", { name: "First name" });
+}
 
-const todosPage = () => page.getByRole("textbox", { name: "New todo" });
+function lastName() {
+  return page.getByRole("textbox", { name: "Last name" });
+}
+
+function getStarted() {
+  return page.getByRole("button", { name: "Get started" });
+}
+
+function todosPage() {
+  return page.getByRole("textbox", { name: "New todo" });
+}
 
 describe("the onboarding", () => {
   it("is not shown to an onboarded User, who sees their page", async () => {

@@ -1,15 +1,15 @@
 import { Api } from "@quack/contracts/api";
 import { Authentication } from "@quack/contracts/identity/authentication";
-import { TimeZone, User } from "@quack/contracts/identity/user";
-import type { Email, Password } from "@quack/contracts/identity/user";
-import { Duration, Effect, Ref, Schema } from "effect";
+import { User } from "@quack/contracts/identity/user";
+import type { Email, Password, TimeZone } from "@quack/contracts/identity/user";
+import { DateTime, Duration, Effect, Ref } from "effect";
 import { Cookies, HttpClientRequest } from "effect/http";
 import type { HttpClientResponse } from "effect/http";
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api";
 
 import { knownPassword as password } from "#/modules/testing/lib/users.ts";
 
-const paris = Schema.decodeSync(TimeZone)("Europe/Paris");
+const paris: TimeZone = DateTime.zoneMakeNamedUnsafe("Europe/Paris");
 
 /**
  * A browser on the sessions, password reset and identity endpoints: it keeps the cookies each answer sets, and sends them back. It signs up and
@@ -18,21 +18,22 @@ const paris = Schema.decodeSync(TimeZone)("Europe/Paris");
 export const makeBrowser = Effect.gen(function* makeBrowser() {
   const jar = yield* Ref.make(Cookies.empty);
 
-  const client = yield* HttpApiTest.groups(Api, ["sessions", "passwordReset", "identity"]).pipe(
-    Effect.provide(
-      HttpApiMiddleware.layerClient(
-        Authentication,
-        Effect.fn(function* client({ next, request }) {
-          const cookies = yield* Ref.get(jar);
+  const sendJar = HttpApiMiddleware.layerClient(
+    Authentication,
+    Effect.fn(function* client({ next, request }) {
+      const cookies = yield* Ref.get(jar);
+      const cookieHeader = Cookies.toCookieHeader(cookies);
 
-          return yield* next(
-            Cookies.isEmpty(cookies)
-              ? request
-              : HttpClientRequest.setHeader(request, "cookie", Cookies.toCookieHeader(cookies)),
-          );
-        }),
-      ),
-    ),
+      const sent = Cookies.isEmpty(cookies)
+        ? request
+        : HttpClientRequest.setHeader(request, "cookie", cookieHeader);
+
+      return yield* next(sent);
+    }),
+  );
+
+  const client = yield* HttpApiTest.groups(Api, ["sessions", "passwordReset", "identity"]).pipe(
+    Effect.provide(sendJar),
   );
 
   const keepCookies = Effect.fn(function* keepCookies(
@@ -81,7 +82,9 @@ export const makeBrowser = Effect.gen(function* makeBrowser() {
     confirmPasswordReset: (token: string, newPassword: Password) =>
       client.passwordReset.confirmPasswordReset({ payload: { password: newPassword, token } }),
     // The User alone, as the other endpoints answer it: `pendingEmail` reads the rest.
-    me: Effect.map(client.sessions.me(), ({ pendingEmail: _, ...user }) => User.make(user)),
+    me: Effect.map(client.sessions.me(), ({ pendingEmail: _pendingEmail, ...user }) =>
+      User.make(user),
+    ),
     meResponse: Effect.gen(function* meResponse() {
       const response = yield* client.sessions.me({ responseMode: "response-only" });
 

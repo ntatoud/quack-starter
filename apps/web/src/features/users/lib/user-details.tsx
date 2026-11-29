@@ -44,6 +44,8 @@ import { api } from "#/lib/api.ts";
 import { invalidating } from "#/lib/invalidate-queries.ts";
 import { useFsm } from "#/lib/use-fsm.ts";
 
+const invalidateUsers = invalidating(api.users.key());
+
 const changeFailed = "Could not change the user. Try again.";
 
 function Failure({ message }: { message: string | undefined }) {
@@ -111,7 +113,7 @@ function ConfirmButton({
 
 function UserActions({ user }: { user: User }) {
   const [state, send] = useFsm(userActionsMachine);
-  const change = useMutation(api.users.update.mutationOptions(invalidating(api.users.key())));
+  const change = useMutation(api.users.update.mutationOptions(invalidateUsers));
   const remove = useDeleteUser(user.id);
   const busy = state.value === "changing" || state.value === "confirming";
 
@@ -120,25 +122,29 @@ function UserActions({ user }: { user: User }) {
     onSuccess: () => send({ type: "succeeded" }),
   };
 
-  const applyNow = (payload: UserChanges) => {
+  function applyNow(payload: UserChanges) {
     if (send({ type: "apply" })) change.mutate({ params: { id: user.id }, payload }, settled);
-  };
+  }
 
   const asked = state.context.which ?? null;
 
-  const confirmed = (which: Confirmed, failure: string, run: () => void) => ({
-    busy,
-    failure: state.value === "confirmFailed" ? failure : undefined,
-    onConfirm: () => {
-      if (send({ type: "confirm" })) run();
-    },
-    onOpenChange: (open: boolean) => send(open ? { type: "ask", which } : { type: "dismiss" }),
-    open: asked === which,
-  });
+  function confirmed(which: Confirmed, failure: string, run: () => void) {
+    return {
+      busy,
+      failure: state.value === "confirmFailed" ? failure : undefined,
+      onConfirm: () => {
+        if (send({ type: "confirm" })) run();
+      },
+      onOpenChange: (open: boolean) => send(open ? { type: "ask", which } : { type: "dismiss" }),
+      open: asked === which,
+    };
+  }
 
-  const confirmedChange = (payload: UserChanges) => () => {
-    change.mutate({ params: { id: user.id }, payload }, settled);
-  };
+  function confirmedChange(payload: UserChanges) {
+    return () => {
+      change.mutate({ params: { id: user.id }, payload }, settled);
+    };
+  }
 
   const name = userLabel(user);
 

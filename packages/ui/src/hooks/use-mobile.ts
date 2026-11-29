@@ -2,7 +2,9 @@ import { useSyncExternalStore } from "react";
 
 let mobileQuery: MediaQueryList | null = null;
 
-const getMobileQuery = () => (mobileQuery ??= globalThis.matchMedia("(max-width: 767px)"));
+function getMobileQuery() {
+  return (mobileQuery ??= globalThis.matchMedia("(max-width: 767px)"));
+}
 
 function subscribe(onChange: () => void) {
   const query = getMobileQuery();

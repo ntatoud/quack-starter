@@ -1,6 +1,8 @@
-import type { Role, User } from "@quack/contracts/identity/user";
+import { User } from "@quack/contracts/identity/user";
+import type { Role } from "@quack/contracts/identity/user";
 import { defaultPageSize } from "@quack/contracts/pagination/paginated";
 import { elementOf } from "@quack/ui/testing/dom";
+import { Effect, Schema } from "effect";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -13,8 +15,14 @@ type EncodedUser = typeof User.Encoded;
 
 const admin = testUser({ email: "admin@quack.dev", id: "user-admin", role: "admin" });
 
-const user = (n: number, role: Role = "user") =>
-  testUser({ email: `user-${n}@quack.dev`, id: `user-${n}`, onboardedAt: null, role });
+function user(ordinal: number, role: Role = "user") {
+  return testUser({
+    email: `user-${ordinal}@quack.dev`,
+    id: `user-${ordinal}`,
+    onboardedAt: null,
+    role,
+  });
+}
 
 const ada = testUser({
   email: "ada@quack.dev",
@@ -34,26 +42,43 @@ const ada = testUser({
 
 type Endpoint = "list" | "get" | "update" | "remove";
 
-const endpointOf = (request: Request): Endpoint => {
+function endpointOf(request: Request): Endpoint {
   if (request.method === "PATCH") return "update";
 
   if (request.method === "DELETE") return "remove";
 
   return new URL(request.url).pathname === "/api/users" ? "list" : "get";
-};
+}
 
-const idOf = (request: Request) => new URL(request.url).pathname.split("/").at(-1) ?? "";
+function idOf(request: Request) {
+  return new URL(request.url).pathname.split("/").at(-1) ?? "";
+}
 
-const notFound = (id: string) => Response.json({ _tag: "UserNotFound", id }, { status: 404 });
+function notFound(id: string) {
+  return Response.json({ _tag: "UserNotFound", id }, { status: 404 });
+}
 
-const failed: ApiHandler = () => new Response(null, { status: 500 });
+function failed(): Response {
+  return new Response(null, { status: 500 });
+}
+
+const Changes = Schema.Struct({
+  role: Schema.optionalKey(User.fields.role),
+  status: Schema.optionalKey(User.fields.status),
+});
+
+const decodeChanges = Schema.decodeEffect(Schema.fromJsonString(Changes));
+
+const Listed = Schema.Struct({ items: Schema.Unknown });
+
+const decodeItems = Schema.decodeEffect(Schema.fromJsonString(Listed));
 
 /**
  * The Users of the API, kept in memory: the list pages them in their order, and ignores its search, filters and
  * order. A test replaces how one endpoint answers in `overrides`, at any time, and reaches the usual answer through
  * `answer`.
  */
-const usersApi = (...initial: readonly EncodedUser[]) => {
+function usersApi(...initial: readonly EncodedUser[]) {
   let users = [...initial];
   const requests: { readonly endpoint: Endpoint; readonly url: URL; body: unknown }[] = [];
   const overrides: Partial<Record<Endpoint, ApiHandler>> = {};
@@ -82,7 +107,8 @@ const usersApi = (...initial: readonly EncodedUser[]) => {
     },
     update: async (request) => {
       const id = idOf(request);
-      const changes = (await request.json()) as Partial<EncodedUser>;
+      const body = await request.text();
+      const changes = await Effect.runPromise(decodeChanges(body));
       users = users.map((one) => (one.id === id ? { ...one, ...changes } : one));
       const found = users.find((one) => one.id === id);
 
@@ -90,16 +116,16 @@ const usersApi = (...initial: readonly EncodedUser[]) => {
     },
   };
 
-  const handler: ApiHandler = async (request) => {
+  async function handler(request: Request): Promise<Response> {
     const endpoint = endpointOf(request);
     const body: unknown = endpoint === "update" ? await request.clone().json() : undefined;
     requests.push({ body, endpoint, url: new URL(request.url) });
 
     return await (overrides[endpoint] ?? answer[endpoint])(request);
-  };
+  }
 
   /** Holds every request to `endpoint` until the returned function lets them through, answered as usual. */
-  const hold = (endpoint: Endpoint) => {
+  function hold(endpoint: Endpoint) {
     const release: PromiseWithResolvers<void> = Promise.withResolvers();
     overrides[endpoint] = async (request) => {
       await release.promise;
@@ -110,47 +136,65 @@ const usersApi = (...initial: readonly EncodedUser[]) => {
     return () => {
       release.resolve();
     };
-  };
+  }
 
-  const sent = (endpoint: Endpoint) => requests.filter((request) => request.endpoint === endpoint);
+  function sent(endpoint: Endpoint) {
+    return requests.filter((request) => request.endpoint === endpoint);
+  }
 
   return { answer, handler, hold, overrides, sent };
-};
+}
 
 type UsersApi = ReturnType<typeof usersApi>;
 
-const open = async (url: string, api: UsersApi, options: Omit<RenderAppOptions, "api"> = {}) =>
-  await renderApp(url, { api: api.handler, currentUser: admin, ...options });
+async function open(url: string, api: UsersApi, options: Omit<RenderAppOptions, "api"> = {}) {
+  return await renderApp(url, { api: api.handler, currentUser: admin, ...options });
+}
 
 const total = defaultPageSize + 1;
 
 /** Two pages of Users, an Admin first. */
-const twoPages = () =>
-  usersApi(user(1, "admin"), ...Array.from({ length: total - 1 }, (_, i) => user(i + 2)));
+function twoPages() {
+  return usersApi(
+    user(1, "admin"),
+    ...Array.from({ length: total - 1 }, (_item, index) => user(index + 2)),
+  );
+}
 
-const none = () => {
+function none() {
   const api = usersApi();
   api.overrides.list = () => Response.json({ items: [], total: 0 });
 
   return api;
-};
+}
 
-const pagination = () => page.getByRole("navigation", { name: "Pages of users" });
+function pagination() {
+  return page.getByRole("navigation", { name: "Pages of users" });
+}
 
-const nextPage = () => pagination().getByRole("link", { name: "Next" });
+function nextPage() {
+  return pagination().getByRole("link", { name: "Next" });
+}
 
-const sortOf = (column: string) =>
-  page
+function sortOf(column: string) {
+  return page
     .getByRole("button", { exact: true, name: column })
     .element()
     .closest("th")
     ?.getAttribute("aria-sort");
+}
 
-const queryOf = (api: UsersApi, call = 0) => api.sent("list")[call]?.url.searchParams;
+function queryOf(api: UsersApi, call = 0) {
+  return api.sent("list")[call]?.url.searchParams;
+}
 
-const lastQuery = (api: UsersApi) => api.sent("list").at(-1)?.url.searchParams;
+function lastQuery(api: UsersApi) {
+  return api.sent("list").at(-1)?.url.searchParams;
+}
 
-const openUser = async (api: UsersApi, id = ada.id) => await open(`/admin/users/${id}`, api);
+async function openUser(api: UsersApi, id = ada.id) {
+  return await open(`/admin/users/${id}`, api);
+}
 
 async function confirmSuspension(): Promise<void> {
   await page.getByRole("button", { name: "Suspend" }).click();
@@ -158,63 +202,80 @@ async function confirmSuspension(): Promise<void> {
 }
 
 /** The heading of the User in the page, not the title of its top bar. */
-const userHeading = (name: string) => page.getByRole("heading", { level: 2, name });
+function userHeading(name: string) {
+  return page.getByRole("heading", { level: 2, name });
+}
 
-const summary = () => page.getByRole("region", { name: "Summary" });
+function summary() {
+  return page.getByRole("region", { name: "Summary" });
+}
 
-const said = () =>
-  page
+function said() {
+  return page
     .getByRole("status")
     .elements()
     .map((status) => status.textContent)
     .filter((text) => text !== "");
+}
 
-const previous = () => pagination().getByRole("link", { name: "Previous" });
+function previous() {
+  return pagination().getByRole("link", { name: "Previous" });
+}
 
-const currentPages = () =>
-  pagination()
+function currentPages() {
+  return pagination()
     .getByRole("link")
     .elements()
     .filter((link) => link.checkVisibility())
     .filter((link) => link.getAttribute("aria-current") === "page")
     .map((link) => link.getAttribute("aria-label"));
+}
 
-const detailOf = (term: string) =>
-  page.getByRole("term").filter({ hasText: term }).element().nextElementSibling?.textContent;
+function detailOf(term: string) {
+  return page.getByRole("term").filter({ hasText: term }).element().nextElementSibling?.textContent;
+}
 
-const terms = () =>
-  page
+function terms() {
+  return page
     .getByRole("term")
     .elements()
     .map((term) => term.textContent);
+}
 
 const changeFailed = "Could not change the user. Try again.";
 
-const columnPicker = () => page.getByRole("button", { name: "Columns" });
+function columnPicker() {
+  return page.getByRole("button", { name: "Columns" });
+}
 
-const headerOf = (title: string) => page.getByRole("table").getByText(title, { exact: true });
+function headerOf(title: string) {
+  return page.getByRole("table").getByText(title, { exact: true });
+}
 
 /** Nine full pages of Users, the same page whichever is asked. */
-const ninePages = () => {
+function ninePages() {
   const api = twoPages();
   api.overrides.list = async (request) => {
     const response = await api.answer.list(request);
-    const { items } = (await response.json()) as { items: unknown };
+    const listed = await response.text();
+    const { items } = await Effect.runPromise(decodeItems(listed));
 
     return Response.json({ items, total: defaultPageSize * 9 });
   };
 
   return api;
-};
+}
 
-const footerOfTable = () =>
-  elementOf(HTMLElement, pagination().element().closest("[data-slot=data-table-footer]"));
+function footerOfTable() {
+  return elementOf(HTMLElement, pagination().element().closest("[data-slot=data-table-footer]"));
+}
 
-const scrollerOfTable = () =>
-  elementOf(
+function scrollerOfTable() {
+  return elementOf(
     HTMLElement,
     page.getByRole("table").element().closest("[data-slot=scroll-area-viewport]"),
   );
+}
 
 describe("the Users page", () => {
   it("says it is loading while the users are on their way", async () => {
@@ -268,7 +329,7 @@ describe("the Users page", () => {
   it("counts the users found in its footer once filtered", async () => {
     expect.hasAssertions();
 
-    await open("/admin/users?q=duck", twoPages());
+    await open("/admin/users?search=duck", twoPages());
 
     await expect.element(page.getByText(`Page 1 of 2, ${total} users found`)).toBeVisible();
   });
@@ -276,13 +337,13 @@ describe("the Users page", () => {
   it("keeps the rest of the search when it changes page", async () => {
     expect.hasAssertions();
 
-    const { router } = await open("/admin/users?page=2&q=duck", twoPages());
+    const { router } = await open("/admin/users?page=2&search=duck", twoPages());
     await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
 
     await pagination().getByRole("link", { name: "Page 1" }).click();
 
     await expect.element(page.getByText("user-1@quack.dev")).toBeVisible();
-    expect({ ...router.state.location.search }).toStrictEqual({ q: "duck" });
+    expect({ ...router.state.location.search }).toStrictEqual({ search: "duck" });
   });
 
   it("asks the API for the page of the URL", async () => {
@@ -415,11 +476,11 @@ describe("the Users page", () => {
   it("removes the Role filter, and hands the focus to the search", async () => {
     expect.hasAssertions();
 
-    const { router } = await open("/admin/users?role=admin&q=user", twoPages());
+    const { router } = await open("/admin/users?role=admin&search=user", twoPages());
 
     await page.getByRole("button", { name: "Remove the Role filter" }).click();
 
-    await expect.poll(() => router.state.location.search).toEqual({ q: "user" });
+    await expect.poll(() => router.state.location.search).toEqual({ search: "user" });
     expect(page.getByRole("button", { name: "Role: Admin" }).elements()).toHaveLength(0);
     await expect.element(page.getByRole("searchbox")).toHaveFocus();
   });
@@ -467,7 +528,7 @@ describe("the Users page", () => {
   it("selects the search from the Email column, so typing replaces it", async () => {
     expect.hasAssertions();
 
-    await open("/admin/users?q=duck", twoPages());
+    await open("/admin/users?search=duck", twoPages());
 
     await page.getByRole("button", { exact: true, name: "Email" }).click();
     await page.getByRole("menuitem", { name: "Filter" }).click();
@@ -795,7 +856,7 @@ describe("the Users page", () => {
   it("drops a blank search from the URL in place, without a history entry", async () => {
     expect.hasAssertions();
 
-    const { router } = await open("/admin/users?q=%20&page=2", twoPages());
+    const { router } = await open("/admin/users?search=%20&page=2", twoPages());
 
     await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
     await expect.element(page.getByRole("searchbox")).toHaveValue("");
@@ -852,7 +913,7 @@ describe("the Users page", () => {
     expect(api.sent("list")).toHaveLength(before + 1);
     expect(lastQuery(api)?.get("search")).toBe("User-7");
     expect(lastQuery(api)?.get("page")).toBe("1");
-    expect({ ...router.state.location.search }).toStrictEqual({ q: "User-7" });
+    expect({ ...router.state.location.search }).toStrictEqual({ search: "User-7" });
   });
 
   it("waits for the typing to pause before it asks the API", async () => {
@@ -872,7 +933,7 @@ describe("the Users page", () => {
   it("drops the search from the URL once the field is cleared", async () => {
     expect.hasAssertions();
 
-    const { router } = await open("/admin/users?q=duck", twoPages());
+    const { router } = await open("/admin/users?search=duck", twoPages());
     await expect.element(page.getByRole("searchbox")).toHaveValue("duck");
 
     await userEvent.clear(page.getByRole("searchbox"));
@@ -887,19 +948,19 @@ describe("the Users page", () => {
     const search = page.getByRole("searchbox");
 
     await userEvent.type(search, "duck");
-    await expect.poll(() => router.state.location.search).toEqual({ q: "duck" });
+    await expect.poll(() => router.state.location.search).toEqual({ search: "duck" });
     await userEvent.clear(search);
     await expect.poll(() => [router.state.location.search, router.history.length]).toEqual([{}, 3]);
 
     router.history.back();
-    await expect.poll(() => router.state.location.search).toEqual({ q: "duck" });
+    await expect.poll(() => router.state.location.search).toEqual({ search: "duck" });
     await expect.element(search).toHaveValue("duck");
   });
 
   it("says no user matches a search that finds none", async () => {
     expect.hasAssertions();
 
-    await open("/admin/users?q=duck", none());
+    await open("/admin/users?search=duck", none());
 
     await expect.element(page.getByRole("table").getByText("No results for “duck”")).toBeVisible();
   });
@@ -941,13 +1002,13 @@ describe("the Users page", () => {
   it("leaves the default order out of the URL", async () => {
     expect.hasAssertions();
 
-    const { router } = await open("/admin/users?orderBy=role&dir=desc&q=user", twoPages());
+    const { router } = await open("/admin/users?orderBy=role&dir=desc&search=user", twoPages());
     await expect.poll(() => sortOf("Role")).toBe("descending");
 
     await page.getByRole("button", { exact: true, name: "Email" }).click();
     await page.getByRole("menuitemradio", { name: "Ascending" }).click();
 
-    await expect.poll(() => router.state.location.search).toEqual({ q: "user" });
+    await expect.poll(() => router.state.location.search).toEqual({ search: "user" });
     await expect.poll(() => sortOf("Email")).toBe("ascending");
   });
 

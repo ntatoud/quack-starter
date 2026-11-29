@@ -14,7 +14,7 @@ const NoHttpClient = Layer.succeed(
  * The whole `Api` on a database of its own, with mails kept in memory (`SentMails`) and `PUBLIC_URL` at
  * `https://quack.test` unless `env` says otherwise. Each call builds a fresh one: provide it to each test.
  */
-export const testApi = (
+export function testApi(
   options: {
     readonly env?: Record<string, string>;
     readonly httpClient?: Layer.Layer<HttpClient.HttpClient>;
@@ -25,15 +25,16 @@ export const testApi = (
   | Layer.Success<typeof HttpServer.layerServices>
   | Layer.Success<typeof TestDatabase>,
   Layer.Error<typeof ApiHandlers>
-> =>
-  ApiHandlers.pipe(
+> {
+  const config = ConfigProvider.layer(
+    ConfigProvider.fromUnknown({ PUBLIC_URL: "https://quack.test", ...options.env }),
+  );
+
+  return ApiHandlers.pipe(
     Layer.provideMerge(MailerMemory),
     Layer.provide(options.httpClient ?? NoHttpClient),
     Layer.provideMerge(HttpServer.layerServices),
     Layer.provideMerge(TestDatabase),
-    Layer.provideMerge(
-      ConfigProvider.layer(
-        ConfigProvider.fromUnknown({ PUBLIC_URL: "https://quack.test", ...options.env }),
-      ),
-    ),
+    Layer.provideMerge(config),
   );
+}

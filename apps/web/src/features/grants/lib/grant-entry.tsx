@@ -24,10 +24,12 @@ import { invalidating } from "#/lib/invalidate-queries.ts";
 import { listOf } from "#/lib/list-of.ts";
 import { timeAgo } from "#/lib/time-ago.ts";
 
+const invalidateGrants = invalidating(api.grants.key());
+
 /** Asks before revoking, and stays open until it succeeds: a failure is said in the dialog, which can be retried. */
 function RevokeGrant({ grant }: { grant: Grant }) {
   const [open, setOpen] = useState(false);
-  const revoke = useMutation(api.grants.revoke.mutationOptions(invalidating(api.grants.key())));
+  const revoke = useMutation(api.grants.revoke.mutationOptions(invalidateGrants));
   const { name } = grant.aiClient;
   const title = `Revoke ${name}'s access?`;
   const consequence = `${name} loses ${listOf(grant.permissions)} at once. To act for you again, it has to ask for your consent.`;

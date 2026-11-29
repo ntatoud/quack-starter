@@ -75,12 +75,13 @@ export interface DataTableFilter<in Read extends DataTableValue, out Write = Rea
 // The filters of one table hold values of different types.
 export type AnyDataTableFilter = DataTableFilter<any, any>;
 
-export const isFilterEmpty = <Read extends DataTableValue>(
+export function isFilterEmpty<Read extends DataTableValue>(
   filter: { readonly isEmpty?: ((value: Read) => boolean) | undefined },
   value: Read | null | undefined,
-): boolean =>
+): boolean {
   // `null` too: a nullable field of the state holds it, and a filter's own `isEmpty` reads only its values.
-  value === undefined || value === null || (filter.isEmpty ?? isEmptyValue)(value);
+  return value === undefined || value === null || (filter.isEmpty ?? isEmptyValue)(value);
+}
 
 /** The popup of a filter whose editor is a form rather than a list of options: a range, an operator... */
 export function DataTableFilterPopover({

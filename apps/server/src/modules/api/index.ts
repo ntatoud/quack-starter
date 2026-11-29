@@ -8,7 +8,7 @@ import { PasswordResetModule } from "#/modules/password-reset/index.ts";
 import { Sessions, SessionsModule } from "#/modules/sessions/index.ts";
 import { SystemModule } from "#/modules/system/index.ts";
 import { TodosModule } from "#/modules/todos/index.ts";
-import { Users, UsersModule } from "#/modules/users/index.ts";
+import { UsersLive, UsersModule } from "#/modules/users/index.ts";
 
 /**
  * The handlers of every endpoint of the `Api`, and the `Authentication` middleware that guards them. The order of the
@@ -27,5 +27,5 @@ export const ApiHandlers = Layer.mergeAll(
   Layer.provideMerge(SessionsModule),
   Layer.provide(PendingEmailOfLinks),
   Layer.provideMerge(Sessions.layer),
-  Layer.provideMerge([Users.layer, LinkTokens.layer]),
+  Layer.provideMerge([UsersLive, LinkTokens.layer]),
 );

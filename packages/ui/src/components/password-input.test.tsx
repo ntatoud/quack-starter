@@ -12,8 +12,8 @@ import { EyeIcon } from "lucide-react";
 
 vi.setConfig({ testTimeout: 15_000 });
 
-const setup = async () =>
-  await render(
+async function setup() {
+  return await render(
     <PasswordInput>
       <PasswordInputControl aria-label="Password" />
       <PasswordInputToggle aria-label="Show password">
@@ -21,9 +21,15 @@ const setup = async () =>
       </PasswordInputToggle>
     </PasswordInput>,
   );
+}
 
-const input = () => page.getByLabelText("Password", { exact: true });
-const toggle = () => page.getByRole("button", { name: "Show password" });
+function input() {
+  return page.getByLabelText("Password", { exact: true });
+}
+
+function toggle() {
+  return page.getByRole("button", { name: "Show password" });
+}
 
 describe("the PasswordInput", () => {
   it("hides the password until its toggle shows it, and says which it does", async () => {

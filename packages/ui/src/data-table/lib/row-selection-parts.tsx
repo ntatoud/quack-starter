@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext } from "react";
-import type { ComponentProps, ReactElement, ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 
 import { createParts, usePart, usePrimitive } from "@ui-sdk/react/primitive";
 import type { PartProps } from "@ui-sdk/react/primitive";
@@ -49,7 +49,7 @@ export function RowSelectionRoot({
   onSelectedChange: (selected: ReadonlySet<string>) => void;
   rows: readonly RowOfTable[];
   allRows: boolean;
-} & Omit<ComponentProps<"div">, "defaultValue" | "children"> & {
+} & Omit<PartProps<"div">, "defaultValue" | "children"> & {
     children?: ReactNode;
   }): ReactElement {
   const ids = [...selected];
@@ -78,8 +78,7 @@ export function RowSelectionRoot({
     selected,
   };
 
-  // `ComponentProps` allows an explicit `undefined` where `PartProps` does not: the props are the table's, a div's.
-  const root = usePart(handle, "root", {}, props as PartProps<"div">, "div");
+  const root = usePart(handle, "root", {}, props, "div");
 
   return <SelectionContext value={model}>{root}</SelectionContext>;
 }

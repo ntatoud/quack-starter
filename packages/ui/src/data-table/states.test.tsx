@@ -119,11 +119,13 @@ describe("the DataTableErrorState, failing again", () => {
   });
 });
 
-const loadMore = (
+function loadMore(
   props: Omit<React.ComponentProps<typeof DataTableLoadMore>, "onLoadMore"> & {
     onLoadMore?: () => void;
   },
-) => <DataTableLoadMore onLoadMore={vi.fn<() => void>()} {...props} />;
+) {
+  return <DataTableLoadMore onLoadMore={vi.fn<() => void>()} {...props} />;
+}
 
 describe("the DataTableLoadMore", () => {
   it("says how many rows are loaded, and keeps the focus while the next batch loads", async () => {
@@ -163,8 +165,8 @@ describe("the DataTableLoadMore", () => {
     const screen = await render(loadMore({ hasMore: true, loaded: 20, total: 30 }));
     const status = page.getByRole("status");
     await expect.element(status).toHaveTextContent("20 of 30");
-    const ring = () => getComputedStyle(status.element()).boxShadow;
-    expect(ring()).toBe("none");
+
+    expect(getComputedStyle(status.element()).boxShadow).toBe("none");
 
     await userEvent.tab();
     await expect.element(page.getByRole("button", { name: "Load more" })).toHaveFocus();
@@ -172,6 +174,6 @@ describe("the DataTableLoadMore", () => {
     await screen.rerender(loadMore({ hasMore: false, loaded: 30, total: 30 }));
 
     await expect.element(status).toHaveFocus();
-    await expect.poll(ring).not.toBe("none");
+    await expect.poll(() => getComputedStyle(status.element()).boxShadow).not.toBe("none");
   });
 });

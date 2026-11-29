@@ -72,13 +72,15 @@ const seededTodos = Effect.gen(function* seededTodos() {
     ORDER BY users.email, todos.created_at, todos.id`;
 });
 
-const draftsOf = (email: string) => [
-  { completed: true, email, title: "Read the README" },
-  { completed: true, email, title: "Start Postgres with pnpm dev" },
-  { completed: false, email, title: "Add a module, copied from todos" },
-  { completed: false, email, title: "Rebrand the app in @quack/brand" },
-  { completed: false, email, title: "Deploy the app" },
-];
+function draftsOf(email: string) {
+  return [
+    { completed: true, email, title: "Read the README" },
+    { completed: true, email, title: "Start Postgres with pnpm dev" },
+    { completed: false, email, title: "Add a module, copied from todos" },
+    { completed: false, email, title: "Rebrand the app in @quack/brand" },
+    { completed: false, email, title: "Deploy the app" },
+  ];
+}
 
 describe("seedDatabase on a local database", () => {
   // The seed spaces its Todos on the real clock, which orders them.

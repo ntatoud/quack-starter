@@ -39,7 +39,9 @@ const SessionRow = Schema.Struct({
   userId: UserId,
 });
 
-const expiryFrom = (now: DateTime.Utc): DateTime.Utc => DateTime.addDuration(now, sessionLifetime);
+function expiryFrom(now: DateTime.Utc): DateTime.Utc {
+  return DateTime.addDuration(now, sessionLifetime);
+}
 
 export interface OpenedSession {
   readonly token: Redacted.Redacted;
@@ -133,8 +135,9 @@ export class Sessions extends Context.Service<
           ),
       });
 
-      const hashOf = (token: Redacted.Redacted) =>
-        digest.digestHex(Digest.sha256, new TextEncoder().encode(Redacted.value(token)));
+      function hashOf(token: Redacted.Redacted) {
+        return digest.digestHex(Digest.sha256, new TextEncoder().encode(Redacted.value(token)));
+      }
 
       const openSession = Effect.fn("Sessions.openSession")(function* openSession(user: User) {
         const token = Redacted.make(Base64Url.encode(yield* random.randomBytes(sessionTokenBytes)));
@@ -147,7 +150,9 @@ export class Sessions extends Context.Service<
         return { expiresAt, token } satisfies OpenedSession;
       });
 
-      const end = (tokenHash: string) => remove(tokenHash).pipe(Effect.orDie);
+      function end(tokenHash: string) {
+        return remove(tokenHash).pipe(Effect.orDie);
+      }
 
       return Sessions.of({
         authenticate: Effect.fn("Sessions.authenticate")(function* authenticate(token) {

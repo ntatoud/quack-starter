@@ -7,16 +7,16 @@ import {
 import { cn } from "cn";
 
 // The indicator is built in, not a part to compose: every control of the app slides one to its checked item.
-function SegmentedControl<T extends string = string>({
+function SegmentedControl<Value extends string = string>({
   className,
   children,
   ...props
-}: Omit<ComponentProps<typeof SegmentedControlPrimitive<T>>, "className" | "children"> & {
+}: Omit<ComponentProps<typeof SegmentedControlPrimitive<Value>>, "className" | "children"> & {
   className?: string | undefined;
   children?: ReactNode;
 }): ReactElement {
   return (
-    <SegmentedControlPrimitive<T>
+    <SegmentedControlPrimitive<Value>
       className={cn(
         "relative isolate inline-flex w-fit items-center rounded-lg bg-muted p-[3px] text-muted-foreground data-[orientation=vertical]:flex-col data-[orientation=vertical]:items-stretch",
         className,

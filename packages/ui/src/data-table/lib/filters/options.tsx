@@ -7,8 +7,9 @@ import { MenuItem, MenuSeparator } from "@quack/ui/components/menu";
  * Whether the options are still to come: loading with none yet, or after an error. A refetch of options already
  * there, in the background, holds nothing back.
  */
-const awaited = (status: DataTableOptionsStatus, count: number) =>
-  status.loading === true && (count === 0 || status.error !== undefined);
+function awaited(status: DataTableOptionsStatus, count: number) {
+  return status.loading === true && (count === 0 || status.error !== undefined);
+}
 
 function phaseOf(status: DataTableOptionsStatus, count: number): "failed" | "loaded" | "loading" {
   if (awaited(status, count)) {
@@ -26,10 +27,12 @@ export interface DataTableFilterOption<Value extends string> {
 }
 
 /** The label of `value` among `options`, or `undefined` when they do not hold it. */
-export const labelOf = (
+export function labelOf(
   options: readonly DataTableFilterOption<string>[],
   value: string,
-): string | undefined => options.find((option) => option.value === value)?.label;
+): string | undefined {
+  return options.find((option) => option.value === value)?.label;
+}
 
 /** Where options that a request loads stand: on their way, or failed with a way to ask again. */
 export interface DataTableOptionsStatus {

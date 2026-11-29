@@ -11,13 +11,15 @@ function separatorOf(index: number, count: number): string {
 }
 
 /** Each word of a list after the separator a sentence puts before it: "" before the first, then " and ", or ", ". */
-export const listParts = <A>(
-  words: readonly A[],
-): readonly { readonly separator: string; readonly word: A }[] =>
-  words.map((word, index) => ({ separator: separatorOf(index, words.length), word }));
+export function listParts<Word>(
+  words: readonly Word[],
+): readonly { readonly separator: string; readonly word: Word }[] {
+  return words.map((word, index) => ({ separator: separatorOf(index, words.length), word }));
+}
 
 /** Words joined as a sentence lists them: "a and b", "a, b, and c". */
-export const listOf = (words: readonly string[]): string =>
-  listParts(words)
+export function listOf(words: readonly string[]): string {
+  return listParts(words)
     .map(({ separator, word }) => separator + word)
     .join("");
+}

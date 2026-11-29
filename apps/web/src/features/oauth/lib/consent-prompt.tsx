@@ -38,7 +38,9 @@ import { useFsm } from "#/lib/use-fsm.ts";
 
 // Stable, so React calls it once, as the sentence mounts: read first by a screen reader, and the place Tab
 // starts from, Approve coming next.
-const focusOnMount = (element: HTMLElement | null) => element?.focus();
+function focusOnMount(element: HTMLElement | null) {
+  return element?.focus();
+}
 
 function ConsentQuestion({
   request,
@@ -68,9 +70,9 @@ function ConsentQuestion({
     },
   };
 
-  const onSuccess = ({ redirectTo }: { readonly redirectTo: string }) => {
+  function onSuccess({ redirectTo }: { readonly redirectTo: string }) {
     onRedirect(redirectTo);
-  };
+  }
 
   const approve = useMutation(api.oauth.approveAuthorization.mutationOptions({ onSuccess }));
   const deny = useMutation(api.oauth.denyAuthorization.mutationOptions({ onSuccess }));

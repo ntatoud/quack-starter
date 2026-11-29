@@ -29,26 +29,28 @@ export const makeAttemptLimiter = Effect.gen(function* makeAttemptLimiter() {
   const windows = new Map<string, AttemptWindow>();
   let sweptAt = yield* Clock.currentTimeMillis;
 
-  const slotOf = (counter: AttemptCounter) => ({
-    key: `${counter.limit}:${counter.subject}`,
-    ...attemptLimits[counter.limit],
-  });
+  function slotOf(counter: AttemptCounter) {
+    return {
+      key: `${counter.limit}:${counter.subject}`,
+      ...attemptLimits[counter.limit],
+    };
+  }
 
-  const openWindow = (key: string, now: number): AttemptWindow | undefined => {
+  function openWindow(key: string, now: number): AttemptWindow | undefined {
     const window = windows.get(key);
 
     return window !== undefined && window.endsAtMillis > now ? window : undefined;
-  };
+  }
 
   // Without it, a counter nobody reads again would stay for good.
-  const sweep = (now: number) => {
+  function sweep(now: number) {
     if (now - sweptAt < sweepEveryMillis) return;
     sweptAt = now;
 
     for (const [key, window] of windows) {
       if (window.endsAtMillis <= now) windows.delete(key);
     }
-  };
+  }
 
   return {
     giveBack: Effect.fn("AttemptLimiter.giveBack")(function* giveBack(counter: AttemptCounter) {

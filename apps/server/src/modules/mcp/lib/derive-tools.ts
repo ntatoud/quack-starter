@@ -19,13 +19,13 @@ const successWrappers = {
     schema: (success: Schema.Top) => Schema.Struct({ items: success }),
     toResult: (items: Schema.Json) => ({ items }),
   },
-  none: { schema: (_: Schema.Top) => Schema.Void, toResult: constUndefined },
+  none: { schema: (_success: Schema.Top) => Schema.Void, toResult: constUndefined },
   object: { schema: (success: Schema.Top) => success, toResult: identity },
 };
 
 type SuccessWrapper = (typeof successWrappers)[keyof typeof successWrappers];
 
-const successWrapper = (schemas: readonly Schema.Top[]): Option.Option<SuccessWrapper> => {
+function successWrapper(schemas: readonly Schema.Top[]): Option.Option<SuccessWrapper> {
   const [schema] = schemas;
 
   if (schemas.length !== 1 || schema === undefined) return Option.none();
@@ -38,22 +38,38 @@ const successWrapper = (schemas: readonly Schema.Top[]): Option.Option<SuccessWr
   if (SchemaAST.isObjects(encoded)) return Option.some(successWrappers.object);
 
   return Option.none();
-};
+}
 
 // An endpoint keeps its params, query, and payload as the codecs of the wire (`Schema.toCodecStringTree`,
 // `Schema.toCodecJson`), which keep the schema they were derived from as `schema`.
-const withoutWireCodecs = (schema: Schema.Top): Schema.Top =>
-  "schema" in schema && Schema.isSchema(schema.schema) ? withoutWireCodecs(schema.schema) : schema;
+function withoutWireCodecs(schema: Schema.Top): Schema.Top {
+  return "schema" in schema && Schema.isSchema(schema.schema)
+    ? withoutWireCodecs(schema.schema)
+    : schema;
+}
 
-const structFields = (schema: Schema.Top): Fields | undefined => {
+function fieldsOf(value: unknown): Fields | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+
+  const fields: Record<string, Schema.Top> = {};
+
+  for (const [key, field] of Object.entries(value)) {
+    if (!Schema.isSchema(field)) return undefined;
+    fields[key] = field;
+  }
+
+  return fields;
+}
+
+function structFields(schema: Schema.Top): Fields | undefined {
   const struct = withoutWireCodecs(schema);
 
   return SchemaAST.isObjects(struct.ast) && "fields" in struct
-    ? (struct.fields as Fields)
+    ? fieldsOf(struct.fields)
     : undefined;
-};
+}
 
-const jsonPayloadFields = (endpoint: HttpApiEndpoint.Top): Fields | undefined => {
+function jsonPayloadFields(endpoint: HttpApiEndpoint.Top): Fields | undefined {
   const [payload, ...others] = endpoint.payload.values();
 
   return payload !== undefined &&
@@ -62,10 +78,10 @@ const jsonPayloadFields = (endpoint: HttpApiEndpoint.Top): Fields | undefined =>
     payload.schemas.length === 1
     ? structFields(payload.schemas[0])
     : undefined;
-};
+}
 
 /** The fields of each part of the request the endpoint reads, or why a tool cannot take them as input. */
-const requestFields = (name: string, endpoint: HttpApiEndpoint.Top) => {
+function requestFields(name: string, endpoint: HttpApiEndpoint.Top) {
   const parts: Partial<Record<keyof EndpointRequest, Fields>> = {};
   const problems: string[] = [];
 
@@ -96,10 +112,10 @@ const requestFields = (name: string, endpoint: HttpApiEndpoint.Top) => {
   }
 
   return { parts, problems };
-};
+}
 
 /** An endpoint's hints refine its group's, rather than replace them; the method gives what neither says. */
-const toolBehavior = (group: HttpApiGroup.Top, endpoint: HttpApiEndpoint.Top) => {
+function toolBehavior(group: HttpApiGroup.Top, endpoint: HttpApiEndpoint.Top) {
   const hints = {
     ...Option.getOrUndefined(Context.getOption(group.annotations, McpTool)),
     ...Option.getOrUndefined(Context.getOption(endpoint.annotations, McpTool)),
@@ -112,13 +128,13 @@ const toolBehavior = (group: HttpApiGroup.Top, endpoint: HttpApiEndpoint.Top) =>
     idempotent: hints.idempotent ?? (method === "PUT" || method === "DELETE"),
     readOnly: hints.readOnly ?? method === "GET",
   };
-};
+}
 
-const requestOf = (
+function requestOf(
   parts: Partial<Record<keyof EndpointRequest, Fields>>,
   args: ToolInput,
-): EndpointRequest =>
-  Object.fromEntries(
+): EndpointRequest {
+  return Object.fromEntries(
     Object.entries(parts).map(([part, fields]) => [
       part,
       Object.fromEntries(
@@ -128,14 +144,15 @@ const requestOf = (
       ),
     ]),
   );
+}
 
-const deriveTool = (options: {
+function deriveTool(options: {
   readonly group: HttpApiGroup.Top;
   readonly endpoint: HttpApiEndpoint.Top;
   readonly middleware: ReadonlySet<HttpApiMiddleware.AnyService>;
   readonly successes: ReadonlyMap<number, readonly Schema.Top[]>;
   readonly errors: ReadonlyMap<number, readonly Schema.Top[]>;
-}): Result.Result<DerivedTool, readonly string[]> => {
+}): Result.Result<DerivedTool, readonly string[]> {
   const { group, endpoint } = options;
   const name = `${group.identifier}_${endpoint.identifier}`;
   const description = Context.getOption(endpoint.annotations, OpenApi.Description);
@@ -187,11 +204,14 @@ const deriveTool = (options: {
       .annotate(Tool.Idempotent, behavior.idempotent)
       .annotate(Tool.OpenWorld, false),
   });
-};
+}
 
 /** The endpoint each tool calls, by the tool's name. */
-export const endpointsByTool = (tools: readonly DerivedTool[]): Map<string, HttpApiEndpoint.Top> =>
-  new Map<string, HttpApiEndpoint.Top>(tools.map(({ tool, endpoint }) => [tool.name, endpoint]));
+export function endpointsByTool(tools: readonly DerivedTool[]): Map<string, HttpApiEndpoint.Top> {
+  return new Map<string, HttpApiEndpoint.Top>(
+    tools.map(({ tool, endpoint }) => [tool.name, endpoint]),
+  );
+}
 
 /** What a tool is called with: the fields of its endpoint's params, query, and payload, in one record. */
 export type ToolInput = Readonly<Record<string, Schema.Json>>;
@@ -218,10 +238,10 @@ export interface DerivedTool {
  * Derives a tool from each endpoint that opts in with `McpTool`. Dies, so the server does not start,
  * on an endpoint no tool can stand for, naming every such endpoint and why.
  */
-export const deriveTools = <Id extends string, Groups extends HttpApiGroup.Constraint>(
+export function deriveTools<Id extends string, Groups extends HttpApiGroup.Constraint>(
   api: HttpApi.HttpApi<Id, Groups>,
-): Effect.Effect<DerivedTool[]> =>
-  Effect.suspend(() => {
+): Effect.Effect<DerivedTool[]> {
+  return Effect.suspend(() => {
     const tools: DerivedTool[] = [];
     const problems: string[] = [];
     HttpApi.reflect(api, {
@@ -241,5 +261,6 @@ export const deriveTools = <Id extends string, Groups extends HttpApiGroup.Const
       ? Effect.succeed(tools)
       : Effect.die(new Error(`No MCP tool can stand for:\n${problems.join("\n")}`));
   });
+}
 
 export { ToolFailure };

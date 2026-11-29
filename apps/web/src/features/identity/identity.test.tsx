@@ -23,14 +23,15 @@ const endpoints = {
 
 type Endpoint = (typeof endpoints)[keyof typeof endpoints];
 
-const endpointOf = (request: Request): Endpoint | undefined =>
-  Object.entries(endpoints).find(([path]) => path === new URL(request.url).pathname)?.[1];
+function endpointOf(request: Request): Endpoint | undefined {
+  return Object.entries(endpoints).find(([path]) => path === new URL(request.url).pathname)?.[1];
+}
 
 /**
  * The API of the visitors' pages: every sign-in and sign-up gives `user`, and the Current User has no todos. A test
  * replaces how one endpoint answers in `overrides`, and reads what the pages sent with `sent`.
  */
-const identityApi = (user = ada) => {
+function identityApi(user = ada) {
   const requests: { readonly endpoint: Endpoint; readonly body: unknown }[] = [];
   const overrides: Partial<Record<Endpoint, ApiHandler>> = {};
 
@@ -43,7 +44,7 @@ const identityApi = (user = ada) => {
     todos: () => Response.json([]),
   };
 
-  const handler: ApiHandler = async (request) => {
+  async function handler(request: Request): Promise<Response> {
     const endpoint = endpointOf(request);
 
     if (endpoint === undefined) return new Response(null, { status: 404 });
@@ -52,41 +53,56 @@ const identityApi = (user = ada) => {
     requests.push({ body: body === "" ? undefined : JSON.parse(body), endpoint });
 
     return await (overrides[endpoint] ?? answer[endpoint])(request);
-  };
+  }
 
-  const sent = (endpoint: Endpoint) =>
-    requests.flatMap((request) => (request.endpoint === endpoint ? [request.body] : []));
+  function sent(endpoint: Endpoint) {
+    return requests.flatMap((request) => (request.endpoint === endpoint ? [request.body] : []));
+  }
 
   return { handler, overrides, sent };
-};
+}
 
 type IdentityApi = ReturnType<typeof identityApi>;
 
-const visit = async (url: string, api: IdentityApi, options: Omit<RenderAppOptions, "api"> = {}) =>
-  await renderApp(url, { api: api.handler, currentUser: null, ...options });
+async function visit(url: string, api: IdentityApi, options: Omit<RenderAppOptions, "api"> = {}) {
+  return await renderApp(url, { api: api.handler, currentUser: null, ...options });
+}
 
-const failed: ApiHandler = () => new Response(null, { status: 500 });
+function failed(): Response {
+  return new Response(null, { status: 500 });
+}
 
-const said = () =>
-  page
+function said() {
+  return page
     .getByRole("status")
     .elements()
     .map((status) => status.textContent);
+}
 
-const email = () => page.getByRole("textbox", { name: "Email" });
+function email() {
+  return page.getByRole("textbox", { name: "Email" });
+}
 
-const alerts = () =>
-  page
+function alerts() {
+  return page
     .getByRole("alert")
     .elements()
     .map((alert) => alert.textContent)
     .filter((text) => text !== "");
+}
 
-const heading = () => page.getByRole("heading", { level: 1 });
+function heading() {
+  return page.getByRole("heading", { level: 1 });
+}
 
 describe("the sign-in page", () => {
-  const passwordField = () => page.getByLabelText("Password");
-  const signIn = () => page.getByRole("button", { name: "Sign in" });
+  function passwordField() {
+    return page.getByLabelText("Password");
+  }
+
+  function signIn() {
+    return page.getByRole("button", { name: "Sign in" });
+  }
 
   it("is titled Sign in", async () => {
     expect.hasAssertions();
@@ -296,8 +312,13 @@ describe("the sign-in page", () => {
 });
 
 describe("the sign-up page", () => {
-  const passwordField = () => page.getByLabelText("Password");
-  const signUp = () => page.getByRole("button", { name: "Sign up" });
+  function passwordField() {
+    return page.getByLabelText("Password");
+  }
+
+  function signUp() {
+    return page.getByRole("button", { name: "Sign up" });
+  }
 
   it("reports an email and a password the contract refuses, and sends nothing", async () => {
     expect.hasAssertions();
@@ -371,7 +392,9 @@ describe("the sign-up page", () => {
 });
 
 describe("the page to reset a forgotten password", () => {
-  const send = () => page.getByRole("button", { name: "Send the link" });
+  function send() {
+    return page.getByRole("button", { name: "Send the link" });
+  }
 
   it("sends the email as the contract spells it, then says a link was sent if an account exists", async () => {
     expect.hasAssertions();
@@ -436,9 +459,17 @@ describe("the page to reset a forgotten password", () => {
 });
 
 describe("the page to choose a new password", () => {
-  const newPassword = () => page.getByLabelText("New password");
-  const submit = () => page.getByRole("button", { name: "Set the new password" });
-  const askAgain = () => page.getByRole("link", { name: "Ask for a new link" });
+  function newPassword() {
+    return page.getByLabelText("New password");
+  }
+
+  function submit() {
+    return page.getByRole("button", { name: "Set the new password" });
+  }
+
+  function askAgain() {
+    return page.getByRole("link", { name: "Ask for a new link" });
+  }
 
   it("sends the token of the link and the password as typed, then leads to sign in", async () => {
     expect.hasAssertions();
@@ -513,10 +544,10 @@ describe("the page to choose a new password", () => {
 });
 
 describe("signing out", () => {
-  const signOutFromMenu = async () => {
+  async function signOutFromMenu() {
     await page.getByRole("button", { name: ada.email }).click();
     await page.getByRole("menuitem", { name: "Sign out" }).click();
-  };
+  }
 
   it("leads to the sign-in page, and drops what the app kept of the User", async () => {
     expect.hasAssertions();

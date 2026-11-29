@@ -26,6 +26,8 @@ import { invalidating } from "#/lib/invalidate-queries.ts";
 import { listOf, listParts } from "#/lib/list-of.ts";
 import { useFsm } from "#/lib/use-fsm.ts";
 
+const invalidateGrants = invalidating(api.grants.key());
+
 /**
  * "Claude gains todos:delete and loses todos:write, from its next call.", in parts: words, and lists of Permissions,
  * which the dialog shows as badges.
@@ -38,29 +40,33 @@ type SentencePart =
       readonly permissions: readonly Permission[];
     };
 
-const words = (key: string, text: string): SentencePart => ({ _tag: "Words", key, text });
+function words(key: string, text: string): SentencePart {
+  return { _tag: "Words", key, text };
+}
 
-const changeSentence = (
+function changeSentence(
   name: string,
   added: readonly Permission[],
   removed: readonly Permission[],
-): readonly SentencePart[] => [
-  words("name", name),
-  ...(added.length > 0
-    ? [
-        words("gains", " gains "),
-        { _tag: "Permissions", key: "added", permissions: added } as const,
-      ]
-    : []),
-  ...(added.length > 0 && removed.length > 0 ? [words("and", " and")] : []),
-  ...(removed.length > 0
-    ? [
-        words("loses", " loses "),
-        { _tag: "Permissions", key: "removed", permissions: removed } as const,
-      ]
-    : []),
-  words("end", ", from its next call."),
-];
+): readonly SentencePart[] {
+  return [
+    words("name", name),
+    ...(added.length > 0
+      ? [
+          words("gains", " gains "),
+          { _tag: "Permissions", key: "added", permissions: added } as const,
+        ]
+      : []),
+    ...(added.length > 0 && removed.length > 0 ? [words("and", " and")] : []),
+    ...(removed.length > 0
+      ? [
+          words("loses", " loses "),
+          { _tag: "Permissions", key: "removed", permissions: removed } as const,
+        ]
+      : []),
+    words("end", ", from its next call."),
+  ];
+}
 
 function Badges({ permissions }: { permissions: readonly Permission[] }) {
   return listParts(permissions).map(({ separator, word }) => (
@@ -81,9 +87,7 @@ export function EditGrantPermissions({ grant }: { grant: Grant }): ReactElement 
   const { ticked } = state.context;
   const step = state.value === "closed" ? state.context.closedOn : state.value;
 
-  const change = useMutation(
-    api.grants.changePermissions.mutationOptions(invalidating(api.grants.key())),
-  );
+  const change = useMutation(api.grants.changePermissions.mutationOptions(invalidateGrants));
 
   const { chosen, added, removed } = permissionsChange(grant.permissions, ticked);
   const title = `Change ${name}'s permissions?`;

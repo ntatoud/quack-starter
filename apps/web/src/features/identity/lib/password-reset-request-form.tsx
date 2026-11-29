@@ -12,10 +12,11 @@ import { useState } from "react";
 import { tooManyAttemptsMessage } from "#/features/identity/lib/too-many-attempts-message.ts";
 import { api } from "#/lib/api.ts";
 
-const failureMessage = (cause: unknown) =>
-  Schema.is(TooManyAttempts)(cause)
+function failureMessage(cause: unknown) {
+  return Schema.is(TooManyAttempts)(cause)
     ? tooManyAttemptsMessage(cause.retryAfter)
     : "Could not send the link. Try again.";
+}
 
 /** What it says once sent is the same whether a User has the email or not. */
 export function PasswordResetRequestForm(): ReactElement {

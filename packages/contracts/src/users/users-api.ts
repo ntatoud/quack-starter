@@ -21,8 +21,9 @@ const DeleteSelf = CannotDeleteSelf.pipe(HttpApiSchema.status(403));
 const Invited = UserInvited.pipe(HttpApiSchema.status(409));
 
 /** Trims what was typed, then decodes it with `schema`, whose `Schema.Trimmed` would only refuse the spaces. */
-const trimmed = <S extends Schema.Codec<string, string>>(schema: S) =>
-  Schema.String.pipe(Schema.decodeTo(schema, SchemaTransformation.trim()));
+function trimmed<Field extends Schema.Codec<string, string>>(schema: Field) {
+  return Schema.String.pipe(Schema.decodeTo(schema, SchemaTransformation.trim()));
+}
 
 const SignedOut = Unauthenticated.pipe(HttpApiSchema.status(401));
 

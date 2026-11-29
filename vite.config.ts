@@ -11,6 +11,132 @@ const GENERATED = [
   ".agents/skills",
 ];
 
+const RUN_MESSAGE =
+  "Run an Effect only in the program's entry points; a test runs it with `it.effect` of `@effect/vitest`.";
+
+const DECODE_MESSAGE =
+  "Decode only at an edge (HTTP, the database, the configuration): data inside the program is trusted.";
+
+interface RestrictedGlobal {
+  readonly message: string;
+  readonly name: string;
+}
+
+interface RestrictedProperty {
+  readonly message: string;
+  readonly object: string;
+  readonly property: string;
+}
+
+const serverGlobals: readonly RestrictedGlobal[] = [
+  { message: "Use Effect's `Clock` and `DateTime`.", name: "Date" },
+  { message: "Use Effect's `Clock` and `Schedule`.", name: "setTimeout" },
+  { message: "Use Effect's `Clock` and `Schedule`.", name: "setInterval" },
+  { message: "Use Effect's `Clock` and `Schedule`.", name: "setImmediate" },
+  { message: "Log through Effect's logger.", name: "console" },
+  {
+    message: "Use Effect's `Random` and `effect/crypto`, or the service that owns it.",
+    name: "crypto",
+  },
+  { message: "Use Effect's `HttpClient`.", name: "fetch" },
+  { message: "Use Effect's `HttpClient`, and `URL` for a query.", name: "URLSearchParams" },
+];
+
+const serverProperties: readonly RestrictedProperty[] = [
+  { message: "Use Effect's `Random`.", object: "Math", property: "random" },
+  {
+    message: "Read the configuration through Effect's `Config`, in the module that owns it.",
+    object: "process",
+    property: "env",
+  },
+  ...[
+    "runCallback",
+    "runCallbackWith",
+    "runFork",
+    "runForkWith",
+    "runPromise",
+    "runPromiseExit",
+    "runPromiseExitWith",
+    "runPromiseWith",
+    "runSync",
+    "runSyncExit",
+    "runSyncExitWith",
+    "runSyncWith",
+  ].map((property) => ({ message: RUN_MESSAGE, object: "Effect", property })),
+  ...["mock", "doMock"].map((property) => ({
+    message: "A test swaps a service through its Layer.",
+    object: "vi",
+    property,
+  })),
+  ...[
+    "decode",
+    "decodeEffect",
+    "decodeExit",
+    "decodeOption",
+    "decodePromise",
+    "decodeResult",
+    "decodeSync",
+    "decodeUnknownEffect",
+    "decodeUnknownExit",
+    "decodeUnknownOption",
+    "decodeUnknownPromise",
+    "decodeUnknownResult",
+    "decodeUnknownSync",
+  ].map((property) => ({ message: DECODE_MESSAGE, object: "Schema", property })),
+];
+
+const CONFIRM_MESSAGE =
+  "Ask with the confirmation dialog of ui-sdk, never the browser's `confirm()`.";
+
+const STORAGE_MESSAGE = "Browser storage has no owner: ask for one before adding it.";
+
+const FETCH_MESSAGE = "Call the API through the `ApiClient` of `lib/api.ts`.";
+
+const webGlobals: readonly RestrictedGlobal[] = [
+  { message: CONFIRM_MESSAGE, name: "confirm" },
+  { message: STORAGE_MESSAGE, name: "localStorage" },
+  { message: STORAGE_MESSAGE, name: "sessionStorage" },
+  { message: FETCH_MESSAGE, name: "fetch" },
+];
+
+const webProperties: readonly RestrictedProperty[] = ["window", "globalThis"].flatMap((object) => [
+  { message: CONFIRM_MESSAGE, object, property: "confirm" },
+  { message: STORAGE_MESSAGE, object, property: "localStorage" },
+  { message: STORAGE_MESSAGE, object, property: "sessionStorage" },
+  { message: FETCH_MESSAGE, object, property: "fetch" },
+]);
+
+interface RestrictedImport {
+  readonly message: string;
+  readonly name: string;
+}
+
+const serverImports: readonly RestrictedImport[] = [
+  ...["node:fs", "node:fs/promises", "fs", "fs/promises"].map((name) => ({
+    message: "Use Effect's `FileSystem`.",
+    name,
+  })),
+  ...["node:http", "node:https", "http", "https"].map((name) => ({
+    message: "Use Effect's `HttpClient`, and the `HttpServer` of Effect to serve.",
+    name,
+  })),
+  ...["node:child_process", "child_process"].map((name) => ({
+    message: "Run a process with Effect's `ChildProcess`.",
+    name,
+  })),
+  ...["node:crypto", "crypto"].map((name) => ({
+    message: "Use `effect/crypto`, or the service that owns it.",
+    name,
+  })),
+];
+
+// An owner of one of these is allowed it by an override, which replaces the whole rule for its files.
+function serverPropertiesExcept(
+  banned: (item: RestrictedProperty) => boolean,
+): readonly RestrictedProperty[] {
+  return serverProperties.filter((item) => !banned(item));
+}
+
 export default defineConfig({
   fmt: {
     ignorePatterns: GENERATED,
@@ -71,11 +197,88 @@ export default defineConfig({
       },
       {
         files: ["apps/server/src/**"],
-        rules: { "quack/no-sql-unsafe": "error" },
+        rules: {
+          "eslint/no-restricted-globals": ["error", ...serverGlobals],
+          "eslint/no-restricted-imports": ["error", { paths: serverImports }],
+          "eslint/no-restricted-properties": ["error", ...serverProperties],
+          "quack/effect-errors": "error",
+          "quack/no-sql-unsafe": "error",
+        },
+      },
+      {
+        // The program's entry point: `NodeHttpServer` takes the `createServer` of Node.
+        files: ["apps/server/src/server.ts"],
+        rules: {
+          "eslint/no-restricted-imports": [
+            "error",
+            { paths: serverImports.filter((item) => !["node:http", "http"].includes(item.name)) },
+          ],
+        },
+      },
+      {
+        // Node's `lookup` option takes a callback, and the one place this module speaks it runs the Effect that
+        // resolves the host there.
+        files: ["apps/server/src/modules/ai-clients/lib/ai-client-http-client.ts"],
+        rules: {
+          "eslint/no-restricted-properties": [
+            "error",
+            ...serverPropertiesExcept((item) => item.property === "runFork"),
+          ],
+        },
+      },
+      {
+        // The entry point of the tests: vitest runs `setup` as a promise, outside any Effect.
+        files: ["apps/server/src/modules/testing/lib/global-setup.ts"],
+        rules: {
+          "eslint/no-restricted-properties": [
+            "error",
+            ...serverPropertiesExcept((item) => item.property === "runPromise"),
+          ],
+        },
+      },
+      {
+        // These decode what comes from outside: the document an AI Client serves, and what the global setup of the
+        // tests injects.
+        files: [
+          "apps/server/src/modules/ai-clients/lib/ai-client-documents.ts",
+          "apps/server/src/modules/ai-clients/lib/ai-client.ts",
+          "apps/server/src/modules/testing/lib/test-database.ts",
+        ],
+        rules: {
+          "eslint/no-restricted-properties": [
+            "error",
+            ...serverPropertiesExcept((item) => item.object === "Schema"),
+          ],
+        },
+      },
+      {
+        files: ["apps/web/src/**"],
+        rules: {
+          "eslint/no-restricted-globals": ["error", ...webGlobals],
+          "eslint/no-restricted-properties": ["error", ...webProperties],
+        },
+      },
+      {
+        // The relay forwards the request it got, as it got it, to the server: the API client builds its own.
+        files: ["apps/web/src/lib/api-relay.ts"],
+        rules: {
+          "eslint/no-restricted-globals": [
+            "error",
+            ...webGlobals.filter(({ name }) => name !== "fetch"),
+          ],
+          "eslint/no-restricted-properties": [
+            "error",
+            ...webProperties.filter((item) => item.property !== "fetch"),
+          ],
+        },
       },
       {
         files: ["apps/server/src/**", "apps/web/src/**"],
         rules: { "quack/module-boundaries": "error" },
+      },
+      {
+        files: ["apps/server/src/modules/*/index.ts", "apps/web/src/features/*/index.{ts,tsx}"],
+        rules: { "quack/no-pass-through": "error" },
       },
       {
         files: ["apps/*/src/**", "packages/*/src/**"],
@@ -180,6 +383,7 @@ export default defineConfig({
       // Copying an object with one field changed is `{ ...object, field }`, which it bans, or `Object.assign`, which
       // `prefer-object-spread` bans. It guards against engines older than the ES target.
       "oxc/no-rest-spread-properties": "off",
+      "quack/branded-ids": "error",
       // These hold the architecture and the safety of the SQL: code that breaks them changes, or the config does, in
       // a commit the lint-config guard asks approval for.
       "quack/disable-directives": [
@@ -195,6 +399,11 @@ export default defineConfig({
           ],
         },
       ],
+      "quack/glossary-terms": ["error", { glossary: "GLOSSARY.md" }],
+      "quack/max-file-tokens": ["error", { max: 5000 }],
+      "quack/no-overloads": "error",
+      "quack/no-pick-intersections": "error",
+      "quack/no-unsafe-as": "error",
       "quack/no-useless-comments": "error",
       // The web app compiles with the React Compiler, and these rules are its diagnostics: `correctness` holds only
       // some of them. The restriction ones report code the compiler gives up on, which then runs without memoization.

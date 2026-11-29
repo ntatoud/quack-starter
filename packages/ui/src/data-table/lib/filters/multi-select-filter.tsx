@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 
 import type { DataTableFilter } from "#/data-table/lib/filters/filter.tsx";
 import {
@@ -21,11 +21,55 @@ function SelectedCount({ count }: { count: number }) {
   return `${count} selected`;
 }
 
+function optionItem(
+  option: DataTableFilterOption<string>,
+  checked: boolean,
+  onCheckedChange: () => void,
+): ReactElement {
+  return (
+    <MenuCheckboxItem
+      indicator="checkbox"
+      key={option.value}
+      value={option.value}
+      checked={checked}
+      onCheckedChange={onCheckedChange}
+    >
+      {option.label}
+      <OptionCount count={option.count} />
+    </MenuCheckboxItem>
+  );
+}
+
+/** A value the options lack stays ticked in the menu, until it is unticked. */
+function unknownItem({
+  unknown,
+  status,
+  count,
+  onCheckedChange,
+}: Readonly<{
+  unknown: string;
+  status: DataTableOptionsStatus;
+  count: number;
+  onCheckedChange: () => void;
+}>): ReactElement {
+  return (
+    <MenuCheckboxItem
+      indicator="checkbox"
+      key={unknown}
+      value={unknown}
+      checked
+      onCheckedChange={onCheckedChange}
+    >
+      <UnknownValue value={unknown} status={status} count={count} />
+    </MenuCheckboxItem>
+  );
+}
+
 /**
  * A filter that holds any number of its options, in the order of the options. A value the options do not hold
  * stays, after the others and ticked in the menu, until it is unticked or cleared.
  */
-export const multiSelectFilter = <const Value extends string>({
+export function multiSelectFilter<const Value extends string>({
   title,
   options,
   placeholder,
@@ -34,20 +78,21 @@ export const multiSelectFilter = <const Value extends string>({
   title: string;
   options: readonly DataTableFilterOption<Value>[];
   placeholder?: string;
-} & DataTableOptionsStatus): DataTableFilter<readonly string[], Value[]> => {
+} & DataTableOptionsStatus): DataTableFilter<readonly string[], Value[]> {
   const known = new Set<string>(options.map((option) => option.value));
 
   // Once each, though the URL may repeat them.
-  const unknownOf = (values: readonly string[]) => [
-    ...new Set(values.filter((value) => !known.has(value))),
-  ];
+  function unknownOf(values: readonly string[]) {
+    return [...new Set(values.filter((value) => !known.has(value)))];
+  }
 
   // A value the options lack came from the field, so it is one of the field's values.
-  const ordered = (values: readonly string[]) =>
-    [
+  function ordered(values: readonly string[]) {
+    return [
       ...options.map((option) => option.value).filter((value) => values.includes(value)),
       ...unknownOf(values),
     ] as Value[];
+  }
 
   function toggledIn(current: readonly string[], toggled: string): Value[] {
     return ordered(
@@ -61,39 +106,29 @@ export const multiSelectFilter = <const Value extends string>({
     editor: ({ trigger, value = [], onValueChange, open, onOpenChange }) => {
       // From the value as it is once earlier ticks land, not as this render saw it: quick ticks all count.
       // The tick of the menu comes from this render too: a second quick tick of one option undoes the first.
-      const toggling = (toggled: string) => () => {
-        onValueChange((current = []) => toggledIn(current, toggled));
-      };
+      function toggling(toggled: string) {
+        return () => {
+          onValueChange((current = []) => toggledIn(current, toggled));
+        };
+      }
 
-      return (
-        <>
+      function menu(): ReactElement {
+        return (
           <Menu open={open} onOpenChange={onOpenChange}>
             <MenuTrigger {...trigger} />
             <MenuContent className="min-w-36">
               <OptionsStatusItems status={status} count={options.length} />
-              {options.map((option) => (
-                <MenuCheckboxItem
-                  indicator="checkbox"
-                  key={option.value}
-                  value={option.value}
-                  checked={value.includes(option.value)}
-                  onCheckedChange={toggling(option.value)}
-                >
-                  {option.label}
-                  <OptionCount count={option.count} />
-                </MenuCheckboxItem>
-              ))}
-              {unknownOf(value).map((unknown) => (
-                <MenuCheckboxItem
-                  indicator="checkbox"
-                  key={unknown}
-                  value={unknown}
-                  checked
-                  onCheckedChange={toggling(unknown)}
-                >
-                  <UnknownValue value={unknown} status={status} count={options.length} />
-                </MenuCheckboxItem>
-              ))}
+              {options.map((option) =>
+                optionItem(option, value.includes(option.value), toggling(option.value)),
+              )}
+              {unknownOf(value).map((unknown) =>
+                unknownItem({
+                  count: options.length,
+                  onCheckedChange: toggling(unknown),
+                  status,
+                  unknown,
+                }),
+              )}
               {value.length > 0 && (
                 <ClearOptionsItem
                   onClear={() => {
@@ -103,6 +138,12 @@ export const multiSelectFilter = <const Value extends string>({
               )}
             </MenuContent>
           </Menu>
+        );
+      }
+
+      return (
+        <>
+          {menu()}
           <OptionsAnnouncement status={status} count={options.length} open={open} />
         </>
       );
@@ -124,4 +165,4 @@ export const multiSelectFilter = <const Value extends string>({
     },
     title,
   };
-};
+}

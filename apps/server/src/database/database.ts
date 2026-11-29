@@ -11,7 +11,7 @@ import { DatabaseConfig } from "#/config.ts";
 import type { DatabaseSettings } from "#/config.ts";
 import { migrationsDirectory } from "#/database/migration-files.ts";
 
-const withoutPassword = (url: string): string => {
+function withoutPassword(url: string): string {
   const parsed = URL.parse(url);
 
   if (parsed === null || !["postgres:", "postgresql:"].includes(parsed.protocol)) {
@@ -23,30 +23,34 @@ const withoutPassword = (url: string): string => {
   if (parsed.searchParams.has("password")) parsed.searchParams.set("password", "***");
 
   return parsed.href;
-};
+}
 
 const DatabaseUnreachable = Schema.TaggedStruct("DatabaseUnreachable", {
   cause: Schema.Defect(),
   url: Schema.String,
 });
 
-const refusesConnection = (error: SqlError) =>
-  error.reason._tag === "ConnectionError" || error.reason._tag === "AuthenticationError";
+function refusesConnection(error: SqlError) {
+  return error.reason._tag === "ConnectionError" || error.reason._tag === "AuthenticationError";
+}
 
-const unreachable = (url: Redacted.Redacted, cause: SqlError) =>
-  refusesConnection(cause)
+function unreachable(url: Redacted.Redacted, cause: SqlError) {
+  return refusesConnection(cause)
     ? DatabaseUnreachable.make({ cause, url: withoutPassword(Redacted.value(url)) })
     : cause;
+}
 
-const connectionTo = ({ url, maxConnections }: DatabaseSettings) => ({
-  client: PgClient.layer({
-    maxConnections,
-    transformQueryNames: String.camelToSnake,
-    transformResultNames: String.snakeToCamel,
+function connectionTo({ url, maxConnections }: DatabaseSettings) {
+  return {
+    client: PgClient.layer({
+      maxConnections,
+      transformQueryNames: String.camelToSnake,
+      transformResultNames: String.snakeToCamel,
+      url,
+    }),
     url,
-  }),
-  url,
-});
+  };
+}
 
 const connection = DatabaseConfig.pipe(Effect.map(connectionTo));
 
@@ -60,12 +64,12 @@ export function databaseUnreachableMessage(error: DatabaseUnreachable): string {
   return `The server cannot connect to Postgres at ${error.url}: ${reason}`;
 }
 
-export const databaseAt = (
+export function databaseAt(
   config: DatabaseSettings,
 ): Layer.Layer<
   PgClient.PgClient | SqlClient.SqlClient,
   MigrationError | SqlError | DatabaseUnreachable
-> => {
+> {
   const { url, client } = connectionTo(config);
 
   return Migrations.pipe(
@@ -80,18 +84,18 @@ export const databaseAt = (
     ),
     Layer.provide(NodeServices.layer),
   );
-};
+}
 
 export const Database = Layer.unwrap(DatabaseConfig.pipe(Effect.map(databaseAt)));
 
-export const withDatabase = <A, E, R>(
-  effect: Effect.Effect<A, E, R>,
+export function withDatabase<Success, Failure, Requirements>(
+  effect: Effect.Effect<Success, Failure, Requirements>,
 ): Effect.Effect<
-  A,
-  E | Config.ConfigError | SqlError | DatabaseUnreachable,
-  Exclude<R, PgClient.PgClient | SqlClient.SqlClient>
-> =>
-  connection.pipe(
+  Success,
+  Failure | Config.ConfigError | SqlError | DatabaseUnreachable,
+  Exclude<Requirements, PgClient.PgClient | SqlClient.SqlClient>
+> {
+  return connection.pipe(
     Effect.flatMap(({ url, client }) =>
       effect.pipe(
         Effect.provide(client),
@@ -99,5 +103,6 @@ export const withDatabase = <A, E, R>(
       ),
     ),
   );
+}
 
 export { withoutPassword };

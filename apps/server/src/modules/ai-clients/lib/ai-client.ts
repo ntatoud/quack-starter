@@ -1,4 +1,4 @@
-import { grantablePermissions } from "@quack/contracts/grants/grant";
+import { AiClientId, grantablePermissions } from "@quack/contracts/grants/grant";
 import type { AuthorizationRequestParams } from "@quack/contracts/oauth/authorization-request";
 import { AuthorizationRequestRefused } from "@quack/contracts/oauth/oauth-errors";
 import type { AuthorizationErrorCode } from "@quack/contracts/oauth/oauth-errors";
@@ -16,14 +16,15 @@ const AiClientDocument = Schema.Struct({
   token_endpoint_auth_method: Schema.optionalKey(Schema.String),
 });
 
-const refused = (error: AuthorizationErrorCode, description: string, redirectUri?: string) =>
-  redirectUri === undefined
+function refused(error: AuthorizationErrorCode, description: string, redirectUri?: string) {
+  return redirectUri === undefined
     ? AuthorizationRequestRefused.make({ error, error_description: description })
     : AuthorizationRequestRefused.make({
         error,
         error_description: description,
         redirect_uri: redirectUri,
       });
+}
 
 // What an AI Client that holds a secret uses: one served from a public document cannot keep it.
 const sharedSecretMethods = new Set([
@@ -36,7 +37,7 @@ const sharedSecretMethods = new Set([
 const s256Challenge = /^[A-Za-z0-9_-]{43}$/u;
 
 /** Where an authorization response may go: an https address, or one on the User's machine (RFC 8252 s7.3). */
-const isRedirectable = (uri: string) => {
+function isRedirectable(uri: string) {
   const url = URL.parse(uri);
 
   return (
@@ -44,7 +45,7 @@ const isRedirectable = (uri: string) => {
     !uri.includes("#") &&
     (url.protocol === "https:" || (url.protocol === "http:" && isLoopback(url)))
   );
-};
+}
 
 export interface AuthorizationServer {
   readonly issuer: string;
@@ -54,13 +55,13 @@ export interface AuthorizationServer {
 }
 
 /** The address of the document to fetch, refused before any fetch when it could not be an AI Client's. */
-export const aiClientUrlOf = (
-  clientId: string | undefined,
+export function aiClientUrlOf(
+  documentAddress: string | undefined,
   server: AuthorizationServer,
-): Effect.Effect<URL, AuthorizationRequestRefused> => {
-  if (clientId === undefined)
+): Effect.Effect<URL, AuthorizationRequestRefused> {
+  if (documentAddress === undefined)
     return Effect.fail(refused("invalid_request", "client_id is missing"));
-  const url = URL.parse(clientId);
+  const url = URL.parse(documentAddress);
 
   if (url === null) return Effect.fail(refused("invalid_client", "client_id is not a URL"));
   const isHttps = url.protocol === "https:";
@@ -72,7 +73,7 @@ export const aiClientUrlOf = (
     return Effect.fail(refused("invalid_client", "client_id must be an https URL"));
   }
 
-  if (url.username !== "" || url.password !== "" || clientId.includes("#")) {
+  if (url.username !== "" || url.password !== "" || documentAddress.includes("#")) {
     return Effect.fail(refused("invalid_client", "client_id must have no credentials or fragment"));
   }
 
@@ -85,12 +86,12 @@ export const aiClientUrlOf = (
   }
 
   return Effect.succeed(url);
-};
+}
 
 /** An authorization request Quack has verified: the AI Client's document lists its redirect URI. */
 export interface ValidAuthorizationRequest extends GrantTerms {
   readonly aiClient: {
-    readonly id: string;
+    readonly id: AiClientId;
     readonly host: string;
     readonly name: string;
   };
@@ -190,8 +191,8 @@ export const checkAuthorizationRequest = Effect.fn(function* checkAuthorizationR
   }
 
   return {
-    aiClient: { host: clientId.hostname, id: client_id, name: client_name },
-    aiClientId: client_id,
+    aiClient: { host: clientId.hostname, id: AiClientId.make(client_id), name: client_name },
+    aiClientId: AiClientId.make(client_id),
     codeChallenge,
     loopbackOnly: redirect_uris.every((listed) => {
       const url = URL.parse(listed);

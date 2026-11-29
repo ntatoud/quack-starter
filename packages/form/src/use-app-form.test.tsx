@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { Schema } from "effect";
 import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -11,6 +12,7 @@ import { NameForm } from "#/testing/name-form.tsx";
 import { PasswordsForm } from "#/testing/passwords-form.tsx";
 import { ToggleForm } from "#/testing/toggle-form.tsx";
 import { useAppForm } from "#/use-app-form.ts";
+import type { FieldComponents } from "#/use-app-form.ts";
 
 vi.setConfig({ testTimeout: 15_000 });
 
@@ -18,7 +20,19 @@ const Name = Schema.Struct({
   name: Schema.String.check(Schema.isNonEmpty({ message: "Name is required" })),
 });
 
-const height = (element: Element) => element.getBoundingClientRect().height;
+function height(element: Element) {
+  return element.getBoundingClientRect().height;
+}
+
+function renderDescribedName(field: FieldComponents): ReactElement {
+  return (
+    <field.Root>
+      <field.Label>Name</field.Label>
+      <field.Description>As others see it.</field.Description>
+      <field.Text />
+    </field.Root>
+  );
+}
 
 function DescribedForm() {
   const form = useAppForm(schemaFormOptions(Name, { name: "" }));
@@ -26,15 +40,7 @@ function DescribedForm() {
   return (
     <form.AppForm>
       <form.Root className="flex w-80 flex-col gap-2 p-4">
-        <form.AppField name="name">
-          {(field) => (
-            <field.Root>
-              <field.Label>Name</field.Label>
-              <field.Description>As others see it.</field.Description>
-              <field.Text />
-            </field.Root>
-          )}
-        </form.AppField>
+        <form.AppField name="name">{renderDescribedName}</form.AppField>
         <form.SubmitButton>Save</form.SubmitButton>
       </form.Root>
     </form.AppForm>
@@ -55,29 +61,33 @@ const Credentials = Schema.Struct({
   password: Schema.String.check(Schema.isNonEmpty({ message: "Password is required" })),
 });
 
+function renderNewPassword(field: FieldComponents): ReactElement {
+  return (
+    <field.Root>
+      <field.Label>Password</field.Label>
+      <field.Password autoComplete="new-password" />
+    </field.Root>
+  );
+}
+
 function PasswordForm() {
   const form = useAppForm(schemaFormOptions(Credentials, { password: "" }));
 
   return (
     <form.AppForm>
       <form.Root className="flex w-80 flex-col gap-2 p-4">
-        <form.AppField name="password">
-          {(field) => (
-            <field.Root>
-              <field.Label>Password</field.Label>
-              <field.Password autoComplete="new-password" />
-            </field.Root>
-          )}
-        </form.AppField>
+        <form.AppField name="password">{renderNewPassword}</form.AppField>
         <form.SubmitButton>Save</form.SubmitButton>
       </form.Root>
     </form.AppForm>
   );
 }
 
-const passwordInput = () => page.getByLabelText("Password", { exact: true });
+function passwordInput() {
+  return page.getByLabelText("Password", { exact: true });
+}
 
-const announcements = () => {
+function announcements() {
   const region = page.getByRole("status").element();
   const texts: string[] = [];
   new MutationObserver(() => {
@@ -89,13 +99,14 @@ const announcements = () => {
   });
 
   return texts;
-};
+}
 
-const shown = (text: string) =>
-  page
+function shown(text: string) {
+  return page
     .getByText(text)
     .elements()
     .filter((element) => element.tagName !== "OUTPUT");
+}
 
 describe("field.Root", () => {
   it.for([

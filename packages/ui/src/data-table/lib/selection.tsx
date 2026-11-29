@@ -3,6 +3,7 @@ import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { XIcon } from "lucide-react";
 
 import { Button } from "@quack/ui/components/button";
+import { isText } from "#/lib/guards.ts";
 import { Checkbox } from "@quack/ui/components/checkbox";
 import {
   RowSelectionBox,
@@ -27,13 +28,13 @@ function narrow(stored: ReadonlySet<string>, matching: Iterable<string> | undefi
     : new Set([...stored].filter((id) => kept.has(id)));
 }
 
-const useSelectionModel = () => {
+function useSelectionModel() {
   const model = use(SelectionContext);
 
   if (model === null) throw new Error("A selection cell renders inside a DataTable.");
 
   return model;
-};
+}
 
 /**
  * The rows selected in a table, by id (`getRowId`): what `DataTable` takes as `selection`. The selection is the
@@ -114,16 +115,21 @@ export function useDataTableSelection<TData>(
 export function SelectableRow({
   rowId,
   interactive,
+  className,
+  style,
   ...props
 }: Omit<ComponentProps<typeof TableRow>, "id"> & { rowId?: string | undefined }): ReactElement {
-  if (rowId === undefined) return <TableRow interactive={interactive} {...props} />;
+  if (rowId === undefined)
+    return <TableRow interactive={interactive} className={className} style={style} {...props} />;
 
   return (
     <RowSelectionRow
       value={rowId}
       render={<TableRow interactive={interactive} />}
-      // The props are a row's: `ComponentProps` allows an explicit `undefined` where a part's props do not.
-      {...(props as Omit<ComponentProps<typeof RowSelectionRow>, "value">)}
+      // A part's `className` and `style` are never an explicit `undefined`, as a row's may be.
+      {...(isText(className) && { className })}
+      {...(style && { style })}
+      {...props}
     />
   );
 }
@@ -191,6 +197,20 @@ export function DataTableSelectionBar({
 }): ReactElement {
   const label = `${count} selected`;
 
+  function clearButton(): ReactElement {
+    return (
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        className="ms-auto"
+        aria-label="Clear selection"
+        onClick={onClear}
+      >
+        <XIcon />
+      </Button>
+    );
+  }
+
   return (
     <SelectionBarRoot count={count} onClear={onClear} {...(focusOnEmpty && { focusOnEmpty })}>
       <SelectionBarStatus className="sr-only">{count > 0 ? label : ""}</SelectionBarStatus>
@@ -199,15 +219,7 @@ export function DataTableSelectionBar({
           {label}
         </span>
         <div className="flex flex-wrap items-center gap-1">{children}</div>
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          className="ms-auto"
-          aria-label="Clear selection"
-          onClick={onClear}
-        >
-          <XIcon />
-        </Button>
+        {clearButton()}
       </SelectionBarBar>
     </SelectionBarRoot>
   );

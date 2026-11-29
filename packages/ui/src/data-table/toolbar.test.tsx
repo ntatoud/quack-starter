@@ -25,7 +25,7 @@ type Range = {
 
 type State = {
   readonly page?: number | undefined;
-  readonly q?: string | undefined;
+  readonly search?: string | undefined;
   readonly orderBy?: "name" | undefined;
   readonly dir?: "asc" | "desc" | undefined;
   readonly status?: "active" | "invited" | undefined;
@@ -55,27 +55,27 @@ const minimumFilter: DataTableFilter<Range> = {
   title: "Amount",
 };
 
-const setup = async (
+async function setup(
   initial: State = {},
   status: DataTableOptionsStatus = {},
   // A router applies a change a render later than the toolbar's own state; `'held'` holds the changes until "Land the
   // changes" is clicked, as a slow router would.
   { later = false, searchable = true }: { later?: boolean | "held"; searchable?: boolean } = {},
-) => {
+) {
   const states: State[] = [];
   const held: ((state: State) => State)[] = [];
 
   function Table() {
     const [state, setState] = useState<State>(initial);
 
-    const apply = (change: (state: State) => State) => {
+    function apply(change: (state: State) => State) {
       setState((current) => {
         const result = change(current);
         states.push(result);
 
         return result;
       });
-    };
+    }
 
     const store: DataTableStore<State> = {
       state,
@@ -172,29 +172,33 @@ const setup = async (
       await screen.unmount();
     },
   };
-};
+}
 
 /** Clicks a button of the page from a script: a modal menu leaves no pointer through, and keeps the focus. */
-const clickBehindMenu = (name: string) => {
+function clickBehindMenu(name: string) {
   elementOf(
     HTMLElement,
     page.getByRole("button", { exact: true, includeHidden: true, name }).element(),
   ).click();
-};
+}
 
-const chip = (title: string) => page.getByRole("group", { name: `${title} filter` });
+function chip(title: string) {
+  return page.getByRole("group", { name: `${title} filter` });
+}
 
 /** What the chip shows: its button, without what its live region says. */
-const chipText = (title: string) => chip(title).getByRole("button").first();
+function chipText(title: string) {
+  return chip(title).getByRole("button").first();
+}
 
-const openChip = async (title: string) => {
+async function openChip(title: string) {
   await chipText(title).click();
-};
+}
 
-const addFilter = async (title: string) => {
+async function addFilter(title: string) {
   await page.getByRole("button", { name: "Add filter" }).click();
   await page.getByRole("menuitem", { name: title }).click();
-};
+}
 
 // A toolbar with one filter, Owner, which holds "ada" and whose options are in the state `status`.
 function OwnerToolbar({ status }: { status: DataTableOptionsStatus }) {
@@ -210,7 +214,9 @@ function OwnerToolbar({ status }: { status: DataTableOptionsStatus }) {
 }
 
 /** What the chip of the Owner says aloud. */
-const announced = () => chip("Owner").getByRole("status");
+function announced() {
+  return chip("Owner").getByRole("status");
+}
 
 describe("the DataTableToolbar", () => {
   it("shows the filters that hold a value, offers the others, and the app's own actions", async () => {
@@ -471,7 +477,7 @@ describe("the DataTableToolbar", () => {
   it("resets the search and every filter, and is gone once nothing narrows the rows", async () => {
     expect.hasAssertions();
 
-    const { last } = await setup({ q: "ada", status: "active", tags: ["vip"] });
+    const { last } = await setup({ search: "ada", status: "active", tags: ["vip"] });
 
     await page.getByRole("button", { name: "Clear filters" }).click();
 
@@ -696,15 +702,17 @@ function enlargeFont(): void {
   });
 }
 
-const viewport = async (width: number) => {
+async function viewport(width: number) {
   const [initialWidth, initialHeight] = [innerWidth, innerHeight];
   await page.viewport(width, 800);
   onTestFinished(async () => {
     await page.viewport(initialWidth, initialHeight);
   });
-};
+}
 
-const toolbar = () => slot("data-table-toolbar");
+function toolbar() {
+  return slot("data-table-toolbar");
+}
 
 // A visually hidden live region is a pixel wide, a pixel outside: it shows nothing.
 function shownBoxes(): DOMRect[] {
@@ -717,6 +725,10 @@ function shownBoxes(): DOMRect[] {
   }
 
   return boxes;
+}
+
+function firstLine() {
+  return toolbar().getBoundingClientRect().top;
 }
 
 describe("the DataTableToolbar layout", () => {
@@ -752,8 +764,10 @@ describe("the DataTableToolbar layout", () => {
     const search = page.getByRole("searchbox", { name: "Search" });
     const exportButton = page.getByRole("button", { name: "Export" });
     await expect.element(exportButton).toBeVisible();
-    const firstLine = () => toolbar().getBoundingClientRect().top;
-    const top = (locator: typeof search) => locator.element().getBoundingClientRect().top;
+
+    function top(locator: typeof search) {
+      return locator.element().getBoundingClientRect().top;
+    }
 
     await addFilter("Amount");
     await userEvent.keyboard("{Escape}");
@@ -768,13 +782,14 @@ describe("the DataTableToolbar layout", () => {
 });
 
 describe("the DataTableToolbar focus on the search", () => {
-  const search = () =>
-    elementOf(HTMLInputElement, page.getByRole("searchbox", { name: "Search" }).element());
+  function search() {
+    return elementOf(HTMLInputElement, page.getByRole("searchbox", { name: "Search" }).element());
+  }
 
   it("focuses the search after a removal, its text left as it is", async () => {
     expect.hasAssertions();
 
-    await setup({ q: "ada", status: "active" });
+    await setup({ search: "ada", status: "active" });
 
     await page.getByRole("button", { name: "Remove the Status filter" }).click();
 
@@ -785,7 +800,7 @@ describe("the DataTableToolbar focus on the search", () => {
   it("selects the text of the search a column header asks for", async () => {
     expect.hasAssertions();
 
-    await setup({ q: "ada" });
+    await setup({ search: "ada" });
 
     await page.getByRole("button", { name: "Search instead" }).click();
 
@@ -850,8 +865,9 @@ describe("the DataTableToolbar chip at phone width", () => {
   });
 });
 
-const optionBox = (name: string) =>
-  checkboxBox(page.getByRole("menuitemcheckbox", { name }).element());
+function optionBox(name: string) {
+  return checkboxBox(page.getByRole("menuitemcheckbox", { name }).element());
+}
 
 describe("the DataTableToolbar chip of several options", () => {
   it("ticks its options in boxes, empty when unticked, filled with a check when ticked", async () => {

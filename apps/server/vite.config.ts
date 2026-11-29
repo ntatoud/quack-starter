@@ -1,5 +1,7 @@
 import { defineConfig } from "vite-plus";
 
+const { CI = "" } = process.env;
+
 export default defineConfig({
   run: {
     tasks: {
@@ -11,7 +13,7 @@ export default defineConfig({
     },
   },
   test: {
-    allowOnly: (process.env.CI ?? "") === "",
+    allowOnly: CI === "",
     environment: "node",
     // Migrates the template database every test clones: Postgres, from TEST_DATABASE_URL or Docker.
     globalSetup: ["src/modules/testing/lib/global-setup.ts"],

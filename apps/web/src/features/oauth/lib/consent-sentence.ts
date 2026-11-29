@@ -11,31 +11,31 @@ export type ConsentAsk =
   | { readonly _tag: "More"; readonly added: readonly Permission[] }
   | { readonly _tag: "Again" };
 
-export const consentAsk = ({
+export function consentAsk({
   permissions,
   grantedPermissions,
 }: {
   readonly permissions: readonly Permission[];
   readonly grantedPermissions: readonly Permission[] | null;
-}): ConsentAsk => {
+}): ConsentAsk {
   if (grantedPermissions === null) return { _tag: "First" };
   const added = permissions.filter((permission) => !grantedPermissions.includes(permission));
 
   return added.length > 0 ? { _tag: "More", added } : { _tag: "Again" };
-};
+}
 
 /**
  * The centrepiece of the consent page: "Claude, from claude.ai, wants todos:list and todos:write", or for
  * more than a Grant the User gave, only what it adds: "now also wants todos:write".
  */
-export const consentSentence = (
+export function consentSentence(
   aiClient: { readonly name: string; readonly host: string },
   permissions: readonly Permission[],
   ask: ConsentAsk,
-): string => {
+): string {
   const from = `${aiClient.name}, from ${aiClient.host},`;
 
   return ask._tag === "More"
     ? `${from} now also wants ${listOf(ask.added)}`
     : `${from} wants ${listOf(permissions)}`;
-};
+}

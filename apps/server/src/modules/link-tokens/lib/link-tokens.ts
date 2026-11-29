@@ -29,10 +29,11 @@ type LinkTokenRow = typeof LinkTokenRow.Type;
 
 const OfUser = LinkTokenRow.mapFields(Struct.pick(["userId", "purpose"]));
 
-const linkOf = (row: LinkTokenRow, now: DateTime.Utc): Option.Option<Link> =>
-  DateTime.isGreaterThanOrEqualTo(now, row.expiresAt)
+function linkOf(row: LinkTokenRow, now: DateTime.Utc): Option.Option<Link> {
+  return DateTime.isGreaterThanOrEqualTo(now, row.expiresAt)
     ? Option.none()
     : Option.some({ newEmail: row.newEmail, userId: row.userId });
+}
 
 const linkNow = Effect.fnUntraced(function* linkNow(row: Option.Option<LinkTokenRow>) {
   const now = yield* DateTime.now;
@@ -83,8 +84,9 @@ export class LinkTokens extends Context.Service<
       const digest = yield* Digest.Digest;
       const execute = yield* executor;
 
-      const sha256Hex = (token: string) =>
-        digest.digestHex(Digest.sha256, new TextEncoder().encode(token));
+      function sha256Hex(token: string) {
+        return digest.digestHex(Digest.sha256, new TextEncoder().encode(token));
+      }
 
       // One statement replaces the User's link, so two requests at once still leave one.
       const upsert = SqlSchema.void({

@@ -7,4 +7,6 @@ const permissionsOf: Readonly<Record<Role, ReadonlySet<Permission>>> = {
   user: new Set(TodosPermission.literals),
 };
 
-export const rolePermissions = (role: Role): ReadonlySet<Permission> => permissionsOf[role];
+export function rolePermissions(role: Role): ReadonlySet<Permission> {
+  return permissionsOf[role];
+}

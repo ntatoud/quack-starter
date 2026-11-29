@@ -16,10 +16,10 @@ export type Viewport = RefObject<HTMLDivElement | null>;
  * What held the focus (a row, a control of its own, the empty slot) goes: the focus lands on the scroll area rather
  * than the page.
  */
-export const releaseFocusTo = (viewport: Viewport, node: HTMLElement | null): void => {
+export function releaseFocusTo(viewport: Viewport, node: HTMLElement | null): void {
   if (node !== null && node.contains(document.activeElement))
     viewport.current?.focus({ preventScroll: true });
-};
+}
 
 /**
  * The row that takes the Tab stop and the moves of the arrow keys between rows. Other rows (a page, a sorting, a
@@ -56,10 +56,14 @@ export function useRowFocus({
     setActiveRow(null);
   }, [rowsKey, viewport]);
 
-  const focusRow = (index: number) => {
+  function focusRow(index: number) {
     cancelAnimationFrame(focusFrame.current);
     const target = Math.min(Math.max(index, 0), rowCount - 1);
-    const find = () => viewport.current?.querySelector<HTMLElement>(`[data-row-index="${target}"]`);
+
+    function find() {
+      return viewport.current?.querySelector<HTMLElement>(`[data-row-index="${target}"]`);
+    }
+
     const element = find();
 
     if (element !== null && element !== undefined) {
@@ -73,7 +77,7 @@ export function useRowFocus({
     virtualizer.scrollToIndex(target);
     let frames = 0;
 
-    const retry = () => {
+    function retry() {
       const found = find();
 
       if (found !== null && found !== undefined) {
@@ -86,18 +90,20 @@ export function useRowFocus({
       frames += 1;
 
       if (frames < 10) focusFrame.current = requestAnimationFrame(retry);
-    };
+    }
 
     focusFrame.current = requestAnimationFrame(retry);
-  };
+  }
 
   // A row that goes (deleted, filtered out) with the focus, on it or on a control of its own (an action).
-  const keepRowFocus = (node: HTMLTableRowElement | null) => () => {
-    releaseFocusTo(viewport, node);
-  };
+  function keepRowFocus(node: HTMLTableRowElement | null) {
+    return () => {
+      releaseFocusTo(viewport, node);
+    };
+  }
 
   // A focused row scrolled out of a virtual table leaves it too.
-  const measureRow = (node: HTMLTableRowElement | null) => {
+  function measureRow(node: HTMLTableRowElement | null) {
     virtualizer.measureElement(node);
 
     return () => {
@@ -105,7 +111,7 @@ export function useRowFocus({
       // Lets the virtualizer forget the rows gone from the page.
       virtualizer.measureElement(null);
     };
-  };
+  }
 
   return { activeRow, focusRow, keepRowFocus, measureRow, setActiveRow };
 }

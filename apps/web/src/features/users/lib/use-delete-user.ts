@@ -7,19 +7,19 @@ import { api } from "#/lib/api.ts";
 import type { ApiMutationResult } from "#/lib/api.ts";
 
 /** Deletes the User, then leads to the Users table. A User another Admin deleted first counts as deleted. */
-export const useDeleteUser = (
+export function useDeleteUser(
   id: UserId,
-): ApiMutationResult<ReturnType<typeof api.users.remove.mutationOptions>> => {
+): ApiMutationResult<ReturnType<typeof api.users.remove.mutationOptions>> {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
-  const leave = async () => {
+  async function leave() {
     await queryClient.invalidateQueries({ queryKey: api.users.list.key() });
     // The page goes before the User's query: still shown, it would ask again for them, and be told they are not found.
     await navigate({ to: "/admin/users" }).finally(() => {
       queryClient.removeQueries({ queryKey: userQueryOptions(id).queryKey });
     });
-  };
+  }
 
   return useMutation(
     api.users.remove.mutationOptions({
@@ -27,4 +27,4 @@ export const useDeleteUser = (
       onSuccess: leave,
     }),
   );
-};
+}

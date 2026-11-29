@@ -11,12 +11,12 @@ vi.setConfig({ testTimeout: 15_000 });
 const ada = testUser({ email: "ada@quack.dev", id: "user-ada", timeZone: "Europe/Paris" });
 
 /** The time zone of the Current User, kept in memory: a test replaces how it answers in `overrides`. */
-const timeZoneApi = (user: typeof User.Encoded) => {
+function timeZoneApi(user: typeof User.Encoded) {
   const requests: { readonly method: string; readonly url: URL; readonly body: unknown }[] = [];
 
   const overrides: Partial<Record<"update", ApiHandler>> = {};
 
-  const handler: ApiHandler = async (request) => {
+  async function handler(request: Request): Promise<Response> {
     requests.push({
       body: await request.clone().json(),
       method: request.method,
@@ -26,14 +26,16 @@ const timeZoneApi = (user: typeof User.Encoded) => {
     if (overrides.update !== undefined) return await overrides.update(request);
 
     return Response.json({ ...user, ...(await request.json()) });
-  };
+  }
 
-  const sent = () => requests.filter((request) => request.url.pathname === "/api/me/time-zone");
+  function sent() {
+    return requests.filter((request) => request.url.pathname === "/api/me/time-zone");
+  }
 
   return { handler, overrides, sent };
-};
+}
 
-const open = async () => {
+async function open() {
   const api = timeZoneApi(ada);
   const app = await renderApp("/app/settings/profile", { api: api.handler, currentUser: ada });
 
@@ -44,13 +46,14 @@ const open = async () => {
     save: page.getByRole("button", { name: "Save" }).last(),
     timeZone: page.getByRole("combobox", { name: "Time zone" }),
   };
-};
+}
 
-const said = () =>
-  page
+function said() {
+  return page
     .getByRole("status")
     .elements()
     .map((status) => status.textContent);
+}
 
 describe("the time zone on the Profile settings page", () => {
   it("starts from the time zone of the Current User, and says what it changes", async () => {

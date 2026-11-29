@@ -30,17 +30,17 @@ export const currentUserQueryOptions = queryOptions({
 });
 
 /** Drops the queries of the User before. */
-export const setCurrentUserData = (
+export function setCurrentUserData(
   queryClient: QueryClient,
   user: typeof User.Encoded | null,
-): void => {
+): void {
   queryClient.removeQueries({
     predicate: (query) => query.queryKey[0] !== currentUserQueryOptions.queryKey[0],
   });
   queryClient.setQueryData(currentUserQueryOptions.queryKey, user);
-};
+}
 
-export const useSetCurrentUser = (): ((user: User | null) => Promise<void>) => {
+export function useSetCurrentUser(): (user: User | null) => Promise<void> {
   const queryClient = useQueryClient();
   const router = useRouter();
 
@@ -48,10 +48,10 @@ export const useSetCurrentUser = (): ((user: User | null) => Promise<void>) => {
     setCurrentUserData(queryClient, user === null ? null : encodeUser(user));
     await router.invalidate();
   };
-};
+}
 
 /** After a change to the Current User's own data: the other queries stay, since they belong to the same User. */
-export const useUpdateCurrentUser = (): ((user: User) => Promise<void>) => {
+export function useUpdateCurrentUser(): (user: User) => Promise<void> {
   const queryClient = useQueryClient();
   const router = useRouter();
 
@@ -59,4 +59,4 @@ export const useUpdateCurrentUser = (): ((user: User) => Promise<void>) => {
     queryClient.setQueryData(currentUserQueryOptions.queryKey, encodeUser(user));
     await router.invalidate();
   };
-};
+}

@@ -18,10 +18,11 @@ import { api } from "#/lib/api.ts";
 const decodeTimeZone = Schema.decodeSync(TimeZonePayload);
 
 // The browser's list leaves out aliases such as `UTC`, which a User may have: theirs is added when it is missing.
-const timeZoneOptions = (current: string) =>
-  [...new Set([...Intl.supportedValuesOf("timeZone"), current])]
-    .toSorted((a, b) => a.localeCompare(b, "en"))
+function timeZoneOptions(current: string) {
+  return [...new Set([...Intl.supportedValuesOf("timeZone"), current])]
+    .toSorted((first, second) => first.localeCompare(second, "en"))
     .map((zone) => ({ label: zone.replaceAll("_", " "), value: zone }));
+}
 
 export function TimeZoneForm({
   currentUser,

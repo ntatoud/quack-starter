@@ -9,6 +9,10 @@ import type { ComponentProps, ReactElement } from "react";
 import { FieldControlError } from "#/field-control-error.tsx";
 import { useFieldControl } from "#/use-field-control.ts";
 
+function visibilityIcon(state: { readonly visible: boolean }): ReactElement {
+  return state.visible ? <EyeOffIcon aria-hidden="true" /> : <EyeIcon aria-hidden="true" />;
+}
+
 /** The toggle keeps its name, "Show password", and says whether the password shows by being pressed. */
 export function FormPasswordField({
   autoComplete,
@@ -31,11 +35,7 @@ export function FormPasswordField({
           aria-invalid={invalid}
           aria-describedby={describedBy}
         />
-        <PasswordInputToggle aria-label="Show password">
-          {(state) =>
-            state.visible ? <EyeOffIcon aria-hidden="true" /> : <EyeIcon aria-hidden="true" />
-          }
-        </PasswordInputToggle>
+        <PasswordInputToggle aria-label="Show password">{visibilityIcon}</PasswordInputToggle>
       </PasswordInput>
       <FieldControlError control={control} />
     </>

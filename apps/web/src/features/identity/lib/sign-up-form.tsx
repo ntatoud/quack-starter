@@ -10,13 +10,13 @@ import { tooManyAttemptsMessage } from "#/features/identity/lib/too-many-attempt
 import { browserTimeZone } from "#/features/identity/lib/browser-time-zone.ts";
 import { api } from "#/lib/api.ts";
 
-const submitFailure = (cause: unknown) => {
+function submitFailure(cause: unknown) {
   if (Schema.is(EmailAlreadyTaken)(cause)) return "A user already signed up with this email.";
 
   if (Schema.is(TooManyAttempts)(cause)) return tooManyAttemptsMessage(cause.retryAfter);
 
   return "Could not sign up. Try again.";
-};
+}
 
 export function SignUpForm({
   onSignedUp,

@@ -30,8 +30,9 @@ import { grantCaller } from "#/modules/permissions/index.ts";
 import type { Caller } from "#/modules/permissions/index.ts";
 import { Users } from "#/modules/users/index.ts";
 
-const refused = (error: TokenRequestRefused["error"], error_description: string) =>
-  TokenRequestRefused.make({ error, error_description });
+function refused(error: TokenRequestRefused["error"], error_description: string) {
+  return TokenRequestRefused.make({ error, error_description });
+}
 
 const invalidGrant = refused(
   "invalid_grant",
@@ -48,9 +49,9 @@ type TokenRequestSecrets =
   | { readonly _tag: "Code"; readonly code: string; readonly verifier: string }
   | { readonly _tag: "RefreshToken"; readonly refreshToken: string };
 
-const secretsOf = (
+function secretsOf(
   params: TokenRequestParams,
-): Effect.Effect<TokenRequestSecrets, TokenRequestRefused> => {
+): Effect.Effect<TokenRequestSecrets, TokenRequestRefused> {
   switch (params.grant_type) {
     case undefined: {
       return Effect.fail(refused("invalid_request", "grant_type is missing."));
@@ -77,16 +78,18 @@ const secretsOf = (
       );
     }
   }
-};
+}
 
 // A guess at a code or a refresh token counts against the address, a malformed request does not. The token endpoint
 // never answers `invalid_client`: an AI Client has no secret, and a wrong `client_id` is an `invalid_grant`.
-const isCountedFailure = (exit: Exit.Exit<unknown, TokenRequestRefused>) =>
-  Option.exists(Exit.findErrorOption(exit), ({ error }) => error === "invalid_grant");
+function isCountedFailure(exit: Exit.Exit<unknown, TokenRequestRefused>) {
+  return Option.exists(Exit.findErrorOption(exit), ({ error }) => error === "invalid_grant");
+}
 
 /** The Permissions in every one of `sets`, in the order of the first. */
-const held = (first: readonly Permission[], ...others: readonly (readonly Permission[])[]) =>
-  first.filter((permission) => others.every((set) => set.includes(permission)));
+function held(first: readonly Permission[], ...others: readonly (readonly Permission[])[]) {
+  return first.filter((permission) => others.every((set) => set.includes(permission)));
+}
 
 export class Grants extends Context.Service<
   Grants,
@@ -132,18 +135,19 @@ export class Grants extends Context.Service<
       const mcpResource = `${yield* ServerConfig.publicOrigin}${MCP_PATH}`;
 
       // RFC 7636 s4.6: the challenge is the base64url of the verifier's SHA-256.
-      const challengeOf = (verifier: string) =>
-        Effect.map(
+      function challengeOf(verifier: string) {
+        return Effect.map(
           digest.digest(Digest.sha256, new TextEncoder().encode(verifier)),
           Base64Url.encode,
         );
+      }
 
       /** The code of the request, once it was given for this request: spent either way. */
-      const redeem = (
+      function redeem(
         params: TokenRequestParams,
         { code, verifier }: Extract<TokenRequestSecrets, { _tag: "Code" }>,
-      ) =>
-        Effect.gen(function* runRedeem() {
+      ) {
+        return Effect.gen(function* runRedeem() {
           // Taken before anything is checked: a code whose exchange fails is spent, so it cannot be tried again.
           const found = yield* codes.take(yield* sha256Hex(digest, code));
 
@@ -167,17 +171,19 @@ export class Grants extends Context.Service<
 
           return redeemed;
         });
+      }
 
       /** A new token, and its hash, the only part of it Quack keeps. */
-      const newToken = (bytes: number) =>
-        Effect.gen(function* runNewToken() {
+      function newToken(bytes: number) {
+        return Effect.gen(function* runNewToken() {
           const token = Base64Url.encode(yield* random.randomBytes(bytes));
 
           return { token, tokenHash: yield* sha256Hex(digest, token) };
         });
+      }
 
       /** New tokens of the Grant, as Quack keeps them and as the AI Client gets them. */
-      const tokensOf = Effect.fnUntraced(function* tokensOf(grantId: string, terms: TokenTerms) {
+      const tokensOf = Effect.fnUntraced(function* tokensOf(grantId: GrantId, terms: TokenTerms) {
         const access = yield* newToken(accessTokenBytes);
         const refresh = yield* newToken(refreshTokenBytes);
         const now = yield* DateTime.now;
@@ -292,14 +298,15 @@ export class Grants extends Context.Service<
         return tokens.response;
       });
 
-      const activeGrantsOf = (userId: UserId) =>
-        Effect.gen(function* runActiveGrantsOf() {
+      function activeGrantsOf(userId: UserId) {
+        return Effect.gen(function* runActiveGrantsOf() {
           const now = yield* DateTime.now;
 
           return (yield* grants.listOf(userId)).filter((grant) =>
             DateTime.isLessThan(now, grant.expiresAt),
           );
         });
+      }
 
       return Grants.of({
         authenticate: Effect.fn("Grants.authenticate")(function* authenticate(token) {

@@ -34,8 +34,13 @@ function LocalTable() {
   );
 }
 
-const pages = () => page.getByRole("navigation", { name: "Pages" });
-const state = () => page.getByRole("status", { name: "State" });
+function pages() {
+  return page.getByRole("navigation", { name: "Pages" });
+}
+
+function state() {
+  return page.getByRole("status", { name: "State" });
+}
 
 describe("useDataTable with a store that has no addresses", () => {
   it("pages with buttons, since memory has no addresses", async () => {
@@ -56,16 +61,16 @@ describe("useDataTable with a store that has no addresses", () => {
 
 export type State = {
   readonly page?: number | undefined;
-  readonly q?: string | undefined;
+  readonly search?: string | undefined;
   readonly orderBy?: "name" | undefined;
   readonly dir?: "asc" | "desc" | undefined;
 };
 
 // Checked by the compiler, never run: each `@ts-expect-error` fails the typecheck once its line compiles.
-export const typing = (
+export function typing(
   store: DataTableStore<State & { readonly role?: "admin" | "user" | undefined }>,
   anyRole: string,
-): (() => readonly unknown[]) => {
+): () => readonly unknown[] {
   const admin = selectFilter({ options: [{ label: "Admin", value: "admin" }], title: "Role" });
   const loose = selectFilter({ options: [{ label: "Admin", value: anyRole }], title: "Role" });
 
@@ -94,8 +99,8 @@ export const typing = (
       }),
       useDataTable({
         defaultSorting: { column: "name", direction: "asc" },
-        // @ts-expect-error -- `q` is the search, not a filter.
-        filters: { q: admin },
+        // @ts-expect-error -- `search` is the search, not a filter.
+        filters: { search: admin },
         store,
       }),
       useDataTable({
@@ -106,4 +111,4 @@ export const typing = (
       }),
     ];
   };
-};
+}

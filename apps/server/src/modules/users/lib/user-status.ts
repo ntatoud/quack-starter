@@ -29,10 +29,10 @@ const userStatusMachine = setup({
 const eventOf = { active: "reactivate", suspended: "suspend" } as const;
 
 /** The User at the Status an Admin set, or none when theirs is not the Admin's to change. */
-export const statusSetByAdmin = (
+export function statusSetByAdmin(
   user: User,
   status: NonNullable<UserChanges["status"]>,
-): Option.Option<User> => {
+): Option.Option<User> {
   const type = eventOf[status];
 
   // An FSM answers an event its state does not take with the same snapshot, as it answers one that changes
@@ -47,4 +47,4 @@ export const statusSetByAdmin = (
   );
 
   return Option.some(User.make(Struct.assign(user, { status: next.value })));
-};
+}

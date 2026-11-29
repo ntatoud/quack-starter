@@ -27,8 +27,8 @@ export interface RollbackArgs {
   readonly to: number | undefined;
 }
 
-export const rollbackArgs = (args: readonly string[]): Result.Result<RollbackArgs, string> =>
-  toValue(args).pipe(
+export function rollbackArgs(args: readonly string[]): Result.Result<RollbackArgs, string> {
+  return toValue(args).pipe(
     Result.flatMap((to): Result.Result<RollbackArgs, string> => {
       if (Option.isNone(to)) return Result.succeed({ to: undefined });
 
@@ -39,3 +39,4 @@ export const rollbackArgs = (args: readonly string[]): Result.Result<RollbackArg
       return Result.succeed({ to: Number(to.value) });
     }),
   );
+}

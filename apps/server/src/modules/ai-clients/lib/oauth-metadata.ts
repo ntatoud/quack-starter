@@ -11,11 +11,11 @@ const readableByAnyOrigin = HttpMiddleware.cors({ allowedMethods: ["GET"] });
 
 type WellKnownDocument = Readonly<Record<string, string | boolean | readonly string[]>>;
 
-const wellKnownDocument = (path: `/${string}`, body: WellKnownDocument) => {
+function wellKnownDocument(path: `/${string}`, body: WellKnownDocument) {
   const respond = readableByAnyOrigin(Effect.succeed(HttpServerResponse.jsonUnsafe(body)));
 
   return [HttpRouter.route("GET", path, respond), HttpRouter.route("OPTIONS", path, respond)];
-};
+}
 
 /**
  * The documents AI Clients discover Quack by (RFC 8414 and RFC 9728), at the root of the public origin,

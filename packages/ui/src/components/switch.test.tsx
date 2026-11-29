@@ -41,11 +41,10 @@ describe("the Switch", () => {
 
     await render(<Switch aria-label="Notifications" />);
     const thumb = slot("switch-thumb");
-    const left = () => thumb.getBoundingClientRect().left;
-    const resting = left();
+    const resting = thumb.getBoundingClientRect().left;
 
     await page.getByRole("switch").click();
-    await expect.poll(left).toBeGreaterThan(resting);
+    await expect.poll(() => thumb.getBoundingClientRect().left).toBeGreaterThan(resting);
   });
 
   it("once disabled, says so and ignores Space", async () => {

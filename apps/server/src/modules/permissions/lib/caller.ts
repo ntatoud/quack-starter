@@ -15,22 +15,24 @@ export interface Caller {
 }
 
 /** The caller of a Session: the User, with every Permission of their Role. */
-export const sessionCaller = (user: User): Caller => ({
-  permissions: rolePermissions(user.role),
-  user,
-});
+export function sessionCaller(user: User): Caller {
+  return {
+    permissions: rolePermissions(user.role),
+    user,
+  };
+}
 
 /**
  * The caller of an access token: the Grant's User, with the Permissions the token, the Grant, and the User's Role
  * all still give, in the order of the token's. A Permission removed from the Grant or the Role is gone at once.
  */
-export const grantCaller = (
+export function grantCaller(
   user: User,
   {
     grant,
     token,
   }: { readonly grant: readonly Permission[]; readonly token: readonly Permission[] },
-): Caller => {
+): Caller {
   const ofRole = rolePermissions(user.role);
 
   return {
@@ -39,27 +41,29 @@ export const grantCaller = (
     ),
     user,
   };
-};
+}
 
 /** Fails closed: an endpoint that declares no `RequiredPermission` is refused to every caller. */
-export const authorize = (
+export function authorize(
   endpoint: HttpApiEndpoint.Top,
   permissions: ReadonlySet<Permission>,
-): Effect.Effect<void, Forbidden> =>
-  Option.match(Context.getOption(endpoint.annotations, RequiredPermission), {
+): Effect.Effect<void, Forbidden> {
+  return Option.match(Context.getOption(endpoint.annotations, RequiredPermission), {
     onNone: () => Effect.fail(Forbidden.make({})),
     onSome: (permission) =>
       permission === "none" || permissions.has(permission)
         ? Effect.void
         : Effect.fail(Forbidden.make({ permission })),
   });
+}
 
 /** Runs the handler of `endpoint` with `caller` as the Current User, once they may call it. */
-export const callAs = <A, E, R>(
-  handler: Effect.Effect<A, E, R>,
+export function callAs<Success, Failure, Requirements>(
+  handler: Effect.Effect<Success, Failure, Requirements>,
   endpoint: HttpApiEndpoint.Top,
   { user, permissions }: Caller,
-): Effect.Effect<A, E | Forbidden, Exclude<R, CurrentUser>> =>
-  authorize(endpoint, permissions).pipe(
+): Effect.Effect<Success, Failure | Forbidden, Exclude<Requirements, CurrentUser>> {
+  return authorize(endpoint, permissions).pipe(
     Effect.andThen(Effect.provideService(handler, CurrentUser, user)),
   );
+}

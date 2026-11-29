@@ -8,20 +8,17 @@ import { Cause, Exit, Option } from "effect";
 import type { Effect } from "effect";
 
 /** Rejects with the typed failure, so TanStack Query exposes it as `error`. */
-const unwrap = <A, E>(exit: Exit.Exit<A, E>): A => {
+function unwrap<Success, Failure>(exit: Exit.Exit<Success, Failure>): Success {
   if (Exit.isSuccess(exit)) return exit.value;
   const error = Cause.findErrorOption(exit.cause);
   throw Option.isSome(error) ? error.value : Cause.squash(exit.cause);
-};
+}
 
-const makeKey = (
-  path: readonly string[],
-  { type, input }: ProcedureKeyOptions = {},
-): ProcedureKey => {
+function makeKey(path: readonly string[], { type, input }: ProcedureKeyOptions = {}): ProcedureKey {
   if (type === undefined && input === undefined) return [path];
 
   return [path, { ...(type && { type }), ...(input !== undefined && { input }) }];
-};
+}
 
 export type OperationType = "query" | "mutation";
 
@@ -29,22 +26,22 @@ export type OperationType = "query" | "mutation";
 export type ProcedureKey = readonly [path: readonly string[], options?: ProcedureKeyOptions];
 
 /** The shape of `ManagedRuntime.runPromiseExit`. */
-export type Run<R, ER> = <A, E>(
-  effect: Effect.Effect<A, E, R>,
+export type Run<Requirements, ER> = <Success, Failure>(
+  effect: Effect.Effect<Success, Failure, Requirements>,
   options?: { readonly signal?: AbortSignal },
-) => Promise<Exit.Exit<A, E | ER>>;
+) => Promise<Exit.Exit<Success, Failure | ER>>;
 
-export type QueryKeyOf<A, E> = DataTag<ProcedureKey, A, E>;
+export type QueryKeyOf<Success, Failure> = DataTag<ProcedureKey, Success, Failure>;
 
-export type QueryOverrides<A, E> = Omit<
-  UseQueryOptions<A, E, A, QueryKeyOf<A, E>>,
+export type QueryOverrides<Success, Failure> = Omit<
+  UseQueryOptions<Success, Failure, Success, QueryKeyOf<Success, Failure>>,
   "queryKey" | "queryFn"
 >;
 
-export type QueryArgs<Input, A, E> = QueryOverrides<A, E> &
+export type QueryArgs<Input, Success, Failure> = QueryOverrides<Success, Failure> &
   (undefined extends Input ? { readonly input?: Input } : { readonly input: Input });
 
-export interface Procedure<Input, A, E> {
+export interface Procedure<Input, Success, Failure> {
   readonly key: (options?: {
     readonly type?: OperationType;
     readonly input?: Input;
@@ -52,29 +49,31 @@ export interface Procedure<Input, A, E> {
 
   readonly queryOptions: (
     ...args: undefined extends Input
-      ? [options?: QueryArgs<Input, A, E>]
-      : [options: QueryArgs<Input, A, E>]
-  ) => QueryOverrides<A, E> & {
-    readonly queryKey: QueryKeyOf<A, E>;
-    readonly queryFn: QueryFunction<A, QueryKeyOf<A, E>>;
+      ? [options?: QueryArgs<Input, Success, Failure>]
+      : [options: QueryArgs<Input, Success, Failure>]
+  ) => QueryOverrides<Success, Failure> & {
+    readonly queryKey: QueryKeyOf<Success, Failure>;
+    readonly queryFn: QueryFunction<Success, QueryKeyOf<Success, Failure>>;
   };
 
   readonly mutationOptions: <TOnMutateResult = unknown>(
     overrides?: Omit<
-      UseMutationOptions<A, E, Input, TOnMutateResult>,
+      UseMutationOptions<Success, Failure, Input, TOnMutateResult>,
       "mutationKey" | "mutationFn"
     >,
-  ) => UseMutationOptions<A, E, Input, TOnMutateResult>;
+  ) => UseMutationOptions<Success, Failure, Input, TOnMutateResult>;
 }
 
-export const makeProcedure = <Input, A, E, R, ER>(
+export function makeProcedure<Input, Success, Failure, Requirements, ER>(
   path: readonly string[],
-  effect: (input: Input) => Effect.Effect<A, E, R>,
-  run: Run<R, ER>,
-): Procedure<Input, A, E | ER> => {
+  effect: (input: Input) => Effect.Effect<Success, Failure, Requirements>,
+  run: Run<Requirements, ER>,
+): Procedure<Input, Success, Failure | ER> {
   // Written against the widest argument: the conditional tuple of `Procedure` does not resolve
   // while `Input` is generic.
-  const queryOptions = (options?: QueryOverrides<A, E | ER> & { readonly input?: Input }) => {
+  function queryOptions(
+    options?: QueryOverrides<Success, Failure | ER> & { readonly input?: Input },
+  ) {
     const { input, ...overrides } = options ?? {};
 
     return {
@@ -82,9 +81,9 @@ export const makeProcedure = <Input, A, E, R, ER>(
       // A cancelled query interrupts the Effect, which aborts the request.
       queryFn: async ({ signal }: { readonly signal: AbortSignal }) =>
         await run(effect(input as Input), { signal }).then(unwrap),
-      queryKey: makeKey(path, { input, type: "query" }) as QueryKeyOf<A, E | ER>,
+      queryKey: makeKey(path, { input, type: "query" }) as QueryKeyOf<Success, Failure | ER>,
     };
-  };
+  }
 
   return {
     key: (options) => makeKey(path, options),
@@ -95,7 +94,7 @@ export const makeProcedure = <Input, A, E, R, ER>(
     }),
     queryOptions,
   };
-};
+}
 
 export interface ProcedureKeyOptions {
   readonly type?: OperationType;

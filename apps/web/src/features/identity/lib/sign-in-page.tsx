@@ -13,10 +13,10 @@ export function SignInPage(): ReactElement {
   const navigate = useNavigate();
   const search = useSearch({ from: "/_guest/sign-in" });
 
-  const onSignedIn = async (user: User) => {
+  async function onSignedIn(user: User) {
     await setCurrentUser(user);
     await navigate({ href: redirectTarget(search.redirect) });
-  };
+  }
 
   return (
     <GuestCard title="Sign in" description="Find your todos where you left them.">

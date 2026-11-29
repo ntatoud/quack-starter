@@ -3,7 +3,9 @@ import { Todo, TodoId } from "@quack/contracts/todos/todo";
 import type { TodoTitle } from "@quack/contracts/todos/todo";
 import { TodoNotFound } from "@quack/contracts/todos/todo-errors";
 import { executor } from "@quack/effect-kysely/kysely";
+import { NodeCrypto } from "@effect/platform-node";
 import { Context, DateTime, Effect, Layer, Option, Schema, SchemaTransformation } from "effect";
+import { SecureRandom } from "effect/crypto";
 import { SqlSchema } from "effect/sql";
 
 import { db, isStorableId } from "#/database/db.ts";
@@ -38,6 +40,7 @@ export class Todos extends Context.Service<
     Todos,
     Effect.gen(function* layer() {
       const execute = yield* executor;
+      const random = yield* SecureRandom.SecureRandom;
 
       const list = SqlSchema.findAll({
         Request: UserId,
@@ -100,7 +103,7 @@ export class Todos extends Context.Service<
           const todo = Todo.make({
             completed: false,
             createdAt: yield* DateTime.now,
-            id: TodoId.make(crypto.randomUUID()),
+            id: TodoId.make(yield* random.uuidV4()),
             ownerId,
             title,
           });
@@ -121,5 +124,5 @@ export class Todos extends Context.Service<
         }),
       });
     }),
-  );
+  ).pipe(Layer.provide(NodeCrypto.layerSecureRandom));
 }

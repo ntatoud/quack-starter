@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useId, useState } from "react";
-import type { CSSProperties, ComponentProps, ReactElement } from "react";
+import type { ComponentProps, ReactElement } from "react";
 
 import { createCookieStorage } from "@ui-sdk/core";
 import { mergeProps, renderElement } from "@ui-sdk/react/primitive";
@@ -15,17 +15,12 @@ import { useIsMobile } from "#/hooks/use-mobile.ts";
 import { Button } from "@quack/ui/components/button";
 import { Input } from "@quack/ui/components/input";
 import { Separator } from "@quack/ui/components/separator";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@quack/ui/components/sheet";
+import { Sheet, SheetContent } from "@quack/ui/components/sheet";
 import { Skeleton } from "@quack/ui/components/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@quack/ui/components/tooltip";
 import { PanelLeftIcon } from "lucide-react";
 import { isFunction, isText } from "#/lib/guards.ts";
+import { SidebarMobileHeader } from "#/lib/sidebar-mobile-header.tsx";
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state";
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
@@ -75,7 +70,7 @@ function SidebarProvider({
   const [internalOpen, setInternalOpen] = useState(defaultOpen);
   const open = openProp ?? internalOpen;
 
-  const setOpen = (value: boolean | ((value: boolean) => boolean)) => {
+  function setOpen(value: boolean | ((value: boolean) => boolean)) {
     const openState = isFunction(value) ? value(open) : value;
 
     if (setOpenProp) {
@@ -87,15 +82,15 @@ function SidebarProvider({
     createCookieStorage(SIDEBAR_COOKIE_NAME, { maxAge: SIDEBAR_COOKIE_MAX_AGE }).set(
       String(openState),
     );
-  };
+  }
 
-  const toggleSidebar = () => {
+  function toggleSidebar() {
     if (isMobile) {
       setOpenMobile((previous) => !previous);
     } else {
       setOpen((previous) => !previous);
     }
-  };
+  }
 
   useShortcut(SIDEBAR_KEYBOARD_SHORTCUT, toggleSidebar, { description: "Toggle Sidebar" });
 
@@ -115,13 +110,11 @@ function SidebarProvider({
     <SidebarContext.Provider value={contextValue}>
       <div
         data-slot="sidebar-wrapper"
-        style={
-          {
-            "--sidebar-width": SIDEBAR_WIDTH,
-            "--sidebar-width-icon": SIDEBAR_WIDTH_ICON,
-            ...style,
-          } as CSSProperties
-        }
+        style={{
+          "--sidebar-width": SIDEBAR_WIDTH,
+          "--sidebar-width-icon": SIDEBAR_WIDTH_ICON,
+          ...style,
+        }}
         className={cn(
           "group/sidebar-wrapper flex min-h-svh w-full has-data-[variant=inset]:bg-sidebar",
           className,
@@ -174,16 +167,11 @@ function Sidebar({
           data-slot="sidebar"
           data-mobile="true"
           className="w-(--sidebar-width) bg-sidebar text-sidebar-foreground"
-          style={
-            {
-              "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
-            } as CSSProperties
-          }
+          style={{
+            "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
+          }}
         >
-          <SheetHeader className="sr-only">
-            <SheetTitle>Sidebar</SheetTitle>
-            <SheetDescription>Displays the mobile sidebar.</SheetDescription>
-          </SheetHeader>
+          <SidebarMobileHeader />
           <div className="flex h-full w-full flex-col">{children}</div>
         </SheetContent>
       </Sheet>
@@ -485,11 +473,13 @@ function SidebarMenuButton({
   const { isMobile, state } = useSidebar();
   const hasTooltip = (tooltip ?? "") !== "";
 
+  const variantClassName = sidebarMenuButtonVariants({ size, variant });
+
   const comp = renderElement(
     "button",
     mergeProps(
       {
-        className: cn(sidebarMenuButtonVariants({ size, variant }), className),
+        className: cn(variantClassName, className),
         "data-active": isActive ? "" : undefined,
         "data-sidebar": "menu-button",
         "data-size": size,
@@ -586,11 +576,9 @@ function SidebarMenuSkeleton({
       <Skeleton
         className="h-4 max-w-(--skeleton-width) flex-1"
         data-sidebar="menu-skeleton-text"
-        style={
-          {
-            "--skeleton-width": width,
-          } as CSSProperties
-        }
+        style={{
+          "--skeleton-width": width,
+        }}
       />
     </div>
   );

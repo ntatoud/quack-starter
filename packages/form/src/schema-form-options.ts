@@ -8,10 +8,10 @@ interface SchemaFormOptions<Values, Decoded> {
   readonly validators: { readonly onDynamic: StandardSchemaV1<Values, Decoded> };
 }
 
-export const schemaFormOptions = <Values, Decoded>(
+export function schemaFormOptions<Values, Decoded>(
   schema: Schema.Codec<Decoded, Values>,
   defaultValues: Values,
-): SchemaFormOptions<Values, Decoded> => {
+): SchemaFormOptions<Values, Decoded> {
   const validator: StandardSchemaV1<Values, Decoded> = Schema.toStandardSchemaV1(schema);
 
   return formOptions({
@@ -19,6 +19,6 @@ export const schemaFormOptions = <Values, Decoded>(
     validationLogic: revalidateLogic(),
     validators: { onDynamic: validator },
   });
-};
+}
 
 export type { SchemaFormOptions };
