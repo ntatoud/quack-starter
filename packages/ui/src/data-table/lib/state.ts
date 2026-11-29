@@ -46,15 +46,24 @@ function withField<State extends DataTableStateValue>(
   key: string,
   value: DataTableValue,
 ): State {
-  return value === undefined ? without(state, key) : { ...state, [key]: value };
+  if (value === undefined) return without(state, key);
+
+  return { ...state, [key]: value };
 }
 
 // `id` in the list of ids when `on`, out of it otherwise; an empty list is no list.
-function toggled(list: readonly string[] | undefined, id: string, on: boolean) {
-  const others = (list ?? []).filter((other) => other !== id);
-  const next = on ? [...others, id] : others;
+function toggled(
+  list: readonly string[] | undefined,
+  id: string,
+  on: boolean,
+): string[] | undefined {
+  const next = (list ?? []).filter((other) => other !== id);
 
-  return next.length === 0 ? undefined : next;
+  if (on) next.push(id);
+
+  if (next.length === 0) return undefined;
+
+  return next;
 }
 
 // A column sorted by is a column shown: one hidden would sort rows by an order nothing shows.
@@ -68,7 +77,9 @@ function unpinnedWith<State extends DataTableStateValue>(
   id: string,
   visible: boolean,
 ): State {
-  return visible ? state : withField(state, "pinned", toggled(state.pinned, id, false));
+  if (visible) return state;
+
+  return withField(state, "pinned", toggled(state.pinned, id, false));
 }
 
 // Rows sorted by a column out of sight show no order: hiding it goes back to the default sorting, from the first page
@@ -78,9 +89,9 @@ function withoutSortedBy<State extends DataTableStateValue>(
   id: string,
   defaultColumn: string,
 ): State {
-  return state.orderBy === id && id !== defaultColumn
-    ? without(state, "orderBy", "dir", "page")
-    : state;
+  if (state.orderBy !== id || id === defaultColumn) return state;
+
+  return without(state, "orderBy", "dir", "page");
 }
 
 // A URL may sort by a column it also hides: rows in an order nothing shows take the default sorting instead.
@@ -103,7 +114,7 @@ function resolveSorting<State extends DataTableStateValue>(
   return { hidden, sorting };
 }
 
-function pending(entry: HistoryEntry | null, found: string) {
+function pending(entry: Readonly<HistoryEntry> | null, found: string): boolean {
   return entry !== null && !entry.landed && entry.from === found;
 }
 
@@ -111,15 +122,17 @@ function pending(entry: HistoryEntry | null, found: string) {
 // there). A run that comes back to where it started (a search typed, then cleared) pushes: Back then brings back what
 // was cleared, rather than doing nothing.
 function runOf(
-  entry: HistoryEntry | null,
+  entry: Readonly<HistoryEntry> | null,
   { field, found, left }: { readonly field: string; readonly found: string; readonly left: string },
-) {
-  return entry !== null &&
-    entry.field === field &&
+): Readonly<HistoryEntry> | undefined {
+  if (
+    entry?.field === field &&
     (entry.state === found || pending(entry, found)) &&
     left !== entry.origin
-    ? entry
-    : undefined;
+  )
+    return entry;
+
+  return undefined;
 }
 
 export type SortDirection = "asc" | "desc";
@@ -325,7 +338,7 @@ export function dataTableState<State extends DataTableStateValue>(
     ...filterKeys,
   ]);
 
-  function fingerprintOwn(state: State) {
+  function fingerprintOwn(state: State): string {
     return fingerprint(
       Object.fromEntries(Object.entries(state).filter(([key]) => ownKeys.has(key))),
     );
@@ -333,7 +346,7 @@ export function dataTableState<State extends DataTableStateValue>(
 
   // The store has caught up with the last change once it holds the state that change left: read on every render,
   // and on every change, since a store may apply one before the next render.
-  function arrived() {
+  function arrived(): string {
     const found = fingerprintOwn(store.state);
 
     if (history.current?.state === found) history.current.landed = true;
@@ -358,7 +371,7 @@ export function dataTableState<State extends DataTableStateValue>(
       readonly onResolved?: ((value: State[Field] | undefined) => void) | undefined;
       readonly valueOf: (state: State) => DataTableValue;
     },
-  ) {
+  ): void {
     const found = arrived();
     const current = store.state[field];
     const waiting = pending(history.current, found);
@@ -396,12 +409,12 @@ export function dataTableState<State extends DataTableStateValue>(
     arrived();
   }
 
-  function push(change: (state: State) => State) {
+  function push(change: (state: State) => State): void {
     history.current = null;
     store.update(change);
   }
 
-  function sort({ column, direction }: DataTableSorting<Column<State>>) {
+  function sort({ column, direction }: DataTableSorting<Column<State>>): void {
     push((state) => {
       const shown = shownForSort(state, column);
 
@@ -416,10 +429,12 @@ export function dataTableState<State extends DataTableStateValue>(
   }
 
   // An empty filter counts as none, whatever its form in the URL (`[]`, `""`, left out).
-  function filterValueOf(key: DataTableFilterKey<State>) {
+  function filterValueOf(key: DataTableFilterKey<State>): DataTableValue {
     const value = store.state[key];
 
-    return value === undefined || isEmpty(key, value) ? undefined : value;
+    if (value === undefined || isEmpty(key, value)) return undefined;
+
+    return value;
   }
 
   const filterValues = filterKeys.map((key) => filterValueOf(key) ?? null);
@@ -477,7 +492,7 @@ export function dataTableState<State extends DataTableStateValue>(
       });
     },
     setColumnPinned: (id: string, pinned: boolean) => {
-      function pinnedOf(state: State) {
+      function pinnedOf(state: State): string[] | undefined {
         return toggled(state.pinned, id, pinned);
       }
 
@@ -488,7 +503,7 @@ export function dataTableState<State extends DataTableStateValue>(
       });
     },
     setColumnVisible: (id: string, visible: boolean) => {
-      function hiddenOf(state: State) {
+      function hiddenOf(state: State): string[] | undefined {
         return toggled(state.hidden, id, !visible);
       }
 

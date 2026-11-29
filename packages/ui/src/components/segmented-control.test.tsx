@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { checkPattern } from "@ui-sdk/core/testing";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -13,10 +14,10 @@ const onViewChange = vi.fn<() => void>();
 function Views({
   onValueChange = vi.fn<() => void>(),
   dir = "ltr",
-}: {
+}: Readonly<{
   onValueChange?: () => void;
   dir?: "ltr" | "rtl";
-}) {
+}>): ReactElement {
   return (
     <div dir={dir}>
       <SegmentedControl aria-label="View" defaultValue="list" onValueChange={onValueChange}>

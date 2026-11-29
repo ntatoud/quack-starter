@@ -11,7 +11,7 @@ const readableByAnyOrigin = HttpMiddleware.cors({ allowedMethods: ["GET"] });
 
 type WellKnownDocument = Readonly<Record<string, string | boolean | readonly string[]>>;
 
-function wellKnownDocument(path: `/${string}`, body: WellKnownDocument) {
+function wellKnownDocument(path: `/${string}`, body: WellKnownDocument): HttpRouter.Route[] {
   const respond = readableByAnyOrigin(Effect.succeed(HttpServerResponse.jsonUnsafe(body)));
 
   return [HttpRouter.route("GET", path, respond), HttpRouter.route("OPTIONS", path, respond)];

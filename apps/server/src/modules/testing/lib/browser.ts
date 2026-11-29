@@ -24,11 +24,9 @@ export const makeBrowser = Effect.gen(function* makeBrowser() {
       const cookies = yield* Ref.get(jar);
       const cookieHeader = Cookies.toCookieHeader(cookies);
 
-      const sent = Cookies.isEmpty(cookies)
-        ? request
-        : HttpClientRequest.setHeader(request, "cookie", cookieHeader);
+      if (Cookies.isEmpty(cookies)) return yield* next(request);
 
-      return yield* next(sent);
+      return yield* next(HttpClientRequest.setHeader(request, "cookie", cookieHeader));
     }),
   );
 
@@ -77,9 +75,15 @@ export const makeBrowser = Effect.gen(function* makeBrowser() {
   });
 
   return {
-    changePassword: (newPassword: Password, currentPassword: Password = password) =>
+    changePassword: (
+      newPassword: Password,
+      currentPassword: Password = password,
+    ): ReturnType<typeof client.identity.changePassword> =>
       client.identity.changePassword({ payload: { currentPassword, newPassword } }),
-    confirmPasswordReset: (token: string, newPassword: Password) =>
+    confirmPasswordReset: (
+      token: string,
+      newPassword: Password,
+    ): ReturnType<typeof client.passwordReset.confirmPasswordReset> =>
       client.passwordReset.confirmPasswordReset({ payload: { password: newPassword, token } }),
     // The User alone, as the other endpoints answer it: `pendingEmail` reads the rest.
     me: Effect.map(client.sessions.me(), ({ pendingEmail: _pendingEmail, ...user }) =>
@@ -91,16 +95,23 @@ export const makeBrowser = Effect.gen(function* makeBrowser() {
       return { setCookie: yield* keepCookies(response), status: response.status };
     }),
     pendingEmail: Effect.map(client.sessions.me(), (me) => me.pendingEmail),
-    requestPasswordReset: (email: Email) =>
+    requestPasswordReset: (
+      email: Email,
+    ): Effect.Effect<
+      number,
+      Effect.Error<ReturnType<typeof client.passwordReset.requestPasswordReset>>
+    > =>
       Effect.map(
         client.passwordReset.requestPasswordReset({
           payload: { email },
           responseMode: "decoded-and-response",
         }),
-        ([, response]) => response.status,
+        ([, response]: readonly [unknown, HttpClientResponse.HttpClientResponse]) =>
+          response.status,
       ),
     session: Effect.map(Ref.get(jar), (cookies) => Cookies.getValue(cookies, "session")),
-    setCookie: (name: string, value: string) => Ref.update(jar, Cookies.setUnsafe(name, value)),
+    setCookie: (name: string, value: string): Effect.Effect<void> =>
+      Ref.update(jar, Cookies.setUnsafe(name, value)),
     signIn,
     signOut,
     signUp,

@@ -13,7 +13,7 @@ export function FormDescription({
   useLayoutEffect(() => {
     setHasDescription(true);
 
-    return () => {
+    return (): void => {
       setHasDescription(false);
     };
   }, [setHasDescription]);

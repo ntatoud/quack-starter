@@ -30,25 +30,31 @@ function PaginationItem({ ...props }: ComponentProps<"li">): ReactElement {
   return <li data-slot="pagination-item" {...props} />;
 }
 
+interface CurrentLink {
+  readonly variant: "outline" | "ghost";
+  readonly "aria-current"?: "page";
+}
+
+function currentLink(isActive: boolean | undefined): CurrentLink {
+  if (isActive === true) return { "aria-current": "page", variant: "outline" };
+
+  return { variant: "ghost" };
+}
+
 function PaginationLink({
   className,
   isActive,
   size = "icon",
   ...props
 }: PaginationLinkProps): ReactElement {
+  const { variant, ...current } = currentLink(isActive);
+
   return (
     <Button
-      variant={isActive === true ? "outline" : "ghost"}
+      variant={variant}
       size={size}
       className={cn(className)}
-      render={
-        <a
-          aria-current={isActive === true ? "page" : undefined}
-          data-slot="pagination-link"
-          data-active={isActive}
-          {...props}
-        />
-      }
+      render={<a {...current} data-slot="pagination-link" data-active={isActive} {...props} />}
     />
   );
 }

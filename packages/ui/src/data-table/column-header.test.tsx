@@ -1,10 +1,13 @@
 import { describe, expect, it, vi } from "vite-plus/test";
+import type { Mock } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
+import type { Locator } from "vite-plus/test/browser";
 
 import { DataTable } from "@quack/ui/data-table";
 import type { DataTableColumn, DataTableHeaders } from "@quack/ui/data-table";
 
 import { render } from "vitest-browser-react";
+import type { RenderResult } from "vitest-browser-react";
 import { elementOf, headerButton } from "@quack/ui/testing/dom";
 
 vi.setConfig({ testTimeout: 15_000 });
@@ -17,29 +20,39 @@ interface Row {
 
 const data: readonly Row[] = [{ amount: 3, email: "ada@example.com", tags: "vip" }];
 
+// Only the email column is sorted.
+function sortedOf(column: string, sorted: "asc" | "desc" | undefined): "asc" | "desc" | undefined {
+  if (column === "email") return sorted;
+
+  return undefined;
+}
+
 /** A table whose headers sort by `sorted`, and open their filter through `openFilter`. */
 function headers({
   sorted,
   onSort = vi.fn<(column: string, direction: "asc" | "desc") => void>(),
   openFilter = vi.fn<(key: string) => void>(),
-}: {
+}: Readonly<{
   sorted: "asc" | "desc" | undefined;
   onSort?: (column: string, direction: "asc" | "desc") => void;
   openFilter?: (key: string) => void;
-}): DataTableHeaders {
+}>): DataTableHeaders {
   return {
     openFilter,
     sortHeader: (column) => ({
       onSort: (direction) => {
         onSort(column, direction);
       },
-      sorted: column === "email" ? sorted : undefined,
+      sorted: sortedOf(column, sorted),
     }),
     sorting: { column: "email", direction: sorted ?? "asc" },
   };
 }
 
-async function renderTable(table: DataTableHeaders, columns: readonly DataTableColumn<Row>[]) {
+async function renderTable(
+  table: DataTableHeaders,
+  columns: readonly DataTableColumn<Row>[],
+): Promise<RenderResult> {
   return await render(
     <>
       <DataTable table={table} columns={columns} data={data} />
@@ -56,7 +69,13 @@ const email: DataTableColumn<Row> = {
   title: "Email",
 };
 
-async function setup() {
+interface Rendered {
+  readonly onSort: Mock<(column: string, direction: "asc" | "desc") => void>;
+  readonly openFilter: Mock<(key: string) => void>;
+  readonly trigger: Locator;
+}
+
+async function setup(): Promise<Rendered> {
   const onSort = vi.fn<(column: string, direction: "asc" | "desc") => void>();
 
   const openFilter = vi.fn<(key: string) => void>(() => {
@@ -135,7 +154,7 @@ describe("the DataTable column header", () => {
 
     const screen = await renderTable(headers({ sorted: undefined }), columns);
 
-    function icon() {
+    function icon(): SVGElement {
       return elementOf(SVGElement, headerButton("Email").element().querySelector("svg"));
     }
 

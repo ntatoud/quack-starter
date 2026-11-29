@@ -10,7 +10,9 @@ import { FieldControlError } from "#/field-control-error.tsx";
 import { useFieldControl } from "#/use-field-control.ts";
 
 function visibilityIcon(state: { readonly visible: boolean }): ReactElement {
-  return state.visible ? <EyeOffIcon aria-hidden="true" /> : <EyeIcon aria-hidden="true" />;
+  if (state.visible) return <EyeOffIcon aria-hidden="true" />;
+
+  return <EyeIcon aria-hidden="true" />;
 }
 
 /** The toggle keeps its name, "Show password", and says whether the password shows by being pressed. */

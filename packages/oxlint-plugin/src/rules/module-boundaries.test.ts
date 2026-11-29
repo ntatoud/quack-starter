@@ -16,9 +16,11 @@ const otherModule = `${src}/modules/todos/lib/todos.ts`;
 const webRoute = `${webSrc}/routes/notes.tsx`;
 const webFeature = `${webSrc}/features/todos/lib/todos-list.tsx`;
 
-const throughIndex = (module: string, folder = "modules") => ({
-  message: `Import another module through its index.ts (#/${folder}/${module}/index.ts), not its internals.`,
-});
+function throughIndex(module: string, folder = "modules"): RuleTester.Error {
+  return {
+    message: `Import another module through its index.ts (#/${folder}/${module}/index.ts), not its internals.`,
+  };
+}
 
 new ConfiguredRuleTester().run("module-boundaries", rule, {
   invalid: [

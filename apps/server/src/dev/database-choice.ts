@@ -6,6 +6,11 @@ import type { AppliedMigration } from "#/database/rollback.ts";
 
 const MAX_IDENTIFIER_LENGTH = 63;
 
+/** A migration file of the branch, with the id and name its file name gives. */
+interface BranchMigration extends AppliedMigration {
+  readonly file: string;
+}
+
 interface RecordedCheck {
   readonly behind: readonly AppliedMigration[];
   readonly diverged: readonly {
@@ -39,7 +44,9 @@ export function databaseFor({
 }): string {
   const addsMigrations = migrations.some((migration) => !defaultMigrations.includes(migration));
 
-  return devDatabase === "own" || addsMigrations ? ownDatabaseName(branch) : sharedDatabase;
+  if (devDatabase === "own" || addsMigrations) return ownDatabaseName(branch);
+
+  return sharedDatabase;
 }
 
 export const Divergence = Schema.Struct({
@@ -55,18 +62,22 @@ export function checkRecorded({
   readonly migrations: readonly string[];
   readonly recorded: readonly AppliedMigration[];
 }): RecordedCheck {
-  const files = migrations.flatMap((file) => {
+  const files: readonly BranchMigration[] = migrations.flatMap((file) => {
     const parsed = parseMigrationFileName(file);
 
-    return parsed === undefined ? [] : [{ ...parsed, file }];
+    if (parsed === undefined) return [];
+
+    return [{ ...parsed, file }];
   });
 
   return {
     behind: recorded.filter(({ id }) => !files.some((file) => file.id === id)),
     diverged: recorded.flatMap(({ id, name }) =>
-      files.flatMap((file) =>
-        file.id === id && file.name !== name ? [{ file: file.file, id, recorded: name }] : [],
-      ),
+      files.flatMap((file) => {
+        if (file.id !== id || file.name === name) return [];
+
+        return [{ file: file.file, id, recorded: name }];
+      }),
     ),
   };
 }

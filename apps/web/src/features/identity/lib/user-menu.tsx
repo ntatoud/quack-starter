@@ -26,14 +26,20 @@ function menuSideOf(isMobile: boolean, sidebarSide: "left" | "right"): "bottom" 
     return "bottom";
   }
 
-  return sidebarSide === "right" ? "left" : "right";
+  if (sidebarSide === "right") return "left";
+
+  return "right";
 }
 
-function displayName({ email, profile }: typeof User.Encoded) {
-  return profile ? fullName(profile) : email;
+function displayName({ email, profile }: typeof User.Encoded): string {
+  if (profile) return fullName(profile);
+
+  return email;
 }
 
-function UserIdentity({ currentUser }: { currentUser: typeof User.Encoded }) {
+function UserIdentity({
+  currentUser,
+}: Readonly<{ currentUser: typeof User.Encoded }>): ReactElement {
   const { email, profile } = currentUser;
 
   return (
@@ -51,10 +57,10 @@ function UserIdentity({ currentUser }: { currentUser: typeof User.Encoded }) {
 export function UserMenu({
   currentUser,
   sidebarSide,
-}: {
+}: Readonly<{
   currentUser: typeof User.Encoded;
   sidebarSide: "left" | "right";
-}): ReactElement {
+}>): ReactElement {
   const { isMobile } = useSidebar();
   const signOut = useSignOut();
 

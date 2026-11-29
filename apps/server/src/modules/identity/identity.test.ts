@@ -3,21 +3,22 @@ import { Email } from "@quack/contracts/identity/user";
 import { Effect, Redacted } from "effect";
 
 import { mailsTo, makeBrowser, testApi } from "#/modules/testing/index.ts";
+import type { TestApi, WithTestApi } from "#/modules/testing/index.ts";
 
 const password = Redacted.make("correct horse battery staple");
 
 /** The email as typed, not normalized: the server must normalize it. */
-function asTyped(email: string) {
+function asTyped(email: string): Email {
   return Email.make(email);
 }
 
-function withConfig(env: Record<string, string>) {
+function withConfig(env: Readonly<Record<string, string>>): TestApi {
   return testApi({ env: { PUBLIC_URL: "https://quack.test/ignored", ...env } });
 }
 
 const wrongPassword = Redacted.make("not the password of anyone");
 
-function withLimits(env: Record<string, string> = {}) {
+function withLimits(env: Readonly<Record<string, string>> = {}): WithTestApi {
   return Effect.provide(withConfig(env));
 }
 

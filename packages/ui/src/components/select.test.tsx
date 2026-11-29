@@ -2,7 +2,9 @@ import type { ReactElement } from "react";
 import { checkPattern } from "@ui-sdk/core/testing";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
+import type { Locator } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
+import type { RenderResult } from "vitest-browser-react";
 
 import { Field } from "@quack/ui/components/field";
 import {
@@ -18,13 +20,13 @@ vi.setConfig({ testTimeout: 15_000 });
 
 type OnValueChange = (value: string | null) => void;
 
-const roles = [
+const roles: Readonly<{ label: string; value: string }>[] = [
   { label: "Admin", value: "admin" },
   { label: "Member", value: "member" },
   { label: "Guest", value: "guest" },
 ];
 
-async function setup(onValueChange = vi.fn<OnValueChange>()) {
+async function setup(onValueChange: OnValueChange = vi.fn<OnValueChange>()): Promise<RenderResult> {
   return await render(
     <Select items={roles} placeholder="Pick a role" onValueChange={onValueChange}>
       <SelectTrigger aria-label="Role">
@@ -41,7 +43,7 @@ async function setup(onValueChange = vi.fn<OnValueChange>()) {
   );
 }
 
-function trigger() {
+function trigger(): Locator {
   return page.getByRole("combobox", { name: "Role" });
 }
 

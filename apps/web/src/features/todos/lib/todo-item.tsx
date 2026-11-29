@@ -10,7 +10,18 @@ import { api } from "#/lib/api.ts";
 import { invalidating } from "#/lib/invalidate-queries.ts";
 import { useFsm } from "#/lib/use-fsm.ts";
 
-export function TodoItem({ todo }: { todo: Todo }): ReactElement {
+const failureMessage = {
+  complete: "Could not complete this todo. Try again.",
+  remove: "Could not remove this todo. Try again.",
+};
+
+function titleClassName(completed: boolean): string {
+  if (completed) return "text-sm wrap-anywhere text-muted-foreground line-through";
+
+  return "text-sm wrap-anywhere";
+}
+
+export function TodoItem({ todo }: Readonly<{ todo: Todo }>): ReactElement {
   const [state, send] = useFsm(todoItemMachine);
   const invalidateTodos = invalidating(api.todos.key());
 
@@ -18,8 +29,12 @@ export function TodoItem({ todo }: { todo: Todo }): ReactElement {
   const removeTodo = useMutation(api.todos.remove.mutationOptions(invalidateTodos));
 
   const settled = {
-    onError: () => send({ type: "failed" }),
-    onSuccess: () => send({ type: "succeeded" }),
+    onError: (): void => {
+      send({ type: "failed" });
+    },
+    onSuccess: (): void => {
+      send({ type: "succeeded" });
+    },
   };
 
   const busy = state.value === "completing" || state.value === "removing";
@@ -35,20 +50,10 @@ export function TodoItem({ todo }: { todo: Todo }): ReactElement {
         aria-label={`Complete ${todo.title}`}
       />
       <div className="flex min-w-0 flex-1 flex-col">
-        <span
-          className={
-            todo.completed
-              ? "text-sm wrap-anywhere text-muted-foreground line-through"
-              : "text-sm wrap-anywhere"
-          }
-        >
-          {todo.title}
-        </span>
+        <span className={titleClassName(todo.completed)}>{todo.title}</span>
         {state.value === "failed" && (
           <span role="alert" className="text-sm text-destructive">
-            {state.context.failedTo === "complete"
-              ? "Could not complete this todo. Try again."
-              : "Could not remove this todo. Try again."}
+            {failureMessage[state.context.failedTo]}
           </span>
         )}
       </div>

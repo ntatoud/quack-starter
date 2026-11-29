@@ -55,11 +55,13 @@ export function selectFilter<const Value extends string>({
   options,
   placeholder,
   ...status
-}: {
-  title: string;
-  options: readonly DataTableFilterOption<Value>[];
-  placeholder?: string;
-} & DataTableOptionsStatus): DataTableFilter<string, Value> {
+}: Readonly<
+  {
+    title: string;
+    options: readonly DataTableFilterOption<Value>[];
+    placeholder?: string;
+  } & DataTableOptionsStatus
+>): DataTableFilter<string, Value> {
   return {
     editor: ({ trigger, value, onValueChange, open, onOpenChange }) => {
       function menu(): ReactElement {

@@ -27,7 +27,7 @@ function permissionsChange(
 }
 
 /** Never none, which revoking covers, and never the same as before, which would change nothing. */
-function canReview(held: readonly Permission[], ticked: ReadonlySet<Permission>) {
+function canReview(held: readonly Permission[], ticked: ReadonlySet<Permission>): boolean {
   const { chosen, added, removed } = permissionsChange(held, ticked);
 
   return chosen.length > 0 && added.length + removed.length > 0;

@@ -1,10 +1,15 @@
 import { Grant } from "@quack/contracts/grants/grant";
+import type { GrantId } from "@quack/contracts/grants/grant";
 import { Effect, Schema } from "effect";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
+import type { Locator } from "vite-plus/test/browser";
 
+import type { ReadonlyRequest } from "#/lib/readonly-request.ts";
+import { createOverrides, failed } from "#/testing/overrides.ts";
+import type { Overrides } from "#/testing/overrides.ts";
 import { renderApp } from "#/testing/render-app.tsx";
-import type { ApiHandler } from "#/testing/render-app.tsx";
+import type { ApiHandler, RenderedApp } from "#/testing/render-app.tsx";
 
 vi.setConfig({ testTimeout: 15_000 });
 
@@ -12,16 +17,16 @@ const hour = 60 * 60 * 1000;
 
 const day = 24 * hour;
 
-function ago(ms: number) {
+function ago(ms: number): string {
   return new Date(Date.now() - ms).toISOString();
 }
 
-function ahead(ms: number) {
+function ahead(ms: number): string {
   return new Date(Date.now() + ms).toISOString();
 }
 
 function grant(
-  id: string,
+  id: typeof GrantId.Encoded,
   name: string,
   fields: Partial<typeof Grant.Encoded> = {},
 ): typeof Grant.Encoded {
@@ -44,15 +49,17 @@ const agent = grant("agent", "My Agent", { lastUsedAt: null, loopbackOnly: true 
 
 type Endpoint = "list" | "changePermissions" | "revoke";
 
-function endpointOf(request: Request): Endpoint | undefined {
+function endpointOf(request: ReadonlyRequest): Endpoint | undefined {
   if (!new URL(request.url).pathname.startsWith("/api/grants")) return undefined;
 
   if (request.method === "PATCH") return "changePermissions";
 
-  return request.method === "DELETE" ? "revoke" : "list";
+  if (request.method === "DELETE") return "revoke";
+
+  return "list";
 }
 
-function idOf(request: Request) {
+function idOf(request: ReadonlyRequest): string | undefined {
   return new URL(request.url).pathname.split("/").at(-1);
 }
 
@@ -62,20 +69,25 @@ interface SentRequest {
   readonly body: unknown;
 }
 
-/**
- * The Grants of the API, kept in memory: a PATCH narrows one and a DELETE removes it. A test replaces how one endpoint
- * answers in `overrides`, and reads what the page sent with `sent`.
- */
+interface GrantsApi extends Overrides<Endpoint> {
+  readonly handler: ApiHandler;
+  readonly sent: (endpoint: Endpoint) => readonly SentRequest[];
+}
+
 const PermissionsChange = Schema.Struct({ permissions: Grant.fields.permissions });
 
 const decodeChange = Schema.decodeEffect(Schema.fromJsonString(PermissionsChange));
 
-function grantsApi(...initial: readonly (typeof Grant.Encoded)[]) {
+/**
+ * The Grants of the API, kept in memory: a PATCH narrows one and a DELETE removes it. A test replaces how one endpoint
+ * answers with `override`, and reads what the page sent with `sent`.
+ */
+function grantsApi(...initial: readonly (typeof Grant.Encoded)[]): GrantsApi {
   let listed = [...initial];
 
   const requests: SentRequest[] = [];
 
-  const overrides: Partial<Record<Endpoint, ApiHandler>> = {};
+  const overrides = createOverrides<Endpoint>();
 
   const answer: Record<Endpoint, ApiHandler> = {
     changePermissions: async (request) => {
@@ -87,7 +99,7 @@ function grantsApi(...initial: readonly (typeof Grant.Encoded)[]) {
       if (found === undefined) return new Response(null, { status: 404 });
 
       const narrowed = { ...found, permissions };
-      listed = listed.map((each) => (each.id === found.id ? narrowed : each));
+      listed = listed.with(listed.indexOf(found), narrowed);
 
       return Response.json(narrowed);
     },
@@ -99,43 +111,37 @@ function grantsApi(...initial: readonly (typeof Grant.Encoded)[]) {
     },
   };
 
-  async function handler(request: Request): Promise<Response> {
+  async function handler(request: ReadonlyRequest): Promise<Response> {
     const endpoint = endpointOf(request);
 
     if (endpoint === undefined) return new Response(null, { status: 404 });
 
-    const text = request.method === "PATCH" ? await request.clone().text() : "";
+    const text = await request.clone().text();
     requests.push({
       body: text === "" ? undefined : JSON.parse(text),
       endpoint,
       id: idOf(request),
     });
 
-    return await (overrides[endpoint] ?? answer[endpoint])(request);
+    return await (overrides.answerOf(endpoint) ?? answer[endpoint])(request);
   }
 
-  function sent(endpoint: Endpoint) {
-    return requests.flatMap((request) => (request.endpoint === endpoint ? [request] : []));
+  function sent(endpoint: Endpoint): readonly SentRequest[] {
+    return requests.filter((request) => request.endpoint === endpoint);
   }
 
-  return { handler, overrides, sent };
+  return { ...overrides, handler, sent };
 }
 
-type GrantsApi = ReturnType<typeof grantsApi>;
-
-async function visit(api: GrantsApi) {
+async function visit(api: GrantsApi): Promise<RenderedApp> {
   return await renderApp("/app/settings/ai-clients", { api: api.handler });
 }
 
-function failed(): Response {
-  return new Response(null, { status: 500 });
-}
-
-function entry(name: string) {
+function entry(name: string): Locator {
   return page.getByRole("listitem", { name });
 }
 
-function editButton(name: string) {
+function editButton(name: string): Locator {
   return page.getByRole("button", { name: `Edit ${name}'s permissions` });
 }
 
@@ -145,7 +151,7 @@ const chatgpt = grant("chatgpt", "ChatGPT", {
   lastUsedAt: ago(26 * day),
 });
 
-function group(name: string) {
+function group(name: string): Locator {
   return page.getByRole("region", { name });
 }
 
@@ -155,7 +161,7 @@ describe("the AI Clients page", () => {
 
     const api = grantsApi();
     const response = Promise.withResolvers<Response>();
-    api.overrides.list = async () => await response.promise;
+    api.override("list", async () => await response.promise);
 
     await visit(api);
 
@@ -267,14 +273,14 @@ describe("the AI Clients page", () => {
     expect.hasAssertions();
 
     const api = grantsApi(claude);
-    api.overrides.list = failed;
+    api.override("list", failed);
     await visit(api);
 
     await expect
       .element(page.getByRole("alert").getByText("Could not load your AI Clients"))
       .toBeVisible();
 
-    delete api.overrides.list;
+    api.restore("list");
     await page.getByRole("button", { name: "Try again" }).click();
 
     await expect.element(entry("Claude")).toBeVisible();
@@ -282,7 +288,7 @@ describe("the AI Clients page", () => {
 });
 
 describe("editing the Permissions of a Grant", () => {
-  async function editing(api: GrantsApi, name: string) {
+  async function editing(api: GrantsApi, name: string): Promise<void> {
     await visit(api);
     await editButton(name).click();
   }
@@ -425,7 +431,7 @@ describe("editing the Permissions of a Grant", () => {
     expect.hasAssertions();
 
     const api = grantsApi(agent);
-    api.overrides.changePermissions = failed;
+    api.override("changePermissions", failed);
     await editing(api, "My Agent");
     await page.getByRole("checkbox", { name: "todos:write" }).click();
     await page.getByRole("button", { name: "Review" }).click();
@@ -506,7 +512,7 @@ describe("revoking a Grant", () => {
     expect.hasAssertions();
 
     const api = grantsApi(claude);
-    api.overrides.revoke = failed;
+    api.override("revoke", failed);
     await visit(api);
 
     await page.getByRole("button", { name: "Revoke Claude" }).click();

@@ -12,7 +12,7 @@ interface EmailChangeNoticeProps {
 
 // Enough for the User to recognize the email they asked for, too little to give it away to whoever else reads this inbox.
 // The stars are as many whatever the length, which they would otherwise tell.
-function mask(email: string) {
+function mask(email: string): string {
   return `${email.slice(0, 1)}***${email.slice(email.lastIndexOf("@"))}`;
 }
 

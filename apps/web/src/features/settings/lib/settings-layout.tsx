@@ -20,14 +20,12 @@ export const sections = [
 export function SettingsLayout(): ReactElement {
   const matchRoute = useMatchRoute();
   const current = sections.find(({ to }) => matchRoute({ to }) !== false);
+  const atHome = current === undefined;
 
   return (
     <>
-      {current === undefined ? (
-        <PageHeader title="Settings" />
-      ) : (
-        <PageHeader title={current.label} trail={[{ label: "Settings" }]} back />
-      )}
+      {atHome && <PageHeader title="Settings" />}
+      {!atHome && <PageHeader title={current.label} trail={[{ label: "Settings" }]} back />}
       <PageContent className="max-w-4xl gap-6 md:flex-row md:gap-8">
         <nav aria-label="Settings" className="hidden md:block md:w-48 md:shrink-0">
           <SidebarMenu>

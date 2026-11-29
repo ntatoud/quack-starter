@@ -6,7 +6,11 @@ const EmptyAsNull = Schema.String.pipe(
   Schema.decodeTo(
     Schema.NullOr(Schema.String),
     SchemaTransformation.transform<string | null, string>({
-      decode: (text) => (text === "" ? null : text),
+      decode: (text) => {
+        if (text === "") return null;
+
+        return text;
+      },
       encode: (text) => text ?? "",
     }),
   ),
@@ -36,14 +40,14 @@ const emptyProfileDraft: typeof ProfileDraft.Encoded = {
 };
 
 function profileDraftOf(profile: typeof Profile.Encoded | null): typeof ProfileDraft.Encoded {
-  return profile === null
-    ? emptyProfileDraft
-    : {
-        ...profile,
-        avatarUrl: profile.avatarUrl ?? "",
-        country: profile.country ?? "",
-        team: profile.team ?? "",
-      };
+  if (profile === null) return emptyProfileDraft;
+
+  return {
+    ...profile,
+    avatarUrl: profile.avatarUrl ?? "",
+    country: profile.country ?? "",
+    team: profile.team ?? "",
+  };
 }
 
 export { ProfileDraft, profileDraftOf };

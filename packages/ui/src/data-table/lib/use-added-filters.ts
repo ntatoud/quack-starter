@@ -9,6 +9,12 @@ interface Entry {
   readonly untilValue?: boolean;
 }
 
+function closedIf<Key extends string>(current: Key | null, key: Key): Key | null {
+  if (current === key) return null;
+
+  return current;
+}
+
 export interface AddedFilters<Key extends string> {
   /** Shows and opens a filter. */
   readonly add: (key: Key) => void;
@@ -46,7 +52,7 @@ export function useAddedFilters<Key extends string>(
   // A filter that goes, on Back say, closes: Forward does not bring it back open.
   if (open !== null && !hasValue(open) && !next.has(open)) setOpen(null);
 
-  function waitForEmpty(key: Key) {
+  function waitForEmpty(key: Key): void {
     setAdded((keys) => new Map(keys).set(key, { seenEmpty: false }));
   }
 
@@ -67,12 +73,14 @@ export function useAddedFilters<Key extends string>(
       setAdded((keys) => {
         const entry = keys.get(key);
 
-        return entry === undefined ? keys : new Map(keys).set(key, { ...entry, untilValue: true });
+        if (entry === undefined) return keys;
+
+        return new Map(keys).set(key, { ...entry, untilValue: true });
       });
     },
     remove: (key: Key): void => {
       setAdded((keys) => new Map([...keys].filter(([other]) => other !== key)));
-      setOpen((current) => (current === key ? null : current));
+      setOpen((current) => closedIf(current, key));
     },
     setOpen: (key: Key, isOpen: boolean): void => {
       setOpen((current) => {
@@ -80,7 +88,7 @@ export function useAddedFilters<Key extends string>(
           return key;
         }
 
-        return current === key ? null : current;
+        return closedIf(current, key);
       });
     },
   };

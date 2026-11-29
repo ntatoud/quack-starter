@@ -23,19 +23,26 @@ interface ProcedureNode {
   [name: string]: ProcedureNode | RuntimeProcedure | (() => ProcedureKey);
 }
 
-const isCall = (value: unknown): value is RuntimeCall => typeof value === "function";
+function isCall(value: unknown): value is RuntimeCall {
+  return typeof value === "function";
+}
+
+function missingEndpoint(path: readonly string[]): RuntimeCall {
+  return () => Effect.die(`The client has no endpoint "${path.join(".")}".`);
+}
 
 /** The client nests its methods like the groups and endpoints of the API: exactly like the path. */
 function endpointOf(client: unknown, path: readonly string[], name: string): RuntimeCall {
   let owner: unknown = client;
 
   for (const key of [...path.slice(0, -1), name]) {
-    owner = typeof owner === "object" && owner !== null ? Reflect.get(owner, key) : undefined;
+    if (typeof owner !== "object" || owner === null) return missingEndpoint(path);
+    owner = Reflect.get(owner, key);
   }
 
-  return isCall(owner)
-    ? owner
-    : () => Effect.die(`The client has no endpoint "${path.join(".")}".`);
+  if (isCall(owner)) return owner;
+
+  return missingEndpoint(path);
 }
 
 export type EndpointProcedure<Endpoint extends HttpApiEndpoint.ConstraintRequest, ER> =
@@ -95,10 +102,15 @@ export function makeHttpApiProcedures<
   const root: ProcedureNode = {};
 
   for (const group of Object.values(api.groups) as readonly RuntimeGroup[]) {
-    const groupPath = group.topLevel ? [] : [group.identifier];
-    const node: ProcedureNode = group.topLevel ? root : { key: () => [groupPath] };
+    let node: ProcedureNode = root;
+    let groupPath: readonly string[] = [];
 
-    if (!group.topLevel) root[group.identifier] = node;
+    if (!group.topLevel) {
+      const path = [group.identifier];
+      groupPath = path;
+      node = { key: (): ProcedureKey => [path] };
+      root[group.identifier] = node;
+    }
 
     for (const name of Object.keys(group.endpoints)) {
       if (name in node) {

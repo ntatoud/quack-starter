@@ -50,30 +50,39 @@ const SeedApi = ApiHandlers.pipe(
 );
 
 // As the clients of the testing module, which the seed, run outside tests, cannot import.
-function withCookie(cookie?: string) {
-  return HttpApiMiddleware.layerClient(Authentication, ({ next, request }) =>
-    next(cookie === undefined ? request : HttpClientRequest.setHeader(request, "cookie", cookie)),
-  );
+function withCookie(
+  cookie: Option.Option<string>,
+): Layer.Layer<HttpApiMiddleware.ForClient<Authentication>> {
+  return HttpApiMiddleware.layerClient(Authentication, ({ next, request }) => {
+    const sent = Option.match(cookie, {
+      onNone: () => request,
+      onSome: (value) => HttpClientRequest.setHeader(request, "cookie", value),
+    });
+
+    return next(sent);
+  });
 }
 
 const password = Redacted.make(devPassword);
 
 const paris: TimeZone = DateTime.zoneMakeNamedUnsafe("Europe/Paris");
 
-const makeVisitor = HttpApiTest.groups(Api, ["sessions"]).pipe(Effect.provide(withCookie()));
+const makeVisitor = Effect.provide(
+  HttpApiTest.groups(Api, ["sessions"]),
+  withCookie(Option.none()),
+);
 
-function clientWithSession(response: { readonly cookies: Cookies.Cookies }) {
-  const session = Cookies.getValue(response.cookies, "session");
-
-  const cookie = session.pipe(
+const clientWithSession = Effect.fn("clientWithSession")(function* withSession(response: {
+  readonly cookies: Cookies.Cookies;
+}) {
+  const cookie = Cookies.getValue(response.cookies, "session").pipe(
     Option.map((token) => `session=${token}`),
-    Option.getOrUndefined,
   );
 
-  return HttpApiTest.groups(Api, ["sessions", "todos", "users"]).pipe(
+  return yield* HttpApiTest.groups(Api, ["sessions", "todos", "users"]).pipe(
     Effect.provide(withCookie(cookie)),
   );
-}
+});
 
 /** Signs the dev account up through the Api, as a browser would, and answers a client with its Session. */
 const signUpDevAccount = Effect.fn("signUpDevAccount")(function* signUpDevAccount(role: Role) {

@@ -1,3 +1,5 @@
+import type { ReadonlyRequest } from "#/lib/readonly-request.ts";
+
 // Headers that describe one connection, not the message: each side of the relay has its own.
 const hopByHopHeaders = [
   "connection",
@@ -23,7 +25,13 @@ async function answerOrNull(send: () => Promise<Response>): Promise<Response | n
 // `fetch` hands an encoded body over decoded, so the headers that describe its encoding no longer hold.
 const encodingHeaders = ["content-encoding", "content-length"];
 
-function without(source: Headers, names: readonly string[]) {
+function droppedFromResponse(upstream: Response): readonly string[] {
+  if (upstream.headers.has("content-encoding")) return [...hopByHopHeaders, ...encodingHeaders];
+
+  return hopByHopHeaders;
+}
+
+function without(source: Headers, names: readonly string[]): Headers {
   // Copying keeps each `Set-Cookie` as its own header.
   const headers = new Headers(source);
 
@@ -33,7 +41,7 @@ function without(source: Headers, names: readonly string[]) {
 }
 
 export interface ApiRelayHandlerOptions {
-  readonly url: URL;
+  readonly url: Readonly<URL>;
 }
 
 export interface ApiRelayHandleOptions {
@@ -48,14 +56,14 @@ export type ApiRelayHandleResult =
   | { readonly matched: false; readonly response: undefined };
 
 export class ApiRelayHandler {
-  readonly #url: URL;
+  readonly #url: Readonly<URL>;
 
   public constructor({ url }: ApiRelayHandlerOptions) {
     this.#url = url;
   }
 
   public async handle(
-    request: Request,
+    request: ReadonlyRequest,
     { prefix, context }: ApiRelayHandleOptions,
   ): Promise<ApiRelayHandleResult> {
     const { pathname, search } = new URL(request.url);
@@ -90,15 +98,10 @@ export class ApiRelayHandler {
       return { matched: true, response: new Response("The API did not answer.", { status: 502 }) };
     }
 
-    const decoded = upstream.headers.has("content-encoding");
-
     return {
       matched: true,
       response: new Response(upstream.body, {
-        headers: without(upstream.headers, [
-          ...hopByHopHeaders,
-          ...(decoded ? encodingHeaders : []),
-        ]),
+        headers: without(upstream.headers, droppedFromResponse(upstream)),
         status: upstream.status,
         statusText: upstream.statusText,
       }),

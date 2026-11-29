@@ -13,12 +13,12 @@ export function LoadFailed({
   title,
   retrying,
   onRetry,
-}: {
+}: Readonly<{
   title: string;
   retrying: boolean;
   // A query's `refetch`, whose promise never rejects: the query shows a failure itself.
   onRetry: () => Promise<QueryObserverResult<unknown, unknown>>;
-}): ReactElement {
+}>): ReactElement {
   return (
     <Empty className="border border-dashed">
       <EmptyHeader role="alert">

@@ -1,15 +1,20 @@
-import type { Todo } from "@quack/contracts/todos/todo";
+import type { Todo, TodoId } from "@quack/contracts/todos/todo";
 import { Effect, Schema } from "effect";
 import { elementOf } from "@quack/ui/testing/dom";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
+import type { Locator } from "vite-plus/test/browser";
 
+import type { ReadonlyRequest } from "#/lib/readonly-request.ts";
+import { createOverrides, failed } from "#/testing/overrides.ts";
+import type { Overrides } from "#/testing/overrides.ts";
 import { renderApp } from "#/testing/render-app.tsx";
 import type { ApiHandler } from "#/testing/render-app.tsx";
+import { said } from "#/testing/said.ts";
 
 vi.setConfig({ testTimeout: 15_000 });
 
-function todo(id: string, title: string, completed = false): typeof Todo.Encoded {
+function todo(id: typeof TodoId.Encoded, title: string, completed = false): typeof Todo.Encoded {
   return {
     completed,
     createdAt: "2026-01-01T00:00:00.000Z",
@@ -25,17 +30,19 @@ const decodeNewTodo = Schema.decodeEffect(Schema.fromJsonString(NewTodo));
 
 type Endpoint = "list" | "create" | "complete" | "remove";
 
-function endpointOf(request: Request): Endpoint {
+function endpointOf(request: ReadonlyRequest): Endpoint {
   const { pathname } = new URL(request.url);
 
   if (request.method === "GET") return "list";
 
   if (request.method === "DELETE") return "remove";
 
-  return pathname.endsWith("/complete") ? "complete" : "create";
+  if (pathname.endsWith("/complete")) return "complete";
+
+  return "create";
 }
 
-function idOf(request: Request) {
+function idOf(request: ReadonlyRequest): string {
   return (
     new URL(request.url).pathname
       .replace(/\/complete$/u, "")
@@ -53,21 +60,36 @@ function answerAfter(release: Promise<void>, answer: ApiHandler): ApiHandler {
   };
 }
 
+interface SentRequest {
+  readonly endpoint: Endpoint;
+  readonly url: string;
+  readonly body: unknown;
+}
+
+interface TodosApi extends Overrides<Endpoint> {
+  readonly answer: Readonly<Record<Endpoint, ApiHandler>>;
+  readonly handler: ApiHandler;
+  /** Holds every request to `endpoint` until the returned function lets them through, answered as usual. */
+  readonly hold: (endpoint: Endpoint) => () => void;
+  readonly sent: (endpoint: Endpoint) => readonly SentRequest[];
+}
+
 /**
- * The Todos of the API, kept in memory. A test replaces how one endpoint answers in `overrides`, at any time, and
+ * The Todos of the API, kept in memory. A test replaces how one endpoint answers with `override`, at any time, and
  * reaches the usual answer through `answer`.
  */
-function todosApi(...initial: readonly (typeof Todo.Encoded)[]) {
+function todosApi(...initial: readonly (typeof Todo.Encoded)[]): TodosApi {
   let todos = [...initial];
   let lastId = todos.length;
-  const requests: { readonly endpoint: Endpoint; readonly url: string; body: unknown }[] = [];
-  const overrides: Partial<Record<Endpoint, ApiHandler>> = {};
+  const requests: SentRequest[] = [];
+  const overrides = createOverrides<Endpoint>();
 
   const answer: Record<Endpoint, ApiHandler> = {
     complete: (request) => {
-      todos = todos.map((one) => (one.id === idOf(request) ? { ...one, completed: true } : one));
+      const id = idOf(request);
+      todos = todos.map((one) => ({ ...one, completed: one.completed || one.id === id }));
 
-      return Response.json(todos.find((one) => one.id === idOf(request)));
+      return Response.json(todos.find((one) => one.id === id));
     },
     create: async (request) => {
       const { title } = await Effect.runPromise(decodeNewTodo(await request.text()));
@@ -85,34 +107,34 @@ function todosApi(...initial: readonly (typeof Todo.Encoded)[]) {
     },
   };
 
-  async function handler(request: Request): Promise<Response> {
+  async function handler(request: ReadonlyRequest): Promise<Response> {
     const endpoint = endpointOf(request);
     const body: unknown = endpoint === "create" ? await request.clone().json() : undefined;
     requests.push({ body, endpoint, url: request.url });
 
-    return await (overrides[endpoint] ?? answer[endpoint])(request);
+    return await (overrides.answerOf(endpoint) ?? answer[endpoint])(request);
   }
 
-  /** Holds every request to `endpoint` until the returned function lets them through, answered as usual. */
-  function hold(endpoint: Endpoint) {
+  function hold(endpoint: Endpoint): () => void {
     const release: PromiseWithResolvers<void> = Promise.withResolvers();
-    overrides[endpoint] = answerAfter(release.promise, answer[endpoint]);
+    overrides.override(endpoint, answerAfter(release.promise, answer[endpoint]));
 
     return release.resolve;
   }
 
-  function sent(endpoint: Endpoint) {
+  function sent(endpoint: Endpoint): readonly SentRequest[] {
     return requests.filter((request) => request.endpoint === endpoint);
   }
 
-  return { answer, handler, hold, overrides, sent };
+  return { ...overrides, answer, handler, hold, sent };
 }
 
-function failed(): Response {
-  return new Response(null, { status: 500 });
+interface TodosForm {
+  readonly add: Locator;
+  readonly input: Locator;
 }
 
-async function open(api: ReturnType<typeof todosApi>, viewport: "desktop" | "phone" = "desktop") {
+async function open(api: TodosApi, viewport: "desktop" | "phone" = "desktop"): Promise<TodosForm> {
   await renderApp("/app", { api: api.handler, viewport });
 
   return {
@@ -121,22 +143,15 @@ async function open(api: ReturnType<typeof todosApi>, viewport: "desktop" | "pho
   };
 }
 
-function said() {
-  return page
-    .getByRole("status")
-    .elements()
-    .map((status) => status.textContent);
-}
-
 // The alerts of the list, not the live region of the toasts, also an alert, empty.
-function todoAlerts() {
+function todoAlerts(): Locator {
   return page.getByRole("list").getByRole("alert");
 }
 
 const addFailed = "Could not add the todo. Try again.";
 
 /** The error of the form as shown, not as its status announces it. */
-function shown(text: string) {
+function shown(text: string): Element[] {
   return page
     .getByText(text)
     .elements()
@@ -198,7 +213,7 @@ describe("the Todos page", () => {
     expect.hasAssertions();
 
     const api = todosApi(todo("1", "Ship it"));
-    api.overrides.list = failed;
+    api.override("list", failed);
     await open(api);
 
     await expect
@@ -206,7 +221,7 @@ describe("the Todos page", () => {
       .toBeVisible();
     await expect.element(page.getByText("Check your connection and try again.")).toBeVisible();
 
-    delete api.overrides.list;
+    api.restore("list");
     await page.getByRole("button", { name: "Try again" }).click();
 
     await expect.element(page.getByRole("checkbox", { name: "Complete Ship it" })).toBeVisible();
@@ -313,7 +328,7 @@ describe("adding a todo", () => {
     expect.hasAssertions();
 
     const api = todosApi();
-    api.overrides.create = failed;
+    api.override("create", failed);
     const { input } = await open(api);
 
     await submitTitle(input, "Ship it");
@@ -330,12 +345,12 @@ describe("adding a todo", () => {
     expect.hasAssertions();
 
     const api = todosApi();
-    api.overrides.create = failed;
+    api.override("create", failed);
     const { input } = await open(api);
     await submitTitle(input, "Ship it");
     await expect.poll(() => shown(addFailed)).toHaveLength(1);
 
-    delete api.overrides.create;
+    api.restore("create");
     await userEvent.keyboard("{Enter}");
 
     await expect.element(input).toHaveValue("");
@@ -441,7 +456,7 @@ describe("completing and removing a todo", () => {
     expect.hasAssertions();
 
     const api = todosApi(todo("1", "Ship it"));
-    api.overrides.complete = failed;
+    api.override("complete", failed);
     await open(api);
 
     await page.getByRole("checkbox", { name: "Complete Ship it" }).click();
@@ -458,7 +473,7 @@ describe("completing and removing a todo", () => {
     expect.hasAssertions();
 
     const api = todosApi(todo("1", "Ship it"));
-    api.overrides.remove = failed;
+    api.override("remove", failed);
     await open(api);
 
     await page.getByRole("button", { name: "Remove Ship it" }).click();
@@ -471,7 +486,7 @@ describe("completing and removing a todo", () => {
     expect.hasAssertions();
 
     const api = todosApi(todo("1", "Ship it"));
-    api.overrides.complete = failed;
+    api.override("complete", failed);
     const release = api.hold("remove");
     await open(api);
     await page.getByRole("checkbox", { name: "Complete Ship it" }).click();
@@ -494,8 +509,8 @@ describe("refreshing the list", () => {
     await open(api);
     await expect.element(page.getByRole("checkbox", { name: "Complete Ship it" })).toBeVisible();
 
-    api.overrides.list = failed;
-    api.overrides.complete = failed;
+    api.override("list", failed);
+    api.override("complete", failed);
     await page.getByRole("checkbox", { name: "Complete Ship it" }).click();
 
     await expect.element(page.getByText("Could not complete this todo. Try again.")).toBeVisible();
@@ -509,8 +524,8 @@ describe("refreshing the list", () => {
     await expect.element(page.getByRole("checkbox", { name: "Complete Ship it" })).toBeVisible();
     expect(page.getByText("Could not load your todos").elements()).toStrictEqual([]);
 
-    delete api.overrides.list;
-    delete api.overrides.complete;
+    api.restore("list");
+    api.restore("complete");
     await api.answer.complete(new Request(`${location.origin}/api/todos/1/complete`));
     await refreshFailed.getByRole("button", { name: "Try again" }).click();
 
@@ -525,7 +540,7 @@ describe("refreshing the list", () => {
     const { input } = await open(api);
     await expect.element(page.getByText("No todos yet")).toBeVisible();
 
-    api.overrides.list = failed;
+    api.override("list", failed);
     await input.fill("Ship it");
     await userEvent.keyboard("{Enter}");
 

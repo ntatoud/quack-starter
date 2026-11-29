@@ -63,7 +63,7 @@ export function dataTableSearchSchema<
   columns,
   pageSizes,
   filters,
-}: {
+}: Readonly<{
   columns: readonly [Column, ...(readonly Column[])];
   /**
    * The page sizes the table offers: any other size in the URL is dropped. Without them, a size up to 100. Share one
@@ -72,7 +72,7 @@ export function dataTableSearchSchema<
   pageSizes?: readonly number[];
   // `Filters` alone infers the literal type of the schemas given; the intersection checks each is a schema.
   filters?: Filters & DataTableFilterSchemas;
-}): DataTableSearchSchema<Column, Filters> {
+}>): DataTableSearchSchema<Column, Filters> {
   const offeredSize = Schema.makeFilter(
     (size: number) => pageSizes?.includes(size) === true || "a page size of the table",
   );

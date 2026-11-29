@@ -42,7 +42,9 @@ export function usersColumns(now: Date): readonly DataTableColumnFor<User, Users
       cell: ({ row: { original } }) => {
         const team = original.profile?.team ?? null;
 
-        return team === null ? null : labelOf("team", team);
+        if (team === null) return null;
+
+        return labelOf("team", team);
       },
       filter: "team",
       id: "team",
@@ -50,12 +52,15 @@ export function usersColumns(now: Date): readonly DataTableColumnFor<User, Users
       title: "Team",
     },
     {
-      cell: ({ row: { original } }) =>
-        original.profile === null ? null : (
+      cell: ({ row: { original } }) => {
+        if (original.profile === null) return null;
+
+        return (
           <span className="block max-w-48 truncate" title={original.profile.jobTitle}>
             {original.profile.jobTitle}
           </span>
-        ),
+        );
+      },
       id: "jobTitle",
       title: "Job title",
     },
@@ -63,7 +68,9 @@ export function usersColumns(now: Date): readonly DataTableColumnFor<User, Users
       cell: ({ row: { original } }) => {
         const country = original.profile?.country ?? null;
 
-        return country === null ? null : <CountryCell code={country} />;
+        if (country === null) return null;
+
+        return <CountryCell code={country} />;
       },
       id: "country",
       sortable: true,

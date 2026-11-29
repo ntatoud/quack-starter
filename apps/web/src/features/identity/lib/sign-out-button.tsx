@@ -4,7 +4,7 @@ import { LogOutIcon } from "lucide-react";
 
 import { signOutFailed, signOutLabel, useSignOut } from "#/features/identity/lib/use-sign-out.ts";
 
-export function SignOutButton({ className }: { className?: string }): ReactElement {
+export function SignOutButton({ className }: Readonly<{ className?: string }>): ReactElement {
   const signOut = useSignOut();
 
   return (

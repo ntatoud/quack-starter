@@ -1,7 +1,10 @@
 import { createAgent } from "@ui-sdk/react/agent";
 import { describe, expect, it, vi } from "vite-plus/test";
+import type { Mock } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
+import type { Locator } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
+import type { RenderResult } from "vitest-browser-react";
 
 import { SearchInput } from "@quack/ui/components/search-input";
 import { slot } from "@quack/ui/testing/dom";
@@ -11,15 +14,17 @@ vi.setConfig({ testTimeout: 15_000 });
 const agent = createAgent();
 const delay = 50;
 
-function searchbox() {
+function searchbox(): Locator {
   return page.getByRole("searchbox", { name: "Search users" });
 }
 
-function clear() {
+function clear(): Locator {
   return page.getByRole("button", { name: "Clear search" });
 }
 
-async function setup(props: { defaultValue?: string; delay?: number } = {}) {
+async function setup(
+  props: Readonly<{ defaultValue?: string; delay?: number }> = {},
+): Promise<{ onSearch: Mock<(search: string) => void>; screen: RenderResult }> {
   const onSearch = vi.fn<(search: string) => void>();
 
   const screen = await render(
@@ -29,7 +34,7 @@ async function setup(props: { defaultValue?: string; delay?: number } = {}) {
   return { onSearch, screen };
 }
 
-async function pause(ms: number) {
+async function pause(ms: number): Promise<null> {
   const { promise, resolve } = Promise.withResolvers<null>();
   setTimeout(() => {
     resolve(null);
@@ -171,7 +176,7 @@ describe("the SearchInput", () => {
     await setup();
     const frame = slot("input-group");
 
-    function ring() {
+    function ring(): string {
       return getComputedStyle(frame).boxShadow;
     }
 

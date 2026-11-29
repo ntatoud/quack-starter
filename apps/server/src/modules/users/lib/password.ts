@@ -23,18 +23,18 @@ interface Argon2Hash {
 }
 
 // The base64 of a PHC string has no padding.
-function encodeBase64(bytes: Uint8Array) {
+function encodeBase64(bytes: Uint8Array): string {
   return Base64.encode(bytes).replace(/[=]+$/u, "");
 }
 
-function decodeBase64(text: string) {
+function decodeBase64(text: string): Uint8Array | undefined {
   const padded = text.padEnd(Math.ceil(text.length / 4) * 4, "=");
 
   return Result.getOrUndefined(Base64.decode(padded));
 }
 
 /** `$argon2id$v=19$m=19456,t=2,p=1$<salt>$<tag>`. */
-function formatPhc({ costs, salt, tag }: Argon2Hash) {
+function formatPhc({ costs, salt, tag }: Argon2Hash): string {
   return (
     `$argon2id$v=19$m=${costs.memory},t=${costs.passes},p=${costs.parallelism}` +
     `$${encodeBase64(salt)}$${encodeBase64(tag)}`

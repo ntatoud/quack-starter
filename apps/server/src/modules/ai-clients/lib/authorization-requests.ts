@@ -24,6 +24,7 @@ import {
 } from "#/modules/ai-clients/lib/authorization-code.ts";
 import { authorizationCodeQueries } from "#/modules/ai-clients/lib/authorization-code-queries.ts";
 import { grantableOf, grantLifetime, remembersConsent } from "#/modules/ai-clients/lib/grant.ts";
+import type { Grant } from "#/modules/ai-clients/lib/grant.ts";
 import { grantQueries } from "#/modules/ai-clients/lib/grant-queries.ts";
 import { makeAttemptLimiter } from "#/modules/sessions/index.ts";
 
@@ -75,19 +76,22 @@ export class AuthorizationRequests extends Context.Service<
         const url = yield* aiClientUrlOf(params.client_id, server);
         const cached = yield* documents.cached(url);
 
-        const document = Option.isSome(cached)
-          ? cached.value
-          : yield* Effect.andThen(
-              beforeFetch,
-              documents.fetch(url).pipe(
-                Effect.mapError(({ reason }) =>
-                  AuthorizationRequestRefused.make({
-                    error: "invalid_client",
-                    error_description: `Could not fetch the AI Client's document: ${reason}`,
-                  }),
-                ),
-              ),
-            );
+        const fetched = Effect.andThen(
+          beforeFetch,
+          documents.fetch(url).pipe(
+            Effect.mapError(({ reason }) =>
+              AuthorizationRequestRefused.make({
+                error: "invalid_client",
+                error_description: `Could not fetch the AI Client's document: ${reason}`,
+              }),
+            ),
+          ),
+        );
+
+        const document = yield* Option.match(cached, {
+          onNone: () => fetched,
+          onSome: Effect.succeed,
+        });
 
         return yield* checkAuthorizationRequest(params, {
           clientId: url,
@@ -97,7 +101,10 @@ export class AuthorizationRequests extends Context.Service<
       });
 
       // RFC 9207: `iss` tells the AI Client which authorization server answers, against mix-up attacks.
-      function redirectOf(request: ValidAuthorizationRequest, params: Record<string, string>) {
+      function redirectOf(
+        request: ValidAuthorizationRequest,
+        params: Readonly<Record<string, string>>,
+      ): string {
         const url = new URL(request.redirectUri);
 
         for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value);
@@ -108,7 +115,10 @@ export class AuthorizationRequests extends Context.Service<
         return url.href;
       }
 
-      function activeGrantOf(userId: UserId, aiClientId: AiClientId) {
+      function activeGrantOf(
+        userId: UserId,
+        aiClientId: AiClientId,
+      ): Effect.Effect<Option.Option<Grant>> {
         return Effect.gen(function* runActiveGrantOf() {
           const now = yield* DateTime.now;
 

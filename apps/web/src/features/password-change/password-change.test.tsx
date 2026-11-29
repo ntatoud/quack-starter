@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
+import type { Locator } from "vite-plus/test/browser";
 
+import type { ReadonlyRequest } from "#/lib/readonly-request.ts";
 import { renderApp } from "#/testing/render-app.tsx";
+import type { ApiHandler } from "#/testing/render-app.tsx";
 
 vi.setConfig({ testTimeout: 15_000 });
 
@@ -9,11 +12,32 @@ const current = "correct horse battery staple";
 
 const chosen = "a brand new password, chosen";
 
-/** The API of a Password Change, answering a change with `answer` and keeping what each one sent. */
-function passwordApi(answer: () => Response = () => new Response(null, { status: 204 })) {
-  const requests: { readonly url: string; readonly body: unknown }[] = [];
+interface SentRequest {
+  readonly url: string;
+  readonly body: unknown;
+}
 
-  async function handler(request: Request): Promise<Response> {
+interface PasswordApi {
+  readonly handler: ApiHandler;
+  readonly requests: readonly SentRequest[];
+}
+
+interface PasswordSettings {
+  readonly change: Locator;
+  readonly current: Locator;
+  readonly next: Locator;
+  readonly requests: readonly SentRequest[];
+}
+
+function changed(): Response {
+  return new Response(null, { status: 204 });
+}
+
+/** The API of a Password Change, answering a change with `answer` and keeping what each one sent. */
+function passwordApi(answer: () => Response = changed): PasswordApi {
+  const requests: SentRequest[] = [];
+
+  async function handler(request: ReadonlyRequest): Promise<Response> {
     requests.push({ body: await request.json(), url: new URL(request.url).pathname });
 
     return answer();
@@ -22,7 +46,7 @@ function passwordApi(answer: () => Response = () => new Response(null, { status:
   return { handler, requests };
 }
 
-async function setup(answer?: () => Response) {
+async function setup(answer?: () => Response): Promise<PasswordSettings> {
   const api = passwordApi(answer);
   await renderApp("/app/settings/password", { api: api.handler });
 

@@ -19,9 +19,11 @@ writeFileSync(
 const filename = join(cwd, "apps/server/src/modules/todos/todos.ts");
 const options = [{ glossary: "GLOSSARY.md" }];
 
-const avoided = (name: string, term: string) => ({
-  message: `'${name}' uses '${term}', which GLOSSARY.md says to avoid. Rename it with the glossary's term.`,
-});
+function avoided(name: string, term: string): RuleTester.Error {
+  return {
+    message: `'${name}' uses '${term}', which GLOSSARY.md says to avoid. Rename it with the glossary's term.`,
+  };
+}
 
 new ConfiguredRuleTester({ cwd }).run("glossary-terms", rule, {
   invalid: [

@@ -16,14 +16,16 @@ const AiClientDocument = Schema.Struct({
   token_endpoint_auth_method: Schema.optionalKey(Schema.String),
 });
 
-function refused(error: AuthorizationErrorCode, description: string, redirectUri?: string) {
-  return redirectUri === undefined
-    ? AuthorizationRequestRefused.make({ error, error_description: description })
-    : AuthorizationRequestRefused.make({
-        error,
-        error_description: description,
-        redirect_uri: redirectUri,
-      });
+function refused(
+  error: AuthorizationErrorCode,
+  description: string,
+  redirectUri?: string,
+): AuthorizationRequestRefused {
+  return AuthorizationRequestRefused.make({
+    error,
+    error_description: description,
+    ...(redirectUri !== undefined && { redirect_uri: redirectUri }),
+  });
 }
 
 // What an AI Client that holds a secret uses: one served from a public document cannot keep it.
@@ -37,7 +39,7 @@ const sharedSecretMethods = new Set([
 const s256Challenge = /^[A-Za-z0-9_-]{43}$/u;
 
 /** Where an authorization response may go: an https address, or one on the User's machine (RFC 8252 s7.3). */
-function isRedirectable(uri: string) {
+function isRedirectable(uri: string): boolean {
   const url = URL.parse(uri);
 
   return (
@@ -107,7 +109,11 @@ export const checkAuthorizationRequest = Effect.fn(function* checkAuthorizationR
     clientId,
     fetched,
     server,
-  }: { clientId: URL; fetched: Schema.Json; server: AuthorizationServer },
+  }: {
+    readonly clientId: Readonly<URL>;
+    readonly fetched: Schema.Json;
+    readonly server: AuthorizationServer;
+  },
 ) {
   const document = Schema.decodeUnknownOption(AiClientDocument)(fetched);
 

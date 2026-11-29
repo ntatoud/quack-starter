@@ -16,7 +16,13 @@ import {
   MenuTrigger,
 } from "@quack/ui/components/menu";
 
-const sortIcons = { asc: ArrowUpIcon, desc: ArrowDownIcon } as const;
+function sortIcon(sorted: SortDirection | undefined): ReactElement {
+  if (sorted === undefined) return <ChevronsUpDownIcon className="text-muted-foreground" />;
+
+  if (sorted === "asc") return <ArrowUpIcon />;
+
+  return <ArrowDownIcon />;
+}
 
 /**
  * The header of a column: a menu that sorts it, and filters it too when it has a filter. A column that only filters
@@ -28,21 +34,23 @@ export function DataTableColumnHeader({
   onSort,
   onFilter,
   align = "start",
-}: { title: string; align?: "start" | "end" } & (
-  | {
-      sorted: SortDirection | undefined;
-      onSort: (direction: SortDirection) => void;
-      /** Called once the menu has closed, so the filter it shows can take the focus. */
-      onFilter?: () => void;
-    }
-  | { sorted?: undefined; onSort?: undefined; onFilter: () => void }
-)): ReactElement {
+}: Readonly<
+  { title: string; align?: "start" | "end" } & (
+    | {
+        sorted: SortDirection | undefined;
+        onSort: (direction: SortDirection) => void;
+        /** Called once the menu has closed, so the filter it shows can take the focus. */
+        onFilter?: () => void;
+      }
+    | { sorted?: undefined; onSort?: undefined; onFilter: () => void }
+  )
+>): ReactElement {
   // Read when the menu closes: the filter takes the focus, not the header.
   const filtering = useRef(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   // The ghost button's padding is pulled back, so its label lines up with the cells under it, and it takes the
   // text size of a plain header, which a small button would shrink.
-  const buttonClassName = cn("text-sm", align === "end" ? "-me-2.5" : "-ms-2.5");
+  const buttonClassName = cn("text-sm", align === "end" && "-me-2.5", align !== "end" && "-ms-2.5");
   const hintId = useId();
 
   if (onSort === undefined)
@@ -65,8 +73,7 @@ export function DataTableColumnHeader({
       </Button>
     );
 
-  const HeaderIcon = sorted === undefined ? ChevronsUpDownIcon : sortIcons[sorted];
-  const icon = <HeaderIcon className={cn(sorted === undefined && "text-muted-foreground")} />;
+  const icon = sortIcon(sorted);
 
   function sortItems(onChange: (direction: SortDirection) => void): ReactElement {
     return (
@@ -132,7 +139,11 @@ export function DataTableColumnHeader({
       </MenuTrigger>
       <MenuContent
         className="min-w-36"
-        finalFocus={() => (filtering.current ? null : triggerRef.current)}
+        finalFocus={() => {
+          if (filtering.current) return null;
+
+          return triggerRef.current;
+        }}
       >
         {sortItems(onSort)}
         {onFilter !== undefined && filterItem()}

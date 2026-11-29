@@ -15,12 +15,15 @@ function setRef<Value>(ref: Ref<Value> | undefined, value: Value) {
   if (isFunction(ref)) {
     const cleanup = ref(value);
 
-    return () => (isFunction(cleanup) ? cleanup() : ref(null));
+    return (): void => {
+      if (isFunction(cleanup)) cleanup();
+      else ref(null);
+    };
   }
 
   if (ref) ref.current = value;
 
-  return () => {
+  return (): void => {
     if (ref) ref.current = null;
   };
 }
@@ -65,7 +68,7 @@ function SearchInput({
     setValue(defaultValue);
   }, [defaultValue]);
 
-  function search(text: string) {
+  function search(text: string): void {
     clearTimeout(timer.current);
     const trimmed = text.trim();
 

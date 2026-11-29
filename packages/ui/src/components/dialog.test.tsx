@@ -1,6 +1,7 @@
 import { checkPattern } from "@ui-sdk/core/testing";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
+import type { Locator } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
 import { Button } from "@quack/ui/components/button";
@@ -16,15 +17,18 @@ import {
 
 vi.setConfig({ testTimeout: 15_000 });
 
-function trigger() {
+function trigger(): Locator {
   return page.getByRole("button", { name: "Edit profile" });
 }
 
-function dialog() {
+function dialog(): Locator {
   return page.getByRole("dialog", { name: "Profile" });
 }
 
-async function open({ showCloseButton = true, footerClose = false } = {}) {
+async function open({
+  showCloseButton = true,
+  footerClose = false,
+}: Readonly<{ showCloseButton?: boolean; footerClose?: boolean }> = {}): Promise<void> {
   const header = (
     <DialogHeader>
       <DialogTitle>Profile</DialogTitle>

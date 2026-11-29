@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -19,14 +19,20 @@ interface Crumb {
 // A long title, such as an email, is cut rather than wrapped: the top bar is one line high.
 const titleClassName = "min-w-0 truncate text-sm font-medium";
 
+function crumbContent(crumb: Crumb): ReactNode {
+  if (crumb.to === undefined) return crumb.label;
+
+  return <BreadcrumbLink render={<Link to={crumb.to} />}>{crumb.label}</BreadcrumbLink>;
+}
+
 /** The title of the page, its `h1`, after the `trail` of pages that lead to it. */
 function AppBreadcrumb({
   title,
   trail,
-}: {
+}: Readonly<{
   title: string;
   trail?: readonly Crumb[] | undefined;
-}): ReactElement {
+}>): ReactElement {
   if (trail === undefined || trail.length === 0) return <h1 className={titleClassName}>{title}</h1>;
 
   return (
@@ -34,13 +40,7 @@ function AppBreadcrumb({
       <BreadcrumbList className="flex-nowrap">
         {trail.map((crumb) => (
           <Fragment key={crumb.label}>
-            <BreadcrumbItem className="shrink-0">
-              {crumb.to === undefined ? (
-                crumb.label
-              ) : (
-                <BreadcrumbLink render={<Link to={crumb.to} />}>{crumb.label}</BreadcrumbLink>
-              )}
-            </BreadcrumbItem>
+            <BreadcrumbItem className="shrink-0">{crumbContent(crumb)}</BreadcrumbItem>
             <BreadcrumbSeparator className="shrink-0">/</BreadcrumbSeparator>
           </Fragment>
         ))}

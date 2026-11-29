@@ -12,6 +12,14 @@ import type {
   RowSelectionRow as RowOfTable,
 } from "#/data-table/lib/row-selection.ts";
 
+function labelsOf(rows: readonly RowOfTable[]): Map<string, string> {
+  const labels = new Map<string, string>();
+
+  for (const { value, label = "" } of rows) if (label !== "") labels.set(value, label);
+
+  return labels;
+}
+
 const parts = createParts(rowSelection, { box: "span", root: "div", row: "tr" });
 
 export const RowSelectionRow = parts.Row;
@@ -65,16 +73,14 @@ export function RowSelectionRoot({
   const handle = usePrimitive(rowSelection, options);
   const { api } = handle;
 
-  const labelOf = new Map(
-    rows.flatMap(({ value, label = "" }) => (label === "" ? [] : [[value, label]])),
-  );
+  const labelOf = labelsOf(rows);
 
   const model: SelectionModel = {
     allRows,
     api,
     label: (rowId) => labelOf.get(rowId),
     rows,
-    selectable: new Set(rows.flatMap((row) => (row.selectable ? [row.value] : []))),
+    selectable: new Set(rows.filter((row) => row.selectable).map((row) => row.value)),
     selected,
   };
 

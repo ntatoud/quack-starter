@@ -3,15 +3,24 @@ import type { SqlClient } from "effect/sql";
 
 const NAME = /^(?<id>\d{4})_(?<name>[a-z0-9]+(?:_[a-z0-9]+)*)\.ts$/u;
 
+/** A migration file, with the id its name starts with. */
+interface NumberedFile {
+  readonly file: MigrationFile;
+  readonly id: MigrationId;
+}
+
 function exportProblems({ name, exports }: MigrationFile): readonly string[] {
-  return [
-    ...(Effect.isEffect(exports.default)
-      ? []
-      : [`${name} exports no default Effect: it is the migration's up.`]),
-    ...(Effect.isEffect(exports.down)
-      ? []
-      : [`${name} exports no down Effect: every migration can be reverted.`]),
-  ];
+  const problems: string[] = [];
+
+  if (!Effect.isEffect(exports.default)) {
+    problems.push(`${name} exports no default Effect: it is the migration's up.`);
+  }
+
+  if (!Effect.isEffect(exports.down)) {
+    problems.push(`${name} exports no down Effect: every migration can be reverted.`);
+  }
+
+  return problems;
 }
 
 // A migration needs the SqlClient only, as the Migrator provides it.
@@ -19,11 +28,24 @@ function isMigration(value: unknown): value is Required<MigrationExports>["down"
   return Effect.isEffect(value);
 }
 
-function exportOf(loaded: unknown, key: keyof MigrationExports) {
-  const value: unknown =
-    typeof loaded === "object" && loaded !== null ? Reflect.get(loaded, key) : undefined;
+function exportOf(
+  loaded: unknown,
+  key: keyof MigrationExports,
+): MigrationExports[keyof MigrationExports] {
+  if (typeof loaded !== "object" || loaded === null) return undefined;
 
-  return isMigration(value) ? value : undefined;
+  const value: unknown = Reflect.get(loaded, key);
+
+  if (!isMigration(value)) return undefined;
+
+  return value;
+}
+
+/** The ids from 1 to `highest`, none when it is 0: `Array.range` gives at least one. */
+function idsUpTo(highest: number): readonly number[] {
+  if (highest === 0) return [];
+
+  return Array.range(1, highest);
 }
 
 // A dynamic `import()` is typed `any`: read only the two exports a migration may declare.
@@ -31,7 +53,7 @@ function exportsOf(loaded: unknown): MigrationExports {
   const up = exportOf(loaded, "default");
   const down = exportOf(loaded, "down");
 
-  return { ...(up ? { default: up } : {}), ...(down ? { down } : {}) };
+  return { ...(up && { default: up }), ...(down && { down }) };
 }
 
 /** The number a migration file starts with, which the migrations table records. */
@@ -46,9 +68,9 @@ export function parseMigrationFileName(
 ): { readonly id: MigrationId; readonly name: string } | undefined {
   const { id, name } = NAME.exec(file)?.groups ?? {};
 
-  return id === undefined || name === undefined
-    ? undefined
-    : { id: MigrationId.make(Number(id)), name };
+  if (id === undefined || name === undefined) return undefined;
+
+  return { id: MigrationId.make(Number(id)), name };
 }
 
 export const migrationFileNames = Effect.fn("migrationFileNames")(function* namesIn(
@@ -79,33 +101,38 @@ export const loadMigrationFiles = Effect.fn("loadMigrationFiles")(function* load
 
   return yield* Effect.forEach(
     names,
-    (name) =>
-      NAME.test(name)
-        ? Effect.promise(async (): Promise<MigrationFile> => {
-            const loaded: unknown = await import(path.join(directory, name));
+    (name) => {
+      if (!NAME.test(name)) return Effect.succeed<MigrationFile>({ exports: {}, name });
 
-            return { exports: exportsOf(loaded), name };
-          })
-        : Effect.succeed<MigrationFile>({ exports: {}, name }),
+      return Effect.promise(async (): Promise<MigrationFile> => {
+        const loaded: unknown = await import(path.join(directory, name));
+
+        return { exports: exportsOf(loaded), name };
+      });
+    },
     { concurrency: "unbounded" },
   );
 });
 
 export function migrationProblems(files: readonly MigrationFile[]): readonly string[] {
-  const named = files.flatMap((file) => {
+  const named: readonly NumberedFile[] = files.flatMap((file) => {
     const id = NAME.exec(file.name)?.[1];
 
-    return id === undefined ? [] : [{ file, id: Number(id) }];
+    if (id === undefined) return [];
+
+    return [{ file, id: MigrationId.make(Number(id)) }];
   });
 
   const byId = Array.groupBy(named, ({ id }) => String(id));
   const highest = Math.max(0, ...named.map(({ id }) => id));
 
   return [
-    ...files.flatMap((file) =>
-      NAME.test(file.name) ? [] : [`${file.name} is not named <4-digit id>_<snake_case_name>.ts.`],
-    ),
-    ...(highest === 0 ? [] : Array.range(1, highest)).flatMap((id) => {
+    ...files.flatMap((file) => {
+      if (NAME.test(file.name)) return [];
+
+      return [`${file.name} is not named <4-digit id>_<snake_case_name>.ts.`];
+    }),
+    ...idsUpTo(highest).flatMap((id) => {
       const owners = Array.sort(
         (byId[String(id)] ?? []).map(({ file }) => file.name),
         Order.String,
@@ -123,6 +150,10 @@ export function migrationProblems(files: readonly MigrationFile[]): readonly str
 
       return [];
     }),
-    ...files.flatMap((file) => (NAME.test(file.name) ? exportProblems(file) : [])),
+    ...files.flatMap((file) => {
+      if (!NAME.test(file.name)) return [];
+
+      return exportProblems(file);
+    }),
   ];
 }

@@ -13,7 +13,9 @@ import { SubmitFailedError } from "#/submit-failed.ts";
 
 /** The issues of the form itself have the empty path; a `SubmitFailedError` is stored as its message. */
 function toFormMessages(error: ValidationError): (Message | undefined)[] {
-  return isIssuesByPath(error) ? [...(error[""] ?? [])] : [toMessage(error)];
+  if (isIssuesByPath(error)) return [...(error[""] ?? [])];
+
+  return [toMessage(error)];
 }
 
 export function Form({
@@ -36,7 +38,7 @@ export function Form({
   }
 
   // Filled a frame after the submit emptied it, so a screen reader sees a change and says the same text again.
-  function announce(messages: readonly (Message | undefined)[]) {
+  function announce(messages: readonly (Message | undefined)[]): void {
     const text = messages.flatMap((issue) => issue?.message ?? []).join(". ");
     requestAnimationFrame(() => {
       setAnnouncement({ text, values: form.state.values });
@@ -44,7 +46,7 @@ export function Form({
   }
 
   // As a server error of the field, which TanStack Form clears once the field holds a valid value again.
-  function refuseField(element: HTMLFormElement, error: FieldRefusedError) {
+  function refuseField(element: HTMLFormElement, error: FieldRefusedError): void {
     form.setErrorMap({ onServer: { fields: { [error.field]: error.message } } });
     // A frame later, once the field shows the error it describes itself with.
     requestAnimationFrame(() => {
@@ -55,7 +57,7 @@ export function Form({
     });
   }
 
-  function submit(event: SubmitEvent<HTMLFormElement>) {
+  function submit(event: SubmitEvent<HTMLFormElement>): void {
     event.preventDefault();
 
     // The button is unavailable while a submission runs; a script or another control may still submit.

@@ -10,7 +10,7 @@ import { CredentialsForm } from "#/features/identity/lib/credentials-form.tsx";
 import { tooManyAttemptsMessage } from "#/features/identity/lib/too-many-attempts-message.ts";
 import { api } from "#/lib/api.ts";
 
-function submitFailure(cause: unknown) {
+function submitFailure(cause: unknown): string {
   if (Schema.is(InvalidCredentials)(cause)) return "Wrong email or password.";
 
   if (Schema.is(TooManyAttempts)(cause)) return tooManyAttemptsMessage(cause.retryAfter);
@@ -20,9 +20,9 @@ function submitFailure(cause: unknown) {
 
 export function SignInForm({
   onSignedIn,
-}: {
+}: Readonly<{
   onSignedIn: (user: User) => void | Promise<void>;
-}): ReactElement {
+}>): ReactElement {
   const signIn = useMutation(api.sessions.signIn.mutationOptions());
 
   return (

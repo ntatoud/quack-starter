@@ -11,6 +11,7 @@ import {
 import type {
   Compilable,
   DeleteResult,
+  Driver,
   InsertResult,
   KyselyPlugin,
   MergeResult,
@@ -18,7 +19,7 @@ import type {
 } from "kysely";
 
 // Kysely's own `execute` would run nothing and answer no rows: refuse it, so a query run without the executor fails at once.
-function compileOnlyDriver() {
+function compileOnlyDriver(): Driver {
   return Object.assign(new DummyDriver(), {
     acquireConnection: (): never => {
       throw new Error(
@@ -68,9 +69,6 @@ export const executor: Effect.Effect<Execute, never, SqlClient.SqlClient> =
       // The compiled text holds placeholders only: Kysely binds every value as a parameter.
       const { sql: text, parameters } = query.compile();
 
-      return sql.unsafe<Row & object>(text, parameters) as Effect.Effect<
-        readonly RowOf<Row>[],
-        SqlError
-      >;
+      return sql.unsafe<RowOf<Row> & object>(text, parameters);
     }),
   );

@@ -21,8 +21,10 @@ export function useSignOut(): ApiMutationResult<
   );
 }
 
-export function signOutLabel({ isPending }: { isPending: boolean }): string {
-  return isPending ? "Signing out…" : "Sign out";
+export function signOutLabel({ isPending }: Readonly<{ isPending: boolean }>): string {
+  if (isPending) return "Signing out…";
+
+  return "Sign out";
 }
 
 export const signOutFailed = "Could not sign out. Try again.";

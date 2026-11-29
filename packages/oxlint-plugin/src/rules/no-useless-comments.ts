@@ -32,24 +32,27 @@ const FILLER = new Set(
   ).split(" "),
 );
 
-const stem = (word: string) =>
-  word.length > 4 && word.endsWith("ies")
-    ? `${word.slice(0, -3)}y`
-    : word.replace(/(?<=\w{3})(?:es|s|ed|ing)$/u, "");
+function stem(word: string): string {
+  if (word.length > 4 && word.endsWith("ies")) return `${word.slice(0, -3)}y`;
 
-const wordsOf = (text: string) =>
-  (text.match(/[A-Za-z]+/gu) ?? [])
+  return word.replace(/(?<=\w{3})(?:es|s|ed|ing)$/u, "");
+}
+
+function wordsOf(text: string): string[] {
+  return (text.match(/[A-Za-z]+/gu) ?? [])
     .flatMap((word) => word.split(/(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/u))
     .map((word) => word.toLowerCase());
+}
 
-const contentOf = (comment: Comment) =>
-  comment.value
+function contentOf(comment: Comment): string[] {
+  return comment.value
     .split("\n")
     .map((line) => line.replace(/^\s*\*?\s?/u, "").trim())
     .filter((line) => line !== "" && line !== "*");
+}
 
 /** Line comments on consecutive lines read as one. */
-const groupsOf = (comments: readonly Comment[], text: string) => {
+function groupsOf(comments: readonly Comment[], text: string): Comment[][] {
   const groups: Comment[][] = [];
 
   for (const comment of comments) {
@@ -68,20 +71,20 @@ const groupsOf = (comments: readonly Comment[], text: string) => {
   }
 
   return groups;
-};
+}
 
 /** The code a comment is about: the rest of its own line when it trails code, the next line of code otherwise. */
-const describedCode = (text: string, start: number, end: number) => {
+function describedCode(text: string, start: number, end: number): string {
   const lineStart = text.lastIndexOf("\n", start - 1) + 1;
   const before = text.slice(lineStart, start).replaceAll(/[\s{]/gu, "");
 
   if (before !== "") return text.slice(lineStart, start);
 
   return text.slice(end).trimStart().split("\n")[0] ?? "";
-};
+}
 
 /** Why a group of comment lines should go, if it should. */
-const complaintAbout = (prose: readonly string[], described: string) => {
+function complaintAbout(prose: readonly string[], described: string): string | null {
   if (prose.some((line) => CODE.some((pattern) => pattern.test(line)))) {
     return "Commented-out code. Delete it: git keeps the history.";
   }
@@ -103,7 +106,7 @@ const complaintAbout = (prose: readonly string[], described: string) => {
   }
 
   return null;
-};
+}
 
 /** Why the lines of a comment group, with the code they describe, should go, if they should. */
 function messageOf(lines: readonly string[], described: string): string | null {
@@ -116,7 +119,7 @@ function messageOf(lines: readonly string[], described: string): string | null {
 
 export const noUselessComments = defineRule({
   create: (context) => ({
-    Program: () => {
+    Program: (): void => {
       const { sourceCode } = context;
       const { text } = sourceCode;
 

@@ -2,6 +2,9 @@
   "name": "@quack/monorepo",
   "private": true,
   "type": "module",
+  "imports": {
+    "#lint/*": "./lint/*"
+  },
   "scripts": {
     "prepare": "vp config --no-agent",
     "dev": "vp run --filter './apps/*' --parallel dev",

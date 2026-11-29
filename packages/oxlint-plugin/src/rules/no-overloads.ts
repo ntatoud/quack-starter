@@ -5,10 +5,10 @@ const message =
 
 export const noOverloads = defineRule({
   create: (context) => ({
-    TSDeclareFunction: (node) => {
+    TSDeclareFunction: (node): void => {
       if (!node.declare) context.report({ message, node });
     },
-    TSEmptyBodyFunctionExpression: (node) => {
+    TSEmptyBodyFunctionExpression: (node): void => {
       if (node.parent.type === "MethodDefinition") context.report({ message, node: node.parent });
     },
   }),

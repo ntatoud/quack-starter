@@ -10,6 +10,7 @@ import {
   RowSelectionRow,
   SelectionContext,
 } from "#/data-table/lib/row-selection-parts.tsx";
+import type { SelectionModel } from "#/data-table/lib/row-selection-parts.tsx";
 import {
   SelectionBarBar,
   SelectionBarRoot,
@@ -18,17 +19,34 @@ import {
 import { TableRow } from "@quack/ui/components/table";
 
 // `stored` itself while every id stays among the rows kept, so the selection keeps its identity.
-function narrow(stored: ReadonlySet<string>, matching: Iterable<string> | undefined) {
+function narrow(
+  stored: ReadonlySet<string>,
+  matching: Iterable<string> | undefined,
+): ReadonlySet<string> {
   if (matching === undefined) return stored;
 
   const kept = new Set(matching);
 
-  return [...stored].every((id) => kept.has(id))
-    ? stored
-    : new Set([...stored].filter((id) => kept.has(id)));
+  if ([...stored].every((id) => kept.has(id))) return stored;
+
+  return new Set([...stored].filter((id) => kept.has(id)));
 }
 
-function useSelectionModel() {
+function selectAllLabel(allRows: boolean): string {
+  if (allRows) return "Select all rows";
+
+  return "Select all rows shown";
+}
+
+function selectAllChecked(count: number, selectable: number): boolean | "indeterminate" {
+  if (count === 0) return false;
+
+  if (count === selectable) return true;
+
+  return "indeterminate";
+}
+
+function useSelectionModel(): SelectionModel {
   const model = use(SelectionContext);
 
   if (model === null) throw new Error("A selection cell renders inside a DataTable.");
@@ -138,12 +156,11 @@ export function SelectableRow({
 export function SelectAllCheckbox(): ReactElement {
   const { selectable, selected, allRows, api } = useSelectionModel();
   const count = [...selectable].filter((id) => selected.has(id)).length;
-  const all = count > 0 && count === selectable.size;
 
   return (
     <Checkbox
-      aria-label={allRows ? "Select all rows" : "Select all rows shown"}
-      checked={count > 0 && !all ? "indeterminate" : all}
+      aria-label={selectAllLabel(allRows)}
+      checked={selectAllChecked(count, selectable.size)}
       disabled={selectable.size === 0}
       onCheckedChange={() => {
         api.toggleAll();
@@ -156,7 +173,7 @@ export function SelectAllCheckbox(): ReactElement {
  * The checkbox of a row. Shift + click selects or clears every row between it and the last one ticked, as a file
  * list does.
  */
-export function SelectRowCheckbox({ rowId }: { rowId: string }): ReactElement {
+export function SelectRowCheckbox({ rowId }: Readonly<{ rowId: string }>): ReactElement {
   const { api, selectable, selected, label } = useSelectionModel();
 
   return (
@@ -187,14 +204,14 @@ export function DataTableSelectionBar({
   onClear,
   focusOnEmpty,
   children,
-}: {
+}: Readonly<{
   count: number;
   onClear: () => void;
   /** Where the focus goes from the bar once nothing is selected and it hides. */
   focusOnEmpty?: () => HTMLElement | null | undefined;
   /** The actions on the rows selected. */
   children?: ReactNode;
-}): ReactElement {
+}>): ReactElement {
   const label = `${count} selected`;
 
   function clearButton(): ReactElement {
@@ -213,7 +230,7 @@ export function DataTableSelectionBar({
 
   return (
     <SelectionBarRoot count={count} onClear={onClear} {...(focusOnEmpty && { focusOnEmpty })}>
-      <SelectionBarStatus className="sr-only">{count > 0 ? label : ""}</SelectionBarStatus>
+      <SelectionBarStatus className="sr-only">{count > 0 && label}</SelectionBarStatus>
       <SelectionBarBar className="flex min-h-8 flex-wrap items-center gap-1 self-end rounded-md bg-muted p-1 ps-3 text-sm">
         <span aria-hidden className="me-1 font-medium whitespace-nowrap tabular-nums">
           {label}

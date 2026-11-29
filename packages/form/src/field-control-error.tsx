@@ -13,7 +13,9 @@ export type Control = Pick<
 >;
 
 /** One message as text, several as a list; the same message twice is said once. */
-export function ErrorMessages({ errors }: { errors: readonly (Message | undefined)[] }): ReactNode {
+export function ErrorMessages({
+  errors,
+}: Readonly<{ errors: readonly (Message | undefined)[] }>): ReactNode {
   const messages = [...new Set(errors.flatMap((issue) => issue?.message ?? []))];
 
   if (messages.length === 1) return messages[0];
@@ -43,7 +45,7 @@ export function ErrorText({
   );
 }
 
-export function FieldControlError({ control }: { control: Control }): ReactNode {
+export function FieldControlError({ control }: Readonly<{ control: Control }>): ReactNode {
   const { errorId, invalid, size, errors } = control;
 
   if (!invalid) return null;

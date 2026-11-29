@@ -10,5 +10,7 @@ export function userLabel(user: {
   readonly email: string;
   readonly profile: { readonly firstName: string; readonly lastName: string } | null;
 }): string {
-  return user.profile === null ? user.email : fullName(user.profile);
+  if (user.profile === null) return user.email;
+
+  return fullName(user.profile);
 }

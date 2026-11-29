@@ -13,7 +13,7 @@ export function SignInPage(): ReactElement {
   const navigate = useNavigate();
   const search = useSearch({ from: "/_guest/sign-in" });
 
-  async function onSignedIn(user: User) {
+  async function onSignedIn(user: User): Promise<void> {
     await setCurrentUser(user);
     await navigate({ href: redirectTarget(search.redirect) });
   }

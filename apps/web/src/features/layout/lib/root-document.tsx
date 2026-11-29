@@ -5,13 +5,13 @@ import { lazy, Suspense } from "react";
 import type { ComponentProps, ReactNode, ReactElement } from "react";
 
 // Out of the production bundle: the build replaces import.meta.env.DEV with false and drops the import.
-const Devtools = import.meta.env.DEV
-  ? lazy(async () => {
-      const { Devtools: component } = await import("#/features/layout/lib/devtools.tsx");
+const Devtools =
+  import.meta.env.DEV &&
+  lazy(async () => {
+    const { Devtools: component } = await import("#/features/layout/lib/devtools.tsx");
 
-      return { default: component };
-    })
-  : null;
+    return { default: component };
+  });
 
 /**
  * What every page renders in its body, with each of `preferences` on its `data-*` attribute. A test renders the app
@@ -20,10 +20,10 @@ const Devtools = import.meta.env.DEV
 export function RootBody({
   preferences,
   children,
-}: {
+}: Readonly<{
   preferences: ComponentProps<typeof Preferences>["preferences"];
   children: ReactNode;
-}): ReactElement {
+}>): ReactElement {
   return (
     <Preferences preferences={preferences}>
       {children}
@@ -37,11 +37,11 @@ export function RootDocument({
   colorScheme,
   preferences,
   children,
-}: {
+}: Readonly<{
   colorScheme: string;
   preferences: ComponentProps<typeof Preferences>["preferences"];
   children: ReactNode;
-}): ReactElement {
+}>): ReactElement {
   return (
     // `Preferences` keeps the attribute current in the browser; the server render, which runs no effect, writes it here.
     <html lang="en" data-color-scheme={colorScheme}>
@@ -52,7 +52,7 @@ export function RootDocument({
       <body>
         <RootBody preferences={preferences}>
           {children}
-          {Devtools && (
+          {Devtools !== false && (
             <Suspense>
               <Devtools />
             </Suspense>

@@ -1,15 +1,18 @@
 import { defineRule } from "vite-plus/lint/plugins";
 import type { ESTree } from "vite-plus/lint/plugins";
 
-const isConst = (node: ESTree.TSAsExpression | ESTree.TSTypeAssertion) =>
-  node.typeAnnotation.type === "TSTypeReference" &&
-  node.typeAnnotation.typeName.type === "Identifier" &&
-  node.typeAnnotation.typeName.name === "const";
+function isConst(node: ESTree.TSAsExpression | ESTree.TSTypeAssertion): boolean {
+  return (
+    node.typeAnnotation.type === "TSTypeReference" &&
+    node.typeAnnotation.typeName.type === "Identifier" &&
+    node.typeAnnotation.typeName.name === "const"
+  );
+}
 
 const functions = new Set(["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"]);
 
 // A generic function is where a type the compiler cannot follow is the caller's to choose.
-const insideGeneric = (node: ESTree.Node) => {
+function insideGeneric(node: ESTree.Node): boolean {
   for (let current = node.parent; current; current = current.parent) {
     if (
       functions.has(current.type) &&
@@ -21,11 +24,11 @@ const insideGeneric = (node: ESTree.Node) => {
   }
 
   return false;
-};
+}
 
 export const noUnsafeAs = defineRule({
   create: (context) => {
-    const check = (node: ESTree.TSAsExpression | ESTree.TSTypeAssertion) => {
+    function check(node: ESTree.TSAsExpression | ESTree.TSTypeAssertion): void {
       if (!isConst(node) && !insideGeneric(node)) {
         context.report({
           message:
@@ -33,7 +36,7 @@ export const noUnsafeAs = defineRule({
           node,
         });
       }
-    };
+    }
 
     return { TSAsExpression: check, TSTypeAssertion: check };
   },

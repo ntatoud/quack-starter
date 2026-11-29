@@ -7,14 +7,18 @@ interface Context {
   readonly ticked: ReadonlySet<Permission>;
 }
 
+interface Toggled {
+  readonly context: Context;
+}
+
 // Shared by `asking` and `failed`: it changes the ticks only, with no target to hide from the table.
 function toggle({
   context,
   event,
-}: {
+}: Readonly<{
   context: Context;
   event: { readonly permission: Permission; readonly on: boolean };
-}) {
+}>): Toggled {
   return { context: { ticked: toggled(context.ticked, event.permission, event.on) } };
 }
 

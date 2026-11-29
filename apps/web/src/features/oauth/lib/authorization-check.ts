@@ -13,7 +13,9 @@ export function authorizationParamsOf(searchStr: string): AuthorizationRequestPa
     paramNames.flatMap((name) => {
       const value = search.get(name);
 
-      return value === null ? [] : [[name, value]];
+      if (value === null) return [];
+
+      return [[name, value]];
     }),
   );
 }

@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vite-plus/test";
+import type { ReactElement } from "react";
 import { page } from "vite-plus/test/browser";
+import type { Locator } from "vite-plus/test/browser";
 
 import {
   DataTablePagination,
@@ -14,7 +16,7 @@ import { render } from "vitest-browser-react";
 
 vi.setConfig({ testTimeout: 15_000 });
 
-function LocalTable() {
+function LocalTable(): ReactElement {
   const store = useMemoryDataTableStore<State>();
 
   const table = useDataTable({
@@ -34,11 +36,11 @@ function LocalTable() {
   );
 }
 
-function pages() {
+function pages(): Locator {
   return page.getByRole("navigation", { name: "Pages" });
 }
 
-function state() {
+function state(): Locator {
   return page.getByRole("status", { name: "State" });
 }
 

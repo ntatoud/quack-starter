@@ -1,7 +1,7 @@
 // RFC 8252 s7.3: an app on this machine picks its port when it starts.
 const loopbackHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
-export function isLoopback(url: URL): boolean {
+export function isLoopback(url: Readonly<URL>): boolean {
   return loopbackHosts.has(url.hostname);
 }
 

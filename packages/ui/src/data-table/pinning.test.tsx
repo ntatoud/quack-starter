@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
+import type { Locator } from "vite-plus/test/browser";
+import type { ReactElement } from "react";
 
 import {
   DataTable,
@@ -81,10 +83,10 @@ const unpinned: State = {};
 function People({
   initial = unpinned,
   selectable = false,
-}: {
+}: Readonly<{
   initial?: State;
   selectable?: boolean;
-}) {
+}>): ReactElement {
   const store = useMemoryDataTableStore<State>(initial);
 
   const table = useDataTable({
@@ -111,24 +113,24 @@ function People({
   );
 }
 
-function header(name: string) {
+function header(name: string): HTMLElement {
   return elementOf(HTMLElement, page.getByRole("columnheader", { exact: true, name }).element());
 }
 
 /** The headers of the first header row, in their order: the columns outside a group, and the groups. */
-function order() {
+function order(): NodeListOf<Element> {
   return document.querySelectorAll("thead tr:first-child th");
 }
 
-function viewport() {
+function viewport(): HTMLElement {
   return slot("scroll-area-viewport");
 }
 
-function state() {
+function state(): Locator {
   return page.getByRole("status", { name: "State" });
 }
 
-function box(name: string) {
+function box(name: string): DOMRect {
   return header(name).getBoundingClientRect();
 }
 

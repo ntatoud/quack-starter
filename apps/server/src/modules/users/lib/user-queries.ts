@@ -9,8 +9,11 @@ import { SqlSchema } from "effect/sql";
 import type { SqlError } from "effect/sql/SqlError";
 import { sql } from "kysely";
 import type {
+  Compilable,
+  DeleteResult,
   Expression,
   ExpressionBuilder,
+  InsertResult,
   OrderByItemBuilder,
   QueryCreator,
   SqlBool,
@@ -29,7 +32,9 @@ function byStorableId<Success, Failure>(
   query: Effect.Effect<Success, Failure>,
   none: Success,
 ): Effect.Effect<Success> {
-  return isStorableId(id) ? Effect.orDie(query) : Effect.succeed(none);
+  if (!isStorableId(id)) return Effect.succeed(none);
+
+  return Effect.orDie(query);
 }
 
 function ifStorableId<Failure>(
@@ -43,7 +48,7 @@ function ifStorableId<Failure>(
   return Effect.orDie(query);
 }
 
-function escapeLike(text: string) {
+function escapeLike(text: string): string {
   return text.replaceAll(/[\\%_]/gu, String.raw`\$&`);
 }
 
@@ -90,8 +95,10 @@ const sortKeys: Record<UserOrder, readonly ((eb: UsersWithProfiles) => Expressio
 };
 
 // Either way, a User with no value sorts last.
-function order(ob: OrderByItemBuilder, direction: "asc" | "desc") {
-  return direction === "asc" ? ob.asc().nullsLast() : ob.desc().nullsLast();
+function order(ob: OrderByItemBuilder, direction: "asc" | "desc"): OrderByItemBuilder {
+  if (direction === "asc") return ob.asc().nullsLast();
+
+  return ob.desc().nullsLast();
 }
 
 function findUser(where: (eb: UsersWithProfiles) => Expression<SqlBool>) {
@@ -102,48 +109,58 @@ function findUser(where: (eb: UsersWithProfiles) => Expression<SqlBool>) {
 function writeProfile(
   written: QueryCreator<Tables & { written: { id: UserId } }>,
   { profile }: typeof User.Encoded,
-) {
-  return profile === null
-    ? written
-        .deleteFrom("userProfiles")
-        .where("userId", "in", (eb) => eb.selectFrom("written").select("id"))
-    : written
-        .insertInto("userProfiles")
-        .columns(["userId", "firstName", "lastName", "avatarUrl", "jobTitle", "team", "country"])
-        .expression((creator) =>
-          creator
-            .selectFrom("written")
-            .select((eb) => [
-              "id",
-              eb.val(profile.firstName).as("firstName"),
-              eb.val(profile.lastName).as("lastName"),
-              eb.val(profile.avatarUrl).as("avatarUrl"),
-              eb.val(profile.jobTitle).as("jobTitle"),
-              eb.val(profile.team).as("team"),
-              eb.val(profile.country).as("country"),
-            ]),
-        )
-        .onConflict((conflict) =>
-          conflict.column("userId").doUpdateSet((eb) => ({
-            avatarUrl: eb.ref("excluded.avatarUrl"),
-            country: eb.ref("excluded.country"),
-            firstName: eb.ref("excluded.firstName"),
-            jobTitle: eb.ref("excluded.jobTitle"),
-            lastName: eb.ref("excluded.lastName"),
-            team: eb.ref("excluded.team"),
-          })),
-        );
+): Compilable<DeleteResult | InsertResult> {
+  if (profile === null) {
+    return written
+      .deleteFrom("userProfiles")
+      .where("userId", "in", (eb) => eb.selectFrom("written").select("id"));
+  }
+
+  return written
+    .insertInto("userProfiles")
+    .columns(["userId", "firstName", "lastName", "avatarUrl", "jobTitle", "team", "country"])
+    .expression((creator) =>
+      creator
+        .selectFrom("written")
+        .select((eb) => [
+          "id",
+          eb.val(profile.firstName).as("firstName"),
+          eb.val(profile.lastName).as("lastName"),
+          eb.val(profile.avatarUrl).as("avatarUrl"),
+          eb.val(profile.jobTitle).as("jobTitle"),
+          eb.val(profile.team).as("team"),
+          eb.val(profile.country).as("country"),
+        ]),
+    )
+    .onConflict((conflict) =>
+      conflict.column("userId").doUpdateSet((eb) => ({
+        avatarUrl: eb.ref("excluded.avatarUrl"),
+        country: eb.ref("excluded.country"),
+        firstName: eb.ref("excluded.firstName"),
+        jobTitle: eb.ref("excluded.jobTitle"),
+        lastName: eb.ref("excluded.lastName"),
+        team: eb.ref("excluded.team"),
+      })),
+    );
 }
 
 // The one SqlError that is no defect: another User has the email.
-function failIfEmailTaken(write: Effect.Effect<void, SqlError | Schema.SchemaError>) {
+function failIfEmailTaken(
+  write: Effect.Effect<void, SqlError | Schema.SchemaError>,
+): Effect.Effect<void, EmailAlreadyTaken> {
   return write.pipe(
     Effect.catchTags({
       SchemaError: Effect.die,
-      SqlError: (error) =>
-        error.reason._tag === "UniqueViolation" && error.reason.constraint === "users_email_key"
-          ? Effect.fail(EmailAlreadyTaken.make({}))
-          : Effect.die(error),
+      SqlError: (error) => {
+        if (
+          error.reason._tag === "UniqueViolation" &&
+          error.reason.constraint === "users_email_key"
+        ) {
+          return Effect.fail(EmailAlreadyTaken.make({}));
+        }
+
+        return Effect.die(error);
+      },
     }),
   );
 }
@@ -174,25 +191,28 @@ export const userQueries = Effect.gen(function* userQueries() {
     execute: ({ page, pageSize, orderBy, dir, search = "", status, role, team, onboarded }) => {
       const pattern = `%${escapeLike(search)}%`;
 
-      function matches(eb: UsersWithProfiles) {
+      function matches(eb: UsersWithProfiles): Expression<SqlBool> {
         const fullName = sql<string>`${eb.ref("firstName")} || ' ' || ${eb.ref("lastName")}`;
 
-        return eb.and([
-          ...(search === ""
-            ? []
-            : [eb.or([eb("email", "ilike", pattern), eb(fullName, "ilike", pattern)])]),
-          ...(status === undefined ? [] : [eb("status", "=", status)]),
-          ...(role === undefined ? [] : [eb("role", "=", role)]),
-          ...(team === undefined ? [] : [eb("team", "=", team)]),
-          ...(onboarded === undefined
-            ? []
-            : [eb("onboardedAt", onboarded ? "is not" : "is", null)]),
-        ]);
+        // A filter the query leaves unset is `false`, and left out.
+        const filters = [
+          search !== "" && eb.or([eb("email", "ilike", pattern), eb(fullName, "ilike", pattern)]),
+          status !== undefined && eb("status", "=", status),
+          role !== undefined && eb("role", "=", role),
+          team !== undefined && eb("team", "=", team),
+          onboarded === true && eb("onboardedAt", "is not", null),
+          onboarded === false && eb("onboardedAt", "is", null),
+        ];
+
+        return eb.and(filters.filter((filter) => filter !== false));
       }
 
       const keys = [
         ...sortKeys[orderBy].map((key) => ({ direction: dir, key })),
-        { direction: "asc" as const, key: (eb: UsersWithProfiles) => eb.ref("email") },
+        {
+          direction: "asc" as const,
+          key: (eb: UsersWithProfiles): Expression<string> => eb.ref("email"),
+        },
       ];
 
       let pageQuery = usersWithProfiles.select("users.id").where(matches);
@@ -325,7 +345,11 @@ export const userQueries = Effect.gen(function* userQueries() {
     ),
     /** Says whether there was a User to remove. */
     remove: Effect.fn("userQueries.remove")((id: UserId) =>
-      byStorableId(id, deleteUser(id).pipe(Effect.map((removed) => removed.length > 0)), false),
+      byStorableId(
+        id,
+        deleteUser(id).pipe(Effect.map((removed: readonly unknown[]) => removed.length > 0)),
+        false,
+      ),
     ),
     setEmail: Effect.fn("userQueries.setEmail")((id: UserId, email: Email) =>
       failIfEmailTaken(updateEmail({ email, id })),

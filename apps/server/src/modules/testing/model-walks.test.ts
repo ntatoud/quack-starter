@@ -9,7 +9,7 @@ vi.setConfig({ testTimeout: 5000 });
 
 type Event = { readonly type: "open" } | { readonly type: "close" } | { readonly type: "lock" };
 
-const door = createFSM<MachineContext, Event>({
+const door = createFSM<Readonly<MachineContext>, Event>({
   initial: "closed",
   states: {
     closed: { on: { lock: { target: "locked" }, open: { target: "opened" } } },
@@ -18,7 +18,7 @@ const door = createFSM<MachineContext, Event>({
   },
 });
 
-function keyOf(snapshot: typeof door.initialState) {
+function keyOf(snapshot: Readonly<typeof door.initialState>): string {
   return snapshot.value;
 }
 

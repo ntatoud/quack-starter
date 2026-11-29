@@ -50,10 +50,11 @@ export function authorize(
 ): Effect.Effect<void, Forbidden> {
   return Option.match(Context.getOption(endpoint.annotations, RequiredPermission), {
     onNone: () => Effect.fail(Forbidden.make({})),
-    onSome: (permission) =>
-      permission === "none" || permissions.has(permission)
-        ? Effect.void
-        : Effect.fail(Forbidden.make({ permission })),
+    onSome: (permission) => {
+      if (permission === "none" || permissions.has(permission)) return Effect.void;
+
+      return Effect.fail(Forbidden.make({ permission }));
+    },
   });
 }
 

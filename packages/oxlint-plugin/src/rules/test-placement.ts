@@ -2,17 +2,18 @@ import { matchesGlob, relative } from "node:path/posix";
 
 import { defineRule } from "vite-plus/lint/plugins";
 
-const isTest = (path: string) => /\.test\.tsx?$/u.test(path);
+import { configOf, stringsOf } from "#/rule-config.ts";
 
-type Options = readonly { readonly allow: string[] }[];
+function isTest(path: string): boolean {
+  return /\.test\.tsx?$/u.test(path);
+}
 
 export const testPlacement = defineRule({
   create(context) {
     const filename = context.filename.replaceAll("\\", "/");
 
     if (!isTest(filename)) return {};
-    // The linter checks the options against `schema` before the rule runs.
-    const allow = (context.options as Options)[0]?.allow ?? [];
+    const allow = stringsOf(configOf(context.options, "allow"));
 
     // Relative, as `**` crosses no dot folder, and a worktree may sit in one.
     const path = relative(context.cwd.replaceAll("\\", "/"), filename);
@@ -21,7 +22,7 @@ export const testPlacement = defineRule({
 
     return {
       // On the first line: the whole file would print it all.
-      Program: () => {
+      Program: (): void => {
         context.report({
           loc: { end: { column: 0, line: 1 }, start: { column: 0, line: 1 } },
           message:

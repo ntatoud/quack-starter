@@ -72,7 +72,7 @@ const seededTodos = Effect.gen(function* seededTodos() {
     ORDER BY users.email, todos.created_at, todos.id`;
 });
 
-function draftsOf(email: string) {
+function draftsOf(email: string): { completed: boolean; email: string; title: string }[] {
   return [
     { completed: true, email, title: "Read the README" },
     { completed: true, email, title: "Start Postgres with pnpm dev" },

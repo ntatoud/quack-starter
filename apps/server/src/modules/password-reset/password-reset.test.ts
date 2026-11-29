@@ -3,6 +3,7 @@ import { Email } from "@quack/contracts/identity/user";
 import { Duration, Effect, Exit, Redacted } from "effect";
 import { TestClock } from "effect/testing";
 
+import type { SentMails } from "#/modules/mail/index.ts";
 import {
   aUser,
   mailedTokenOf,
@@ -11,36 +12,40 @@ import {
   setStatus,
   testApi,
 } from "#/modules/testing/index.ts";
+import type { TestApi, WithTestApi } from "#/modules/testing/index.ts";
 
 const password = Redacted.make("correct horse battery staple");
 
 /** The email as typed, not normalized: the server must normalize it. */
-function asTyped(email: string) {
+function asTyped(email: string): Email {
   return Email.make(email);
 }
 
-function passwordResetApi(env: Record<string, string>) {
+function passwordResetApi(env: Readonly<Record<string, string>>): TestApi {
   return testApi({ env: { PUBLIC_URL: "https://quack.test/ignored", ...env } });
 }
 
 // Every browser of these tests has the same address, none.
 const roomyLimits = { PASSWORD_RESETS_PER_IP: "1000", SIGN_UPS_PER_IP: "1000" };
 
-function withApi(env: Record<string, string> = roomyLimits) {
+function withApi(env: Readonly<Record<string, string>> = roomyLimits): WithTestApi {
   return Effect.provide(passwordResetApi(env));
 }
 
 const newPassword = Redacted.make("a brand new password, chosen");
 
-function resetTokenOf(email: string, nth = 1) {
+function resetTokenOf(email: string, nth = 1): Effect.Effect<string, never, SentMails> {
   return mailedTokenOf(email, "/reset-password", nth);
 }
 
-function aUserWithStatus(email: string, status: "invited" | "suspended") {
-  return aUser({ email: asTyped(email), status });
+interface Refusal {
+  readonly _tag: string | undefined;
+  readonly retryAfter: number | undefined;
 }
 
-function refusal(error: { readonly _tag: string; readonly retryAfter?: number } | undefined) {
+function refusal(
+  error: { readonly _tag: string; readonly retryAfter?: number } | undefined,
+): Refusal {
   return {
     _tag: error?._tag,
     retryAfter: error?.retryAfter,
@@ -78,8 +83,8 @@ it.effect("mails a link to the web app's origin, never to the request's", () =>
 it.effect("mails nothing to a suspended or an invited User, and answers the same", () =>
   Effect.gen(function* mailsNothingSuspendedOr() {
     const browser = yield* makeBrowser;
-    yield* aUserWithStatus("reset.suspended@example.com", "suspended");
-    yield* aUserWithStatus("reset.invited@example.com", "invited");
+    yield* aUser({ email: asTyped("reset.suspended@example.com"), status: "suspended" });
+    yield* aUser({ email: asTyped("reset.invited@example.com"), status: "invited" });
     yield* browser.signUp(asTyped("reset.active@example.com"));
 
     const suspended = yield* browser.requestPasswordReset(asTyped("reset.suspended@example.com"));

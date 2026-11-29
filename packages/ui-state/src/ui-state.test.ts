@@ -7,11 +7,11 @@ import { matchQuery, UiState } from "#/ui-state.ts";
 
 vi.setConfig({ testTimeout: 5000 });
 
-type Loaded = Exclude<UiState<string, Error>, { readonly _tag: "Idle" }>;
+type Loaded = Exclude<UiState<string, Readonly<Error>>, { readonly _tag: "Idle" }>;
 
 const offline = new Error("offline");
 
-function describeState(state: UiState<string, Error>) {
+function describeState(state: UiState<string, Readonly<Error>>): string {
   return UiState.match(state, {
     Error: ({ error }) => `failed: ${error.message}`,
     Idle: () => "idle",
@@ -70,7 +70,7 @@ async function refetchErrorResult(data: string): Promise<QueryObserverResult<str
   return observed(client);
 }
 
-function describeQuery(query: QueryObserverResult<string>) {
+function describeQuery(query: QueryObserverResult<string>): string {
   return matchQuery(query, {
     Error: ({ error }) => `failed: ${error.message}`,
     Pending: () => "loading",
@@ -98,7 +98,7 @@ describe("the UiState.match", () => {
   it("takes one case per state the type can hold, no more, no less", () => {
     expect.hasAssertions();
 
-    function describeLoaded(state: Loaded) {
+    function describeLoaded(state: Loaded): string {
       return UiState.match(state, {
         Error: () => "failed",
         // @ts-expect-error: this state is never Idle.
@@ -108,7 +108,7 @@ describe("the UiState.match", () => {
       });
     }
 
-    function describeWithoutIdle(state: UiState<string, Error>) {
+    function describeWithoutIdle(state: UiState<string, Readonly<Error>>): string {
       // @ts-expect-error: the Idle case is missing.
       return UiState.match(state, {
         Error: () => "failed",

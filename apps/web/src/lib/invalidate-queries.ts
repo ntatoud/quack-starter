@@ -2,12 +2,13 @@ import type { MutationFunctionContext, QueryKey, UseMutationOptions } from "@tan
 
 const contextIndex = 4;
 
-export type SettledArguments = [
+export type SettledArguments = readonly [
   data: unknown,
   error: unknown,
   input: unknown,
   onMutateResult: unknown,
-  context: MutationFunctionContext,
+  // The rest of a mutation's context, its `meta`, is mutable.
+  context: Readonly<Pick<MutationFunctionContext, "client">>,
 ];
 
 export type InvalidatingOptions = Required<

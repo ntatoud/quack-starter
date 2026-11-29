@@ -10,6 +10,12 @@ import { useSidebarFrame } from "#/features/layout/lib/sidebar-frame.tsx";
 // `null` where the sidebar is the navigation on a phone too.
 const MobileHeader = createContext<{ readonly actions: ReactNode } | null>(null);
 
+function mobileHeaderOf(tabBar: ReactNode, actions: ReactNode): ReturnType<typeof useMobileHeader> {
+  if (tabBar === undefined) return null;
+
+  return { actions };
+}
+
 /** What the top bar of a page shows on a phone, when a tab bar takes the place of the sidebar there. */
 export function useMobileHeader(): { readonly actions: ReactNode } | null {
   return use(MobileHeader);
@@ -24,12 +30,12 @@ export function SidebarLayout({
   nav,
   tabBar,
   headerActions,
-}: {
+}: Readonly<{
   home: LinkTarget;
   nav: ReactNode;
   tabBar?: ReactNode;
   headerActions?: ReactNode;
-}): ReactElement {
+}>): ReactElement {
   const { defaultOpen, side } = useSidebarFrame();
   const sidebar = <Sidebar home={home}>{nav}</Sidebar>;
 
@@ -39,7 +45,7 @@ export function SidebarLayout({
       {side === "left" && sidebar}
       {/* A flex item is as wide as its content by default: a wide table would push the page past the window. */}
       <SidebarInset className="min-w-0">
-        <MobileHeader value={tabBar === undefined ? null : { actions: headerActions }}>
+        <MobileHeader value={mobileHeaderOf(tabBar, headerActions)}>
           <Outlet />
         </MobileHeader>
         {tabBar}

@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { createFileRoute, Outlet, useRouteContext } from "@tanstack/react-router";
 
 import { signInLocation, UserMenu, useSetCurrentUser } from "#/features/identity/index.ts";
@@ -7,7 +8,7 @@ import { usePreferences, useSidebarSide } from "#/features/preferences/index.ts"
 import { redirectNow } from "#/lib/redirect-now.ts";
 
 /** Every page of a Current User, behind the onboarding until they have done it. */
-function Authenticated() {
+function Authenticated(): ReactElement {
   const { currentUser, sidebarOpen } = useRouteContext({ from: "/_authenticated" });
   const setCurrentUser = useSetCurrentUser();
   const preferences = usePreferences();

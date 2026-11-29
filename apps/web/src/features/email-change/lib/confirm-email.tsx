@@ -7,14 +7,22 @@ import { Schema } from "effect";
 import { ExpiredEmailLink } from "#/features/email-change/lib/expired-email-link.tsx";
 import { api } from "#/lib/api.ts";
 
+function failureMessage(emailTaken: boolean): string {
+  if (emailTaken) {
+    return "Another account has taken this email since you asked for it. Your email has not changed.";
+  }
+
+  return "Could not confirm the email. Try again.";
+}
+
 /** Confirms an Email Change, signed in or not: the token is the proof. */
 export function ConfirmEmail({
   token,
   onConfirmed,
-}: {
+}: Readonly<{
   token: string;
   onConfirmed: () => void | Promise<void>;
-}): ReactElement {
+}>): ReactElement {
   const confirmEmailChange = useMutation({
     ...api.emailChange.confirmEmailChange.mutationOptions(),
     onSuccess: async () => {
@@ -28,9 +36,7 @@ export function ConfirmEmail({
     <div className="flex flex-col gap-4">
       {confirmEmailChange.error !== null && (
         <p role="alert" className="text-sm text-destructive">
-          {Schema.is(EmailAlreadyTaken)(confirmEmailChange.error)
-            ? "Another account has taken this email since you asked for it. Your email has not changed."
-            : "Could not confirm the email. Try again."}
+          {failureMessage(Schema.is(EmailAlreadyTaken)(confirmEmailChange.error))}
         </p>
       )}
       <Button

@@ -4,7 +4,7 @@ import type { TodoTitle } from "@quack/contracts/todos/todo";
 import { TodoNotFound } from "@quack/contracts/todos/todo-errors";
 import { executor } from "@quack/effect-kysely/kysely";
 import { NodeCrypto } from "@effect/platform-node";
-import { Context, DateTime, Effect, Layer, Option, Schema, SchemaTransformation } from "effect";
+import { Context, DateTime, Effect, Layer, Schema, SchemaTransformation } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { SqlSchema } from "effect/sql";
 
@@ -91,9 +91,9 @@ export class Todos extends Context.Service<
 
       return Todos.of({
         complete: Effect.fn("Todos.complete")(function* completeTodo(ownerId, id) {
-          const completed = isStorableId(id)
-            ? yield* complete({ id, ownerId }).pipe(Effect.orDie)
-            : Option.none();
+          if (!isStorableId(id)) return yield* Effect.fail(TodoNotFound.make({ id }));
+
+          const completed = yield* complete({ id, ownerId }).pipe(Effect.orDie);
 
           return yield* Effect.fromOption(completed).pipe(
             Effect.mapError(() => TodoNotFound.make({ id })),
@@ -114,7 +114,9 @@ export class Todos extends Context.Service<
         }),
         list: Effect.fn("Todos.list")((ownerId) => list(ownerId).pipe(Effect.orDie)),
         remove: Effect.fn("Todos.remove")(function* removeTodo(ownerId, id) {
-          const removed = isStorableId(id) ? yield* remove({ id, ownerId }).pipe(Effect.orDie) : [];
+          if (!isStorableId(id)) return yield* Effect.fail(TodoNotFound.make({ id }));
+
+          const removed = yield* remove({ id, ownerId }).pipe(Effect.orDie);
 
           if (removed.length === 0) {
             return yield* Effect.fail(TodoNotFound.make({ id }));

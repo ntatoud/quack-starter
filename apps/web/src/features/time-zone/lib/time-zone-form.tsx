@@ -18,7 +18,9 @@ import { api } from "#/lib/api.ts";
 const decodeTimeZone = Schema.decodeSync(TimeZonePayload);
 
 // The browser's list leaves out aliases such as `UTC`, which a User may have: theirs is added when it is missing.
-function timeZoneOptions(current: string) {
+function timeZoneOptions(
+  current: string,
+): readonly { readonly label: string; readonly value: string }[] {
   return [...new Set([...Intl.supportedValuesOf("timeZone"), current])]
     .toSorted((first, second) => first.localeCompare(second, "en"))
     .map((zone) => ({ label: zone.replaceAll("_", " "), value: zone }));
@@ -26,9 +28,9 @@ function timeZoneOptions(current: string) {
 
 export function TimeZoneForm({
   currentUser,
-}: {
+}: Readonly<{
   currentUser: typeof User.Encoded;
-}): React.JSX.Element {
+}>): React.JSX.Element {
   const updateCurrentUser = useUpdateCurrentUser();
   const updateTimeZone = useMutation(api.users.updateTimeZone.mutationOptions());
 

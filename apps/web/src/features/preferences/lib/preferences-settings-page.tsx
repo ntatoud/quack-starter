@@ -14,11 +14,11 @@ function PreferenceRow({
   label,
   description,
   children,
-}: {
+}: Readonly<{
   label: string;
   description: string;
   children: ReactNode;
-}) {
+}>): ReactElement {
   return (
     <Field>
       <SettingsRowText>

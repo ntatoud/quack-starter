@@ -17,7 +17,7 @@ interface RouterContext {
 }
 
 // A call without a Session would fail again: retrying only delays the sign-in page.
-function retry(failureCount: number, error: Error): boolean {
+function retry(failureCount: number, error: Readonly<Error>): boolean {
   return !Schema.is(Unauthenticated)(error) && failureCount < 3;
 }
 
@@ -28,7 +28,7 @@ interface RouterOptions {
 }
 
 function getRouter({ history, preferences = cookiePreferences() }: RouterOptions = {}): AppRouter {
-  function onError(error: Error): void {
+  function onError(error: Readonly<Error>): void {
     if (!Schema.is(Unauthenticated)(error)) return;
     setCurrentUserData(queryClient, null);
     const { pathname, href } = router.state.location;

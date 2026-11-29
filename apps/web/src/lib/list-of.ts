@@ -7,7 +7,11 @@ function separatorOf(index: number, count: number): string {
     return " and ";
   }
 
-  return index === count - 1 ? ", and " : ", ";
+  if (index === count - 1) {
+    return ", and ";
+  }
+
+  return ", ";
 }
 
 /** Each word of a list after the separator a sentence puts before it: "" before the first, then " and ", or ", ". */

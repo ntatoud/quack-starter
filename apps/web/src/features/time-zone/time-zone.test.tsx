@@ -1,41 +1,65 @@
 import type { User } from "@quack/contracts/identity/user";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
+import type { Locator } from "vite-plus/test/browser";
 
+import type { ReadonlyRequest } from "#/lib/readonly-request.ts";
 import { currentUserQueryOptions } from "#/features/identity/index.ts";
+import { createOverrides, failed } from "#/testing/overrides.ts";
+import type { Overrides } from "#/testing/overrides.ts";
 import { renderApp, testUser } from "#/testing/render-app.tsx";
-import type { ApiHandler } from "#/testing/render-app.tsx";
+import type { ApiHandler, RenderedApp } from "#/testing/render-app.tsx";
+import { said } from "#/testing/said.ts";
 
 vi.setConfig({ testTimeout: 15_000 });
 
 const ada = testUser({ email: "ada@quack.dev", id: "user-ada", timeZone: "Europe/Paris" });
 
-/** The time zone of the Current User, kept in memory: a test replaces how it answers in `overrides`. */
-function timeZoneApi(user: typeof User.Encoded) {
-  const requests: { readonly method: string; readonly url: URL; readonly body: unknown }[] = [];
+interface SentRequest {
+  readonly method: string;
+  readonly url: Readonly<URL>;
+  readonly body: unknown;
+}
 
-  const overrides: Partial<Record<"update", ApiHandler>> = {};
+interface TimeZoneApi extends Overrides<"update"> {
+  readonly handler: ApiHandler;
+  readonly sent: () => readonly SentRequest[];
+}
 
-  async function handler(request: Request): Promise<Response> {
+interface TimeZonePage extends RenderedApp {
+  readonly api: TimeZoneApi;
+  readonly save: Locator;
+  readonly timeZone: Locator;
+}
+
+/** The time zone of the Current User, kept in memory: a test replaces how it answers with `override`. */
+function timeZoneApi(user: typeof User.Encoded): TimeZoneApi {
+  const requests: SentRequest[] = [];
+
+  const overrides = createOverrides<"update">();
+
+  async function handler(request: ReadonlyRequest): Promise<Response> {
     requests.push({
       body: await request.clone().json(),
       method: request.method,
       url: new URL(request.url),
     });
 
-    if (overrides.update !== undefined) return await overrides.update(request);
+    const answered = overrides.answerOf("update");
+
+    if (answered !== undefined) return await answered(request);
 
     return Response.json({ ...user, ...(await request.json()) });
   }
 
-  function sent() {
+  function sent(): readonly SentRequest[] {
     return requests.filter((request) => request.url.pathname === "/api/me/time-zone");
   }
 
-  return { handler, overrides, sent };
+  return { ...overrides, handler, sent };
 }
 
-async function open() {
+async function open(): Promise<TimeZonePage> {
   const api = timeZoneApi(ada);
   const app = await renderApp("/app/settings/profile", { api: api.handler, currentUser: ada });
 
@@ -46,13 +70,6 @@ async function open() {
     save: page.getByRole("button", { name: "Save" }).last(),
     timeZone: page.getByRole("combobox", { name: "Time zone" }),
   };
-}
-
-function said() {
-  return page
-    .getByRole("status")
-    .elements()
-    .map((status) => status.textContent);
 }
 
 describe("the time zone on the Profile settings page", () => {
@@ -88,7 +105,7 @@ describe("the time zone on the Profile settings page", () => {
     expect.hasAssertions();
 
     const form = await open();
-    form.api.overrides.update = () => new Response(null, { status: 500 });
+    form.api.override("update", failed);
 
     await form.timeZone.fill("tokyo");
     await page.getByRole("option", { name: "Asia/Tokyo" }).click();

@@ -49,26 +49,38 @@ function changeSentence(
   added: readonly Permission[],
   removed: readonly Permission[],
 ): readonly SentencePart[] {
-  return [
-    words("name", name),
-    ...(added.length > 0
-      ? [
-          words("gains", " gains "),
-          { _tag: "Permissions", key: "added", permissions: added } as const,
-        ]
-      : []),
-    ...(added.length > 0 && removed.length > 0 ? [words("and", " and")] : []),
-    ...(removed.length > 0
-      ? [
-          words("loses", " loses "),
-          { _tag: "Permissions", key: "removed", permissions: removed } as const,
-        ]
-      : []),
-    words("end", ", from its next call."),
-  ];
+  const parts: SentencePart[] = [words("name", name)];
+
+  if (added.length > 0) {
+    parts.push(words("gains", " gains "), {
+      _tag: "Permissions",
+      key: "added",
+      permissions: added,
+    });
+  }
+
+  if (added.length > 0 && removed.length > 0) parts.push(words("and", " and"));
+
+  if (removed.length > 0) {
+    parts.push(words("loses", " loses "), {
+      _tag: "Permissions",
+      key: "removed",
+      permissions: removed,
+    });
+  }
+
+  parts.push(words("end", ", from its next call."));
+
+  return parts;
 }
 
-function Badges({ permissions }: { permissions: readonly Permission[] }) {
+function textOf(part: SentencePart): string {
+  if (part._tag === "Words") return part.text;
+
+  return listOf(part.permissions);
+}
+
+function badges(permissions: readonly Permission[]): readonly ReactElement[] {
   return listParts(permissions).map(({ separator, word }) => (
     <Fragment key={word}>
       {separator}
@@ -81,11 +93,11 @@ function Badges({ permissions }: { permissions: readonly Permission[] }) {
  * The User chooses the Permissions of the Grant, fewer or more, then reviews what changes before it does: all at once,
  * on confirm. Never none, which revoking covers.
  */
-export function EditGrantPermissions({ grant }: { grant: Grant }): ReactElement {
+export function EditGrantPermissions({ grant }: Readonly<{ grant: Grant }>): ReactElement {
   const { name } = grant.aiClient;
   const [state, send, can] = useFsm(editGrantMachine);
   const { ticked } = state.context;
-  const step = state.value === "closed" ? state.context.closedOn : state.value;
+  const step = state.context.closedOn ?? state.value;
 
   const change = useMutation(api.grants.changePermissions.mutationOptions(invalidateGrants));
 
@@ -95,9 +107,7 @@ export function EditGrantPermissions({ grant }: { grant: Grant }): ReactElement 
   const sentence = changeSentence(name, added, removed);
 
   // As text for a screen reader and an agent.
-  const consequence = sentence
-    .map((part) => (part._tag === "Words" ? part.text : listOf(part.permissions)))
-    .join("");
+  const consequence = sentence.map((part) => textOf(part)).join("");
 
   return (
     <Dialog
@@ -106,7 +116,9 @@ export function EditGrantPermissions({ grant }: { grant: Grant }): ReactElement 
         // Closing while the request runs would hide whether it succeeded.
         if (change.isPending) return;
         change.reset();
-        send(next ? { held: grant.permissions, type: "open" } : { type: "close" });
+
+        if (next) send({ held: grant.permissions, type: "open" });
+        else send({ type: "close" });
       }}
     >
       <DialogTrigger
@@ -115,7 +127,7 @@ export function EditGrantPermissions({ grant }: { grant: Grant }): ReactElement 
         Edit
       </DialogTrigger>
       <DialogContent showCloseButton={false}>
-        {step === "reviewing" ? (
+        {step === "reviewing" && (
           <>
             <DialogHeader>
               <DialogTitle>{title}</DialogTitle>
@@ -123,18 +135,17 @@ export function EditGrantPermissions({ grant }: { grant: Grant }): ReactElement 
                 {/* A badge is a box of its own, which a screen reader would set apart from the comma after it. */}
                 <span className="sr-only">{consequence}</span>
                 <span aria-hidden>
-                  {sentence.map((part) =>
-                    part._tag === "Words" ? (
-                      <Fragment key={part.key}>{part.text}</Fragment>
-                    ) : (
-                      <Badges key={part.key} permissions={part.permissions} />
-                    ),
-                  )}
+                  {sentence.map((part) => (
+                    <Fragment key={part.key}>
+                      {part._tag === "Words" && part.text}
+                      {part._tag === "Permissions" && badges(part.permissions)}
+                    </Fragment>
+                  ))}
                 </span>
               </DialogDescription>
             </DialogHeader>
             <p role="alert" className="text-sm text-destructive empty:hidden">
-              {change.isError ? `Could not change ${name}'s permissions. Try again.` : ""}
+              {change.isError && `Could not change ${name}'s permissions. Try again.`}
             </p>
             <DialogFooter>
               <Button
@@ -166,7 +177,8 @@ export function EditGrantPermissions({ grant }: { grant: Grant }): ReactElement 
               </Button>
             </DialogFooter>
           </>
-        ) : (
+        )}
+        {step !== "reviewing" && (
           <>
             <DialogHeader>
               <DialogTitle>Edit {name}&apos;s permissions</DialogTitle>

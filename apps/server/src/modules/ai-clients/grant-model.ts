@@ -79,19 +79,19 @@ const grantModel = setup({
   },
 });
 
-type GrantModelState = typeof grantModel.initialState;
+type GrantModelState = Readonly<typeof grantModel.initialState>;
 
-type GrantModelEvent = Parameters<typeof grantModel.transition>[1];
+type GrantModelEvent = Readonly<Parameters<typeof grantModel.transition>[1]>;
 
 // An FSM patches context and never drops a key on leaving a state: the key reads only what the state declares.
-function keyOf(snapshot: GrantModelState) {
-  return snapshot.value === "granted" || snapshot.value === "ended"
-    ? `${snapshot.value} ${String(snapshot.context.holdsTradedToken)}`
-    : snapshot.value;
+function keyOf(snapshot: GrantModelState): string {
+  if (snapshot.value !== "granted" && snapshot.value !== "ended") return snapshot.value;
+
+  return `${snapshot.value} ${String(snapshot.context.holdsTradedToken)}`;
 }
 
 /** The AI Client presents a traded token only when it holds one. */
-function canSend(snapshot: GrantModelState, event: GrantModelEvent) {
+function canSend(snapshot: GrantModelState, event: GrantModelEvent): boolean {
   return (
     takesEvent(grantModel, snapshot, event) &&
     (event.type !== "replay" ||

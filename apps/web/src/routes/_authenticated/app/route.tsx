@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { createFileRoute, useRouteContext } from "@tanstack/react-router";
 import { ListTodoIcon, SettingsIcon, ShieldIcon } from "lucide-react";
 
@@ -11,7 +12,7 @@ import {
   TabBar,
 } from "#/features/layout/index.ts";
 
-function AppLayout() {
+function AppLayout(): ReactElement {
   const admin = isAdmin(useRouteContext({ from: "/_authenticated/app" }).currentUser);
 
   return (

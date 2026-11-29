@@ -20,18 +20,16 @@ import { api } from "#/lib/api.ts";
 
 const decodePayload = Schema.decodeSync(PasswordChangePayload);
 
-function failure(cause: unknown) {
+function failure(cause: unknown): FieldRefusedError | SubmitFailedError {
   if (Schema.is(WrongPassword)(cause))
     return new FieldRefusedError("currentPassword", "This is not your current password.", {
       cause,
     });
 
-  return new SubmitFailedError(
-    Schema.is(TooManyAttempts)(cause)
-      ? tooManyAttemptsMessage(cause.retryAfter)
-      : "Could not change the password. Try again.",
-    { cause },
-  );
+  if (Schema.is(TooManyAttempts)(cause))
+    return new SubmitFailedError(tooManyAttemptsMessage(cause.retryAfter), { cause });
+
+  return new SubmitFailedError("Could not change the password. Try again.", { cause });
 }
 
 /** Makes a Password Change: the other devices signed in are signed out, this one stays. */

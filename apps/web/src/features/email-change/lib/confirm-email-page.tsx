@@ -13,15 +13,15 @@ export function ConfirmEmailPage(): ReactElement {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { token } = useSearch({ from: "/_link/confirm-email" });
+  const expired = token === undefined;
 
   return (
     <GuestCard
       title="Confirm your new email"
       description="It becomes the one you sign in with. You stay signed in on your devices."
     >
-      {token === undefined ? (
-        <ExpiredEmailLink />
-      ) : (
+      {expired && <ExpiredEmailLink />}
+      {!expired && (
         <ConfirmEmail
           token={token}
           onConfirmed={async () => {

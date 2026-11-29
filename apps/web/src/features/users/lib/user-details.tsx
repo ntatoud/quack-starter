@@ -48,12 +48,21 @@ const invalidateUsers = invalidating(api.users.key());
 
 const changeFailed = "Could not change the user. Try again.";
 
-function Failure({ message }: { message: string | undefined }) {
+function Failure({ message }: Readonly<{ message: string | undefined }>): ReactElement {
   return (
     <p role="alert" className="text-sm text-destructive empty:hidden">
       {message ?? ""}
     </p>
   );
+}
+
+/** What the dialog reads from the actions of its user: whether it shows, whether a request runs, how it ended. */
+interface ConfirmDialog {
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly busy: boolean;
+  readonly failure: string | undefined;
+  readonly onConfirm: () => void;
 }
 
 /** Asks before `onConfirm`, and stays open until it succeeds: a failure is said in the dialog, which can be retried. */
@@ -64,22 +73,15 @@ function ConfirmButton({
   confirmLabel = label,
   destructive = false,
   dialog: { open, onOpenChange, busy, failure, onConfirm },
-}: {
+}: Readonly<{
   label: string;
   title: string;
   description: string;
   /** Not part of the trigger's label for a `destructive` one: an agent pressing it must not match the trigger. */
   confirmLabel?: string;
   destructive?: boolean;
-  /** What the dialog reads from the actions of its user: whether it shows, whether a request runs, how it ended. */
-  dialog: {
-    open: boolean;
-    onOpenChange: (open: boolean) => void;
-    busy: boolean;
-    failure: string | undefined;
-    onConfirm: () => void;
-  };
-}) {
+  dialog: ConfirmDialog;
+}>): ReactElement {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogTrigger
@@ -111,36 +113,43 @@ function ConfirmButton({
   );
 }
 
-function UserActions({ user }: { user: User }) {
+function UserActions({ user }: Readonly<{ user: User }>): ReactElement {
   const [state, send] = useFsm(userActionsMachine);
   const change = useMutation(api.users.update.mutationOptions(invalidateUsers));
   const remove = useDeleteUser(user.id);
   const busy = state.value === "changing" || state.value === "confirming";
 
   const settled = {
-    onError: () => send({ type: "failed" }),
-    onSuccess: () => send({ type: "succeeded" }),
+    onError: (): void => {
+      send({ type: "failed" });
+    },
+    onSuccess: (): void => {
+      send({ type: "succeeded" });
+    },
   };
 
-  function applyNow(payload: UserChanges) {
+  function applyNow(payload: UserChanges): void {
     if (send({ type: "apply" })) change.mutate({ params: { id: user.id }, payload }, settled);
   }
 
   const asked = state.context.which ?? null;
 
-  function confirmed(which: Confirmed, failure: string, run: () => void) {
+  function confirmed(which: Confirmed, failure: string, run: () => void): ConfirmDialog {
     return {
       busy,
       failure: state.value === "confirmFailed" ? failure : undefined,
       onConfirm: () => {
         if (send({ type: "confirm" })) run();
       },
-      onOpenChange: (open: boolean) => send(open ? { type: "ask", which } : { type: "dismiss" }),
+      onOpenChange: (open) => {
+        if (open) send({ type: "ask", which });
+        else send({ type: "dismiss" });
+      },
       open: asked === which,
     };
   }
 
-  function confirmedChange(payload: UserChanges) {
+  function confirmedChange(payload: UserChanges): () => void {
     return () => {
       change.mutate({ params: { id: user.id }, payload }, settled);
     };
@@ -151,7 +160,7 @@ function UserActions({ user }: { user: User }) {
   return (
     <div className="flex flex-col gap-2 sm:items-end">
       <div className="flex flex-wrap gap-2">
-        {user.role === "admin" ? (
+        {user.role === "admin" && (
           <Button
             variant="outline"
             size="sm"
@@ -162,7 +171,8 @@ function UserActions({ user }: { user: User }) {
           >
             Remove admin
           </Button>
-        ) : (
+        )}
+        {user.role === "user" && (
           <ConfirmButton
             label="Make admin"
             title={`Make ${name} an admin?`}
@@ -209,7 +219,10 @@ function UserActions({ user }: { user: User }) {
   );
 }
 
-function Facts({ title, children }: { title: string; children: ReactNode }) {
+function Facts({
+  title,
+  children,
+}: Readonly<{ title: string; children: ReactNode }>): ReactElement {
   return (
     <section className="flex flex-col gap-2">
       <h3 className="text-sm font-medium">{title}</h3>
@@ -218,12 +231,12 @@ function Facts({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function FactList({ children }: { children: ReactNode }) {
+function FactList({ children }: Readonly<{ children: ReactNode }>): ReactElement {
   return <dl className="divide-y text-sm">{children}</dl>;
 }
 
 // The term keeps a narrow column, so its value reads next to it however wide the card is.
-function Fact({ term, children }: { term: string; children: ReactNode }) {
+function Fact({ term, children }: Readonly<{ term: string; children: ReactNode }>): ReactElement {
   return (
     <div className="grid gap-x-4 gap-y-1 px-5 py-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
       <dt className="text-muted-foreground">{term}</dt>
@@ -232,11 +245,29 @@ function Fact({ term, children }: { term: string; children: ReactNode }) {
   );
 }
 
-function NoValue() {
+function NoValue(): ReactElement {
   return <span className="text-muted-foreground">None</span>;
 }
 
-function UserOverview({ user, now, canChange }: { user: User; now: Date; canChange: boolean }) {
+type Profile = NonNullable<User["profile"]>;
+
+function teamValue(team: Profile["team"]): ReactNode {
+  if (team === null) return <NoValue />;
+
+  return labelOf("team", team);
+}
+
+function countryValue(country: Profile["country"]): ReactNode {
+  if (country === null) return <NoValue />;
+
+  return <CountryCell code={country} />;
+}
+
+function UserOverview({
+  user,
+  now,
+  canChange,
+}: Readonly<{ user: User; now: Date; canChange: boolean }>): ReactElement {
   const { profile } = user;
 
   return (
@@ -257,17 +288,14 @@ function UserOverview({ user, now, canChange }: { user: User; now: Date; canChan
         {canChange && <UserActions user={user} />}
       </section>
       <Facts title="Profile">
-        {profile === null ? (
+        {profile === null && (
           <p className="px-5 py-3 text-sm text-muted-foreground">No profile yet.</p>
-        ) : (
+        )}
+        {profile !== null && (
           <FactList>
-            <Fact term="Team">
-              {profile.team === null ? <NoValue /> : labelOf("team", profile.team)}
-            </Fact>
+            <Fact term="Team">{teamValue(profile.team)}</Fact>
             <Fact term="Job title">{profile.jobTitle || <NoValue />}</Fact>
-            <Fact term="Country">
-              {profile.country === null ? <NoValue /> : <CountryCell code={profile.country} />}
-            </Fact>
+            <Fact term="Country">{countryValue(profile.country)}</Fact>
           </FactList>
         )}
       </Facts>
@@ -289,24 +317,31 @@ function UserOverview({ user, now, canChange }: { user: User; now: Date; canChan
 }
 
 /** `canChange` is false on the Admin's own page: they cannot change their own access. */
-export function UserDetails({ id, canChange }: { id: UserId; canChange: boolean }): ReactElement {
+export function UserDetails({
+  id,
+  canChange,
+}: Readonly<{ id: UserId; canChange: boolean }>): ReactElement {
   const user = useQuery(userQueryOptions(id));
 
   return matchQuery(user, {
-    Error: ({ error }) =>
-      error._tag === "UserNotFound" ? (
-        <Empty className="border border-dashed">
-          <EmptyHeader role="alert">
-            <EmptyTitle>No such user</EmptyTitle>
-            <EmptyDescription>They may have been removed, or the link is wrong.</EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent>
-            <ButtonLink to="/admin/users" variant="outline" size="sm">
-              See every user
-            </ButtonLink>
-          </EmptyContent>
-        </Empty>
-      ) : (
+    Error: ({ error }) => {
+      if (error._tag === "UserNotFound") {
+        return (
+          <Empty className="border border-dashed">
+            <EmptyHeader role="alert">
+              <EmptyTitle>No such user</EmptyTitle>
+              <EmptyDescription>They may have been removed, or the link is wrong.</EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              <ButtonLink to="/admin/users" variant="outline" size="sm">
+                See every user
+              </ButtonLink>
+            </EmptyContent>
+          </Empty>
+        );
+      }
+
+      return (
         <Empty className="border border-dashed">
           <EmptyHeader role="alert">
             <EmptyTitle>Could not load the user</EmptyTitle>
@@ -325,7 +360,8 @@ export function UserDetails({ id, canChange }: { id: UserId; canChange: boolean 
             </Button>
           </EmptyContent>
         </Empty>
-      ),
+      );
+    },
     // Relative dates count from when the User was fetched, so the render stays pure.
     Pending: () => (
       <>

@@ -6,13 +6,19 @@ import type { ChildProcess } from "effect/process";
 
 import { devDatabaseUrl, devDatabaseUrlOrDie } from "#/dev/dev-database.ts";
 
-function commandLine(command: ChildProcess.Command) {
-  return command._tag === "StandardCommand"
-    ? CommandLine.display([command.command, ...command.args])
-    : "a pipe";
+function commandLine(command: ChildProcess.Command): string {
+  if (command._tag !== "StandardCommand") return "a pipe";
+
+  return CommandLine.display([command.command, ...command.args]);
 }
 
-function spawnerAnswering(exitCodeOf: (commandLine: string) => number) {
+/** A spawner whose commands exit with the code `exitCodeOf` gives, and the command lines it ran. */
+interface AnsweringSpawner {
+  readonly layer: Layer.Layer<ChildProcessSpawner.ChildProcessSpawner>;
+  readonly ran: readonly string[];
+}
+
+function spawnerAnswering(exitCodeOf: (commandLine: string) => number): AnsweringSpawner {
   const ran: string[] = [];
 
   const layer = Layer.succeed(
@@ -32,8 +38,10 @@ function spawnerAnswering(exitCodeOf: (commandLine: string) => number) {
   return { layer, ran };
 }
 
-function composeFails(line: string) {
-  return line.includes("compose") ? 17 : 0;
+function composeFails(line: string): number {
+  if (line.includes("compose")) return 17;
+
+  return 0;
 }
 
 describe("devDatabaseUrl()", () => {

@@ -30,9 +30,9 @@ type LinkTokenRow = typeof LinkTokenRow.Type;
 const OfUser = LinkTokenRow.mapFields(Struct.pick(["userId", "purpose"]));
 
 function linkOf(row: LinkTokenRow, now: DateTime.Utc): Option.Option<Link> {
-  return DateTime.isGreaterThanOrEqualTo(now, row.expiresAt)
-    ? Option.none()
-    : Option.some({ newEmail: row.newEmail, userId: row.userId });
+  if (DateTime.isGreaterThanOrEqualTo(now, row.expiresAt)) return Option.none();
+
+  return Option.some({ newEmail: row.newEmail, userId: row.userId });
 }
 
 const linkNow = Effect.fnUntraced(function* linkNow(row: Option.Option<LinkTokenRow>) {
@@ -84,7 +84,7 @@ export class LinkTokens extends Context.Service<
       const digest = yield* Digest.Digest;
       const execute = yield* executor;
 
-      function sha256Hex(token: string) {
+      function sha256Hex(token: string): Effect.Effect<string> {
         return digest.digestHex(Digest.sha256, new TextEncoder().encode(token));
       }
 

@@ -31,10 +31,12 @@ const hashOfKnownPassword = Effect.gen(function* hashOfKnownPassword() {
 
 type ApiGroups = typeof Api extends HttpApi.HttpApi<string, infer Groups> ? Groups : never;
 
-function withCookie(cookie?: string) {
-  return HttpApiMiddleware.layerClient(Authentication, ({ next, request }) =>
-    next(cookie === undefined ? request : HttpClientRequest.setHeader(request, "cookie", cookie)),
-  );
+function withCookie(cookie?: string): Layer.Layer<HttpApiMiddleware.ForClient<Authentication>> {
+  return HttpApiMiddleware.layerClient(Authentication, ({ next, request }) => {
+    if (cookie === undefined) return next(request);
+
+    return next(HttpClientRequest.setHeader(request, "cookie", cookie));
+  });
 }
 
 type ApiId = typeof Api extends HttpApi.HttpApi<infer Id, infer _Groups> ? Id : never;

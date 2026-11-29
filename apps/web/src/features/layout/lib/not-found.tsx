@@ -10,8 +10,14 @@ import { useLocation } from "@tanstack/react-router";
 
 import { ButtonLink } from "#/components/button-link.tsx";
 
+function homeOf(pathname: string): "/admin" | "/app" {
+  if (/^\/admin(?:\/|$)/u.test(pathname)) return "/admin";
+
+  return "/app";
+}
+
 export function NotFound(): ReactElement {
-  const inAdmin = useLocation({ select: ({ pathname }) => /^\/admin(?:\/|$)/u.test(pathname) });
+  const home = useLocation({ select: ({ pathname }) => homeOf(pathname) });
 
   return (
     <Empty className="min-h-svh">
@@ -23,7 +29,7 @@ export function NotFound(): ReactElement {
         <EmptyDescription>This page does not exist.</EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
-        <ButtonLink to={inAdmin ? "/admin" : "/app"} variant="outline" size="sm">
+        <ButtonLink to={home} variant="outline" size="sm">
           Back home
         </ButtonLink>
       </EmptyContent>

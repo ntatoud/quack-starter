@@ -13,12 +13,12 @@ const roles: readonly Role[] = ["user", "admin"];
 
 export function DevQuickSignIn({
   onSignedIn,
-}: {
+}: Readonly<{
   onSignedIn: (user: User) => void | Promise<void>;
-}): ReactElement {
+}>): ReactElement {
   const signIn = useMutation(api.sessions.signIn.mutationOptions({ onSuccess: onSignedIn }));
 
-  function signInAs(role: Role) {
+  function signInAs(role: Role): void {
     const payload = decodeSignInPayload({ email: devAccounts[role], password: devPassword });
     signIn.mutate({ payload });
   }

@@ -22,6 +22,7 @@ import {
   lastUseResolution,
   refreshTokenBytes,
 } from "#/modules/ai-clients/lib/grant.ts";
+import type { AuthorizationCode } from "#/modules/ai-clients/lib/authorization-code.ts";
 import type { Grant, TokenTerms } from "#/modules/ai-clients/lib/grant.ts";
 import { grantQueries } from "#/modules/ai-clients/lib/grant-queries.ts";
 import { makeAttemptLimiter } from "#/modules/sessions/index.ts";
@@ -30,7 +31,10 @@ import { grantCaller } from "#/modules/permissions/index.ts";
 import type { Caller } from "#/modules/permissions/index.ts";
 import { Users } from "#/modules/users/index.ts";
 
-function refused(error: TokenRequestRefused["error"], error_description: string) {
+function refused(
+  error: TokenRequestRefused["error"],
+  error_description: string,
+): TokenRequestRefused {
   return TokenRequestRefused.make({ error, error_description });
 }
 
@@ -58,15 +62,19 @@ function secretsOf(
     }
 
     case "authorization_code": {
-      return params.code === undefined || params.code_verifier === undefined
-        ? Effect.fail(refused("invalid_request", "code and code_verifier are required."))
-        : Effect.succeed({ _tag: "Code", code: params.code, verifier: params.code_verifier });
+      if (params.code === undefined || params.code_verifier === undefined) {
+        return Effect.fail(refused("invalid_request", "code and code_verifier are required."));
+      }
+
+      return Effect.succeed({ _tag: "Code", code: params.code, verifier: params.code_verifier });
     }
 
     case "refresh_token": {
-      return params.refresh_token === undefined
-        ? Effect.fail(refused("invalid_request", "refresh_token is required."))
-        : Effect.succeed({ _tag: "RefreshToken", refreshToken: params.refresh_token });
+      if (params.refresh_token === undefined) {
+        return Effect.fail(refused("invalid_request", "refresh_token is required."));
+      }
+
+      return Effect.succeed({ _tag: "RefreshToken", refreshToken: params.refresh_token });
     }
 
     default: {
@@ -82,12 +90,15 @@ function secretsOf(
 
 // A guess at a code or a refresh token counts against the address, a malformed request does not. The token endpoint
 // never answers `invalid_client`: an AI Client has no secret, and a wrong `client_id` is an `invalid_grant`.
-function isCountedFailure(exit: Exit.Exit<unknown, TokenRequestRefused>) {
+function isCountedFailure(exit: Exit.Exit<unknown, TokenRequestRefused>): boolean {
   return Option.exists(Exit.findErrorOption(exit), ({ error }) => error === "invalid_grant");
 }
 
 /** The Permissions in every one of `sets`, in the order of the first. */
-function held(first: readonly Permission[], ...others: readonly (readonly Permission[])[]) {
+function held(
+  first: readonly Permission[],
+  ...others: readonly (readonly Permission[])[]
+): Permission[] {
   return first.filter((permission) => others.every((set) => set.includes(permission)));
 }
 
@@ -135,7 +146,7 @@ export class Grants extends Context.Service<
       const mcpResource = `${yield* ServerConfig.publicOrigin}${MCP_PATH}`;
 
       // RFC 7636 s4.6: the challenge is the base64url of the verifier's SHA-256.
-      function challengeOf(verifier: string) {
+      function challengeOf(verifier: string): Effect.Effect<string> {
         return Effect.map(
           digest.digest(Digest.sha256, new TextEncoder().encode(verifier)),
           Base64Url.encode,
@@ -146,7 +157,7 @@ export class Grants extends Context.Service<
       function redeem(
         params: TokenRequestParams,
         { code, verifier }: Extract<TokenRequestSecrets, { _tag: "Code" }>,
-      ) {
+      ): Effect.Effect<AuthorizationCode, TokenRequestRefused> {
         return Effect.gen(function* runRedeem() {
           // Taken before anything is checked: a code whose exchange fails is spent, so it cannot be tried again.
           const found = yield* codes.take(yield* sha256Hex(digest, code));
@@ -174,13 +185,11 @@ export class Grants extends Context.Service<
       }
 
       /** A new token, and its hash, the only part of it Quack keeps. */
-      function newToken(bytes: number) {
-        return Effect.gen(function* runNewToken() {
-          const token = Base64Url.encode(yield* random.randomBytes(bytes));
+      const newToken = Effect.fnUntraced(function* newToken(bytes: number) {
+        const token = Base64Url.encode(yield* random.randomBytes(bytes));
 
-          return { token, tokenHash: yield* sha256Hex(digest, token) };
-        });
-      }
+        return { token, tokenHash: yield* sha256Hex(digest, token) };
+      });
 
       /** New tokens of the Grant, as Quack keeps them and as the AI Client gets them. */
       const tokensOf = Effect.fnUntraced(function* tokensOf(grantId: GrantId, terms: TokenTerms) {
@@ -298,7 +307,7 @@ export class Grants extends Context.Service<
         return tokens.response;
       });
 
-      function activeGrantsOf(userId: UserId) {
+      function activeGrantsOf(userId: UserId): Effect.Effect<readonly Grant[]> {
         return Effect.gen(function* runActiveGrantsOf() {
           const now = yield* DateTime.now;
 
@@ -381,13 +390,15 @@ export class Grants extends Context.Service<
           return yield* Effect.gen(function* runExchange() {
             const secrets = yield* secretsOf(params);
 
-            return yield* secrets._tag === "Code"
-              ? exchangeCode(params, secrets)
-              : refresh(params, secrets.refreshToken);
+            if (secrets._tag === "Code") return yield* exchangeCode(params, secrets);
+
+            return yield* refresh(params, secrets.refreshToken);
           }).pipe(
-            Effect.onExit((exit) =>
-              isCountedFailure(exit) ? Effect.void : limiter.giveBack(failures),
-            ),
+            Effect.onExit((exit) => {
+              if (isCountedFailure(exit)) return Effect.void;
+
+              return limiter.giveBack(failures);
+            }),
           );
         }),
         listOf: Effect.fn("Grants.listOf")(function* listOf(userId) {

@@ -24,9 +24,11 @@ const NO_RULE = {
 
 const NO_REASON = { message: "Say why after ` -- `: the reason is what a reviewer judges." };
 
-const forbidden = (rules: string) => ({
-  message: `${rules} cannot be disabled: change the code, or the rule's options in vite.config.ts.`,
-});
+function forbidden(rules: string): RuleTester.Error {
+  return {
+    message: `${rules} cannot be disabled: change the code, or the rule's options in vite.config.ts.`,
+  };
+}
 
 new ConfiguredRuleTester().run("disable-directives", rule, {
   invalid: [

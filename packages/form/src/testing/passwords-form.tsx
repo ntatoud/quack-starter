@@ -40,10 +40,10 @@ function ignore(): void {
 export function PasswordsForm({
   onSubmit = ignore,
   password = "",
-}: {
+}: Readonly<{
   onSubmit?: () => void | Promise<void>;
   password?: string;
-}): ReactElement {
+}>): ReactElement {
   const form = useAppForm({
     ...schemaFormOptions(Passwords, { confirmation: "", password }),
     onSubmit,

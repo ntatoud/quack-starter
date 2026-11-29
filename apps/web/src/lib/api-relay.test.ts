@@ -5,6 +5,7 @@ import { gzipSync } from "node:zlib";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { ApiRelayHandler } from "#/lib/api-relay.ts";
+import type { ApiRelayHandleResult } from "#/lib/api-relay.ts";
 
 vi.setConfig({ testTimeout: 5000 });
 
@@ -37,9 +38,9 @@ const upstream = createServer((request, response) => {
 
 const { promise: listening, resolve: listened } = Promise.withResolvers<URL>();
 
-async function startUpstream(): Promise<void> {
+async function startUpstream(answer: typeof ok = ok): Promise<void> {
   received.length = 0;
-  reply.current = ok;
+  reply.current = answer;
 
   if (!upstream.listening) {
     // Never closed: the worker's end takes it down, and `unref` keeps it from holding the worker up.
@@ -55,10 +56,10 @@ async function startUpstream(): Promise<void> {
 }
 
 async function handle(
-  url: URL,
+  url: Readonly<URL>,
   path: string,
   request: { init?: RequestInit | undefined; clientIp?: string | undefined } = {},
-) {
+): Promise<ApiRelayHandleResult> {
   return await new ApiRelayHandler({ url }).handle(
     new Request(new URL(path, "http://web.test"), request.init),
     { context: { clientIp: request.clientIp }, prefix: "/api" },
@@ -69,7 +70,7 @@ async function relay(
   path: string,
   init?: RequestInit,
   clientIp: string | undefined = "203.0.113.7",
-) {
+): Promise<Response> {
   const { response } = await handle(await listening, path, { clientIp, init });
 
   if (response === undefined) throw new Error(`${path} was not relayed`);
@@ -125,15 +126,13 @@ describe("the ApiRelayHandler", () => {
   it("returns every Set-Cookie header of the upstream, each as its own header", async () => {
     expect.hasAssertions();
 
-    await startUpstream();
-
-    reply.current = (response) => {
+    await startUpstream((response) => {
       response.setHeader("set-cookie", [
         "session=abc; Path=/; HttpOnly; SameSite=Lax",
         "theme=dark; Path=/",
       ]);
       response.end();
-    };
+    });
 
     const response = await relay("/api/sign-in", { method: "POST" });
 
@@ -175,12 +174,10 @@ describe("the ApiRelayHandler", () => {
   it("returns the status, the headers, and the body of the upstream, not those of its connection", async () => {
     expect.hasAssertions();
 
-    await startUpstream();
-
-    reply.current = (response) => {
+    await startUpstream((response) => {
       response.writeHead(404, { "content-type": "application/json" });
       response.end('{"_tag":"TodoNotFound"}');
-    };
+    });
 
     const response = await relay("/api/todos/missing/complete", { method: "POST" });
 
@@ -194,12 +191,10 @@ describe("the ApiRelayHandler", () => {
   it("returns a response with no body as it is", async () => {
     expect.hasAssertions();
 
-    await startUpstream();
-
-    reply.current = (response) => {
+    await startUpstream((response) => {
       response.writeHead(204);
       response.end();
-    };
+    });
 
     const response = await relay("/api/todos/42", { method: "DELETE" });
 
@@ -210,12 +205,10 @@ describe("the ApiRelayHandler", () => {
   it("returns the length of a body it did not decode", async () => {
     expect.hasAssertions();
 
-    await startUpstream();
-
-    reply.current = (response) => {
+    await startUpstream((response) => {
       response.writeHead(200, { "content-length": 19, "content-type": "application/json" });
       response.end();
-    };
+    });
 
     const response = await relay("/api/todos", { method: "HEAD" });
 
@@ -225,12 +218,10 @@ describe("the ApiRelayHandler", () => {
   it("returns a redirect to the client and does not follow it", async () => {
     expect.hasAssertions();
 
-    await startUpstream();
-
-    reply.current = (response) => {
+    await startUpstream((response) => {
       response.writeHead(302, { location: "/api/elsewhere" });
       response.end();
-    };
+    });
 
     const response = await relay("/api/todos");
 
@@ -242,16 +233,15 @@ describe("the ApiRelayHandler", () => {
   it("returns a compressed body decoded, without the headers of its encoding", async () => {
     expect.hasAssertions();
 
-    await startUpstream();
     const body = gzipSync('{"compressed":true}');
-    reply.current = (response) => {
+    await startUpstream((response) => {
       response.writeHead(200, {
         "content-encoding": "gzip",
         "content-length": body.length,
         "content-type": "application/json",
       });
       response.end(body);
-    };
+    });
 
     const response = await relay("/api/todos", { headers: { "accept-encoding": "gzip" } });
 

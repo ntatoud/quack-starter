@@ -1,9 +1,13 @@
 import { Effect, Schema } from "effect";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
+import type { Locator } from "vite-plus/test/browser";
 
+import type { ReadonlyRequest } from "#/lib/readonly-request.ts";
+import { createOverrides } from "#/testing/overrides.ts";
+import type { Overrides } from "#/testing/overrides.ts";
 import { renderApp, testUser } from "#/testing/render-app.tsx";
-import type { ApiHandler } from "#/testing/render-app.tsx";
+import type { ApiHandler, RenderedApp } from "#/testing/render-app.tsx";
 
 vi.setConfig({ testTimeout: 15_000 });
 
@@ -17,27 +21,35 @@ const decodeRequest = Schema.decodeEffect(Schema.fromJsonString(NewEmailRequest)
 
 type Endpoint = "me" | "request" | "cancel" | "confirm";
 
-function endpointOf(request: Request): Endpoint | undefined {
+function endpointOf(request: ReadonlyRequest): Endpoint | undefined {
   const { pathname } = new URL(request.url);
 
   if (pathname === "/api/me") return "me";
 
-  if (pathname === "/api/me/email-change")
-    return request.method === "DELETE" ? "cancel" : "request";
+  if (pathname === "/api/me/email-change") {
+    if (request.method === "DELETE") return "cancel";
+
+    return "request";
+  }
 
   if (pathname === "/api/email-change/confirm") return "confirm";
 
   return undefined;
 }
 
+interface EmailChangeApi extends Overrides<Endpoint> {
+  readonly handler: ApiHandler;
+  readonly sent: (endpoint: Endpoint) => readonly unknown[];
+}
+
 /**
  * The API of the Email Change, which keeps the pending email as the server does. A test replaces how one endpoint
- * answers in `overrides`, and reads what the pages sent with `sent`.
+ * answers with `override`, and reads what the pages sent with `sent`.
  */
-function emailChangeApi() {
+function emailChangeApi(): EmailChangeApi {
   let pendingEmail: string | null = null;
   const requests: { readonly endpoint: Endpoint; readonly body: unknown }[] = [];
-  const overrides: Partial<Record<Endpoint, ApiHandler>> = {};
+  const overrides = createOverrides<Endpoint>();
 
   const answer: Record<Endpoint, ApiHandler> = {
     cancel: () => {
@@ -55,48 +67,48 @@ function emailChangeApi() {
     },
   };
 
-  async function handler(request: Request): Promise<Response> {
+  async function handler(request: ReadonlyRequest): Promise<Response> {
     const endpoint = endpointOf(request);
 
     if (endpoint === undefined) return new Response(null, { status: 404 });
 
-    const text = request.method === "POST" ? await request.clone().text() : "";
+    const text = await request.clone().text();
     requests.push({ body: text === "" ? undefined : JSON.parse(text), endpoint });
 
-    return await (overrides[endpoint] ?? answer[endpoint])(request);
+    return await (overrides.answerOf(endpoint) ?? answer[endpoint])(request);
   }
 
-  function sent(endpoint: Endpoint) {
+  function sent(endpoint: Endpoint): readonly unknown[] {
     return requests.flatMap((request) => (request.endpoint === endpoint ? [request.body] : []));
   }
 
-  return { handler, overrides, sent };
+  return { ...overrides, handler, sent };
 }
 
 describe("the email settings page", () => {
-  function newEmail() {
+  function newEmail(): Locator {
     return page.getByRole("textbox", { name: "New email" });
   }
 
-  function currentPassword() {
+  function currentPassword(): Locator {
     return page.getByLabelText("Current password");
   }
 
-  function send() {
+  function send(): Locator {
     return page.getByRole("button", { name: "Send the link" });
   }
 
-  function cancel() {
+  function cancel(): Locator {
     return page.getByRole("button", { name: "Cancel the change" });
   }
 
-  async function open(api = emailChangeApi()) {
+  async function open(api = emailChangeApi()): Promise<EmailChangeApi> {
     await renderApp("/app/settings/email", { api: api.handler, currentUser: ada });
 
     return api;
   }
 
-  async function ask(email: string) {
+  async function ask(email: string): Promise<void> {
     await newEmail().fill(email);
     await currentPassword().fill(password);
     await send().click();
@@ -142,7 +154,7 @@ describe("the email settings page", () => {
     expect.hasAssertions();
 
     const api = emailChangeApi();
-    api.overrides.request = () => Response.json({ _tag: "WrongPassword" }, { status: 400 });
+    api.override("request", () => Response.json({ _tag: "WrongPassword" }, { status: 400 }));
     await open(api);
 
     await ask("new.ada@example.com");
@@ -160,7 +172,7 @@ describe("the email settings page", () => {
     expect.hasAssertions();
 
     const api = emailChangeApi();
-    api.overrides.request = () => Response.json({ _tag: "EmailAlreadyTaken" }, { status: 409 });
+    api.override("request", () => Response.json({ _tag: "EmailAlreadyTaken" }, { status: 409 }));
     await open(api);
 
     await ask("grace@example.com");
@@ -178,8 +190,9 @@ describe("the email settings page", () => {
     expect.hasAssertions();
 
     const api = emailChangeApi();
-    api.overrides.request = () =>
-      Response.json({ _tag: "TooManyAttempts", retryAfter: 120 }, { status: 429 });
+    api.override("request", () =>
+      Response.json({ _tag: "TooManyAttempts", retryAfter: 120 }, { status: 429 }),
+    );
     await open(api);
 
     await ask("new.ada@example.com");
@@ -193,11 +206,14 @@ describe("the email settings page", () => {
 });
 
 describe("the confirm email page", () => {
-  function confirm() {
+  function confirm(): Locator {
     return page.getByRole("button", { name: "Confirm this email" });
   }
 
-  async function open(api = emailChangeApi(), search = "?token=token-from-the-mail") {
+  async function open(
+    api = emailChangeApi(),
+    search = "?token=token-from-the-mail",
+  ): Promise<Pick<RenderedApp, "router"> & { readonly api: EmailChangeApi }> {
     const { router } = await renderApp(`/confirm-email${search}`, {
       api: api.handler,
       currentUser: ada,
@@ -221,7 +237,7 @@ describe("the confirm email page", () => {
     expect.hasAssertions();
 
     const api = emailChangeApi();
-    api.overrides.confirm = () => Response.json({ _tag: "ExpiredLink" }, { status: 410 });
+    api.override("confirm", () => Response.json({ _tag: "ExpiredLink" }, { status: 410 }));
     const { router } = await open(api);
 
     await confirm().click();
@@ -239,7 +255,7 @@ describe("the confirm email page", () => {
     expect.hasAssertions();
 
     const api = emailChangeApi();
-    api.overrides.confirm = () => Response.json({ _tag: "EmailAlreadyTaken" }, { status: 409 });
+    api.override("confirm", () => Response.json({ _tag: "EmailAlreadyTaken" }, { status: 409 }));
     const { router } = await open(api);
 
     await confirm().click();

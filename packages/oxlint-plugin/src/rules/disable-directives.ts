@@ -1,14 +1,19 @@
 import { defineRule } from "vite-plus/lint/plugins";
 
+import { configOf, stringsOf } from "#/rule-config.ts";
+
 const DIRECTIVE =
   /^\s*(?:oxlint|eslint)-(?<verb>disable|enable)(?<scope>-next-line|-line)?(?=\s|$)(?<rest>.*)$/su;
 
-type Options = readonly { readonly never: string[] }[];
-
 // `oxlint` takes a core rule with or without its `eslint/` prefix.
-const core = (rule: string) => rule.replace(/^eslint\//u, "");
+function core(rule: string): string {
+  return rule.replace(/^eslint\//u, "");
+}
 
-const complaintAbout = ({ groups }: RegExpExecArray, never: readonly string[]): string | null => {
+function complaintAbout(
+  groups: Readonly<Record<string, string>> | undefined,
+  never: readonly string[],
+): string | null {
   const { verb, scope, rest } = groups ?? {};
 
   if (verb === "enable" || scope === undefined) {
@@ -37,13 +42,12 @@ const complaintAbout = ({ groups }: RegExpExecArray, never: readonly string[]): 
   }
 
   return null;
-};
+}
 
 export const disableDirectives = defineRule({
   create: (context) => ({
-    Program: () => {
-      // The linter checks the options against `schema` before the rule runs.
-      const never = (context.options as Options)[0]?.never ?? [];
+    Program: (): void => {
+      const never = stringsOf(configOf(context.options, "never"));
       const { sourceCode } = context;
 
       for (const comment of sourceCode.getAllComments()) {
@@ -51,7 +55,7 @@ export const disableDirectives = defineRule({
           const directive = DIRECTIVE.exec(comment.value);
 
           if (directive !== null) {
-            const message = complaintAbout(directive, never);
+            const message = complaintAbout(directive.groups, never);
 
             if (message !== null) context.report({ loc: sourceCode.getLoc(comment), message });
           }

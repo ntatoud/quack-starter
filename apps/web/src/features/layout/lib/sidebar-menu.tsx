@@ -7,10 +7,15 @@ import type { ReactNode, ReactElement } from "react";
 import { useSidebarFrame } from "#/features/layout/lib/sidebar-frame.tsx";
 import { inBackground } from "#/lib/in-background.ts";
 
+const otherSideOf = { left: "right", right: "left" } satisfies Record<string, "left" | "right">;
+
 /** The content of the sidebar, whose empty space opens a menu to move the sidebar to the other side. */
-export function SidebarContentWithMenu({ children }: { children: ReactNode }): ReactElement {
+export function SidebarContentWithMenu({
+  children,
+}: Readonly<{ children: ReactNode }>): ReactElement {
   const { side, onSideChange } = useSidebarFrame();
   const isRightSidebar = side === "right";
+  const otherSide = otherSideOf[side];
   const controller = useMemo(() => createMenuController(), []);
 
   return (
@@ -33,11 +38,12 @@ export function SidebarContentWithMenu({ children }: { children: ReactNode }): R
       <MenuContent align="start" alignOffset={4} side="right">
         <MenuItem
           onSelect={() => {
-            onSideChange(isRightSidebar ? "left" : "right");
+            onSideChange(otherSide);
           }}
         >
-          {isRightSidebar ? <PanelLeftIcon /> : <PanelRightIcon />}
-          {isRightSidebar ? "Move left" : "Move right"}
+          {isRightSidebar && <PanelLeftIcon />}
+          {!isRightSidebar && <PanelRightIcon />}
+          {`Move ${otherSide}`}
         </MenuItem>
       </MenuContent>
     </Menu>

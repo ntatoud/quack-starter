@@ -28,10 +28,10 @@ const emptyOnboardingPayload: typeof OnboardingPayload.Encoded = { firstName: ""
 export function OnboardingDialog({
   email,
   onOnboarded,
-}: {
+}: Readonly<{
   email: string;
   onOnboarded: (user: User) => void | Promise<void>;
-}): ReactElement {
+}>): ReactElement {
   const formId = useId();
   const signOut = useSignOut();
   const completeOnboarding = useMutation(api.users.completeOnboarding.mutationOptions());

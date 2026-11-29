@@ -41,7 +41,7 @@ export function useRowFocus({
   // A row asked for and not rendered yet: a new request, other rows, or the table gone, gives up on it.
   const focusFrame = useRef(0);
   useEffect(
-    () => () => {
+    () => (): void => {
       cancelAnimationFrame(focusFrame.current);
     },
     [],
@@ -56,11 +56,11 @@ export function useRowFocus({
     setActiveRow(null);
   }, [rowsKey, viewport]);
 
-  function focusRow(index: number) {
+  function focusRow(index: number): void {
     cancelAnimationFrame(focusFrame.current);
     const target = Math.min(Math.max(index, 0), rowCount - 1);
 
-    function find() {
+    function find(): HTMLElement | null | undefined {
       return viewport.current?.querySelector<HTMLElement>(`[data-row-index="${target}"]`);
     }
 
@@ -77,7 +77,7 @@ export function useRowFocus({
     virtualizer.scrollToIndex(target);
     let frames = 0;
 
-    function retry() {
+    function retry(): void {
       const found = find();
 
       if (found !== null && found !== undefined) {

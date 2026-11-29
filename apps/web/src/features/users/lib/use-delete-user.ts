@@ -13,7 +13,7 @@ export function useDeleteUser(
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
-  async function leave() {
+  async function leave(): Promise<void> {
     await queryClient.invalidateQueries({ queryKey: api.users.list.key() });
     // The page goes before the User's query: still shown, it would ask again for them, and be told they are not found.
     await navigate({ to: "/admin/users" }).finally(() => {
@@ -23,7 +23,9 @@ export function useDeleteUser(
 
   return useMutation(
     api.users.remove.mutationOptions({
-      onError: async (error) => await (error._tag === "UserNotFound" ? leave() : undefined),
+      onError: async (error) => {
+        if (error._tag === "UserNotFound") await leave();
+      },
       onSuccess: leave,
     }),
   );

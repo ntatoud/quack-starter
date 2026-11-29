@@ -9,6 +9,16 @@ interface AttemptWindow {
   readonly endsAtMillis: number;
 }
 
+interface AttemptSlot {
+  readonly key: string;
+  readonly limit: number;
+  readonly window: Duration.Duration;
+}
+
+interface OpenSlot extends AttemptSlot {
+  readonly open: AttemptWindow | undefined;
+}
+
 const sweepEveryMillis = Duration.toMillis(Duration.minutes(1));
 
 export type ClientIp = string;
@@ -29,7 +39,7 @@ export const makeAttemptLimiter = Effect.gen(function* makeAttemptLimiter() {
   const windows = new Map<string, AttemptWindow>();
   let sweptAt = yield* Clock.currentTimeMillis;
 
-  function slotOf(counter: AttemptCounter) {
+  function slotOf(counter: AttemptCounter): AttemptSlot {
     return {
       key: `${counter.limit}:${counter.subject}`,
       ...attemptLimits[counter.limit],
@@ -39,11 +49,13 @@ export const makeAttemptLimiter = Effect.gen(function* makeAttemptLimiter() {
   function openWindow(key: string, now: number): AttemptWindow | undefined {
     const window = windows.get(key);
 
-    return window !== undefined && window.endsAtMillis > now ? window : undefined;
+    if (window === undefined || window.endsAtMillis <= now) return undefined;
+
+    return window;
   }
 
   // Without it, a counter nobody reads again would stay for good.
-  function sweep(now: number) {
+  function sweep(now: number): void {
     if (now - sweptAt < sweepEveryMillis) return;
     sweptAt = now;
 
@@ -72,7 +84,7 @@ export const makeAttemptLimiter = Effect.gen(function* makeAttemptLimiter() {
       const now = yield* Clock.currentTimeMillis;
       sweep(now);
 
-      const slots = counters.map((counter) => {
+      const slots: readonly OpenSlot[] = counters.map((counter) => {
         const slot = slotOf(counter);
 
         return { ...slot, open: openWindow(slot.key, now) };
@@ -80,9 +92,11 @@ export const makeAttemptLimiter = Effect.gen(function* makeAttemptLimiter() {
 
       const waitMillis = Math.max(
         0,
-        ...slots.map(({ open, limit }) =>
-          open !== undefined && open.count >= limit ? open.endsAtMillis - now : 0,
-        ),
+        ...slots.map(({ open, limit }) => {
+          if (open === undefined || open.count < limit) return 0;
+
+          return open.endsAtMillis - now;
+        }),
       );
 
       if (waitMillis > 0) {

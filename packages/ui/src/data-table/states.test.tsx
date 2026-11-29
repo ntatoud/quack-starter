@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -120,10 +121,12 @@ describe("the DataTableErrorState, failing again", () => {
 });
 
 function loadMore(
-  props: Omit<React.ComponentProps<typeof DataTableLoadMore>, "onLoadMore"> & {
-    onLoadMore?: () => void;
-  },
-) {
+  props: Readonly<
+    Omit<React.ComponentProps<typeof DataTableLoadMore>, "onLoadMore"> & {
+      onLoadMore?: () => void;
+    }
+  >,
+): ReactElement {
   return <DataTableLoadMore onLoadMore={vi.fn<() => void>()} {...props} />;
 }
 

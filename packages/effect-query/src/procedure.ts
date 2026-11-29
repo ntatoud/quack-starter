@@ -11,7 +11,7 @@ import type { Effect } from "effect";
 function unwrap<Success, Failure>(exit: Exit.Exit<Success, Failure>): Success {
   if (Exit.isSuccess(exit)) return exit.value;
   const error = Cause.findErrorOption(exit.cause);
-  throw Option.isSome(error) ? error.value : Cause.squash(exit.cause);
+  throw Option.getOrElse(error, () => Cause.squash(exit.cause));
 }
 
 function makeKey(path: readonly string[], { type, input }: ProcedureKeyOptions = {}): ProcedureKey {
@@ -19,6 +19,11 @@ function makeKey(path: readonly string[], { type, input }: ProcedureKeyOptions =
 
   return [path, { ...(type && { type }), ...(input !== undefined && { input }) }];
 }
+
+export type QueryOptionsOf<Success, Failure> = QueryOverrides<Success, Failure> & {
+  readonly queryKey: QueryKeyOf<Success, Failure>;
+  readonly queryFn: QueryFunction<Success, QueryKeyOf<Success, Failure>>;
+};
 
 export type OperationType = "query" | "mutation";
 
@@ -51,10 +56,7 @@ export interface Procedure<Input, Success, Failure> {
     ...args: undefined extends Input
       ? [options?: QueryArgs<Input, Success, Failure>]
       : [options: QueryArgs<Input, Success, Failure>]
-  ) => QueryOverrides<Success, Failure> & {
-    readonly queryKey: QueryKeyOf<Success, Failure>;
-    readonly queryFn: QueryFunction<Success, QueryKeyOf<Success, Failure>>;
-  };
+  ) => QueryOptionsOf<Success, Failure>;
 
   readonly mutationOptions: <TOnMutateResult = unknown>(
     overrides?: Omit<
@@ -73,7 +75,7 @@ export function makeProcedure<Input, Success, Failure, Requirements, ER>(
   // while `Input` is generic.
   function queryOptions(
     options?: QueryOverrides<Success, Failure | ER> & { readonly input?: Input },
-  ) {
+  ): QueryOptionsOf<Success, Failure | ER> {
     const { input, ...overrides } = options ?? {};
 
     return {

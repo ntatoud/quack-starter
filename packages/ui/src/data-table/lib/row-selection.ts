@@ -10,6 +10,23 @@ interface PressOptions {
   readonly event?: Event;
 }
 
+/** A row as an agent picks it: named as its checkbox. */
+interface AgentRow {
+  readonly label: string;
+  readonly value: string;
+}
+
+// Clears the rows given once they are all selected, and selects them all otherwise.
+function toggledAll(current: readonly string[], ids: readonly string[]): string[] {
+  if (ids.length > 0 && ids.every((id) => current.includes(id))) {
+    const shown = new Set(ids);
+
+    return current.filter((id) => !shown.has(id));
+  }
+
+  return [...new Set([...current, ...ids])];
+}
+
 /** A row a table shows, for the selection: `selectable` is false for a row that cannot be ticked. */
 export interface RowSelectionRow {
   readonly value: string;
@@ -21,14 +38,14 @@ export type RowSelectionReason = "item-press" | "select-all" | "clear";
 
 export interface RowSelectionOptions {
   /** The ids selected, in the order they were selected. */
-  selected?: readonly string[];
-  defaultSelected?: readonly string[];
-  onSelectedChange?: (
+  readonly selected?: readonly string[];
+  readonly defaultSelected?: readonly string[];
+  readonly onSelectedChange?: (
     selected: readonly string[],
     details: ChangeDetails<RowSelectionReason>,
   ) => void;
   /** The rows of the table, in order: the ones to select a range between, and select all. */
-  rows?: readonly RowSelectionRow[];
+  readonly rows?: readonly RowSelectionRow[];
 }
 
 /**
@@ -46,12 +63,14 @@ export const rowSelection = definePrimitive({
   api: (context: PrimitiveContext<RowSelectionOptions, RowSelectionState, string>) => {
     const change = createChange(context);
 
-    function rows() {
+    function rows(): readonly RowSelectionRow[] {
       return context.options().rows ?? [];
     }
 
-    function selectableIds() {
-      return rows().flatMap((row) => (row.selectable ? [row.value] : []));
+    function selectableIds(): string[] {
+      return rows()
+        .filter((row) => row.selectable)
+        .map((row) => row.value);
     }
 
     const selection = createSelection(context, {
@@ -65,7 +84,7 @@ export const rowSelection = definePrimitive({
     // Shift is held when the box is pressed, not when it changes: the change event of a checkbox does not tell.
     let shiftOnPress = false;
 
-    function press(id: string, { range = false, event }: PressOptions = {}) {
+    function press(id: string, { range = false, event }: PressOptions = {}): void {
       if (!selectableIds().includes(id)) return;
       const details = { reason: "item-press", ...(event && { event }) } as const;
       const anchor = selection.anchor();
@@ -99,51 +118,43 @@ export const rowSelection = definePrimitive({
 
     return {
       /** Clears the selection, the rows of other pages with it. */
-      clear: () => {
+      clear: (): void => {
         change("selected", [], { reason: "clear" });
       },
       isSelected: selection.isSelected,
       /** What an agent picks a row from: the rows that can be selected, named as their checkbox. */
-      items: () =>
-        rows().flatMap((row) =>
-          row.selectable ? [{ label: row.label ?? row.value, value: row.value }] : [],
-        ),
+      items: (): AgentRow[] =>
+        rows()
+          .filter((row) => row.selectable)
+          .map((row) => ({ label: row.label ?? row.value, value: row.value })),
       press,
       /** Whether Shift was held when the box was last pressed, once. */
-      rememberShift: (held: boolean) => {
+      rememberShift: (held: boolean): void => {
         shiftOnPress = held;
       },
       /** Selects the rows of the table that can be. */
-      selectAll: () => {
+      selectAll: (): void => {
         const current = context.store.get().selected;
         change("selected", [...new Set([...current, ...selectableIds()])], {
           reason: "select-all",
         });
       },
-      takeShift: () => {
+      takeShift: (): boolean => {
         const held = shiftOnPress;
         shiftOnPress = false;
 
         return held;
       },
       /** Ticks or unticks a row. */
-      toggle: (id: string) => {
+      toggle: (id: string): void => {
         press(id);
       },
       /** Selects every row of the table that can be, or clears them once they all are: other pages stay as they are. */
-      toggleAll: (event?: Event) => {
-        const ids = selectableIds();
-        const current = context.store.get().selected;
-        const all = ids.length > 0 && ids.every((id) => current.includes(id));
-        const shown = new Set(ids);
-        change(
-          "selected",
-          all ? current.filter((id) => !shown.has(id)) : [...new Set([...current, ...ids])],
-          {
-            reason: "select-all",
-            ...(event && { event }),
-          },
-        );
+      toggleAll: (event?: Event): void => {
+        change("selected", toggledAll(context.store.get().selected, selectableIds()), {
+          reason: "select-all",
+          ...(event && { event }),
+        });
       },
     };
   },
@@ -174,7 +185,7 @@ export const rowSelection = definePrimitive({
     }),
     row: slot<{ value: string }>({
       attrs: (state, part) => ({
-        "data-state": state.selected.includes(part.key) ? "selected" : undefined,
+        ...(state.selected.includes(part.key) && { "data-state": "selected" }),
       }),
       on: {
         keydown: (event, { el, key, api }) => {
@@ -196,6 +207,7 @@ export const rowSelection = definePrimitive({
   state: (options: RowSelectionOptions) => ({
     selected: [...(options.selected ?? options.defaultSelected ?? [])],
   }),
-  sync: (options: RowSelectionOptions) =>
-    options.selected === undefined ? {} : { selected: [...options.selected] },
+  sync: (options: RowSelectionOptions) => ({
+    ...(options.selected && { selected: [...options.selected] }),
+  }),
 });

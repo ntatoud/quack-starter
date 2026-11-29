@@ -1,5 +1,6 @@
 import { brand } from "@quack/brand/brand";
 import { Api, MCP_PATH } from "@quack/contracts/api";
+import type { Permission } from "@quack/contracts/permission";
 import { Effect, Layer, Option, Redacted } from "effect";
 import { McpProtocol, McpSchema, McpServer } from "effect/ai";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
@@ -18,12 +19,15 @@ const instructions = `${brand.name} manages the Todos of the User who connected 
 // RFC 6750 s2.1: the scheme is case-insensitive.
 const bearer = /^Bearer +(?<token>\S+)$/iu;
 
-function callerOf(grants: Grants["Service"], authorization: string | undefined) {
+function callerOf(
+  grants: Grants["Service"],
+  authorization: string | undefined,
+): Effect.Effect<Option.Option<Caller>> {
   const { token } = bearer.exec(authorization ?? "")?.groups ?? {};
 
-  return token === undefined
-    ? Effect.succeedNone
-    : grants.authenticate(Redacted.make(token)).pipe(Effect.option);
+  if (token === undefined) return Effect.succeedNone;
+
+  return grants.authenticate(Redacted.make(token)).pipe(Effect.option);
 }
 
 /**
@@ -34,30 +38,54 @@ function stepUpOf(
   endpoints: ReadonlyMap<string, HttpApiEndpoint.Top>,
   headers: Headers.Headers,
   caller: Caller,
-) {
+): Effect.Effect<Option.Option<readonly Permission[]>> {
   const name = headers["mcp-name"];
 
-  const endpoint =
-    headers["mcp-method"] === "tools/call" && name !== undefined
-      ? endpoints.get(McpServer.decodeNameHeader(name) ?? "")
-      : undefined;
+  if (headers["mcp-method"] !== "tools/call" || name === undefined) return Effect.succeedNone;
 
-  return endpoint === undefined
-    ? Effect.succeedNone
-    : Effect.map(accessTo(endpoint, caller), (access) =>
-        access._tag === "StepUp" ? Option.some(access.scope) : Option.none(),
-      );
+  const endpoint = endpoints.get(McpServer.decodeNameHeader(name) ?? "");
+
+  if (endpoint === undefined) return Effect.succeedNone;
+
+  return Effect.map(accessTo(endpoint, caller), (access) => {
+    if (access._tag !== "StepUp") return Option.none();
+
+    return Option.some(access.scope);
+  });
 }
+
+// RFC 6750 s3: a request with no token gets no error code; one whose token opens nothing, invalid_token.
+function noGrantParams(header: string | undefined): readonly string[] {
+  if (header === undefined) return [];
+
+  return ['error="invalid_token"'];
+}
+
+/** Asks `Grants` once, when its Layer is built, and answers a refused request itself. */
+type GrantMiddleware = HttpRouter.Middleware<{
+  provides: never;
+  handles: never;
+  error: never;
+  requires: never;
+  layerError: never;
+  layerRequires: Grants;
+}>;
 
 /**
  * Lets through to the MCP server only a request from no origin or the public one, carrying the access
  * token of an active Grant that holds the Permission of the tool it calls. Anything else gets its answer
  * over HTTP, before any JSON-RPC.
  */
-function accessToken(publicOrigin: string, endpoints: ReadonlyMap<string, HttpApiEndpoint.Top>) {
+function accessToken(
+  publicOrigin: string,
+  endpoints: ReadonlyMap<string, HttpApiEndpoint.Top>,
+): GrantMiddleware {
   const resourceMetadata = `resource_metadata="${publicOrigin}/.well-known/oauth-protected-resource${MCP_PATH}"`;
 
-  function challenge(status: 401 | 403, ...params: readonly string[]) {
+  function challenge(
+    status: 401 | 403,
+    ...params: readonly string[]
+  ): HttpServerResponse.HttpServerResponse {
     return HttpServerResponse.empty({
       headers: { "www-authenticate": `Bearer ${[...params, resourceMetadata].join(", ")}` },
       status,
@@ -80,18 +108,13 @@ function accessToken(publicOrigin: string, endpoints: ReadonlyMap<string, HttpAp
 
           const caller = yield* callerOf(grants, authorization);
 
-          // RFC 6750 s3: a request with no token gets no error code; one whose token opens nothing, invalid_token.
-          if (Option.isNone(caller)) {
-            return authorization === undefined
-              ? challenge(401)
-              : challenge(401, 'error="invalid_token"');
-          }
+          if (Option.isNone(caller)) return challenge(401, ...noGrantParams(authorization));
 
           const scope = yield* stepUpOf(endpoints, headers, caller.value);
 
-          return Option.isSome(scope)
-            ? challenge(403, 'error="insufficient_scope"', `scope="${scope.value.join(" ")}"`)
-            : yield* toMcpServer;
+          if (Option.isNone(scope)) return yield* toMcpServer;
+
+          return challenge(403, 'error="insufficient_scope"', `scope="${scope.value.join(" ")}"`);
         });
     }),
   );
@@ -105,14 +128,20 @@ const asGrantCaller = McpServer.middleware<{ provides: McpCaller }>()(
   Effect.gen(function* asGrantCaller() {
     const grants = yield* Grants;
 
-    return (effect, { headers: { authorization } }) =>
+    return (
+      effect,
+      { headers: { authorization } },
+    ): Effect.Effect<McpServer.MiddlewareSuccess, McpSchema.McpErrorBase> =>
       // The token passed `accessToken` an instant ago: only a Grant that ended since finds no caller.
-      Effect.flatMap(callerOf(grants, authorization), (caller) =>
-        Option.isSome(caller)
-          ? Effect.provideService(effect, McpCaller, caller.value)
-          : Effect.fail(
+      Effect.flatMap(
+        callerOf(grants, authorization),
+        Option.match({
+          onNone: () =>
+            Effect.fail(
               new McpSchema.InvalidRequest({ message: "The access token opens no Grant." }),
             ),
+          onSome: (caller) => Effect.provideService(effect, McpCaller, caller),
+        }),
       );
   }),
 );

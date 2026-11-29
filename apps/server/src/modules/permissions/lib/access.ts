@@ -14,11 +14,11 @@ function stepUpScope(
   held: ReadonlySet<Permission>,
   missing: Permission,
 ): Option.Option<readonly Permission[]> {
-  return grantablePermissions.some((grantable) => grantable === missing)
-    ? Option.some(
-        Permission.literals.filter((permission) => permission === missing || held.has(permission)),
-      )
-    : Option.none();
+  if (!grantablePermissions.some((grantable) => grantable === missing)) return Option.none();
+
+  return Option.some(
+    Permission.literals.filter((permission) => permission === missing || held.has(permission)),
+  );
 }
 
 /** What a Grant's caller may do with an endpoint: call it, ask their User for `scope` first, or nothing. */

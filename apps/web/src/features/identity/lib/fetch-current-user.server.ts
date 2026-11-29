@@ -5,7 +5,7 @@ import { Cookies, FetchHttpClient, HttpClient, HttpClientRequest } from "effect/
 import { HttpApiClient } from "effect/http-api";
 
 export interface FetchCurrentUserOptions {
-  readonly apiUrl: URL;
+  readonly apiUrl: Readonly<URL>;
   readonly cookie: string | undefined;
   readonly clientIp: string | undefined;
 }

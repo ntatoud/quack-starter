@@ -26,13 +26,13 @@ import { userQueries } from "#/modules/users/lib/user-queries.ts";
 import { statusSetByAdmin } from "#/modules/users/lib/user-status.ts";
 
 // Logged: a User refused for their Status answers as an unknown one, so the log is what tells the two apart.
-function whileActive(user: User) {
-  return user.status === "active"
-    ? Effect.succeedSome(user)
-    : Effect.logInfo(`Refused a User ${user.status}`).pipe(
-        Effect.annotateLogs({ userId: user.id }),
-        Effect.as(Option.none<User>()),
-      );
+function whileActive(user: User): Effect.Effect<Option.Option<User>> {
+  if (user.status === "active") return Effect.succeedSome(user);
+
+  return Effect.logInfo(`Refused a User ${user.status}`).pipe(
+    Effect.annotateLogs({ userId: user.id }),
+    Effect.as(Option.none<User>()),
+  );
 }
 
 /** Sets the name of the Profile, creating it when the User has none. A second onboarding keeps the first date. */
@@ -125,7 +125,9 @@ export class Users extends Context.Service<
         // After the password: whoever does not know it must not learn the Status of the User.
         const matches = yield* isPasswordOf(password, passwordHash);
 
-        return matches ? yield* whileActive(user) : Option.none<User>();
+        if (!matches) return Option.none<User>();
+
+        return yield* whileActive(user);
       });
 
       // Read again rather than taken from the Current User: the write must not bring back what changed since the
@@ -166,12 +168,19 @@ export class Users extends Context.Service<
           },
         ),
         find: Effect.fn("Users.find")(function* find(key) {
-          const found =
-            "email" in key
-              ? (yield* queries.findByEmail(key.email)).pipe(Option.map(({ user }) => user))
-              : yield* queries.findById(key.id);
+          if ("email" in key) {
+            const found = yield* queries.findByEmail(key.email);
 
-          return Option.isSome(found) ? yield* whileActive(found.value) : found;
+            if (Option.isNone(found)) return Option.none<User>();
+
+            return yield* whileActive(found.value.user);
+          }
+
+          const found = yield* queries.findById(key.id);
+
+          if (Option.isNone(found)) return found;
+
+          return yield* whileActive(found.value);
         }),
         get: Effect.fn("Users.get")(function* get(id) {
           const found = yield* queries.findById(id);
@@ -246,10 +255,10 @@ export class Users extends Context.Service<
 
           if (Option.isNone(found)) return yield* Effect.fail(UserNotFound.make({ id }));
 
-          const withStatus =
-            changes.status === undefined
-              ? Option.some(found.value)
-              : statusSetByAdmin(found.value, changes.status);
+          const withStatus = Option.match(Option.fromNullishOr(changes.status), {
+            onNone: () => Option.some(found.value),
+            onSome: (status) => statusSetByAdmin(found.value, status),
+          });
 
           if (Option.isNone(withStatus)) return yield* Effect.fail(UserInvited.make({ id }));
 

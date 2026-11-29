@@ -273,10 +273,11 @@ export const grantQueries = Effect.gen(function* grantQueries() {
      * approves them in their settings. None when the User gave no Grant of this id.
      */
     changePermissionsOf: Effect.fn("grantQueries.changePermissionsOf")(
-      (userId: UserId, id: GrantId, permissions: readonly Permission[]) =>
-        isStorableId(userId) && isStorableId(id)
-          ? changePermissionsOf({ id, permissions, userId }).pipe(Effect.orDie)
-          : Effect.succeedNone,
+      (userId: UserId, id: GrantId, permissions: readonly Permission[]) => {
+        if (!isStorableId(userId) || !isStorableId(id)) return Effect.succeedNone;
+
+        return changePermissionsOf({ id, permissions, userId }).pipe(Effect.orDie);
+      },
     ),
     /** Gives back an expired token or Grant as well: their reader judges expiry. */
     findByAccessToken: Effect.fn("grantQueries.findByAccessToken")((tokenHash: string) =>
@@ -330,26 +331,30 @@ export const grantQueries = Effect.gen(function* grantQueries() {
         Effect.orDie,
       ),
     ),
-    findOf: Effect.fn("grantQueries.findOf")((userId: UserId, aiClientId: AiClientId) =>
-      isStorableId(userId) ? findOf({ aiClientId, userId }).pipe(Effect.orDie) : Effect.succeedNone,
-    ),
+    findOf: Effect.fn("grantQueries.findOf")((userId: UserId, aiClientId: AiClientId) => {
+      if (!isStorableId(userId)) return Effect.succeedNone;
+
+      return findOf({ aiClientId, userId }).pipe(Effect.orDie);
+    }),
     /** Expired ones too, last used first, then those never used. */
-    listOf: Effect.fn("grantQueries.listOf")((userId: UserId) =>
-      isStorableId(userId) ? listOf(userId).pipe(Effect.orDie) : Effect.succeed([]),
-    ),
+    listOf: Effect.fn("grantQueries.listOf")((userId: UserId) => {
+      if (!isStorableId(userId)) return Effect.succeed([]);
+
+      return listOf(userId).pipe(Effect.orDie);
+    }),
     markUsed: Effect.fn("grantQueries.markUsed")((id: GrantId, lastUsedAt: DateTime.Utc) =>
       markUsed({ id, lastUsedAt }).pipe(Effect.orDie),
     ),
     revoke: Effect.fn("grantQueries.revoke")((id: GrantId) => revoke(id).pipe(Effect.orDie)),
     /** False when the User gave no Grant of this id. */
-    revokeOf: Effect.fn("grantQueries.revokeOf")((userId: UserId, id: GrantId) =>
-      isStorableId(userId) && isStorableId(id)
-        ? revokeOf({ id, userId }).pipe(
-            Effect.map((revoked) => revoked.length > 0),
-            Effect.orDie,
-          )
-        : Effect.succeed(false),
-    ),
+    revokeOf: Effect.fn("grantQueries.revokeOf")((userId: UserId, id: GrantId) => {
+      if (!isStorableId(userId) || !isStorableId(id)) return Effect.succeed(false);
+
+      return revokeOf({ id, userId }).pipe(
+        Effect.map((revoked: readonly unknown[]) => revoked.length > 0),
+        Effect.orDie,
+      );
+    }),
     /**
      * At once: replaces the token, unless it was already, with the tokens of `next`, and extends its
      * Grant. False when the token was replaced or its Grant revoked first: of two callers that rotate the

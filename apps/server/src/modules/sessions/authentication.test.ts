@@ -58,17 +58,27 @@ const sessionCookieOf = Effect.fn(function* sessionCookieOf(email: string) {
   return Cookies.toCookieHeader(response.cookies);
 });
 
-function probeAs(cookie: string) {
-  return HttpApiTest.groups(ProbeApi, ["probe"]).pipe(
+const probeAs = Effect.fn("probeAs")(function* probeAs(cookie: string) {
+  return yield* HttpApiTest.groups(ProbeApi, ["probe"]).pipe(
     Effect.provide(
       HttpApiMiddleware.layerClient(Authentication, ({ next, request }) =>
         next(HttpClientRequest.setHeader(request, "cookie", cookie)),
       ),
     ),
   );
-}
+});
 
 const TestLayer = ProbeHandlers.pipe(Layer.provideMerge(testApi()));
+
+/** Runs an in-process call as `user`, holding `permissions`, as `/api/mcp` runs its tools. */
+function as(
+  user: User,
+  permissions: readonly ("todos:list" | "todos:write")[],
+): <Success, Failure, Requirements>(
+  effect: Effect.Effect<Success, Failure, Requirements>,
+) => Effect.Effect<Success, Failure, Exclude<Requirements, McpCaller>> {
+  return Effect.provideService(McpCaller, { permissions: new Set(permissions), user });
+}
 
 it.layer(TestLayer)("AuthenticationMiddleware", (test) => {
   test.effect("refuses a signed-in caller an endpoint that declares no Permission, 403", () =>
@@ -103,15 +113,11 @@ it.layer(TestLayer)("AuthenticationMiddleware", (test) => {
           timeZone: DateTime.zoneMakeNamedUnsafe("Europe/Paris"),
         });
 
-        function as(permissions: readonly ("todos:list" | "todos:write")[]) {
-          return Effect.provideService(McpCaller, { permissions: new Set(permissions), user });
-        }
-
         const allowed = yield* probe.probe
           .listTodos({ responseMode: "response-only" })
-          .pipe(as(["todos:list"]));
+          .pipe(as(user, ["todos:list"]));
 
-        const error = yield* probe.probe.listTodos().pipe(as(["todos:write"]), Effect.flip);
+        const error = yield* probe.probe.listTodos().pipe(as(user, ["todos:write"]), Effect.flip);
 
         assert.strictEqual(allowed.status, 204);
         assert.deepStrictEqual(error, Forbidden.make({ permission: "todos:list" }));

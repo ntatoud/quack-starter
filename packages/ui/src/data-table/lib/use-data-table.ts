@@ -90,13 +90,13 @@ export function useDataTable<
   defaultSorting,
   defaultPageSize,
   filters: given,
-}: {
+}: Readonly<{
   store: DataTableStore<State>;
   defaultSorting: DataTableSorting<NonNullable<State["orderBy"]>>;
   /** How many rows a page holds while the state does not say (`size`). Defaults to 10. */
   defaultPageSize?: number;
   filters?: Filters & Record<Exclude<keyof Filters, DataTableFilterKey<State>>, never>;
-}): DataTableController<State, Filters> {
+}>): DataTableController<State, Filters> {
   type Key = keyof Filters & DataTableFilterKey<State>;
 
   const filters: Filters = given ?? ({} as Filters);
@@ -107,7 +107,7 @@ export function useDataTable<
 
   const keys = Object.keys(filters).filter((key): key is Key => isKey(key));
 
-  function filterOf(key: Key) {
+  function filterOf(key: Key): AnyDataTableFilter {
     return filters[key] as AnyDataTableFilter;
   }
 
@@ -143,7 +143,7 @@ export function useDataTable<
   }, [focusRequests, addFilterButton]);
 
   // `select`, for the Filter of a column header: typing replaces the search. After a removal, the search keeps its text.
-  function focusSearch(select = false) {
+  function focusSearch(select = false): void {
     searchRef.current?.focus();
 
     if (select) searchRef.current?.select();
@@ -160,7 +160,7 @@ export function useDataTable<
 
   // After a removal or a reset, the button that had the focus is gone: the search takes it, or in a table with no
   // search, "Add filter".
-  function moveFocus() {
+  function moveFocus(): void {
     if (searchRef.current !== null) {
       focusSearch();
 
@@ -209,7 +209,8 @@ export function useDataTable<
     },
     // A search of blanks is no search; the text keeps its spaces while the user types.
     onSearch: (text) => {
-      state.searchText(text.trim() === "" ? "" : text);
+      if (text.trim() === "") state.searchText("");
+      else state.searchText(text);
     },
     onSearchShown: setHasSearch,
     revealRequests,
@@ -219,8 +220,11 @@ export function useDataTable<
 
   return {
     ...state,
-    canFilter: (target: Key | "search"): boolean =>
-      target === "search" ? hasSearch : isKey(target),
+    canFilter: (target: Key | "search"): boolean => {
+      if (target === "search") return hasSearch;
+
+      return isKey(target);
+    },
     filter: <FilterKey extends Key>(
       key: FilterKey,
       value?: DataTableFilterUpdate<State[FilterKey]>,

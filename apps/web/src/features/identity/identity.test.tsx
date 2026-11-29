@@ -2,9 +2,14 @@ import { brand } from "@quack/brand/brand";
 import { devAccounts, devPassword } from "@quack/contracts/identity/dev-accounts";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
+import type { Locator } from "vite-plus/test/browser";
 
+import type { ReadonlyRequest } from "#/lib/readonly-request.ts";
+import { createOverrides, failed } from "#/testing/overrides.ts";
+import type { Overrides } from "#/testing/overrides.ts";
 import { renderApp, testUser } from "#/testing/render-app.tsx";
-import type { ApiHandler, RenderAppOptions } from "#/testing/render-app.tsx";
+import type { ApiHandler, RenderAppOptions, RenderedApp } from "#/testing/render-app.tsx";
+import { said } from "#/testing/said.ts";
 
 vi.setConfig({ testTimeout: 15_000 });
 
@@ -23,17 +28,22 @@ const endpoints = {
 
 type Endpoint = (typeof endpoints)[keyof typeof endpoints];
 
-function endpointOf(request: Request): Endpoint | undefined {
-  return Object.entries(endpoints).find(([path]) => path === new URL(request.url).pathname)?.[1];
+function endpointOf(request: ReadonlyRequest): Endpoint | undefined {
+  return new Map(Object.entries(endpoints)).get(new URL(request.url).pathname);
+}
+
+interface IdentityApi extends Overrides<Endpoint> {
+  readonly handler: ApiHandler;
+  readonly sent: (endpoint: Endpoint) => readonly unknown[];
 }
 
 /**
  * The API of the visitors' pages: every sign-in and sign-up gives `user`, and the Current User has no todos. A test
- * replaces how one endpoint answers in `overrides`, and reads what the pages sent with `sent`.
+ * replaces how one endpoint answers with `override`, and reads what the pages sent with `sent`.
  */
-function identityApi(user = ada) {
+function identityApi(user = ada): IdentityApi {
   const requests: { readonly endpoint: Endpoint; readonly body: unknown }[] = [];
-  const overrides: Partial<Record<Endpoint, ApiHandler>> = {};
+  const overrides = createOverrides<Endpoint>();
 
   const answer: Record<Endpoint, ApiHandler> = {
     confirmReset: () => new Response(null, { status: 204 }),
@@ -44,46 +54,37 @@ function identityApi(user = ada) {
     todos: () => Response.json([]),
   };
 
-  async function handler(request: Request): Promise<Response> {
+  async function handler(request: ReadonlyRequest): Promise<Response> {
     const endpoint = endpointOf(request);
 
     if (endpoint === undefined) return new Response(null, { status: 404 });
 
-    const body = request.method === "POST" ? await request.clone().text() : "";
+    const body = await request.clone().text();
     requests.push({ body: body === "" ? undefined : JSON.parse(body), endpoint });
 
-    return await (overrides[endpoint] ?? answer[endpoint])(request);
+    return await (overrides.answerOf(endpoint) ?? answer[endpoint])(request);
   }
 
-  function sent(endpoint: Endpoint) {
-    return requests.flatMap((request) => (request.endpoint === endpoint ? [request.body] : []));
-  }
-
-  return { handler, overrides, sent };
+  return {
+    ...overrides,
+    handler,
+    sent: (endpoint) => requests.flatMap((sent) => (sent.endpoint === endpoint ? [sent.body] : [])),
+  };
 }
 
-type IdentityApi = ReturnType<typeof identityApi>;
-
-async function visit(url: string, api: IdentityApi, options: Omit<RenderAppOptions, "api"> = {}) {
+async function visit(
+  url: string,
+  api: IdentityApi,
+  options: Omit<RenderAppOptions, "api"> = {},
+): Promise<RenderedApp> {
   return await renderApp(url, { api: api.handler, currentUser: null, ...options });
 }
 
-function failed(): Response {
-  return new Response(null, { status: 500 });
-}
-
-function said() {
-  return page
-    .getByRole("status")
-    .elements()
-    .map((status) => status.textContent);
-}
-
-function email() {
+function email(): Locator {
   return page.getByRole("textbox", { name: "Email" });
 }
 
-function alerts() {
+function alerts(): string[] {
   return page
     .getByRole("alert")
     .elements()
@@ -91,16 +92,16 @@ function alerts() {
     .filter((text) => text !== "");
 }
 
-function heading() {
+function passwordField(): Locator {
+  return page.getByLabelText("Password");
+}
+
+function heading(): Locator {
   return page.getByRole("heading", { level: 1 });
 }
 
 describe("the sign-in page", () => {
-  function passwordField() {
-    return page.getByLabelText("Password");
-  }
-
-  function signIn() {
+  function signIn(): Locator {
     return page.getByRole("button", { name: "Sign in" });
   }
 
@@ -227,7 +228,7 @@ describe("the sign-in page", () => {
     expect.hasAssertions();
 
     const api = identityApi();
-    api.overrides.signIn = () => Response.json({ _tag: "InvalidCredentials" }, { status: 401 });
+    api.override("signIn", () => Response.json({ _tag: "InvalidCredentials" }, { status: 401 }));
     const { router } = await visit("/sign-in", api);
 
     await email().fill(ada.email);
@@ -247,8 +248,9 @@ describe("the sign-in page", () => {
     expect.hasAssertions();
 
     const api = identityApi();
-    api.overrides.signIn = () =>
-      Response.json({ _tag: "TooManyAttempts", retryAfter }, { status: 429 });
+    api.override("signIn", () =>
+      Response.json({ _tag: "TooManyAttempts", retryAfter }, { status: 429 }),
+    );
     await visit("/sign-in", api);
 
     await email().fill(ada.email);
@@ -262,7 +264,7 @@ describe("the sign-in page", () => {
     expect.hasAssertions();
 
     const api = identityApi();
-    api.overrides.signIn = failed;
+    api.override("signIn", failed);
     await visit("/sign-in", api);
 
     await email().fill(ada.email);
@@ -301,7 +303,7 @@ describe("the sign-in page", () => {
     expect.hasAssertions();
 
     const api = identityApi();
-    api.overrides.signIn = () => Response.json({ _tag: "InvalidCredentials" }, { status: 401 });
+    api.override("signIn", () => Response.json({ _tag: "InvalidCredentials" }, { status: 401 }));
     const { router } = await visit("/sign-in", api);
 
     await page.getByRole("button", { name: "As user" }).click();
@@ -312,11 +314,7 @@ describe("the sign-in page", () => {
 });
 
 describe("the sign-up page", () => {
-  function passwordField() {
-    return page.getByLabelText("Password");
-  }
-
-  function signUp() {
+  function signUp(): Locator {
     return page.getByRole("button", { name: "Sign up" });
   }
 
@@ -364,7 +362,7 @@ describe("the sign-up page", () => {
     expect.hasAssertions();
 
     const api = identityApi();
-    api.overrides.signUp = () => Response.json({ _tag: "EmailAlreadyTaken" }, { status: 409 });
+    api.override("signUp", () => Response.json({ _tag: "EmailAlreadyTaken" }, { status: 409 }));
     const { router } = await visit("/sign-up", api);
 
     await email().fill(ada.email);
@@ -380,7 +378,7 @@ describe("the sign-up page", () => {
     expect.hasAssertions();
 
     const api = identityApi();
-    api.overrides.signUp = failed;
+    api.override("signUp", failed);
     await visit("/sign-up", api);
 
     await email().fill(ada.email);
@@ -392,7 +390,7 @@ describe("the sign-up page", () => {
 });
 
 describe("the page to reset a forgotten password", () => {
-  function send() {
+  function send(): Locator {
     return page.getByRole("button", { name: "Send the link" });
   }
 
@@ -433,8 +431,9 @@ describe("the page to reset a forgotten password", () => {
     expect.hasAssertions();
 
     const api = identityApi();
-    api.overrides.requestReset = () =>
-      Response.json({ _tag: "TooManyAttempts", retryAfter: 120 }, { status: 429 });
+    api.override("requestReset", () =>
+      Response.json({ _tag: "TooManyAttempts", retryAfter: 120 }, { status: 429 }),
+    );
     await visit("/forgot-password", api);
 
     await email().fill(ada.email);
@@ -448,7 +447,7 @@ describe("the page to reset a forgotten password", () => {
     expect.hasAssertions();
 
     const api = identityApi();
-    api.overrides.requestReset = failed;
+    api.override("requestReset", failed);
     await visit("/forgot-password", api);
 
     await email().fill(ada.email);
@@ -459,15 +458,15 @@ describe("the page to reset a forgotten password", () => {
 });
 
 describe("the page to choose a new password", () => {
-  function newPassword() {
+  function newPassword(): Locator {
     return page.getByLabelText("New password");
   }
 
-  function submit() {
+  function submit(): Locator {
     return page.getByRole("button", { name: "Set the new password" });
   }
 
-  function askAgain() {
+  function askAgain(): Locator {
     return page.getByRole("link", { name: "Ask for a new link" });
   }
 
@@ -506,7 +505,7 @@ describe("the page to choose a new password", () => {
     expect.hasAssertions();
 
     const api = identityApi();
-    api.overrides.confirmReset = () => Response.json({ _tag: "ExpiredLink" }, { status: 410 });
+    api.override("confirmReset", () => Response.json({ _tag: "ExpiredLink" }, { status: 410 }));
     await visit("/reset-password?token=token-from-the-mail", api);
 
     await newPassword().fill(password);
@@ -532,7 +531,7 @@ describe("the page to choose a new password", () => {
     expect.hasAssertions();
 
     const api = identityApi();
-    api.overrides.confirmReset = failed;
+    api.override("confirmReset", failed);
     const { router } = await visit("/reset-password?token=token-from-the-mail", api);
 
     await newPassword().fill(password);
@@ -544,7 +543,7 @@ describe("the page to choose a new password", () => {
 });
 
 describe("signing out", () => {
-  async function signOutFromMenu() {
+  async function signOutFromMenu(): Promise<void> {
     await page.getByRole("button", { name: ada.email }).click();
     await page.getByRole("menuitem", { name: "Sign out" }).click();
   }
@@ -567,7 +566,7 @@ describe("signing out", () => {
     expect.hasAssertions();
 
     const api = identityApi();
-    api.overrides.signOut = failed;
+    api.override("signOut", failed);
     const { router } = await visit("/app", api, { currentUser: ada });
 
     await signOutFromMenu();

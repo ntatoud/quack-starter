@@ -17,13 +17,17 @@ import { api } from "#/lib/api.ts";
 function Group({
   title,
   icon,
-  children,
-}: {
+  grants,
+  now,
+}: Readonly<{
   title: string;
   icon?: ReactNode;
-  children: ReactNode;
-}) {
+  grants: readonly Grant[];
+  now: Date;
+}>): ReactNode {
   const titleId = useId();
+
+  if (grants.length === 0) return null;
 
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-2">
@@ -31,38 +35,32 @@ function Group({
         {icon}
         {title}
       </h2>
-      <ul className="divide-y rounded-xl border">{children}</ul>
+      <ul className="divide-y rounded-xl border">
+        {grants.map((grant) => (
+          <GrantEntry key={grant.id} grant={grant} attention={attentionOf(grant, now)} now={now} />
+        ))}
+      </ul>
     </section>
   );
 }
 
-function Groups({ grants, now }: { grants: readonly Grant[]; now: Date }) {
-  const entries = grants.map((grant) => ({ attention: attentionOf(grant, now), grant }));
+function Groups({ grants, now }: Readonly<{ grants: readonly Grant[]; now: Date }>): ReactElement {
+  if (grants.length === 0) return <GrantsEmpty />;
 
-  const groups = [
-    {
-      entries: entries.filter(({ attention }) => attention.length > 0),
-      icon: <CircleAlertIcon aria-hidden className="size-4 text-warning" />,
-      title: "Needs a look",
-    },
-    { entries: entries.filter(({ attention }) => attention.length === 0), title: "Active" },
-  ];
-
-  return groups.flatMap(({ title, icon, entries: grouped }) =>
-    grouped.length === 0
-      ? []
-      : [
-          <Group key={title} title={title} icon={icon}>
-            {grouped.map((entry) => (
-              <GrantEntry
-                key={entry.grant.id}
-                grant={entry.grant}
-                attention={entry.attention}
-                now={now}
-              />
-            ))}
-          </Group>,
-        ],
+  return (
+    <>
+      <Group
+        title="Needs a look"
+        icon={<CircleAlertIcon aria-hidden className="size-4 text-warning" />}
+        grants={grants.filter((grant) => attentionOf(grant, now).length > 0)}
+        now={now}
+      />
+      <Group
+        title="Active"
+        grants={grants.filter((grant) => attentionOf(grant, now).length === 0)}
+        now={now}
+      />
+    </>
   );
 }
 
@@ -109,11 +107,7 @@ export function GrantsList(): ReactElement {
             </Button>
           </p>
         )}
-        {data.length === 0 ? (
-          <GrantsEmpty />
-        ) : (
-          <Groups grants={data} now={new Date(grants.dataUpdatedAt)} />
-        )}
+        <Groups grants={data} now={new Date(grants.dataUpdatedAt)} />
       </div>
     ),
   });

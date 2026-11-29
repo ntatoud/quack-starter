@@ -1,9 +1,11 @@
 import { brand } from "@quack/brand/brand";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
+import type { Locator } from "vite-plus/test/browser";
 
+import type { ReadonlyRequest } from "#/lib/readonly-request.ts";
 import { renderApp, testUser } from "#/testing/render-app.tsx";
-import type { RenderAppOptions } from "#/testing/render-app.tsx";
+import type { RenderAppOptions, RenderedApp } from "#/testing/render-app.tsx";
 
 vi.setConfig({ testTimeout: 15_000 });
 
@@ -24,7 +26,7 @@ const ada = testUser({
 });
 
 /** The Todos and the Users of the API: none, and Ada alone. Any other call fails. */
-function api(request: Request): Response {
+function api(request: ReadonlyRequest): Response {
   const { pathname } = new URL(request.url);
 
   if (pathname === "/api/todos") return Response.json([]);
@@ -36,11 +38,14 @@ function api(request: Request): Response {
   return new Response(null, { status: 404 });
 }
 
-async function open(url: string, options: Omit<RenderAppOptions, "api"> = {}) {
+async function open(
+  url: string,
+  options: Omit<RenderAppOptions, "api"> = {},
+): Promise<RenderedApp> {
   return await renderApp(url, { api, ...options });
 }
 
-function sidebar() {
+function sidebar(): HTMLElement {
   const panel = document.querySelector("[data-slot=sidebar-container]");
 
   if (!(panel instanceof HTMLElement)) throw new TypeError("No sidebar is drawn.");
@@ -49,14 +54,14 @@ function sidebar() {
 }
 
 /** How far the sidebar is from the edge of the window it sits on. */
-function edgeOf(side: "left" | "right") {
+function edgeOf(side: "left" | "right"): number {
   const { left, right } = sidebar().getBoundingClientRect();
 
   return { left, right: window.innerWidth - right }[side];
 }
 
 // Anew each time: the sidebar moves to the other end of the page, a new element.
-async function rightClickEmptySpace() {
+async function rightClickEmptySpace(): Promise<void> {
   const content = sidebar().querySelector("[data-slot=sidebar-content]");
 
   if (!(content instanceof HTMLElement)) throw new TypeError("The sidebar has no content.");
@@ -85,7 +90,7 @@ function tableScroller(): HTMLElement {
   return scroller;
 }
 
-function sidebarSide() {
+function sidebarSide(): string | undefined {
   return document.querySelector<HTMLElement>("[data-slot=sidebar][data-side]")?.dataset["side"];
 }
 
@@ -178,7 +183,7 @@ describe("the sidebar of the administration", () => {
 });
 
 describe("the tab bar of a phone", () => {
-  function tabBar() {
+  function tabBar(): Locator {
     return page.getByRole("navigation", { name: "Main" });
   }
 

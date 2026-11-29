@@ -12,23 +12,23 @@ import { aUser, testApi } from "#/modules/testing/index.ts";
 const everyTodosPermission: readonly Permission[] = ["todos:list", "todos:write", "todos:delete"];
 
 /** An MCP client whose every request comes from a Grant of a new stored User, holding `permissions`. */
-function clientWith(permissions: readonly Permission[] = everyTodosPermission) {
-  return Effect.gen(function* runClientWith() {
-    const user = yield* aUser();
+const clientWith = Effect.fn("clientWith")(function* clientWith(
+  permissions: readonly Permission[] = everyTodosPermission,
+) {
+  const user = yield* aUser();
 
-    const asCaller = McpServer.middleware<{ provides: McpCaller }>()((effect) =>
-      Effect.provideService(effect, McpCaller, { permissions: new Set(permissions), user }),
-    );
+  const asCaller = McpServer.middleware<{ provides: McpCaller }>()((effect) =>
+    Effect.provideService(effect, McpCaller, { permissions: new Set(permissions), user }),
+  );
 
-    const tools = contractTools(yield* deriveTools(Api));
+  const tools = contractTools(yield* deriveTools(Api));
 
-    const client = yield* McpTest.makeClient(tools.pipe(Layer.provide(asCaller.layer)), {
-      protocols: [McpProtocol.v2026_07_28],
-    });
-
-    return { client, user };
+  const client = yield* McpTest.makeClient(tools.pipe(Layer.provide(asCaller.layer)), {
+    protocols: [McpProtocol.v2026_07_28],
   });
-}
+
+  return { client, user };
+});
 
 const TextBlock = Schema.Struct({ text: Schema.String });
 const isTextBlocks = Schema.is(Schema.Array(TextBlock));
