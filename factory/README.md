@@ -10,13 +10,13 @@ The agents that turn an issue labelled `factory:ready` into a reviewed PR. Each 
 | Implement | Dispatch launches it; a Review with findings messages it again; its PR wakes it                            | [`tasks/implement.md`](tasks/implement.md) | `🤖 🏗️ <issue title>`, one per issue, in a worktree of its own |
 | Review    | `factory:review` added to a PR; later rounds, the Implement thread                                         | [`tasks/review.md`](tasks/review.md)       | `🤖 🔍 <PR title>`, one per PR, a fresh context per round      |
 
-The skills the runs follow live in `.claude/skills/`: `implement-issue`, `test-first`, `open-pr` and `merge-risk` for Implement, `pr-review` for Review, and `adhd-writing` for every text both post.
+The skills the runs follow live in `.claude/skills/`: `implement-issue`, `test-first`, and `open-pr` for Implement, `review` for Review, and `adhd-writing` for every text both post.
 
 ## How an issue moves
 
 1. Dispatch claims the oldest unblocked `factory:ready` issue while fewer than 2 carry `factory:building`, and launches its Implement thread.
-2. The Implement thread builds the issue, lowers its merge risk, opens a PR, adds `factory:review` to it, and watches it: only that label starts a Review, so other PRs get none unless a human adds it. The watch wakes the thread on failed checks, conflicts, and a human's comments or reviews, which it fixes or answers until the PR merges.
-3. A failed Review sends its findings to the Implement thread, which fixes or contests each one, regrades the PR's Merge risk block when it pushed, then starts the next round in the Review thread, with a fresh context: the next Review reads the answers, drops the findings disproved, resolves their threads on the PR, and keeps the rest.
+2. The Implement thread builds the issue, opens a PR, adds `factory:review` to it, and watches it: only that label starts a Review, so other PRs get none unless a human adds it. The watch wakes the thread on failed checks, conflicts, and a human's comments or reviews, which it fixes or answers until the PR merges.
+3. A failed Review sends its findings to the Implement thread, which fixes or contests each one, then starts the next round in the Review thread, with a fresh context: the next Review reads the answers, drops the findings disproved, resolves their threads on the PR, and keeps the rest.
 4. A Review that passes moves the issue to `factory:done`: the PR waits for a human, and its slot goes to the next issue. The third failed Review hands it to a human instead: `factory:needs-human` on the issue, and a comment on the PR with what is still open. Both labels wake Dispatch. Either way, the Review sends its findings left to the Implement thread, which fixes them for the human and asks for no further round.
 5. Merging the PR closes the issue, which wakes Dispatch for the issues it unblocked.
 

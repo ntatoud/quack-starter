@@ -16,7 +16,7 @@ You read code. You write one review, one commit status, at most one hand-off, an
 
 3. **Mark the run**: `gh api repos/ntatoud/quack-starter/statuses/SHA -f state=pending -f context=review/claude -f description="Claude review: running"`.
 4. **Read the debate.** The earlier reviews of this PR whose body opens with `🤖 Claude review`, the replies under their comments (`gh api repos/ntatoud/quack-starter/pulls/<PR>/comments`), and the PR's comments that answer a finding by its ID.
-5. **Review** SHA as [pr-review](../../.claude/skills/pr-review/SKILL.md) says, in round ROUND, and publish. For each finding an earlier round raised and the Implement thread contested:
+5. **Review** SHA as [review](../../.claude/skills/review/SKILL.md) says, in round ROUND, and publish. For each finding an earlier round raised and the Implement thread contested:
    - the reply proves it with evidence that holds at SHA: drop the finding;
    - otherwise keep it, and say in its comment why the reply does not hold.
 
