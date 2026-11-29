@@ -1,15 +1,15 @@
 # Server
 
-Effect HTTP API, one folder per bounded context in `src/modules/`. Before changing sign-in, sign-up, Sessions, the attempt limits, or the seed, read `docs/identity.md`; before changing Password Reset, `docs/password-reset.md`; before changing Email Change, `docs/email-change.md`.
+Effect HTTP API, one module per folder in `src/modules/`: its `index.ts` is its interface, and its `lib/` is hidden from the other modules (ADR 0008). Before changing sign-in, sign-up, Sessions, the attempt limits, or the seed, read `docs/identity.md`; before changing Password Reset, `docs/password-reset.md`; before changing Email Change, `docs/email-change.md`.
 
 ## Modules
 
-To add a context, copy `modules/todos`:
+To add a module, copy `modules/todos`:
 
 1. Add its schemas and `*-api.ts` to `packages/contracts`, and its group to `api.ts`.
 2. Write `lib/<name>.ts`: one service, a `Context.Service` whose Layer reads `executor` once and holds the module's queries. No repository: the queries are the module's own. A module of several services, such as `modules/ai-clients`, writes its queries as an Effect (`grantQueries`) that each service's Layer runs: they hold no state, so nothing drifts between them.
 3. Write `lib/<name>-handlers.ts`: each handler reads `CurrentUser` and passes it to the service.
-4. Export from `index.ts`, the module's surface, its Layer (`TodosModule`, which requires the database) and what other modules call. Nothing imports a module's `lib/` but its own files (`quack/module-boundaries`).
+4. Export from `index.ts`, the module's interface, its Layer (`TodosModule`, which requires the database) and what other modules call. Nothing imports a module's `lib/` but its own files (`quack/module-boundaries`).
 5. Test it through the `Api` in `<name>.test.ts`, beside `index.ts`.
 6. Add the module to `server.ts`, among those `SessionsModule` puts behind `Authentication`.
 
@@ -18,9 +18,10 @@ To add a context, copy `modules/todos`:
 A module's seed goes through the `Api`, as a User would: `seedTodos` takes a signed-in client, and `database/seed.ts` signs each dev account up and hands it its client.
 
 - A module reaches another one through its `index.ts`, and identity through the contract (`CurrentUser`, `UserId`).
+- A seam, a service with several adapters, stays only where something varies: `Mailer` (SMTP, or memory in tests), the `HttpClient` that fetches the documents of AI Clients, `PendingEmail`. A service with one adapter is no seam: write it as one service, as `Todos` is.
 - Only a handler reads `CurrentUser`. It passes the Owner to the service as `ownerId`, and every query filters by it: another Owner's data is not found (404), so the API never tells that it exists.
 - A server variable goes in `ServerConfig` (`config.ts`), or `DatabaseConfig` for the database, and in `.env.example`.
-- Writes that stand or fall together run in `sql.withTransaction`, those of several modules included: the queries of every module run on the one `SqlClient`, so a call to another module's service inside it joins the transaction. A `SqlError` it fails with is a defect (`Effect.catchIf(isSqlError, Effect.die)`), the domain's errors stay.
+- Writes that stand or fall together run in `sql.withTransaction`, those of several modules included: the queries of every module run on the one `SqlClient`, so a call to another module's service inside it joins the transaction. A `SqlError` it fails with is a defect (`Effect.catchIf(isSqlError, Effect.die)`), the module's errors stay.
 - A mail goes out through `Mailer` (`modules/mail`), which returns before it is sent and never fails: a failed send is logged and the mail lost. A link in it starts from `ServerConfig.publicOrigin`, never from the request. Tests provide `MailerMemory` and read `SentMails`. Its content comes from a template of `@quack/emails`, which is `.tsx`: Node loads it through `--import @quack/emails/register`, which the `dev` and `start` scripts pass.
 - `/health` touches no database, so an outage of Postgres does not get every server restarted.
 
@@ -39,7 +40,7 @@ Queries and migrations built by Kysely and run by Effect SQL, tables typed by ky
 - A module's queries copy `modules/todos/lib/todos.ts`: queries of `db` (`database/db.ts`), run by the `execute` its service reads from `executor` (`@quack/effect-kysely/kysely`) when its Layer is built, decoded by `SqlSchema` through a row schema private to the module. Logic that fits in SQL stays there: completing a Todo is one `UPDATE ... RETURNING`.
 - `database/db.gen.ts` is generated: after a migration changes the schema, run it on the dev database and `pnpm db:gen`, and commit the file with the migration. CI fails when they disagree. Tables and columns are camelCase in TypeScript, snake_case in Postgres.
 - The reset of the seed and the rollback write `sql` templates.
-- A `SqlError` is a defect (`Effect.orDie`), except a `UniqueViolation`, mapped to the domain's error by the name of its constraint. So name every constraint: `.addUniqueConstraint("users_email_key", ["email"])`.
+- A `SqlError` is a defect (`Effect.orDie`), except a `UniqueViolation`, mapped to the module's error by the name of its constraint. So name every constraint: `.addUniqueConstraint("users_email_key", ["email"])`.
 
 Migrations (`docs/adr/0002-typescript-migrations-applied-at-startup.md`) live in `database/migrations/`, for every module:
 
@@ -55,5 +56,6 @@ Migrations (`docs/adr/0002-typescript-migrations-applied-at-startup.md`) live in
 - Tests run on Postgres, never on memory doubles of storage. A vitest `globalSetup` migrates a template database once per run, on the server `TEST_DATABASE_URL` names (CI's), or else on the container of `compose.yaml`, started as `pnpm dev` starts it: `pnpm test` needs Docker. `TestDatabase` (`modules/testing`) clones it with `CREATE DATABASE ... TEMPLATE` each time its Layer is built, and drops the clone on release: provide it to each test for a fresh database. `testDatabaseUrl` gives such a clone by its URL, for what connects by URL, such as `seedDatabase`.
 - The `testing` module (`modules/testing/index.ts`) makes the state no endpoint can make: `aUser({ role?, status?, ... })` stores a User with `knownPassword` (any field of a User may be given), `setStatus(id, status)` changes the Status of one, `signedIn(user, groups)` gives a client of those groups with the User's Session, `aVisitor(groups)` one with none, `makeBrowser` a client of the sessions, password reset and identity endpoints that keeps cookies, `storedSessionsOf(userId)` the Sessions as stored, `setGrantsExpiry(userId, at)` an end to their Grants no endpoint gives, and `mailsTo` and `mailedTokenOf` the mails sent and the token of their link. Tests import it, never a module's `lib/`.
 - A flow across requests has a model, an `xstate/fsm` machine, beside the tests of its module: the Grant of an AI Client (`modules/ai-clients/grant-model.ts`), a User's Session, Password Reset and Password Change (`modules/sessions/session-model.ts`), Email Change (`modules/email-change/email-change-model.ts`). Its handler test replays `coveringWalks` (`modules/testing`), which take every transition, against the `Api`, and compares each answer with the model's. A change to a rule of the flow changes its model too.
+- A test file sits only at a tested interface: the list, each entry with its reason, is ADR 0008, and `quack/test-placement` refuses any other path. A pure function is tested through the endpoint that uses it, its cases one `it.effect.each`.
 - Test handlers through `HttpApiTest`, with no server. It builds the routes of the whole `Api`, so the test Layer provides every middleware the `Api` declares: copy `modules/todos/todos.test.ts`.
 - Test on the assembled `Routes` (`server.test.ts`) what `HttpApiTest` cannot see: the docs, CORS, an endpoint that reads the cookie without declaring `Authentication` (`signOut`), and anything that reads `X-Forwarded-For`.

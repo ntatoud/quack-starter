@@ -8,7 +8,7 @@ A starting point for TypeScript web applications.
 - **Back end**: [Effect](https://effect.website) v4 with `HttpApi`, on Node.js
 - **Monorepo**: pnpm workspaces and [Vite+](https://viteplus.dev) (task runner with cache, lint, format, test)
 - **Types end to end**: the server and the web client are both derived from one API definition in `packages/contracts`
-- **Architecture**: bounded contexts with domain, application, infrastructure, and HTTP layers, enforced by lint
+- **Architecture**: deep modules, each an `index.ts` and a hidden `lib/`, tested through the API on PostgreSQL, their boundaries enforced by lint (ADR 0008)
 
 ## Requirements
 
@@ -89,5 +89,4 @@ The architecture and its rules are described in [AGENTS.md](AGENTS.md), which is
 ## Using this template
 
 1. Rebrand the app in `packages/brand`: its names, logo, icon, font, and colors. Then replace the `@quack` scope and the other `quack` names (the API's in `packages/contracts/src/api.ts`, which imports no other package) with your own.
-2. Replace the `todos` example context everywhere (`packages/contracts/src/todos`, `apps/server/src/modules/todos`, `apps/web/src/features/todos`).
-3. Swap the in-memory repository for a real one by providing another Layer in `apps/server/src/main.ts`.
+2. Replace the `todos` example module everywhere (`packages/contracts/src/todos`, `apps/server/src/modules/todos`, `apps/web/src/features/todos`).
