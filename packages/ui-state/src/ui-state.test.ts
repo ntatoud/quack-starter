@@ -41,7 +41,7 @@ const describeQuery = (query: QueryObserverResult<string, Error>) =>
       }),
   });
 
-describe("UiState.match", () => {
+describe("the UiState.match", () => {
   it("runs the case of the current state", () => {
     expect(describeState(UiState.idle())).toBe("idle");
     expect(describeState(UiState.pending())).toBe("loading");
@@ -75,7 +75,7 @@ describe("UiState.match", () => {
   });
 });
 
-describe("matchQuery", () => {
+describe("matchQuery()", () => {
   it("is pending while the first load runs", () => {
     expect(describeQuery(result({ isPending: true }))).toBe("loading");
   });

@@ -32,7 +32,7 @@ function Toolbar({ initial }: { initial: State }) {
 const chip = () =>
   page.getByRole("group", { name: "Onboarded filter" }).getByRole("button").first();
 
-describe("booleanFilter", () => {
+describe("booleanFilter()", () => {
   it("holds false, not an empty value, once No is chosen", async () => {
     await render(<Toolbar initial={{}} />);
 

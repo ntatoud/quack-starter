@@ -251,8 +251,8 @@ describe("field.Select", () => {
     await expect.element(select).toHaveFocus();
     await expect.element(select).toHaveAttribute("aria-invalid", "true");
     // ui-sdk's Field puts the error of a control it does not own ahead of the description: both are said.
-    await expect.element(select).toHaveAccessibleDescription(/Your favorite\./);
-    await expect.element(select).toHaveAccessibleDescription(/Choose a color/);
+    await expect.element(select).toHaveAccessibleDescription(/Your favorite\./u);
+    await expect.element(select).toHaveAccessibleDescription(/Choose a color/u);
     expect(submitted).toEqual([]);
 
     await select.click();
@@ -362,7 +362,7 @@ describe("field.Combobox", () => {
 
 describe("field.Switch", () => {
   it("is a switch named by its label and described by its description, in its state", async () => {
-    await render(<ToggleForm initial onChange={() => {}} />);
+    await render(<ToggleForm initial onChange={vi.fn<() => void>()} />);
     const toggle = page.getByRole("switch", { name: "Newsletter" });
 
     await expect.element(toggle).toBeChecked();
@@ -383,7 +383,7 @@ describe("field.Switch", () => {
   });
 
   it("turns on from a click on its label", async () => {
-    await render(<ToggleForm initial={false} onChange={() => {}} />);
+    await render(<ToggleForm initial={false} onChange={vi.fn<() => void>()} />);
 
     await page.getByText("Newsletter", { exact: true }).click();
 
@@ -393,7 +393,7 @@ describe("field.Switch", () => {
 
 describe("form.SubmitButton", () => {
   it("follows the field in the tab order, and submits with Enter", async () => {
-    const onSubmit = vi.fn();
+    const onSubmit = vi.fn<() => void>();
     await render(<NameForm onSubmit={onSubmit} />);
 
     await userEvent.tab();
@@ -407,7 +407,7 @@ describe("form.SubmitButton", () => {
 
   it("keeps the focus and ignores every way to submit while the form submits", async () => {
     const response = Promise.withResolvers<void>();
-    const onSubmit = vi.fn(() => response.promise);
+    const onSubmit = vi.fn<() => Promise<void>>(() => response.promise);
     await render(<NameForm onSubmit={onSubmit} />);
     const input = page.getByRole("textbox", { name: "Name" });
     const save = page.getByRole("button", { name: "Save" });
@@ -471,7 +471,10 @@ describe("form.Root", () => {
   });
 
   it("shows and says why a submit failed, and leaves the focus where it is", async () => {
-    const onSubmit = vi.fn().mockRejectedValue(new SubmitFailed("Could not save. Try again."));
+    const onSubmit = vi
+      .fn<() => Promise<void>>()
+      .mockRejectedValue(new SubmitFailed("Could not save. Try again."));
+
     await render(<NameForm onSubmit={onSubmit} />);
     const save = page.getByRole("button", { name: "Save" });
 
@@ -484,7 +487,10 @@ describe("form.Root", () => {
   });
 
   it("shows a refusal of one field on that field, focuses it, and clears it on an edit", async () => {
-    const onSubmit = vi.fn().mockRejectedValue(new FieldRefused("name", "This name is taken."));
+    const onSubmit = vi
+      .fn<() => Promise<void>>()
+      .mockRejectedValue(new FieldRefused("name", "This name is taken."));
+
     await render(<NameForm onSubmit={onSubmit} />);
     const input = page.getByRole("textbox", { name: "Name" });
 
@@ -502,7 +508,10 @@ describe("form.Root", () => {
   });
 
   it("says the refusal of the field Enter was pressed in", async () => {
-    const onSubmit = vi.fn().mockRejectedValue(new FieldRefused("name", "This name is taken."));
+    const onSubmit = vi
+      .fn<() => Promise<void>>()
+      .mockRejectedValue(new FieldRefused("name", "This name is taken."));
+
     await render(<NameForm onSubmit={onSubmit} />);
     const input = page.getByRole("textbox", { name: "Name" });
 
@@ -514,7 +523,7 @@ describe("form.Root", () => {
   });
 
   it("shows an issue of the form itself, and says it at each submit", async () => {
-    const onSubmit = vi.fn();
+    const onSubmit = vi.fn<() => void>();
     await render(<PasswordsForm onSubmit={onSubmit} />);
     const save = page.getByRole("button", { name: "Save" });
     const said = announcements();
@@ -563,7 +572,10 @@ describe("form.Root", () => {
   });
 
   it("drops the message of a SubmitFailed on the next edit", async () => {
-    const onSubmit = vi.fn().mockRejectedValue(new SubmitFailed("Could not save"));
+    const onSubmit = vi
+      .fn<() => Promise<void>>()
+      .mockRejectedValue(new SubmitFailed("Could not save"));
+
     await render(<PasswordsForm onSubmit={onSubmit} />);
 
     await page.getByRole("button", { name: "Save" }).click();
@@ -574,10 +586,10 @@ describe("form.Root", () => {
   });
 
   it("reports any other error thrown by onSubmit", async () => {
-    const reportError = vi.fn();
+    const reportError = vi.fn<typeof globalThis.reportError>();
     vi.stubGlobal("reportError", reportError);
     const bug = new TypeError("bug");
-    await render(<PasswordsForm onSubmit={vi.fn().mockRejectedValue(bug)} />);
+    await render(<PasswordsForm onSubmit={vi.fn<() => Promise<void>>().mockRejectedValue(bug)} />);
 
     await page.getByRole("button", { name: "Save" }).click();
 

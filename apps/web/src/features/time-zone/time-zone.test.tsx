@@ -55,7 +55,7 @@ describe("the time zone on the Profile settings page", () => {
     const form = await open();
 
     await expect.element(form.timeZone).toHaveValue("Europe/Paris");
-    await expect.element(form.timeZone).toHaveAccessibleDescription(/midnight/);
+    await expect.element(form.timeZone).toHaveAccessibleDescription(/midnight/u);
   });
 
   it("sends the chosen time zone, and makes it the Current User's", async () => {

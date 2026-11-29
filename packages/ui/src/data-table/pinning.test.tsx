@@ -109,9 +109,9 @@ const state = () => page.getByRole("status", { name: "State" });
 const box = (name: string) => header(name).getBoundingClientRect();
 
 // The line a pinned cell draws on its end side: a horizontal inset shadow, unlike the line under the header.
-const endEdge = { ltr: /\) -1px 0px 0px/, rtl: /\) 1px 0px 0px/ };
+const endEdge = { ltr: /\) -1px 0px 0px/u, rtl: /\) 1px 0px 0px/u };
 
-describe("DataTable pinned columns", () => {
+describe("the DataTable pinned columns", () => {
   it("pins columns from the menu, which stays open, in the order they were pinned", async () => {
     await render(<People />);
     await page.getByRole("button", { name: "Columns" }).click();
@@ -130,7 +130,7 @@ describe("DataTable pinned columns", () => {
     await page.getByRole("button", { name: "Columns" }).click();
 
     await expect.element(page.getByRole("menuitemcheckbox", { name: "Pin Name" })).toBeVisible();
-    expect(page.getByRole("menuitemcheckbox", { name: /^Pin .*VAT/ }).elements()).toHaveLength(0);
+    expect(page.getByRole("menuitemcheckbox", { name: /^Pin .*VAT/u }).elements()).toHaveLength(0);
     expect(getComputedStyle(header("Excl. VAT")).position).not.toBe("sticky");
     expect(order()[0]).toHaveTextContent("Name");
   });

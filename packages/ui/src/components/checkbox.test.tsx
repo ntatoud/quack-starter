@@ -5,7 +5,7 @@ import { render } from "vitest-browser-react";
 
 import { Checkbox } from "@quack/ui/components/checkbox";
 
-describe("Checkbox", () => {
+describe("the Checkbox", () => {
   it("follows the checkbox pattern", async () => {
     const screen = await render(<Checkbox aria-label="Accept the terms" />);
 
@@ -13,7 +13,9 @@ describe("Checkbox", () => {
   });
 
   it("checks on Space and reports it", async () => {
-    const onCheckedChange = vi.fn();
+    const onCheckedChange =
+      vi.fn<NonNullable<React.ComponentProps<typeof Checkbox>["onCheckedChange"]>>();
+
     await render(<Checkbox aria-label="Accept the terms" onCheckedChange={onCheckedChange} />);
     const control = page.getByRole("checkbox", { name: "Accept the terms" });
 

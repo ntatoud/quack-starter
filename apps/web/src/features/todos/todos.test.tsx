@@ -26,7 +26,7 @@ const endpointOf = (request: Request): Endpoint => {
 
 const idOf = (request: Request) =>
   new URL(request.url).pathname
-    .replace(/\/complete$/, "")
+    .replace(/\/complete$/u, "")
     .split("/")
     .at(-1) ?? "";
 

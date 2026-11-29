@@ -6,7 +6,7 @@ import { Array, Effect, Order } from "effect";
 
 export const migrationsDirectory = Path.join(import.meta.dirname, "migrations");
 
-const NAME = /^(\d{4})_([a-z0-9]+(?:_[a-z0-9]+)*)\.ts$/;
+const NAME = /^(\d{4})_([a-z0-9]+(?:_[a-z0-9]+)*)\.ts$/u;
 
 export const parseMigrationFileName = (
   file: string,
@@ -16,8 +16,11 @@ export const parseMigrationFileName = (
   return id === undefined || name === undefined ? undefined : { id: Number(id), name };
 };
 
-export const migrationFileNames = async (directory: string): Promise<ReadonlyArray<string>> =>
-  (await Fs.readdir(directory)).filter((name) => !name.startsWith("."));
+export const migrationFileNames = async (directory: string): Promise<ReadonlyArray<string>> => {
+  const names = await Fs.readdir(directory);
+
+  return names.filter((name) => !name.startsWith("."));
+};
 
 export interface MigrationFile {
   readonly name: string;

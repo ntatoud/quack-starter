@@ -25,7 +25,7 @@ const applied = [
 const reverted = (plan: ReturnType<typeof rollbackPlan>) =>
   Result.map(plan, (steps) => steps.map(({ id, name }) => `${id}_${name}`));
 
-describe("rollbackPlan", () => {
+describe("rollbackPlan()", () => {
   it("reverts the latest applied migration only", () => {
     expect(reverted(rollbackPlan({ applied, files, to: undefined }))).toEqual(
       Result.succeed(["3_create_todos"]),

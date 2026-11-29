@@ -12,7 +12,9 @@ const Passwords = Schema.Struct({
   }),
 );
 
-const ignore = () => {};
+function ignore(): void {
+  // Submits nowhere: the tests that leave out `onSubmit` check the form, not what it sends.
+}
 
 /** Its schema has an issue of the form itself, not of one field: the two passwords differ. */
 export function PasswordsForm({

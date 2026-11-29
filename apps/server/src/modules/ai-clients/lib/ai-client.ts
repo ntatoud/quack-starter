@@ -39,7 +39,7 @@ const sharedSecretMethods = new Set([
 ]);
 
 // RFC 7636 s4.2: the base64url of a SHA-256, unpadded.
-const s256Challenge = /^[A-Za-z0-9_-]{43}$/;
+const s256Challenge = /^[A-Za-z0-9_-]{43}$/u;
 
 export interface AuthorizationServer {
   readonly issuer: string;

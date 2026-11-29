@@ -70,7 +70,7 @@ const relay = async (
   return response;
 };
 
-describe("ApiRelayHandler", () => {
+describe("the ApiRelayHandler", () => {
   it("sends the path and the query to the upstream as they came", async () => {
     await relay("/api/todos/42?filter=open&sort=a%20b");
 
@@ -155,7 +155,7 @@ describe("ApiRelayHandler", () => {
 
     expect(response.status).toBe(404);
     expect(response.headers.get("content-type")).toBe("application/json");
-    expect(await response.json()).toEqual({ _tag: "TodoNotFound" });
+    await expect(response.json()).resolves.toEqual({ _tag: "TodoNotFound" });
   });
 
   it("keeps the headers of its connection to the upstream to itself", async () => {
@@ -174,7 +174,7 @@ describe("ApiRelayHandler", () => {
     const response = await relay("/api/todos/42", { method: "DELETE" });
 
     expect(response.status).toBe(204);
-    expect(await response.text()).toBe("");
+    await expect(response.text()).resolves.toBe("");
   });
 
   it("returns the length of a body it did not decode", async () => {
@@ -216,7 +216,7 @@ describe("ApiRelayHandler", () => {
 
     expect(response.headers.get("content-encoding")).toBeNull();
     expect(response.headers.get("content-length")).toBeNull();
-    expect(await response.json()).toEqual({ compressed: true });
+    await expect(response.json()).resolves.toEqual({ compressed: true });
   });
 
   it("answers 502 when the upstream cannot be reached", async () => {

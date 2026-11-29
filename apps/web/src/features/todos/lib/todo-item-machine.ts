@@ -11,10 +11,10 @@ const notFailed = { schemas: { context: types<{ failedTo?: undefined }>() } };
 export const todoItemMachine = setup({
   schemas: {
     events: {
-      complete: types<{}>(),
-      remove: types<{}>(),
-      succeeded: types<{}>(),
-      failed: types<{}>(),
+      complete: types<undefined>(),
+      remove: types<undefined>(),
+      succeeded: types<undefined>(),
+      failed: types<undefined>(),
     },
   },
   states: {

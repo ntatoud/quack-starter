@@ -90,7 +90,7 @@ const failed: ApiHandler = () => new Response(null, { status: 500 });
 const sentence = () => page.getByRole("heading", { level: 1 });
 const permission = (name: string) => page.getByRole("checkbox", { name, exact: true });
 const approve = () => page.getByRole("button", { name: "Approve" });
-const alert = () => page.getByRole("alert").filter({ hasText: /\S/ });
+const alert = () => page.getByRole("alert").filter({ hasText: /\S/u });
 const deny = () => page.getByRole("button", { name: "Deny" });
 
 describe("the authorization page", () => {
@@ -202,16 +202,16 @@ describe("the authorization page", () => {
 
   it("folds the details: the redirect host and the unverified name", async () => {
     await visit(oauthApi());
-    const details = page.getByRole("group").filter({ hasText: /^Details/ });
+    const details = page.getByRole("group").filter({ hasText: /^Details/u });
 
-    await expect.element(details.getByText(/afterwards/)).not.toBeVisible();
+    await expect.element(details.getByText(/afterwards/u)).not.toBeVisible();
     await page.getByText("Details").click();
 
-    await expect.element(details).toMatchTextContent(/You go back to claude\.ai afterwards\./);
+    await expect.element(details).toMatchTextContent(/You go back to claude\.ai afterwards\./u);
     await expect
       .element(details)
       .toMatchTextContent(
-        /The name “Claude” is what the AI Client says it is\. Only claude\.ai is verified\./,
+        /The name “Claude” is what the AI Client says it is\. Only claude\.ai is verified\./u,
       );
   });
 
@@ -247,7 +247,7 @@ describe("the authorization page", () => {
       },
     ]);
     await expect
-      .element(page.getByRole("status").filter({ hasText: /\S/ }))
+      .element(page.getByRole("status").filter({ hasText: /\S/u }))
       .toHaveTextContent("Going back to Claude…");
   });
 
@@ -263,7 +263,7 @@ describe("the authorization page", () => {
 
   it("answers once: nothing can be changed or sent again while the answer is on its way", async () => {
     const api = oauthApi();
-    api.overrides.approve = () => new Promise<Response>(() => {});
+    api.overrides.approve = () => Promise.withResolvers<Response>().promise;
     await visit(api);
 
     await approve().click();
@@ -282,7 +282,7 @@ describe("the authorization page", () => {
 
     await expect.poll(() => location.hash).toBe("#approved");
     await expect
-      .element(page.getByRole("status").filter({ hasText: /\S/ }))
+      .element(page.getByRole("status").filter({ hasText: /\S/u }))
       .toHaveTextContent("Going back to Claude…");
     await expect.element(approve()).not.toBeInTheDocument();
     await expect.element(deny()).not.toBeInTheDocument();
@@ -313,7 +313,7 @@ describe("the authorization page", () => {
     const { router } = await visit(api);
 
     await expect
-      .element(page.getByText(/^Signed in as/))
+      .element(page.getByText(/^Signed in as/u))
       .toHaveTextContent("Signed in as ada@quack.dev. Not you? Switch account");
     await page.getByRole("button", { name: "Not you? Switch account" }).click();
 
@@ -359,7 +359,7 @@ describe("the authorization page", () => {
     api.overrides.check = failed;
     await visit(api);
 
-    await expect.element(alert()).toMatchTextContent(/^Could not load the request/);
+    await expect.element(alert()).toMatchTextContent(/^Could not load the request/u);
     delete api.overrides.check;
     await page.getByRole("button", { name: "Try again" }).click();
 

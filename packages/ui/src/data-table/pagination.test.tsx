@@ -53,7 +53,7 @@ function Pages({
 /** The page buttons shown, by number. */
 const shownPages = () =>
   page
-    .getByRole("button", { name: /^Page \d+$/ })
+    .getByRole("button", { name: /^Page \d+$/u })
     .elements()
     .map((element) => element.textContent);
 
@@ -68,7 +68,7 @@ const pageList = () => {
   );
 };
 
-describe("DataTablePagination", () => {
+describe("the DataTablePagination", () => {
   it("counts the pages from the total and the page size", async () => {
     await render(<Pages total={45} />);
 
@@ -160,7 +160,7 @@ describe("DataTablePagination", () => {
     const text = page.getByText("Page 2 of 3, 37 users");
     await expect.element(text).toBeVisible();
     expect(text.element().closest("[aria-hidden]")).toBeNull();
-    expect(page.getByText(/Page 2 of 3/).elements()).toHaveLength(1);
+    expect(page.getByText(/Page 2 of 3/u).elements()).toHaveLength(1);
   });
 
   it("keeps the page size named, though its label hides, in two lines at most of a narrow footer", async () => {
@@ -202,7 +202,7 @@ describe("DataTablePagination", () => {
   });
 });
 
-describe("DataTablePagination in a wide footer", () => {
+describe("the DataTablePagination in a wide footer", () => {
   it.each([
     { current: 1, pages: 1, shown: ["1"] },
     { current: 2, pages: 3, shown: ["1", "2", "3"] },
@@ -247,16 +247,16 @@ describe("DataTablePagination in a wide footer", () => {
   );
 });
 
-describe("DataTablePagination page size", () => {
+describe("the DataTablePagination page size", () => {
   it("offers the page sizes, and changes the size", async () => {
-    const setPageSize = vi.fn();
+    const setPageSize = vi.fn<(size: number) => void>();
     await render(
       <DataTablePagination
         table={{
           page: 3,
           pageSize: 10,
           setPageSize,
-          goToPage: () => {},
+          goToPage: vi.fn<() => void>(),
           pageLink: () => undefined,
         }}
         pages={5}
@@ -277,7 +277,7 @@ describe("DataTablePagination page size", () => {
         table={{
           page: 1,
           pageSize: 10,
-          goToPage: () => {},
+          goToPage: vi.fn<() => void>(),
           pageLink: () => undefined,
         }}
         pages={2}

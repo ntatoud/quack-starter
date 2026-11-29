@@ -2,7 +2,7 @@ import { parseArgs } from "node:util";
 
 import { Result } from "effect";
 
-const ID = /^\d+$/;
+const ID = /^\d+$/u;
 
 export interface RollbackArgs {
   readonly to: number | undefined;

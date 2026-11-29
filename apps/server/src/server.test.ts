@@ -76,8 +76,11 @@ interface Attempt {
 
 const signUp = attempt("/api/sign-up");
 
-const sessionCookieOf = async (email: string, from: string) =>
-  (await signUp(email, { from })).headers.getSetCookie()[0]?.split(";")[0] ?? "";
+const sessionCookieOf = async (email: string, from: string) => {
+  const { headers } = await signUp(email, { from });
+
+  return headers.getSetCookie()[0]?.split(";")[0] ?? "";
+};
 
 const signIn = attempt("/api/sign-in");
 
@@ -139,7 +142,7 @@ describe("server routes", () => {
 
     const listed = await handler(new Request("http://api.test/api/todos", { headers: { cookie } }));
     expect(listed.status).toBe(200);
-    expect(await listed.json()).toEqual([todo]);
+    await expect(listed.json()).resolves.toEqual([todo]);
   });
 
   it("answers 404 TodoNotFound to a user who completes a Todo of another Owner, though they may write Todos", async () => {
@@ -164,14 +167,14 @@ describe("server routes", () => {
     );
 
     expect(response.status).toBe(404);
-    expect(await response.json()).toMatchObject({ _tag: "TodoNotFound" });
+    await expect(response.json()).resolves.toMatchObject({ _tag: "TodoNotFound" });
   });
 
   it("answers /api/todos with 401 Unauthenticated when the request has no session cookie", async () => {
     const response = await get("/api/todos");
 
     expect(response.status).toBe(401);
-    expect(await response.json()).toEqual({ _tag: "Unauthenticated" });
+    await expect(response.json()).resolves.toEqual({ _tag: "Unauthenticated" });
   });
 
   it("clears the session cookie of a request to /api/todos whose cookie opens no Session", async () => {
@@ -183,14 +186,13 @@ describe("server routes", () => {
 
     expect(response.status).toBe(401);
     expect(response.headers.getSetCookie()).toEqual([
-      expect.stringMatching(/^session=; .*Max-Age=0/),
+      expect.stringMatching(/^session=; .*Max-Age=0/u),
     ]);
   });
 
   it("answers /api/users with 403 Forbidden to a user, before it reads the query", async () => {
-    const [setCookie] = (
-      await signUp("katherine@example.com", { from: "203.0.113.50" })
-    ).headers.getSetCookie();
+    const signedUp = await signUp("katherine@example.com", { from: "203.0.113.50" });
+    const [setCookie] = signedUp.headers.getSetCookie();
 
     const cookie = setCookie?.split(";")[0] ?? "";
 
@@ -201,14 +203,14 @@ describe("server routes", () => {
     );
 
     expect(responses.map((response) => response.status)).toEqual([403, 403]);
-    expect(await Promise.all(responses.map((response) => response.json()))).toEqual([
+    await expect(Promise.all(responses.map((response) => response.json()))).resolves.toEqual([
       { _tag: "Forbidden", permission: "users:list" },
       { _tag: "Forbidden", permission: "users:list" },
     ]);
   });
 
   it("serves the health check under /api", async () => {
-    expect((await get("/api/health")).status).toBe(204);
+    await expect(get("/api/health")).resolves.toHaveProperty("status", 204);
   });
 
   it("serves the OpenAPI document under /api, with the paths as they are served", async () => {
@@ -220,7 +222,8 @@ describe("server routes", () => {
   });
 
   it("describes the session cookie as the security scheme of /api/me, of the todos and of the users, and of no public endpoint", async () => {
-    const openapi = decodeOpenApi(await (await get("/api/openapi.json")).json());
+    const described = await get("/api/openapi.json");
+    const openapi = decodeOpenApi(await described.json());
 
     expect(openapi.components.securitySchemes).toEqual({
       session: { type: "apiKey", name: "session", in: "cookie" },
@@ -273,11 +276,12 @@ describe("server routes", () => {
     );
 
     expect(me.status).toBe(200);
-    expect(await me.json()).toEqual({ ...user, pendingEmail: null });
+    await expect(me.json()).resolves.toEqual({ ...user, pendingEmail: null });
   });
 
   it("signs in a request that carries a valid session cookie: opens a new Session, and leaves the other open", async () => {
-    const [setAtSignUp] = (await signUp("frances@example.com")).headers.getSetCookie();
+    const signedUp = await signUp("frances@example.com");
+    const [setAtSignUp] = signedUp.headers.getSetCookie();
     const atSignUp = setAtSignUp?.split(";")[0] ?? "";
 
     const response = await handler(
@@ -293,7 +297,7 @@ describe("server routes", () => {
 
     expect(response.status).toBe(200);
     const atSignIn = response.headers.getSetCookie()[0]?.split(";")[0] ?? "";
-    expect(atSignIn).toMatch(/^session=[A-Za-z0-9_-]{43}$/);
+    expect(atSignIn).toMatch(/^session=[A-Za-z0-9_-]{43}$/u);
     expect(atSignIn).not.toBe(atSignUp);
 
     const answers = await Promise.all(
@@ -306,10 +310,11 @@ describe("server routes", () => {
   });
 
   it("signs out the Session of the cookie: revokes it, and clears the cookie", async () => {
-    const [setCookie] = (await signUp("mary@example.com")).headers.getSetCookie();
+    const signedUp = await signUp("mary@example.com");
+    const [setCookie] = signedUp.headers.getSetCookie();
     const cookie = setCookie?.split(";")[0] ?? "";
     const me = () => handler(new Request("http://api.test/api/me", { headers: { cookie } }));
-    expect((await me()).status).toBe(200);
+    await expect(me()).resolves.toHaveProperty("status", 200);
 
     const response = await handler(
       new Request("http://api.test/api/sign-out", { method: "POST", headers: { cookie } }),
@@ -317,9 +322,9 @@ describe("server routes", () => {
 
     expect(response.status).toBe(204);
     expect(response.headers.getSetCookie()).toEqual([
-      expect.stringMatching(/^session=; .*Max-Age=0/),
+      expect.stringMatching(/^session=; .*Max-Age=0/u),
     ]);
-    expect((await me()).status).toBe(401);
+    await expect(me()).resolves.toHaveProperty("status", 401);
   });
 
   it("signs out a cookie that opens no Session: succeeds, and clears the cookie", async () => {
@@ -338,7 +343,7 @@ describe("server routes", () => {
     const response = await get("/api/me");
 
     expect(response.status).toBe(401);
-    expect(await response.json()).toEqual({ _tag: "Unauthenticated" });
+    await expect(response.json()).resolves.toEqual({ _tag: "Unauthenticated" });
   });
 
   it("answers a sign-up with 409 EmailAlreadyTaken when a User has this email", async () => {
@@ -347,15 +352,16 @@ describe("server routes", () => {
     const response = await signUp("grace@example.com");
 
     expect(response.status).toBe(409);
-    expect(await response.json()).toEqual({ _tag: "EmailAlreadyTaken" });
+    await expect(response.json()).resolves.toEqual({ _tag: "EmailAlreadyTaken" });
   });
 
   it("answers a sign-up with 400 when its time zone is no IANA name", async () => {
     const statuses = await Promise.all(
-      ["Mars/Olympus_Mons", "+01:00", ""].map(
-        async (timeZone, index) =>
-          (await signUp(`zoneless-${index}@example.com`, { timeZone })).status,
-      ),
+      ["Mars/Olympus_Mons", "+01:00", ""].map(async (timeZone, index) => {
+        const { status } = await signUp(`zoneless-${index}@example.com`, { timeZone });
+
+        return status;
+      }),
     );
 
     expect(statuses).toEqual([400, 400, 400]);
@@ -369,12 +375,12 @@ describe("server routes", () => {
     );
 
     expect(asked.map((response) => response.status)).toEqual(Array.from({ length: 20 }, () => 202));
-    expect((await askForPasswordReset("forgetful-20@example.com", "203.0.113.90")).status).toBe(
-      429,
-    );
-    expect((await askForPasswordReset("forgetful-20@example.com", "203.0.113.91")).status).toBe(
-      202,
-    );
+    await expect(
+      askForPasswordReset("forgetful-20@example.com", "203.0.113.90"),
+    ).resolves.toHaveProperty("status", 429);
+    await expect(
+      askForPasswordReset("forgetful-20@example.com", "203.0.113.91"),
+    ).resolves.toHaveProperty("status", 202);
   });
 
   it("answers the 11th sign-up of an address with 429 TooManyAttempts, and tells the addresses apart by X-Forwarded-For", async () => {
@@ -452,7 +458,7 @@ describe("server routes", () => {
   it.each(["/todos", "/health", "/docs", "/openapi.json"])(
     "serves nothing at %s, outside /api",
     async (path) => {
-      expect((await get(path)).status).toBe(404);
+      await expect(get(path)).resolves.toHaveProperty("status", 404);
     },
   );
 
@@ -460,7 +466,7 @@ describe("server routes", () => {
     const response = await get("/.well-known/oauth-authorization-server");
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({
+    await expect(response.json()).resolves.toEqual({
       issuer: "https://quack.test",
       authorization_endpoint: "https://quack.test/oauth/authorize",
       token_endpoint: "https://quack.test/api/oauth/token",
@@ -478,7 +484,7 @@ describe("server routes", () => {
     const response = await get("/.well-known/oauth-protected-resource/api/mcp");
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({
+    await expect(response.json()).resolves.toEqual({
       resource: "https://quack.test/api/mcp",
       authorization_servers: ["https://quack.test"],
       scopes_supported: ["todos:list"],
@@ -563,7 +569,10 @@ describe("server routes", () => {
   });
 
   it("serves nothing else under /.well-known", async () => {
-    expect((await get("/.well-known/oauth-protected-resource")).status).toBe(404);
+    await expect(get("/.well-known/oauth-protected-resource")).resolves.toHaveProperty(
+      "status",
+      404,
+    );
   });
 
   it("answers a cross-origin preflight with no CORS header", async () => {
@@ -752,13 +761,14 @@ describe("server routes of an AI Client", () => {
     const listed = await callTool("todos_list", access_token);
 
     expect(listed.status).toBe(200);
-    expect(await listed.text()).toContain("Feed the ducks");
+    await expect(listed.text()).resolves.toContain("Feed the ducks");
   });
 
   it("the User revokes the Grant of an AI Client: its next call gets 401", async () => {
     const cookie = await sessionCookieOf("ai-client-revoked@example.com", "203.0.113.81");
-    const { access_token } = (await (await exchange(await approvedCode(cookie))).json()) as Tokens;
-    expect((await callTool("todos_list", access_token)).status).toBe(200);
+    const exchanged = await exchange(await approvedCode(cookie));
+    const { access_token } = (await exchanged.json()) as Tokens;
+    await expect(callTool("todos_list", access_token)).resolves.toHaveProperty("status", 200);
 
     const listed = await handler(
       new Request("http://api.test/api/grants", { headers: { cookie } }),
@@ -774,14 +784,14 @@ describe("server routes of an AI Client", () => {
     );
 
     expect(revoked.status).toBe(204);
-    expect((await callTool("todos_list", access_token)).status).toBe(401);
+    await expect(callTool("todos_list", access_token)).resolves.toHaveProperty("status", 401);
   });
 
   it("the User removes a Permission of an AI Client: its next call needing it steps up, its other tools still work", async () => {
     const cookie = await sessionCookieOf("ai-client-narrowed@example.com", "203.0.113.92");
     const token = await exchange(await approvedCode(cookie, "todos:list todos:write todos:delete"));
     const { access_token } = (await token.json()) as Tokens;
-    expect((await callTool("todos_remove", access_token)).status).not.toBe(403);
+    await expect(callTool("todos_remove", access_token)).resolves.not.toHaveProperty("status", 403);
 
     const listed = await handler(
       new Request("http://api.test/api/grants", { headers: { cookie } }),
@@ -805,7 +815,7 @@ describe("server routes of an AI Client", () => {
     expect(refused.headers.get("www-authenticate")).toBe(
       'Bearer error="insufficient_scope", scope="todos:list todos:write todos:delete", resource_metadata="https://quack.test/.well-known/oauth-protected-resource/api/mcp"',
     );
-    expect((await callTool("todos_list", access_token)).status).toBe(200);
+    await expect(callTool("todos_list", access_token)).resolves.toHaveProperty("status", 200);
   });
 
   it("the User adds a Permission to an AI Client: its next call needing it works, with no consent page", async () => {
@@ -813,7 +823,7 @@ describe("server routes of an AI Client", () => {
     const token = await exchange(await approvedCode(cookie, "todos:list"));
     const { access_token } = (await token.json()) as Tokens;
     const create = () => callTool("todos_create", access_token, {}, { title: "Feed the ducks" });
-    expect((await create()).status).toBe(403);
+    await expect(create()).resolves.toHaveProperty("status", 403);
 
     const listed = await handler(
       new Request("http://api.test/api/grants", { headers: { cookie } }),
@@ -830,32 +840,39 @@ describe("server routes of an AI Client", () => {
     );
 
     expect(changed.status).toBe(200);
-    expect((await create()).status).toBe(200);
+    await expect(create()).resolves.toHaveProperty("status", 200);
 
     const todos = await handler(new Request("http://api.test/api/todos", { headers: { cookie } }));
 
-    expect(await todos.text()).toContain("Feed the ducks");
+    await expect(todos.text()).resolves.toContain("Feed the ducks");
   });
 
   it("an AI Client refreshes its tokens, until it presents a replaced refresh token: then its Grant is revoked", async () => {
     const cookie = await sessionCookieOf("ai-client-refresh@example.com", "203.0.113.83");
-    const first = (await (await exchange(await approvedCode(cookie))).json()) as Tokens;
-    expect((await callTool("todos_list", first.access_token)).status).toBe(200);
+    const exchanged = await exchange(await approvedCode(cookie));
+    const first = (await exchanged.json()) as Tokens;
+    await expect(callTool("todos_list", first.access_token)).resolves.toHaveProperty("status", 200);
 
     const refreshed = await refresh(first.refresh_token);
 
     expect(refreshed.status).toBe(200);
     expect(refreshed.headers.get("cache-control")).toBe("no-store");
     const second = (await refreshed.json()) as Tokens;
-    expect((await callTool("todos_list", second.access_token)).status).toBe(200);
+    await expect(callTool("todos_list", second.access_token)).resolves.toHaveProperty(
+      "status",
+      200,
+    );
 
     const reused = await refresh(first.refresh_token);
 
     expect(reused.status).toBe(400);
-    expect(await reused.json()).toMatchObject({ error: "invalid_grant" });
-    expect((await callTool("todos_list", second.access_token)).status).toBe(401);
-    expect((await callTool("todos_list", first.access_token)).status).toBe(401);
-    expect((await refresh(second.refresh_token)).status).toBe(400);
+    await expect(reused.json()).resolves.toMatchObject({ error: "invalid_grant" });
+    await expect(callTool("todos_list", second.access_token)).resolves.toHaveProperty(
+      "status",
+      401,
+    );
+    await expect(callTool("todos_list", first.access_token)).resolves.toHaveProperty("status", 401);
+    await expect(refresh(second.refresh_token)).resolves.toHaveProperty("status", 400);
   });
 
   it("lists the tools a Grant lacks too, so that calling one leads the AI Client to step up", async () => {
@@ -909,19 +926,21 @@ describe("server routes of an AI Client", () => {
   it("approving the AI Client again sets the Grant's Permissions to those approved now, and revokes its earlier tokens", async () => {
     const cookie = await sessionCookieOf("ai-client-reapproved@example.com", "203.0.113.84");
 
-    const earlier = (await (
-      await exchange(await approvedCode(cookie, "todos:list todos:write"))
-    ).json()) as Tokens;
+    const first = await exchange(await approvedCode(cookie, "todos:list todos:write"));
+    const earlier = (await first.json()) as Tokens;
 
     const second = await exchange(await approvedCode(cookie, "todos:list"));
     const { access_token: later } = (await second.json()) as Tokens;
 
-    expect((await mcpCall({ authorization: `Bearer ${earlier.access_token}` })).status).toBe(401);
-    expect(await (await refresh(earlier.refresh_token)).json()).toMatchObject({
+    await expect(
+      mcpCall({ authorization: `Bearer ${earlier.access_token}` }),
+    ).resolves.toHaveProperty("status", 401);
+    const refused = await refresh(earlier.refresh_token);
+    await expect(refused.json()).resolves.toMatchObject({
       error: "invalid_grant",
     });
-    expect((await callTool("todos_list", later)).status).toBe(200);
-    expect((await callTool("todos_create", later)).status).toBe(403);
+    await expect(callTool("todos_list", later)).resolves.toHaveProperty("status", 200);
+    await expect(callTool("todos_create", later)).resolves.toHaveProperty("status", 403);
   });
 
   it("answers the token endpoint to any origin, without credentials", async () => {
@@ -942,7 +961,7 @@ describe("server routes of an AI Client", () => {
     ]);
 
     expect(refused.status).toBe(400);
-    expect(await refused.json()).toMatchObject({ error: "invalid_grant" });
+    await expect(refused.json()).resolves.toMatchObject({ error: "invalid_grant" });
     expect(preflight.status).toBeLessThan(300);
 
     for (const response of [refused, preflight]) {
@@ -972,7 +991,7 @@ describe("server routes of an AI Client", () => {
     const retryAfter = Number(refused.headers.get("retry-after"));
     expect(retryAfter).toBeGreaterThan(800);
     expect(retryAfter).toBeLessThanOrEqual(900);
-    expect(await refused.json()).toEqual({
+    await expect(refused.json()).resolves.toEqual({
       error: "invalid_request",
       error_description: `Too many attempts, retry in ${retryAfter} seconds`,
     });
@@ -1037,7 +1056,7 @@ describe("server routes, with Users stored", () => {
   it("answers /api/users to an Admin, sorted as the query asks, and with 400 when the query is out of bounds", async () => {
     const firstPage = await usersAt("");
     expect(firstPage.status).toBe(200);
-    expect(await firstPage.json()).toMatchObject({ total: 3 });
+    await expect(firstPage.json()).resolves.toMatchObject({ total: 3 });
 
     const outOfBounds = await Promise.all(
       ["?pageSize=0", "?pageSize=101", "?pageSize=2.5", "?page=0", "?orderBy=id", "?dir=up"].map(
@@ -1047,15 +1066,17 @@ describe("server routes, with Users stored", () => {
 
     expect(outOfBounds.map((response) => response.status)).toEqual([400, 400, 400, 400, 400, 400]);
     const byRoleDesc = await usersAt("?orderBy=role&dir=desc&pageSize=1");
-    expect(await byRoleDesc.json()).toMatchObject({ items: [{ role: "user" }] });
+    await expect(byRoleDesc.json()).resolves.toMatchObject({ items: [{ role: "user" }] });
 
-    const suspended = (await (await usersAt("?status=suspended&pageSize=100")).json()) as {
+    const suspendedPage = await usersAt("?status=suspended&pageSize=100");
+
+    const suspended = (await suspendedPage.json()) as {
       total: number;
       items: Array<{ status: string }>;
     };
 
     expect(suspended.total).toBeGreaterThan(0);
     expect(new Set(suspended.items.map(({ status }) => status))).toEqual(new Set(["suspended"]));
-    expect((await usersAt("?status=deleted")).status).toBe(400);
+    await expect(usersAt("?status=deleted")).resolves.toHaveProperty("status", 400);
   });
 });

@@ -7,5 +7,5 @@ import { Context, type Effect, type Option } from "effect";
  */
 export class PendingEmail extends Context.Service<
   PendingEmail,
-  { of(userId: UserId): Effect.Effect<Option.Option<Email>> }
+  { readonly of: (userId: UserId) => Effect.Effect<Option.Option<Email>> }
 >()("@quack/server/sessions/PendingEmail") {}

@@ -13,9 +13,9 @@ export class PasswordResets extends Context.Service<
   PasswordResets,
   {
     /** Succeeds whether a User has the email or not: only an `active` one gets the link. */
-    request(email: Email, ip: ClientIp): Effect.Effect<void, TooManyAttempts>;
+    readonly request: (email: Email, ip: ClientIp) => Effect.Effect<void, TooManyAttempts>;
     /** Sets the password and ends every Session of the User. Signs no one in. */
-    confirm(token: string, password: Password): Effect.Effect<void, ExpiredLink>;
+    readonly confirm: (token: string, password: Password) => Effect.Effect<void, ExpiredLink>;
   }
 >()("@quack/server/password-reset/PasswordResets") {
   static readonly layer = Layer.effect(
@@ -36,7 +36,7 @@ export class PasswordResets extends Context.Service<
         if (Option.isNone(found)) return;
 
         const user = found.value;
-        const url = yield* links.issue(user.id, "password_reset", "/reset-password");
+        const url = yield* links.issue(user.id, { purpose: "password_reset" }, "/reset-password");
 
         yield* sendTemplate(mailer, user.email, async () => {
           const { passwordReset } = await import("@quack/emails/templates/password-reset");

@@ -32,16 +32,18 @@ import { makeAttemptLimiter } from "#/modules/sessions/index.ts";
 export class AuthorizationRequests extends Context.Service<
   AuthorizationRequests,
   {
-    check(
+    readonly check: (
       params: AuthorizationRequestParams,
       userId: UserId,
-    ): Effect.Effect<typeof ConsentDetails.Type, AuthorizationRequestRefused | TooManyAttempts>;
-    approve(
+    ) => Effect.Effect<typeof ConsentDetails.Type, AuthorizationRequestRefused | TooManyAttempts>;
+    readonly approve: (
       params: AuthorizationRequestParams,
       chosen: ReadonlyArray<Permission>,
       userId: UserId,
-    ): Effect.Effect<string, AuthorizationRequestRefused>;
-    deny(params: AuthorizationRequestParams): Effect.Effect<string, AuthorizationRequestRefused>;
+    ) => Effect.Effect<string, AuthorizationRequestRefused>;
+    readonly deny: (
+      params: AuthorizationRequestParams,
+    ) => Effect.Effect<string, AuthorizationRequestRefused>;
   }
 >()("@quack/server/ai-clients/AuthorizationRequests") {
   static readonly layer = Layer.effect(

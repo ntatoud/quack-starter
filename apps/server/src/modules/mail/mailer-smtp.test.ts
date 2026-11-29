@@ -11,7 +11,7 @@ const unreachableSmtp = ConfigProvider.layer(
   }),
 );
 
-describe("MailerSmtp", () => {
+describe("the MailerSmtp", () => {
   it.effect("logs a mail it could not send, and does not fail the caller", () =>
     Effect.gen(function* () {
       const logged = yield* Queue.unbounded<Logger.Options<unknown>>();

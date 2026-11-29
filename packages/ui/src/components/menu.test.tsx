@@ -19,7 +19,7 @@ import {
   MenuTrigger,
 } from "@quack/ui/components/menu";
 
-const setup = (onRename = vi.fn()) =>
+const setup = (onRename = vi.fn<() => void>()) =>
   render(
     <Menu>
       <MenuTrigger render={<Button />}>Actions</MenuTrigger>
@@ -52,7 +52,7 @@ const setup = (onRename = vi.fn()) =>
 const trigger = () => page.getByRole("button", { name: "Actions" });
 const menu = () => page.getByRole("menu", { name: "Actions" });
 
-describe("Menu", () => {
+describe("the Menu", () => {
   it("follows the menu pattern", async () => {
     await setup();
     await trigger().click();
@@ -62,7 +62,7 @@ describe("Menu", () => {
   });
 
   it("opens on Enter onto its first item, runs an item, and gives the focus back", async () => {
-    const onRename = vi.fn();
+    const onRename = vi.fn<() => void>();
     await setup(onRename);
 
     await userEvent.keyboard("{Tab}{Enter}");

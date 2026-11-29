@@ -36,8 +36,11 @@ const routerAt = async (path: string, who: Role | "visitor") => {
   return router.state.location;
 };
 
-const landingOf = async (path: string, who: Role | "visitor") =>
-  (await routerAt(path, who)).pathname;
+const landingOf = async (path: string, who: Role | "visitor") => {
+  const { pathname } = await routerAt(path, who);
+
+  return pathname;
+};
 
 describe("the roots of the app", () => {
   it.each([
@@ -51,7 +54,7 @@ describe("the roots of the app", () => {
     ["/app", "visitor", "/sign-in"],
     ["/admin/users", "visitor", "/sign-in"],
   ] as const)("lead %s, for a %s, to %s", async (path, who, landing) => {
-    expect(await landingOf(path, who)).toBe(landing);
+    await expect(landingOf(path, who)).resolves.toBe(landing);
   });
 });
 

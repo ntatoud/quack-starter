@@ -38,8 +38,8 @@ export const editGrantMachine = setup({
       open: types<{ held: ReadonlyArray<Permission> }>(),
       toggle: types<{ permission: Permission; on: boolean }>(),
       review: types<{ held: ReadonlyArray<Permission> }>(),
-      back: types<{}>(),
-      close: types<{}>(),
+      back: types<undefined>(),
+      close: types<undefined>(),
     },
   },
   // A target must be declared here. `closedOn` belongs to `closed`: the context of the other states has none, so

@@ -66,14 +66,13 @@ const repo = () => {
   return { root, write, commit };
 };
 
-const summary = async (root: string) =>
-  (await findings(root, "main")).map(({ file, details, approvedBy }) => ({
-    file,
-    details,
-    approvedBy,
-  }));
+const summary = async (root: string) => {
+  const found = await findings(root, "main");
 
-describe("findings", () => {
+  return found.map(({ file, details, approvedBy }) => ({ file, details, approvedBy }));
+};
+
+describe("findings()", () => {
   it("finds nothing on a branch that changes no check", async () => {
     const { root, write, commit } = repo();
 
@@ -83,7 +82,7 @@ describe("findings", () => {
     });
     commit("work");
 
-    expect(await summary(root)).toEqual([]);
+    await expect(summary(root)).resolves.toEqual([]);
   });
 
   it("finds a looser config, an added suppression, a changed rule, an unregistered rule and a check script", async () => {
@@ -99,7 +98,7 @@ describe("findings", () => {
     });
     commit("loosen");
 
-    expect(await summary(root)).toEqual([
+    await expect(summary(root)).resolves.toEqual([
       {
         file: "vite.config.ts",
         details: ['lint.rules.eslint/no-console: "error" → "off"'],
@@ -139,7 +138,9 @@ describe("findings", () => {
     write({ "vite.config.ts": BASE["vite.config.ts"].replace(`["vp lint"]`, "[]") });
     commit("no hook");
 
-    expect((await summary(root)).map(({ details }) => details)).toEqual([
+    const found = await summary(root);
+
+    expect(found.map(({ details }) => details)).toEqual([
       ["staged: the pre-commit hook's commands changed"],
     ]);
   });
@@ -150,12 +151,16 @@ describe("findings", () => {
     write({ "vite.config.ts": viteConfig({ "eslint/no-console": "warn" }) });
     commit("loosen\n\nLint-approved-by: Ada (PR #1)");
 
-    expect((await summary(root)).map(({ approvedBy }) => approvedBy)).toEqual(["Ada (PR #1)"]);
+    const approved = await summary(root);
+
+    expect(approved.map(({ approvedBy }) => approvedBy)).toEqual(["Ada (PR #1)"]);
 
     write({ "vite.config.ts": viteConfig({ "eslint/no-console": "off" }) });
     commit("loosen more");
 
-    expect((await summary(root)).map(({ approvedBy }) => approvedBy)).toEqual([undefined]);
+    const loosenedMore = await summary(root);
+
+    expect(loosenedMore.map(({ approvedBy }) => approvedBy)).toEqual([undefined]);
   });
 
   it("approves no change still uncommitted", async () => {
@@ -165,7 +170,9 @@ describe("findings", () => {
     commit("loosen\n\nLint-approved-by: Ada (PR #1)");
     write({ "vite.config.ts": viteConfig({ "eslint/no-console": "off" }) });
 
-    expect((await summary(root)).map(({ approvedBy }) => approvedBy)).toEqual([undefined]);
+    const uncommitted = await summary(root);
+
+    expect(uncommitted.map(({ approvedBy }) => approvedBy)).toEqual([undefined]);
   });
 
   it("lets a new rule pass, registered and all", async () => {
@@ -177,7 +184,7 @@ describe("findings", () => {
     });
     commit("rule c");
 
-    expect(await summary(root)).toEqual([]);
+    await expect(summary(root)).resolves.toEqual([]);
   });
 
   it("refuses an entry added to or grown in the lint baseline, and lets one removed or lowered pass", async () => {
@@ -188,7 +195,7 @@ describe("findings", () => {
     });
     commit("more errors");
 
-    expect(await summary(root)).toEqual([
+    await expect(summary(root)).resolves.toEqual([
       {
         file: "lint-baseline.json",
         details: ["src/app.ts eslint(no-console): 2 → 3", "src/new.ts eslint(no-debugger): 0 → 1"],
@@ -199,6 +206,6 @@ describe("findings", () => {
     write({ "lint-baseline.json": `{ "src/app.ts eslint(no-console)": 1 }\n` });
     commit("fewer errors");
 
-    expect(await summary(root)).toEqual([]);
+    await expect(summary(root)).resolves.toEqual([]);
   });
 });

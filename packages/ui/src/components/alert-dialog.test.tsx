@@ -44,7 +44,7 @@ const trigger = () => page.getByRole("button", { name: "Delete user" });
 const dialog = () => page.getByRole("alertdialog", { name: "Delete Ada?" });
 
 const open = async () => {
-  const onDelete = vi.fn();
+  const onDelete = vi.fn<() => void>();
   await render(<DeleteUser onDelete={onDelete} />);
   await trigger().click();
   await expect.element(dialog()).toBeVisible();
@@ -52,7 +52,7 @@ const open = async () => {
   return onDelete;
 };
 
-describe("AlertDialog", () => {
+describe("the AlertDialog", () => {
   it("follows the alert dialog pattern, described by its description", async () => {
     await open();
 

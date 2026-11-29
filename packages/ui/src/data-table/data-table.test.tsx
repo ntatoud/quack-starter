@@ -94,7 +94,7 @@ const setup = async (columns: number, rows = 1) => {
   };
 };
 
-describe("DataTable", () => {
+describe("the DataTable", () => {
   it("shades the edge past which columns are hidden, and moves the shade as it scrolls", async () => {
     const { viewport, shown } = await setup(8);
 
@@ -135,14 +135,16 @@ describe("DataTable", () => {
   });
 
   it("builds the header of a titled column: sorting, a shortcut to its filter, and what assistive tech hears", async () => {
-    const onSort = vi.fn();
-    const openFilter = vi.fn();
+    const onSort = vi.fn<(column: string, direction: "asc" | "desc") => void>();
+    const openFilter = vi.fn<(key: string) => void>();
 
     const table: DataTableHeaders<"name", "status"> = {
       sorting: { column: "name", direction: "asc" },
       sortHeader: (column) => ({
         sorted: "asc",
-        onSort: (direction) => onSort(column, direction),
+        onSort: (direction) => {
+          onSort(column, direction);
+        },
       }),
       openFilter,
       // The toolbar shows no search: the header of Name offers none.
@@ -190,8 +192,8 @@ describe("DataTable", () => {
   it("writes the header of every column at one size: sorted, filtered, or neither", async () => {
     const table: DataTableHeaders<"name", "status"> = {
       sorting: { column: "name", direction: "asc" },
-      sortHeader: () => ({ sorted: "asc", onSort: () => {} }),
-      openFilter: () => {},
+      sortHeader: () => ({ sorted: "asc", onSort: vi.fn<() => void>() }),
+      openFilter: vi.fn<() => void>(),
     };
 
     await render(
@@ -212,14 +214,16 @@ describe("DataTable", () => {
   });
 
   it("puts a group's header over its columns, a column outside it across both header rows, and a filter on the group", async () => {
-    const onSort = vi.fn();
-    const openFilter = vi.fn();
+    const onSort = vi.fn<(column: string, direction: "asc" | "desc") => void>();
+    const openFilter = vi.fn<(key: string) => void>();
 
     const table: DataTableHeaders<"net", "price"> = {
       sorting: { column: "net", direction: "desc" },
       sortHeader: (column) => ({
         sorted: "desc",
-        onSort: (direction) => onSort(column, direction),
+        onSort: (direction) => {
+          onSort(column, direction);
+        },
       }),
       openFilter,
     };
@@ -347,7 +351,7 @@ export const columnTyping = (table: DataTableHeaders<"name", "role">) => {
   return [<DataTable key="table" table={table} columns={columns} data={[]} />, team, role, group];
 };
 
-describe("DataTable with onRowClick", () => {
+describe("the DataTable with onRowClick", () => {
   type Clickable = { id: string; name: string };
 
   const people: ReadonlyArray<Clickable> = [
@@ -356,8 +360,8 @@ describe("DataTable with onRowClick", () => {
   ];
 
   const setupClickable = async () => {
-    const onRowClick = vi.fn();
-    const onAction = vi.fn();
+    const onRowClick = vi.fn<(id: string) => void>();
+    const onAction = vi.fn<(id: string) => void>();
 
     const columns: ReadonlyArray<DataTableColumn<Clickable>> = [
       { id: "name", accessorKey: "name", title: "Name" },
@@ -366,7 +370,12 @@ describe("DataTable with onRowClick", () => {
         sticky: "end",
         header: () => <span className="sr-only">Actions</span>,
         cell: ({ row }) => (
-          <button type="button" onClick={() => onAction(row.original.id)}>
+          <button
+            type="button"
+            onClick={() => {
+              onAction(row.original.id);
+            }}
+          >
             Edit {row.original.name}
           </button>
         ),
@@ -379,7 +388,9 @@ describe("DataTable with onRowClick", () => {
         data={people}
         label="People"
         getRowId={(person) => person.id}
-        onRowClick={(person) => onRowClick(person.id)}
+        onRowClick={(person) => {
+          onRowClick(person.id);
+        }}
       />,
     );
 
@@ -392,7 +403,7 @@ describe("DataTable with onRowClick", () => {
     await page.getByRole("cell", { name: "Alan", exact: true }).click();
     expect(onRowClick).toHaveBeenLastCalledWith("p-2");
 
-    const firstRow = page.getByRole("row", { name: /Ada/ });
+    const firstRow = page.getByRole("row", { name: /Ada/u });
     elementOf(HTMLElement, firstRow.element()).focus();
     await expect.element(firstRow).toHaveFocus();
     await userEvent.keyboard("{Enter}");
@@ -420,7 +431,7 @@ describe("DataTable with onRowClick", () => {
   });
 });
 
-describe("DataTable inside a page that scrolls", () => {
+describe("the DataTable inside a page that scrolls", () => {
   it("lets the wheel scroll the page over a table that has nothing to scroll", async () => {
     await render(
       <div className="h-[300vh]">
@@ -436,7 +447,7 @@ describe("DataTable inside a page that scrolls", () => {
   });
 });
 
-describe("DataTable right to left", () => {
+describe("the DataTable right to left", () => {
   it("shades the edges by start and end, which flip as it scrolls to its far end", async () => {
     await render(
       <div dir="rtl" className="flex h-75 w-100 flex-col">
@@ -470,7 +481,7 @@ describe("DataTable right to left", () => {
   });
 });
 
-describe("DataTable with no row", () => {
+describe("the DataTable with no row", () => {
   it("keeps its empty state in view in a table wider than the screen", async () => {
     await render(
       <div className="flex h-75 w-100 flex-col">
@@ -497,7 +508,7 @@ describe("DataTable with no row", () => {
   });
 });
 
-describe("DataTable layout", () => {
+describe("the DataTable layout", () => {
   it("says when it is busy, sets a column at the end, and gives a column its size", async () => {
     await render(
       <DataTable
@@ -536,8 +547,8 @@ describe("DataTable layout", () => {
       <DataTable
         table={{
           sorting: { column: "name", direction: "asc" },
-          sortHeader: () => ({ sorted: undefined, onSort: () => {} }),
-          openFilter: () => {},
+          sortHeader: () => ({ sorted: undefined, onSort: vi.fn<() => void>() }),
+          openFilter: vi.fn<() => void>(),
           hiddenColumns: ["name", "role"],
         }}
         columns={[
@@ -559,7 +570,7 @@ type Paged = {
   readonly dir?: "asc" | "desc" | undefined;
 };
 
-describe("DataTable with useDataTable", () => {
+describe("the DataTable with useDataTable", () => {
   it("scrolls back to the top on another page", async () => {
     function Table() {
       const store = useMemoryDataTableStore<Paged>();
@@ -663,9 +674,9 @@ describe("DataTable with useDataTable", () => {
   });
 });
 
-describe("DataTable rows from the keyboard", () => {
+describe("the DataTable rows from the keyboard", () => {
   it("makes one row a stop of the Tab key, moves between rows with the arrows, Home and End, and opens one with Enter", async () => {
-    const onRowClick = vi.fn();
+    const onRowClick = vi.fn<(name: string, type: string) => void>();
     const names = ["Ada", "Alan", "Grace", "Linus"];
     await render(
       <>
@@ -674,7 +685,9 @@ describe("DataTable rows from the keyboard", () => {
           columns={[{ id: "name", accessorKey: "name", title: "Name" }]}
           data={names.map((name) => ({ id: name, name }))}
           getRowId={(row) => row.id}
-          onRowClick={(row, event) => onRowClick(row.name, event.type)}
+          onRowClick={(row, event) => {
+            onRowClick(row.name, event.type);
+          }}
         />
       </>,
     );
@@ -707,7 +720,7 @@ describe("DataTable rows from the keyboard", () => {
   });
 });
 
-describe("DataTable details", () => {
+describe("the DataTable details", () => {
   it("does not light up the row of its empty state on hover", async () => {
     await render(<DataTable columns={columnsOf(2)} data={[]} empty="Nothing" />);
     const row = page.getByRole("row").last();
@@ -728,7 +741,7 @@ describe("DataTable details", () => {
 
     expect(getComputedStyle(headerRow.element()).borderBottomWidth).toBe("0px");
     const cell = page.getByRole("columnheader").first().element();
-    expect(getComputedStyle(cell).boxShadow).toMatch(/inset/);
+    expect(getComputedStyle(cell).boxShadow).toMatch(/inset/u);
   });
 
   it("shades the edge beside a column held at the end, not under it, and runs the scrollbar beside it", async () => {
@@ -798,7 +811,7 @@ describe("DataTable details", () => {
   });
 });
 
-describe("DataTable virtual rows from the keyboard", () => {
+describe("the DataTable virtual rows from the keyboard", () => {
   const setupVirtual = async () => {
     await render(
       <div className="flex h-75 flex-col">
@@ -810,7 +823,7 @@ describe("DataTable virtual rows from the keyboard", () => {
           }))}
           getRowId={(row) => row.id}
           virtual={{ rowHeight: 37 }}
-          onRowClick={() => {}}
+          onRowClick={vi.fn<() => void>()}
         />
       </div>,
     );
@@ -857,7 +870,7 @@ describe("DataTable virtual rows from the keyboard", () => {
   });
 });
 
-describe("DataTable rows under its sticky header", () => {
+describe("the DataTable rows under its sticky header", () => {
   type Item = { id: string; name: string };
 
   const items = (count: number): ReadonlyArray<Item> =>
@@ -866,14 +879,16 @@ describe("DataTable rows under its sticky header", () => {
       name: `Row ${i}`,
     }));
 
-  const renderRows = async (virtual: boolean, onRowClick = vi.fn()) => {
+  const renderRows = async (virtual: boolean, onRowClick = vi.fn<(id: string) => void>()) => {
     await render(
       <div className="flex h-75 flex-col">
         <DataTable
           columns={[{ id: "name", accessorKey: "name", title: "Name" }]}
           data={items(virtual ? 1000 : 30)}
           getRowId={(row) => row.id}
-          onRowClick={(row) => onRowClick(row.name)}
+          onRowClick={(row) => {
+            onRowClick(row.name);
+          }}
           {...(virtual && { virtual: { rowHeight: 37 } })}
         />
       </div>,
@@ -945,7 +960,7 @@ describe("DataTable rows under its sticky header", () => {
   });
 });
 
-describe("DataTable horizontal scroll", () => {
+describe("the DataTable horizontal scroll", () => {
   it("knows again it scrolls once wide rows come back after none", async () => {
     const table = (rows: number) => (
       <div className="flex h-75 w-100 flex-col">
@@ -974,7 +989,7 @@ describe("DataTable horizontal scroll", () => {
   });
 });
 
-describe("DataTable selected rows", () => {
+describe("the DataTable selected rows", () => {
   it("shows a selected row in its own colors, at rest and hovered, the cell held at the end included", async () => {
     await render(
       <DataTable
@@ -992,11 +1007,11 @@ describe("DataTable selected rows", () => {
           { id: "b", name: "Alan" },
         ]}
         getRowId={(row) => row.id}
-        selection={{ selected: new Set(["a"]), onSelectedChange: () => {} }}
+        selection={{ selected: new Set(["a"]), onSelectedChange: vi.fn<() => void>() }}
       />,
     );
-    const selected = page.getByRole("row", { name: /Ada/ });
-    const other = page.getByRole("row", { name: /Alan/ });
+    const selected = page.getByRole("row", { name: /Ada/u });
+    const other = page.getByRole("row", { name: /Alan/u });
     await expect.element(selected).toHaveAttribute("data-state", "selected");
     const stickyCell = selected.getByRole("cell", { name: "Edit" }).element();
 
@@ -1021,13 +1036,13 @@ describe("DataTable selected rows", () => {
     expect(selectedHoverColor).not.toBe(hoverColor);
     expect(backgroundOf(stickyCell)).toBe(selectedHoverColor);
     // In light mode, the tints darken the row: selected more than hovered, selected and hovered more still.
-    const lightness = (color: string) => Number(/\(([\d.]+)/.exec(color)?.[1] ?? Number.NaN);
+    const lightness = (color: string) => Number(/\(([\d.]+)/u.exec(color)?.[1] ?? Number.NaN);
     expect(lightness(hoverColor) - lightness(selectedColor)).toBeGreaterThan(0.01);
     expect(lightness(selectedColor) - lightness(selectedHoverColor)).toBeGreaterThan(0.01);
   });
 });
 
-describe("DataTable inside a card", () => {
+describe("the DataTable inside a card", () => {
   it("paints its header and the cell held at the end in the card's color, and lights a hovered row and that cell alike, in dark mode", async () => {
     await render(
       <div data-color-scheme="dark">
@@ -1047,7 +1062,7 @@ describe("DataTable inside a card", () => {
         </Card>
       </div>,
     );
-    const row = page.getByRole("row", { name: /Ada/ });
+    const row = page.getByRole("row", { name: /Ada/u });
     await expect.element(row).toBeVisible();
     const cell = row.getByRole("cell", { name: "Edit" }).element();
 
@@ -1071,7 +1086,7 @@ describe("DataTable inside a card", () => {
   });
 });
 
-describe("DataTable with no row, in a large font", () => {
+describe("the DataTable with no row, in a large font", () => {
   it.each([{ direction: "ltr" as const }, { direction: "rtl" as const }])(
     "does not scroll sideways for its empty state, $direction",
     async ({ direction }) => {
@@ -1088,7 +1103,7 @@ describe("DataTable with no row, in a large font", () => {
           />
         </div>,
       );
-      await expect.element(page.getByRole("cell").getByText(/Nothing matches/)).toBeVisible();
+      await expect.element(page.getByRole("cell").getByText(/Nothing matches/u)).toBeVisible();
       const viewport = slot("scroll-area-viewport");
 
       await expect.poll(() => viewport.scrollWidth - viewport.clientWidth).toBeLessThanOrEqual(0);
@@ -1097,7 +1112,7 @@ describe("DataTable with no row, in a large font", () => {
   );
 });
 
-describe("DataTable focus", () => {
+describe("the DataTable focus", () => {
   it("gives the focus of its empty state to the scroll area once rows come", async () => {
     const table = (rows: number) => (
       <DataTable
@@ -1127,7 +1142,7 @@ describe("DataTable focus", () => {
           }))}
           getRowId={(row) => row.id}
           virtual={{ rowHeight: 37 }}
-          onRowClick={() => {}}
+          onRowClick={vi.fn<() => void>()}
         />
       </div>,
     );
@@ -1149,7 +1164,7 @@ describe("DataTable focus", () => {
   });
 });
 
-describe("DataTable sized by the app", () => {
+describe("the DataTable sized by the app", () => {
   it("keeps the app's style, and its own header height for the scroll", async () => {
     await render(
       <div className="flex h-100 flex-col">
@@ -1176,9 +1191,14 @@ describe("DataTable sized by the app", () => {
   });
 });
 
-describe("DataTable scroll on other rows", () => {
+/** The table a test drives from outside, once it renders. */
+interface Pager {
+  goToPage: (page: number) => void;
+}
+
+describe("the DataTable scroll on other rows", () => {
   it("shows no frame of the new rows at the old scroll", async () => {
-    const api = { goToPage: (_page: number) => {} };
+    const api: Pager = { goToPage: vi.fn<(page: number) => void>() };
 
     function Table() {
       const store = useMemoryDataTableStore<Paged>();
@@ -1229,7 +1249,7 @@ describe("DataTable scroll on other rows", () => {
   });
 });
 
-describe("DataTable column groups", () => {
+describe("the DataTable column groups", () => {
   const group = (id: string, title: string) => ({
     id,
     title,
@@ -1243,8 +1263,8 @@ describe("DataTable column groups", () => {
     getComputedStyle(page.getByRole("columnheader", { name, exact: true }).element()).boxShadow;
 
   // A side line: a horizontal offset of a pixel. The line under the header, a vertical one, is not.
-  const startEdge = /\) 1px 0px 0px/;
-  const endEdge = /\) -1px 0px 0px/;
+  const startEdge = /\) 1px 0px 0px/u;
+  const endEdge = /\) -1px 0px 0px/u;
 
   it.each([
     { groups: "two groups", titles: ["One", "Two"] },
@@ -1304,7 +1324,7 @@ function Searchable() {
   );
 }
 
-describe("DataTable live region", () => {
+describe("the DataTable live region", () => {
   it("leaves an error to its own alert", async () => {
     const table = (rows: number) => (
       <DataTable
@@ -1345,7 +1365,7 @@ describe("DataTable live region", () => {
   });
 });
 
-describe("DataTable rows, a page at a time", () => {
+describe("the DataTable rows, a page at a time", () => {
   it("moves the focus a viewport of rows down and up, and keeps Space from scrolling", async () => {
     await render(
       <div className="flex h-75 flex-col">
@@ -1356,7 +1376,7 @@ describe("DataTable rows, a page at a time", () => {
             name: `Row ${i}`,
           }))}
           getRowId={(row) => row.id}
-          onRowClick={() => {}}
+          onRowClick={vi.fn<() => void>()}
         />
       </div>,
     );
@@ -1393,14 +1413,14 @@ describe("DataTable rows, a page at a time", () => {
   });
 });
 
-describe("DataTable hidden columns", () => {
+describe("the DataTable hidden columns", () => {
   it("hides titled columns only: a URL cannot hide the actions", async () => {
     await render(
       <DataTable
         table={{
           sorting: { column: "name", direction: "asc" },
-          sortHeader: () => ({ sorted: undefined, onSort: () => {} }),
-          openFilter: () => {},
+          sortHeader: () => ({ sorted: undefined, onSort: vi.fn<() => void>() }),
+          openFilter: vi.fn<() => void>(),
           hiddenColumns: ["actions"],
         }}
         columns={[
@@ -1416,7 +1436,7 @@ describe("DataTable hidden columns", () => {
   });
 });
 
-describe("DataTable live region, exactly", () => {
+describe("the DataTable live region, exactly", () => {
   it("says the message of an empty search alone, and again after rows came back", async () => {
     await render(<Searchable />);
     await expect.poll(emptySaid).toBe("");
@@ -1472,14 +1492,14 @@ describe("DataTable live region, exactly", () => {
   });
 });
 
-describe("DataTable focus on rows that go", () => {
+describe("the DataTable focus on rows that go", () => {
   it("gives the focus to the scroll area when the focused row is removed", async () => {
     const table = (names: ReadonlyArray<string>) => (
       <DataTable
         columns={[{ id: "name", accessorKey: "name", title: "Name" }]}
         data={names.map((name) => ({ name }))}
         getRowId={(row) => row.name}
-        onRowClick={() => {}}
+        onRowClick={vi.fn<() => void>()}
       />
     );
 
@@ -1534,7 +1554,7 @@ describe("DataTable focus on rows that go", () => {
           data={Array.from({ length: 5 }, (_, i) => ({
             name: `Row ${table.page}.${i}`,
           }))}
-          onRowClick={() => {}}
+          onRowClick={vi.fn<() => void>()}
           footer={<DataTablePagination table={table} pages={2} aria-label="Pages" />}
         />
       );
@@ -1556,7 +1576,7 @@ describe("DataTable focus on rows that go", () => {
   });
 });
 
-describe("DataTable live region, sorting and loading", () => {
+describe("the DataTable live region, sorting and loading", () => {
   it("says the sorting and that rows load, then the sorting alone once they came", async () => {
     function Table() {
       const store = useMemoryDataTableStore<Paged>();
@@ -1616,7 +1636,7 @@ describe("DataTable live region, sorting and loading", () => {
   });
 });
 
-describe("DataTable rows, a page at a time, in a table taller than the window", () => {
+describe("the DataTable rows, a page at a time, in a table taller than the window", () => {
   it("moves the focus by the rows the window shows, not to the end", async () => {
     const [width, height] = [innerWidth, innerHeight];
     await page.viewport(width, 300);
@@ -1629,7 +1649,7 @@ describe("DataTable rows, a page at a time, in a table taller than the window", 
           name: `Row ${i}`,
         }))}
         getRowId={(row) => row.id}
-        onRowClick={() => {}}
+        onRowClick={vi.fn<() => void>()}
       />,
     );
     const first = page.getByRole("row", { name: "Row 0", exact: true });
@@ -1654,9 +1674,9 @@ describe("DataTable rows, a page at a time, in a table taller than the window", 
   });
 });
 
-describe("DataTable rows and the middle button", () => {
+describe("the DataTable rows and the middle button", () => {
   it("opens a row on a middle click, telling it so, but not from its own controls", async () => {
-    const onRowClick = vi.fn();
+    const onRowClick = vi.fn<(name: string, type: string, button: number | undefined) => void>();
     await render(
       <DataTable
         columns={[
@@ -1668,9 +1688,9 @@ describe("DataTable rows and the middle button", () => {
           },
         ]}
         data={[{ name: "Ada" }]}
-        onRowClick={(row, event) =>
-          onRowClick(row.name, event.type, "button" in event ? event.button : undefined)
-        }
+        onRowClick={(row, event) => {
+          onRowClick(row.name, event.type, "button" in event ? event.button : undefined);
+        }}
       />,
     );
 
@@ -1689,7 +1709,7 @@ describe("DataTable rows and the middle button", () => {
   });
 });
 
-describe("DataTable at phone width", () => {
+describe("the DataTable at phone width", () => {
   it("keeps a long search with no break inside the screen when nothing matches", async () => {
     const [width, height] = [innerWidth, innerHeight];
     await page.viewport(375, 700);
@@ -1726,13 +1746,13 @@ describe("DataTable at phone width", () => {
   });
 });
 
-describe("DataTable rows and modifier keys", () => {
+describe("the DataTable rows and modifier keys", () => {
   it("leaves Alt and Ctrl with an arrow to the browser, ignores Shift, and goes to an end with Cmd", async () => {
     await render(
       <DataTable
         columns={[{ id: "name", accessorKey: "name", title: "Name" }]}
         data={["Ada", "Alan", "Grace", "Linus"].map((name) => ({ name }))}
-        onRowClick={() => {}}
+        onRowClick={vi.fn<() => void>()}
       />,
     );
     const row = (name: string) => page.getByRole("row", { name });
@@ -1763,9 +1783,14 @@ describe("DataTable rows and modifier keys", () => {
   });
 });
 
-describe("DataTable live region, an empty slot that changes on its own", () => {
+/** The text of a slot, which a test sets once it renders. */
+interface Ticker {
+  set: (text: string) => void;
+}
+
+describe("the DataTable live region, an empty slot that changes on its own", () => {
   it("reads the slot again when its text changes", async () => {
-    const ticker = { set: (_text: string) => {} };
+    const ticker: Ticker = { set: vi.fn<(text: string) => void>() };
 
     function Ticker() {
       const [text, setText] = useState("Loading the first batch");

@@ -47,7 +47,7 @@ const input = () => page.getByRole("combobox", { name: "Fruit" });
 const showOptions = () => page.getByRole("button", { name: "Show options" });
 const clear = () => page.getByRole("button", { name: "Clear" });
 
-describe("Combobox", () => {
+describe("the Combobox", () => {
   it("follows the combobox pattern", async () => {
     const screen = await render(<Fruit />);
 

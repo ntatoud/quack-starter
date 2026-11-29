@@ -12,7 +12,7 @@ const migration = (name: string) => ({
   exports: { default: Effect.void, down: Effect.void },
 });
 
-describe("migrationProblems", () => {
+describe("migrationProblems()", () => {
   it("accepts ids that run from 1 with no gap", () => {
     expect(
       migrationProblems([

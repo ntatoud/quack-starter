@@ -38,7 +38,7 @@ const open = async () => {
   await expect.element(popover()).toBeVisible();
 };
 
-describe("Popover", () => {
+describe("the Popover", () => {
   it("is a dialog named and described by its title and description", async () => {
     await open();
 

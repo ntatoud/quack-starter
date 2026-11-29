@@ -22,7 +22,7 @@ let handle: ApiHandler = () => {
 };
 
 // The API client keeps the `fetch` it first saw, so one stub serves every test and each render sets its handler.
-const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
+const fetch = vi.fn<typeof globalThis.fetch>(async (input: RequestInfo | URL, init?: RequestInit) =>
   handle(new Request(input, init)),
 );
 

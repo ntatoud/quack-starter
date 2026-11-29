@@ -7,7 +7,7 @@ import { SegmentedControl, SegmentedControlItem } from "@quack/ui/components/seg
 import { slot } from "@quack/ui/testing/dom";
 
 const Views = ({
-  onValueChange = vi.fn(),
+  onValueChange = vi.fn<() => void>(),
   dir = "ltr",
 }: {
   onValueChange?: () => void;
@@ -22,7 +22,7 @@ const Views = ({
   </div>
 );
 
-describe("SegmentedControl", () => {
+describe("the SegmentedControl", () => {
   it("follows the radio group pattern", async () => {
     const screen = await render(<Views />);
 
@@ -30,7 +30,7 @@ describe("SegmentedControl", () => {
   });
 
   it("is one tab stop, and the arrows check the next item", async () => {
-    const onValueChange = vi.fn();
+    const onValueChange = vi.fn<() => void>();
     await render(<Views onValueChange={onValueChange} />);
 
     await userEvent.keyboard("{Tab}");

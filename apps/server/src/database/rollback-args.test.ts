@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { rollbackArgs } from "#/database/rollback-args.ts";
 
-describe("rollbackArgs", () => {
+describe("rollbackArgs()", () => {
   it("reverts the latest migration when given nothing", () => {
     expect(rollbackArgs([])).toEqual(Result.succeed({ to: undefined }));
   });

@@ -10,10 +10,10 @@ export const sharedDatabase = "quack";
 export const ownDatabaseName = (branch: string): string =>
   `${sharedDatabase}_${branch
     .toLowerCase()
-    .replaceAll(/[^a-z0-9]+/g, "_")
-    .replaceAll(/^_+/g, "")}`
+    .replaceAll(/[^a-z0-9]+/gu, "_")
+    .replaceAll(/^_+/gu, "")}`
     .slice(0, MAX_IDENTIFIER_LENGTH)
-    .replace(/_+$/, "");
+    .replace(/_+$/u, "");
 
 export const databaseFor = ({
   devDatabase,

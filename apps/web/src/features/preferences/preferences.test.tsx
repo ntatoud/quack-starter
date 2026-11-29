@@ -16,9 +16,9 @@ describe("the preferences page", () => {
     await visit();
 
     await expect.element(theme().getByRole("radio", { name: "System" })).toBeChecked();
-    await expect.element(theme()).toHaveAccessibleDescription(/on this device/);
+    await expect.element(theme()).toHaveAccessibleDescription(/on this device/u);
     await expect.element(sidebar().getByRole("radio", { name: "Left" })).toBeChecked();
-    await expect.element(sidebar()).toHaveAccessibleDescription(/on this device/);
+    await expect.element(sidebar()).toHaveAccessibleDescription(/on this device/u);
   });
 
   it("starts from the Preferences of the device", async () => {

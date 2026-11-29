@@ -7,7 +7,10 @@ import { useCallback, useRef, useState } from "react";
  */
 export const useFsm = <TSnapshot, TEvent>(machine: {
   readonly initialState: TSnapshot;
-  transition(snapshot: TSnapshot, event: TEvent): readonly [TSnapshot, ReadonlyArray<unknown>];
+  readonly transition: (
+    snapshot: TSnapshot,
+    event: TEvent,
+  ) => readonly [TSnapshot, ReadonlyArray<unknown>];
 }) => {
   const [snapshot, setSnapshot] = useState(machine.initialState);
   // Two events sent in one handler see each other, which a snapshot read from a render would not.

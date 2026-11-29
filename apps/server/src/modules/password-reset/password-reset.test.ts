@@ -60,8 +60,8 @@ it.effect("mails a link to the web app's origin, never to the request's", () =>
     yield* browser.requestPasswordReset(asTyped(" Reset.Origin@Example.com "));
 
     const [mail] = yield* mailsTo("reset.origin@example.com", 1);
-    assert.match(mail?.html ?? "", /https:\/\/quack\.test\/reset-password\?token=/);
-    assert.match(mail?.text ?? "", /lasts 1 hour/);
+    assert.match(mail?.html ?? "", /https:\/\/quack\.test\/reset-password\?token=/u);
+    assert.match(mail?.text ?? "", /lasts 1 hour/u);
   }).pipe(withApi()),
 );
 
@@ -168,7 +168,7 @@ it.effect("leaves one working link when the User asks twice at once", () =>
     );
 
     const tokens = (yield* mailsTo("reset.asked.twice@example.com", 2)).map(
-      (mail) => /\/reset-password\?token=([\w-]+)/.exec(mail.text)?.[1] ?? "",
+      (mail) => /\/reset-password\?token=([\w-]+)/u.exec(mail.text)?.[1] ?? "",
     );
 
     const confirms = yield* Effect.forEach(tokens, (token) =>

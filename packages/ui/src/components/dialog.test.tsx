@@ -35,7 +35,7 @@ const open = async ({ showCloseButton = true, footerClose = false } = {}) => {
   await expect.element(dialog()).toBeVisible();
 };
 
-describe("Dialog", () => {
+describe("the Dialog", () => {
   it("follows the dialog pattern, named and described by its title and description", async () => {
     await open();
 

@@ -4,7 +4,7 @@ import { ratchet, tally } from "#/lint-ratchet.ts";
 
 const diagnostic = (filename: string, code?: string) => ({ filename, code });
 
-describe("tally", () => {
+describe("tally()", () => {
   it("counts the errors of each file and rule, a diagnostic with no rule under oxlint(unnamed)", () => {
     expect(
       tally([
@@ -21,7 +21,7 @@ describe("tally", () => {
   });
 });
 
-describe("ratchet", () => {
+describe("ratchet()", () => {
   it("passes when the errors match the baseline", () => {
     expect(
       ratchet({

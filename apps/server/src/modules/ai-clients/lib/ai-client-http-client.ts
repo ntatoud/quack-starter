@@ -115,7 +115,7 @@ export const AiClientHttpClient = Layer.unwrap(
       Effect.map(HttpClient.HttpClient, (client) =>
         HttpClient.mapRequestEffect(client, (request) => {
           // Node resolves no name for an address in the URL, so the lookup never sees it.
-          const address = new URL(request.url).hostname.replace(/^\[(.*)\]$/, "$1");
+          const address = new URL(request.url).hostname.replace(/^\[(.*)\]$/u, "$1");
 
           return isIP(address) !== 0 && !isReachable(address)
             ? Effect.fail(refusedLiteral(request, address))

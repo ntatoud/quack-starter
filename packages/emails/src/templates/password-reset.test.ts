@@ -3,7 +3,7 @@ import { Duration } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 import { passwordReset } from "#/templates/password-reset.tsx";
 
-describe("passwordReset", () => {
+describe("passwordReset()", () => {
   it("links to the choice of a new password, in the html and the text", async () => {
     const url = "https://quack.test/reset-password?token=reset-token-1";
 

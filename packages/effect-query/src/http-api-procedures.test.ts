@@ -78,17 +78,17 @@ const withClient = (client: Effect.Effect<never>) =>
 
 afterAll(() => Promise.all([runtime.dispose(), emptyRuntime.dispose()]));
 
-describe("makeHttpApiProcedures", () => {
+describe("makeHttpApiProcedures()", () => {
   it("runs queries and mutations through the typed client", async () => {
     const queryClient = new QueryClient();
 
-    expect(await queryClient.fetchQuery(api.items.list.queryOptions())).toEqual(items);
-    expect(
-      await queryClient.fetchQuery(api.items.get.queryOptions({ input: { params: { id: "1" } } })),
-    ).toEqual(items[0]);
+    await expect(queryClient.fetchQuery(api.items.list.queryOptions())).resolves.toEqual(items);
+    await expect(
+      queryClient.fetchQuery(api.items.get.queryOptions({ input: { params: { id: "1" } } })),
+    ).resolves.toEqual(items[0]);
 
     const create = api.items.create.mutationOptions().mutationFn;
-    expect(await create?.({ payload: { name: "Second" } }, undefined as never)).toEqual({
+    await expect(create?.({ payload: { name: "Second" } }, undefined as never)).resolves.toEqual({
       id: "2",
       name: "Second",
     });

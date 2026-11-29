@@ -20,7 +20,7 @@ const lint = {
 const changed = (change: (config: typeof lint) => Json) =>
   lintLoosenings(lint, change(structuredClone(lint)));
 
-describe("lintLoosenings", () => {
+describe("lintLoosenings()", () => {
   it("passes the same config", () => {
     expect(lintLoosenings(lint, structuredClone(lint))).toEqual([]);
   });
@@ -173,7 +173,7 @@ const fallow = parseJsonc(`{
   "rules": { "unused-files": "error", "coverage-gaps": "off", },
 }`);
 
-describe("fallowLoosenings", () => {
+describe("fallowLoosenings()", () => {
   it("reads comments and trailing commas", () => {
     expect(fallow).toEqual({
       entry: ["src/main.ts"],

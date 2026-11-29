@@ -6,11 +6,13 @@ import { Api } from "#/api.ts";
 import { Authentication } from "#/identity/authentication.ts";
 import { RequiredPermission } from "#/permission.ts";
 
-describe("Api", () => {
+describe("the Api", () => {
   it("declares the Permission of every endpoint behind Authentication", () => {
     const undeclared: Array<string> = [];
     HttpApi.reflect(Api, {
-      onGroup: () => {},
+      onGroup: () => {
+        // A group declares no Permission: only its endpoints do.
+      },
       onEndpoint: ({ group, endpoint, middleware }) => {
         const isProtected = [...middleware].some(({ key }) => key === Authentication.key);
 

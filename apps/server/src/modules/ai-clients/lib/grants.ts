@@ -93,28 +93,30 @@ export class Grants extends Context.Service<
      * refresh token for new ones (s6), which extends the Grant. Refused with `TooManyAttempts` once the
      * address `ip` has failed too many.
      */
-    exchange(
+    readonly exchange: (
       params: TokenRequestParams,
       ip: ClientIp,
-    ): Effect.Effect<TokenResponse, TokenRequestRefused | TooManyAttempts>;
+    ) => Effect.Effect<TokenResponse, TokenRequestRefused | TooManyAttempts>;
     /**
      * Who an access token acts for: the User of its active Grant, with the token's Permissions that the
      * Grant and the User's Role still give. Only a token whose audience is the MCP endpoint opens it.
      */
-    authenticate(token: Redacted.Redacted<string>): Effect.Effect<Caller, Unauthenticated>;
+    readonly authenticate: (
+      token: Redacted.Redacted<string>,
+    ) => Effect.Effect<Caller, Unauthenticated>;
     /** The User's Grants that have not expired, last used first. */
-    listOf(userId: UserId): Effect.Effect<ReadonlyArray<Grant>>;
+    readonly listOf: (userId: UserId) => Effect.Effect<ReadonlyArray<Grant>>;
     /**
      * Sets the Permissions of the User's active Grant, fewer or more, as the User approves them in their settings:
      * its tokens hold them from their next use, and so do those of a refresh. Only the User who gave it may.
      */
-    changePermissions(
+    readonly changePermissions: (
       userId: UserId,
       grantId: GrantId,
       permissions: ReadonlyArray<Permission>,
-    ): Effect.Effect<Grant, GrantNotFound | PermissionNotGrantable>;
+    ) => Effect.Effect<Grant, GrantNotFound | PermissionNotGrantable>;
     /** Only the User who gave it may. */
-    revoke(userId: UserId, grantId: GrantId): Effect.Effect<void, GrantNotFound>;
+    readonly revoke: (userId: UserId, grantId: GrantId) => Effect.Effect<void, GrantNotFound>;
   }
 >()("@quack/server/ai-clients/Grants") {
   static readonly layer = Layer.effect(

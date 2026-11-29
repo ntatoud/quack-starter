@@ -172,7 +172,7 @@ function OwnerToolbar({ status }: { status: DataTableOptionsStatus }) {
 /** What the chip of the Owner says aloud. */
 const announced = () => chip("Owner").getByRole("status");
 
-describe("DataTableToolbar", () => {
+describe("the DataTableToolbar", () => {
   it("shows the filters that hold a value, offers the others, and the app's own actions", async () => {
     await setup({ status: "invited" });
 
@@ -353,7 +353,7 @@ describe("DataTableToolbar", () => {
   });
 
   it("says when its options are on their way, and when they could not be loaded", async () => {
-    const retry = vi.fn();
+    const retry = vi.fn<() => void>();
     await setup({ status: "active" }, { loading: true });
     await openChip("Status");
     await expect.element(page.getByRole("menuitemradio", { name: "Active 12" })).toBeVisible();
@@ -471,7 +471,7 @@ describe("DataTableToolbar", () => {
   });
 
   it("says aloud when a retry of its options fails again", async () => {
-    const retry = vi.fn();
+    const retry = vi.fn<() => void>();
     const screen = await render(<OwnerToolbar status={{ error: { retry } }} />);
     await openChip("Owner");
     await expect.element(announced()).toHaveTextContent("Could not load the options");
@@ -484,7 +484,7 @@ describe("DataTableToolbar", () => {
   });
 });
 
-describe("DataTableToolbar Add filter", () => {
+describe("the DataTableToolbar Add filter", () => {
   it("lists the filters not shown, and adds the one chosen once the menu has closed, its editor focused", async () => {
     await setup({ status: "active" });
 
@@ -505,7 +505,7 @@ describe("DataTableToolbar Add filter", () => {
     await userEvent.keyboard("{Escape}");
 
     await expect.element(trigger).toHaveFocus();
-    expect(page.getByRole("group", { name: /filter$/ }).elements()).toHaveLength(0);
+    expect(page.getByRole("group", { name: /filter$/u }).elements()).toHaveLength(0);
   });
 
   it("shows no button when no filter is left to add", async () => {
@@ -516,7 +516,7 @@ describe("DataTableToolbar Add filter", () => {
   });
 });
 
-describe("DataTableToolbar chips, with a store that applies changes later", () => {
+describe("the DataTableToolbar chips, with a store that applies changes later", () => {
   it("keeps a chip emptied one tick at a time, its menu open and its focus, before the store applied any", async () => {
     const { last } = await setup({ tags: ["vip", "beta"] }, {}, { later: "held" });
     await openChip("Tags");
@@ -542,7 +542,7 @@ describe("DataTableToolbar chips, with a store that applies changes later", () =
   });
 });
 
-describe("DataTableToolbar search", () => {
+describe("the DataTableToolbar search", () => {
   it("keeps a blank typed in the search, though it searches for nothing", async () => {
     const { states } = await setup();
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -596,7 +596,7 @@ const viewport = async (width: number) => {
 
 const toolbar = () => slot("data-table-toolbar");
 
-describe("DataTableToolbar layout", () => {
+describe("the DataTableToolbar layout", () => {
   it.each([{ direction: "ltr" as const }, { direction: "rtl" as const }])(
     "holds its content in a narrow page with a large font, $direction",
     async ({ direction }) => {
@@ -647,7 +647,7 @@ describe("DataTableToolbar layout", () => {
   });
 });
 
-describe("DataTableToolbar focus on the search", () => {
+describe("the DataTableToolbar focus on the search", () => {
   const search = () =>
     elementOf(HTMLInputElement, page.getByRole("searchbox", { name: "Search" }).element());
 
@@ -670,7 +670,7 @@ describe("DataTableToolbar focus on the search", () => {
   });
 });
 
-describe("DataTableToolbar chip look", () => {
+describe("the DataTableToolbar chip look", () => {
   it("shows its button can be clicked, and lights it up on hover", async () => {
     await setup({ status: "active" });
     const trigger = chipText("Status");
@@ -687,7 +687,7 @@ describe("DataTableToolbar chip look", () => {
   });
 });
 
-describe("DataTableToolbar chip at phone width", () => {
+describe("the DataTableToolbar chip at phone width", () => {
   it("keeps a long summary on one line, inside the toolbar", async () => {
     await viewport(375);
 
@@ -723,7 +723,7 @@ describe("DataTableToolbar chip at phone width", () => {
   });
 });
 
-describe("DataTableToolbar chip of several options", () => {
+describe("the DataTableToolbar chip of several options", () => {
   it("ticks its options in boxes, empty when unticked, filled with a check when ticked", async () => {
     await setup({ tags: ["vip"] });
     await openChip("Tags");

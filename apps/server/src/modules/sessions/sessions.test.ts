@@ -42,7 +42,7 @@ const asTyped = (email: string) => email as Email;
 
 const assertCookieCleared = (setCookie: ReadonlyArray<string>) => {
   assert.lengthOf(setCookie, 1);
-  assert.match(setCookie[0] ?? "", /^session=; .*Max-Age=0/);
+  assert.match(setCookie[0] ?? "", /^session=; .*Max-Age=0/u);
 };
 
 const SessionsApi = (env: Record<string, string>) =>
@@ -234,7 +234,7 @@ it.effect("sets the session cookie of a sign-in as the one of a sign-up", () =>
 
     assert.lengthOf(setCookie, 1);
     const [nameAndValue, ...attributes] = (setCookie[0] ?? "").split("; ");
-    assert.match(nameAndValue ?? "", /^session=[A-Za-z0-9_-]{43}$/);
+    assert.match(nameAndValue ?? "", /^session=[A-Za-z0-9_-]{43}$/u);
     assert.deepStrictEqual(attributes.toSorted(), [
       "HttpOnly",
       `Max-Age=${maxAge}`,
@@ -485,7 +485,7 @@ it.effect(
 
       assert.lengthOf(setCookie, 1);
       const [nameAndValue, ...attributes] = (setCookie[0] ?? "").split("; ");
-      assert.match(nameAndValue ?? "", /^session=[A-Za-z0-9_-]{43}$/);
+      assert.match(nameAndValue ?? "", /^session=[A-Za-z0-9_-]{43}$/u);
       assert.deepStrictEqual(attributes.toSorted(), [
         "HttpOnly",
         `Max-Age=${maxAge}`,

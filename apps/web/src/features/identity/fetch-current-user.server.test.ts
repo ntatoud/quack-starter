@@ -58,7 +58,7 @@ beforeEach(() => {
   answer = json(200, adaAsMe);
 });
 
-describe("fetchCurrentUser", () => {
+describe("fetchCurrentUser()", () => {
   it("asks the API's me with the cookie of the request, and answers with the User", async () => {
     const { user, setCookie } = await fetchCurrentUser({
       apiUrl,

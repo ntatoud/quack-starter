@@ -12,7 +12,7 @@ export const Email = Schema.String.pipe(
   Schema.decode(SchemaTransformation.toLowerCase()),
 )
   .check(
-    Schema.isPattern(/^[^@]+@[^@]+$/, {
+    Schema.isPattern(/^[^@]+@[^@]+$/u, {
       message: "Enter an email address, like name@example.com",
     }),
     Schema.isMaxLength(254, { message: "Email must be at most 254 characters" }),
@@ -33,7 +33,7 @@ export type Password = typeof Password.Type;
 
 /** An IANA name, such as `Europe/Paris`. A fixed offset is refused: it would keep its hour when daylight saving time changes. */
 export const TimeZone = Schema.TimeZoneNamedFromString.check(
-  Schema.makeFilter((zone) => !/^[+-]/.test(zone.id), {
+  Schema.makeFilter((zone) => !/^[+-]/u.test(zone.id), {
     message: "Choose a time zone by its name",
   }),
 );

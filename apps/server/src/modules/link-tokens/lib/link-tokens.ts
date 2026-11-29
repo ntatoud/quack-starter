@@ -47,6 +47,11 @@ const linkOf = (row: LinkTokenRow, now: DateTime.Utc): Option.Option<Link> =>
     ? Option.none()
     : Option.some({ userId: row.userId, newEmail: row.newEmail });
 
+/** The link to issue: its purpose, and for an `email_change`, the email the link makes the User's. */
+type LinkRequest =
+  | { readonly purpose: "password_reset"; readonly newEmail?: never }
+  | { readonly purpose: "email_change"; readonly newEmail: Email };
+
 export class LinkTokens extends Context.Service<
   LinkTokens,
   {
@@ -54,22 +59,15 @@ export class LinkTokens extends Context.Service<
      * The URL of a page of the web app, at `pathname`, with a fresh token. Replaces the User's link of the same
      * `purpose`: a User has one link of each at a time, and asking again makes the earlier one useless.
      */
-    issue(userId: UserId, purpose: "password_reset", pathname: string): Effect.Effect<string>;
-    /** `newEmail` is the email the link makes the User's. */
-    issue(
-      userId: UserId,
-      purpose: "email_change",
-      pathname: string,
-      newEmail: Email,
-    ): Effect.Effect<string>;
+    readonly issue: (userId: UserId, link: LinkRequest, pathname: string) => Effect.Effect<string>;
     /**
      * Spends the link of the token, so it is used once, even by two requests at once. Finds only a link of
      * `purpose`, still working. An expired link is spent all the same.
      */
-    redeem(token: string, purpose: LinkPurpose): Effect.Effect<Option.Option<Link>>;
+    readonly redeem: (token: string, purpose: LinkPurpose) => Effect.Effect<Option.Option<Link>>;
     /** The User's link of `purpose`, left in place, while it still works. */
-    pending(userId: UserId, purpose: LinkPurpose): Effect.Effect<Option.Option<Link>>;
-    cancel(userId: UserId, purpose: LinkPurpose): Effect.Effect<void>;
+    readonly pending: (userId: UserId, purpose: LinkPurpose) => Effect.Effect<Option.Option<Link>>;
+    readonly cancel: (userId: UserId, purpose: LinkPurpose) => Effect.Effect<void>;
   }
 >()("@quack/server/link-tokens/LinkTokens") {
   static readonly layer = Layer.effect(
@@ -136,12 +134,7 @@ export class LinkTokens extends Context.Service<
       });
 
       return LinkTokens.of({
-        issue: Effect.fn("LinkTokens.issue")(function* (
-          userId: UserId,
-          purpose: LinkPurpose,
-          pathname: string,
-          newEmail?: Email,
-        ) {
+        issue: Effect.fn("LinkTokens.issue")(function* (userId, link, pathname) {
           // Read when a link is made, not with the Layer: the seed, which makes none, runs without PUBLIC_URL.
           const publicOrigin = yield* Effect.orDie(ServerConfig.publicOrigin);
           const token = Base64Url.encode(yield* random.randomBytes(linkTokenBytes));
@@ -149,9 +142,9 @@ export class LinkTokens extends Context.Service<
           yield* upsert({
             tokenHash: yield* sha256Hex(token),
             userId,
-            purpose,
-            expiresAt: DateTime.addDuration(yield* DateTime.now, linkLifetime[purpose]),
-            newEmail: newEmail ?? null,
+            purpose: link.purpose,
+            expiresAt: DateTime.addDuration(yield* DateTime.now, linkLifetime[link.purpose]),
+            newEmail: link.newEmail ?? null,
           }).pipe(Effect.orDie);
 
           const url = new URL(pathname, publicOrigin);

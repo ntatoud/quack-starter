@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { checkRecorded, databaseFor, ownDatabaseName } from "#/dev/database-choice.ts";
 
-describe("ownDatabaseName", () => {
+describe("ownDatabaseName()", () => {
   it("slugs the full branch name after quack_", () => {
     expect(ownDatabaseName("feat/postgres-database")).toBe("quack_feat_postgres_database");
   });
@@ -23,7 +23,7 @@ describe("ownDatabaseName", () => {
   });
 });
 
-describe("databaseFor", () => {
+describe("databaseFor()", () => {
   const worktree = {
     devDatabase: undefined,
     branch: "feat/todos-due-date",
@@ -68,7 +68,7 @@ describe("databaseFor", () => {
   });
 });
 
-describe("checkRecorded", () => {
+describe("checkRecorded()", () => {
   const migrations = ["0001_create_users.ts", "0002_create_todos.ts"];
 
   it("finds nothing when every recorded migration is a file of the branch", () => {

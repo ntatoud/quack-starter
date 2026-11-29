@@ -25,10 +25,10 @@ export const consentMachine = (ticked: ReadonlySet<Permission>) =>
       context: types<Context>(),
       events: {
         toggle: types<{ permission: Permission; on: boolean }>(),
-        approve: types<{}>(),
-        deny: types<{}>(),
-        succeeded: types<{}>(),
-        failed: types<{}>(),
+        approve: types<undefined>(),
+        deny: types<undefined>(),
+        succeeded: types<undefined>(),
+        failed: types<undefined>(),
       },
     },
   }).createFSM({

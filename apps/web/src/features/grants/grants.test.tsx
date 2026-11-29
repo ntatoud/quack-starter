@@ -140,7 +140,7 @@ describe("the AI Clients page", () => {
     await expect
       .element(page.getByText(`${window.location.origin}/api/mcp`, { exact: true }))
       .toBeVisible();
-    await expect.element(page.getByText(/then approve/)).toBeVisible();
+    await expect.element(page.getByText(/then approve/u)).toBeVisible();
   });
 
   it("puts the Grants that need a look above the active ones, each saying why", async () => {
@@ -156,7 +156,7 @@ describe("the AI Clients page", () => {
 
     expect(headings).toEqual(["Needs a look", "Active"]);
 
-    const flagged = group("Needs a look").getByRole("listitem", { name: /./ });
+    const flagged = group("Needs a look").getByRole("listitem", { name: /./u });
     expect(flagged.elements().map((each) => each.getAttribute("aria-label"))).toEqual([
       "My Agent",
       "ChatGPT",
@@ -171,7 +171,7 @@ describe("the AI Clients page", () => {
     await expect.element(group("Active").getByRole("listitem", { name: "Claude" })).toBeVisible();
     expect(
       entry("Claude")
-        .getByText(/Runs on this machine|Expires/)
+        .getByText(/Runs on this machine|Expires/u)
         .elements(),
     ).toEqual([]);
   });
@@ -192,7 +192,7 @@ describe("the AI Clients page", () => {
   it("shows who each AI Client says it is, where it is verified to come from, and when it was used", async () => {
     await visit(grantsApi(claude, agent));
 
-    await expect.element(entry("Claude")).toMatchTextContent(/Claude\s*from claude\.example\.com/);
+    await expect.element(entry("Claude")).toMatchTextContent(/Claude\s*from claude\.example\.com/u);
     await expect.element(entry("Claude").getByText("Used 2 hours ago")).toBeVisible();
     await expect.element(entry("My Agent").getByText("Never used yet")).toBeVisible();
   });
@@ -387,7 +387,7 @@ describe("revoking a Grant", () => {
 
     await expect.element(page.getByRole("button", { name: "Revoke Claude" })).toBeVisible();
     await expect.element(page.getByRole("button", { name: "Revoke My Agent" })).toBeVisible();
-    expect(page.getByRole("button", { name: /revoke all/i }).elements()).toEqual([]);
+    expect(page.getByRole("button", { name: /revoke all/iu }).elements()).toEqual([]);
   });
 
   it("asks before revoking, stating the consequence, and keeps the access on cancel", async () => {

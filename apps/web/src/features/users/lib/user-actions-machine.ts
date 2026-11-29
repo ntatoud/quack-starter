@@ -16,12 +16,12 @@ type Asked = { which: Confirmed };
 export const userActionsMachine = setup({
   schemas: {
     events: {
-      apply: types<{}>(),
+      apply: types<undefined>(),
       ask: types<Asked>(),
-      dismiss: types<{}>(),
-      confirm: types<{}>(),
-      succeeded: types<{}>(),
-      failed: types<{}>(),
+      dismiss: types<undefined>(),
+      confirm: types<undefined>(),
+      succeeded: types<undefined>(),
+      failed: types<undefined>(),
     },
   },
   states: {
