@@ -1,4 +1,4 @@
-import * as Path from "node:path/posix";
+import { matchesGlob, relative } from "node:path/posix";
 
 import { defineRule } from "vite-plus/lint/plugins";
 
@@ -6,7 +6,7 @@ const isTest = (path: string) => /\.test\.tsx?$/u.test(path);
 
 type Options = readonly { readonly allow: string[] }[];
 
-export default defineRule({
+export const testPlacement = defineRule({
   meta: {
     type: "problem",
     docs: {
@@ -29,9 +29,9 @@ export default defineRule({
     const allow = (context.options as Options)[0]?.allow ?? [];
 
     // Relative, as `**` crosses no dot folder, and a worktree may sit in one.
-    const path = Path.relative(context.cwd.replaceAll("\\", "/"), filename);
+    const path = relative(context.cwd.replaceAll("\\", "/"), filename);
 
-    if (allow.some((glob) => Path.matchesGlob(path, glob))) return {};
+    if (allow.some((glob) => matchesGlob(path, glob))) return {};
 
     return {
       // On the first line: the whole file would print it all.

@@ -2,7 +2,7 @@ import { defineRule } from "vite-plus/lint/plugins";
 
 import { forEachImport, isRelative } from "#/imports.ts";
 
-export default defineRule({
+export const noRelativeImports = defineRule({
   meta: {
     type: "problem",
     docs: {

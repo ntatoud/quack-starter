@@ -5,16 +5,16 @@ type Comment = ESTree.Comment;
 
 // Read by tools, not by people.
 const DIRECTIVE =
-  /^(oxlint-|eslint-|eslint |prettier-ignore|@ts-|@vitest-|@jsx|@refresh|#__|@__|@effect-|biome-|istanbul |c8 |v8 |global )/u;
+  /^(?:oxlint-|eslint-|eslint |prettier-ignore|@ts-|@vitest-|@jsx|@refresh|#__|@__|@effect-|biome-|istanbul |c8 |v8 |global )/u;
 
 const NARRATION =
-  /^(port\.|adapter\.|composition of|use cases? of|helper|wrapper|mirrors|this (function|component|hook|class|file|method|module|type|test)|here we|now we|we (now|then)|step \d+|first,|then,|finally,)/iu;
+  /^(?:port\.|adapter\.|composition of|use cases? of|helper|wrapper|mirrors|this (?:function|component|hook|class|file|method|module|type|test)|here we|now we|we (?:now|then)|step \d+|first,|then,|finally,)/iu;
 
 const CODE = [
-  /^(import|export)\s.*\bfrom\s/u,
-  /^(const|let|var)\s+[\w${}[\],\s]+=/u,
-  /^(if|for|while|switch)\s*\(.*\)\s*\{?$/u,
-  /^(return|await|yield|throw)\b.*;$/u,
+  /^(?:import|export)\s.*\bfrom\s/u,
+  /^(?:const|let|var)\s+[\w${}[\],\s]+=/u,
+  /^(?:if|for|while|switch)\s*\(.*\)\s*\{?$/u,
+  /^(?:return|await|yield|throw)\b.*;$/u,
   /^[\w$.]+\(.*\);?$/u,
   /;$/u,
   /^\}/u,
@@ -35,7 +35,7 @@ const FILLER = new Set(
 const stem = (word: string) =>
   word.length > 4 && word.endsWith("ies")
     ? `${word.slice(0, -3)}y`
-    : word.replace(/(?<=\w{3})(es|s|ed|ing)$/u, "");
+    : word.replace(/(?<=\w{3})(?:es|s|ed|ing)$/u, "");
 
 const wordsOf = (text: string) =>
   (text.match(/[A-Za-z]+/gu) ?? [])
@@ -114,7 +114,7 @@ function messageOf(lines: readonly string[], described: string): string | null {
   return complaintAbout(prose, described);
 }
 
-export default defineRule({
+export const noUselessComments = defineRule({
   meta: {
     type: "suggestion",
     docs: {

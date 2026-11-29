@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
-import * as Fs from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import Path from "node:path";
 
 import { parseJsonc, recordOf } from "#/jsonc.ts";
@@ -50,11 +50,11 @@ const lintConfigOf = (root: string, source: string | null): LintConfig => {
   if (source === null) return { lint: {}, staged: {} };
 
   // Inside the repo, so the config's imports resolve from its node_modules; Node strips no types under node_modules.
-  const folder = Fs.mkdtempSync(Path.join(root, ".lint-guard-"));
+  const folder = mkdtempSync(Path.join(root, ".lint-guard-"));
   const file = Path.join(folder, "vite.config.ts");
 
   try {
-    Fs.writeFileSync(file, source);
+    writeFileSync(file, source);
 
     // A vite.config.ts exports its config as default; the guard reads only its plain data.
     const config = createRequire(import.meta.url)(file) as {
@@ -63,7 +63,7 @@ const lintConfigOf = (root: string, source: string | null): LintConfig => {
 
     return { lint: config.default?.lint ?? {}, staged: config.default?.staged ?? {} };
   } finally {
-    Fs.rmSync(folder, { recursive: true, force: true });
+    rmSync(folder, { recursive: true, force: true });
   }
 };
 
@@ -110,7 +110,7 @@ const scriptsOf = (source: string | null) => {
  */
 export const findings = (root: string, against: string): readonly Finding[] => {
   const base = git(root, "merge-base", against, "HEAD").trim();
-  const read = (file: string) => Fs.readFileSync(Path.join(root, file), "utf8");
+  const read = (file: string) => readFileSync(Path.join(root, file), "utf8");
 
   const priorConfig = lintConfigOf(root, atBase(root, base, "vite.config.ts"));
   const config = lintConfigOf(root, read("vite.config.ts"));
@@ -153,7 +153,7 @@ export const findings = (root: string, against: string): readonly Finding[] => {
   // An entry added or grown lets more errors pass: a lowered or removed one tightens. A deleted baseline fails the
   // ratchet itself.
   const baselineGrowth = above(
-    baselineOf(Fs.existsSync(Path.join(root, BASELINE)) ? read(BASELINE) : null),
+    baselineOf(existsSync(Path.join(root, BASELINE)) ? read(BASELINE) : null),
     priorBaseline,
   ).map(([key, count]) => `${key}: ${priorBaseline[key] ?? 0} → ${count}`);
 

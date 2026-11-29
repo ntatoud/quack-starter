@@ -39,7 +39,7 @@ export default defineConfig({
       "jsx-a11y",
       "vitest",
     ],
-    jsPlugins: ["@shadcn/lint", "@quack/oxlint-plugin", ...(antiSlop.jsPlugins ?? [])],
+    jsPlugins: ["@shadcn/lint", "@quack/oxlint-plugin", ...antiSlop.jsPlugins],
     settings: {
       shadcn: {
         ui: "@quack/ui/components",
@@ -228,6 +228,10 @@ export default defineConfig({
       "jsdoc/require-returns": "off",
       // A guard on one line, `if (done) return;`, reads better than its three-line block.
       "eslint/curly": "off",
+      // Beside `promise-function-async` and `require-await`, the other options leave only a needless variable.
+      "typescript/return-await": ["error", "always"],
+      // It contradicts `vitest/prefer-called-once`, each flagging the other's form.
+      "vitest/prefer-called-times": "off",
     },
     overrides: [
       {

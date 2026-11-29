@@ -1,11 +1,9 @@
 import { RuleTester } from "vite-plus/lint/plugins-dev";
 import { describe, it } from "vite-plus/test";
 
-import rule from "#/rules/disable-directives.ts";
+import { disableDirectives as rule } from "#/rules/disable-directives.ts";
 
-RuleTester.describe = describe;
-
-RuleTester.it = it;
+const ConfiguredRuleTester = Object.assign(RuleTester, { describe, it });
 
 const filename = "/repo/packages/ui/src/button.tsx";
 
@@ -30,7 +28,7 @@ const forbidden = (rules: string) => ({
   message: `${rules} cannot be disabled: change the code, or the rule's options in vite.config.ts.`,
 });
 
-new RuleTester().run("disable-directives", rule, {
+new ConfiguredRuleTester().run("disable-directives", rule, {
   valid: [
     {
       filename,

@@ -1,11 +1,9 @@
 import { RuleTester } from "vite-plus/lint/plugins-dev";
 import { describe, it } from "vite-plus/test";
 
-import rule from "#/rules/module-boundaries.ts";
+import { moduleBoundaries as rule } from "#/rules/module-boundaries.ts";
 
-RuleTester.describe = describe;
-
-RuleTester.it = it;
+const ConfiguredRuleTester = Object.assign(RuleTester, { describe, it });
 
 const src = "/repo/apps/server/src";
 const webSrc = "/repo/apps/web/src";
@@ -22,7 +20,7 @@ const throughIndex = (module: string, folder = "modules") => ({
   message: `Import another module through its index.ts (#/${folder}/${module}/index.ts), not its internals.`,
 });
 
-new RuleTester().run("module-boundaries", rule, {
+new ConfiguredRuleTester().run("module-boundaries", rule, {
   valid: [
     { filename: notesIndex, code: `import { Notes } from "#/modules/notes/lib/notes.ts";` },
     { filename: notesLib, code: `import { NotesSeed } from "#/modules/notes/lib/notes-seed.ts";` },

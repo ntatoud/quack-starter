@@ -1,4 +1,4 @@
-import * as Path from "node:path/posix";
+import { dirname, join } from "node:path/posix";
 
 import { defineRule } from "vite-plus/lint/plugins";
 
@@ -13,13 +13,13 @@ interface Location {
   readonly rest: string;
 }
 
-const srcOf = (path: string) => /^(.*\/src)\//u.exec(path)?.[1];
+const srcOf = (path: string) => /^(?<src>.*\/src)\//u.exec(path)?.groups?.src;
 
 const locate = (path: string): Location | undefined => {
-  const match = /^.*\/src\/(modules|features)\/([^/]+)\/(.+)$/u.exec(path);
+  const match = /^.*\/src\/(?<area>modules|features)\/(?<module>[^/]+)\/(?<rest>.+)$/u.exec(path);
 
   if (match === null) return undefined;
-  const [, area, module, rest] = match;
+  const { area, module, rest } = match.groups ?? {};
 
   if (module === undefined || rest === undefined) return undefined;
 
@@ -28,16 +28,16 @@ const locate = (path: string): Location | undefined => {
 
 /** Undefined for a specifier that leaves the package. */
 const resolve = (specifier: string, filename: string, src: string): string | undefined => {
-  if (specifier.startsWith("#/")) return Path.join(src, specifier.slice(2));
+  if (specifier.startsWith("#/")) return join(src, specifier.slice(2));
 
-  if (isRelative(specifier)) return Path.join(Path.dirname(filename), specifier);
+  if (isRelative(specifier)) return join(dirname(filename), specifier);
 
   return undefined;
 };
 
 /** Only the testing module reaches into another module's lib/, to make state no interface can make. */
 const isAllowed = (from: Location | undefined, to: Location) => {
-  if (/^index(\.tsx?)?$/u.test(to.rest)) return true;
+  if (/^index(?:\.tsx?)?$/u.test(to.rest)) return true;
   const sameArea = from?.area === to.area;
 
   if (sameArea && from.module === to.module) return true;
@@ -45,7 +45,7 @@ const isAllowed = (from: Location | undefined, to: Location) => {
   return sameArea && from.module === "testing" && to.rest.startsWith("lib/");
 };
 
-export default defineRule({
+export const moduleBoundaries = defineRule({
   meta: {
     type: "problem",
     docs: {

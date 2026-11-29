@@ -49,5 +49,5 @@ export const parseJsonc = (text: string): Json => {
   }
 
   // JSON.parse gives JSON, whatever its declared type.
-  return JSON.parse(json.replaceAll(/,(\s*[}\]])/gu, "$1")) as Json;
+  return JSON.parse(json.replaceAll(/,(?<closing>\s*[}\]])/gu, "$<closing>")) as Json;
 };
