@@ -33,10 +33,10 @@ const sessionTokenBytes = 32;
 
 /** The token lives only in the User's cookie: a leaked table opens no Session. */
 const SessionRow = Schema.Struct({
+  expiresAt: Schema.DateTimeUtcFromDate,
   /** SHA-256 of the token, in hex. */
   tokenHash: Schema.String,
   userId: UserId,
-  expiresAt: Schema.DateTimeUtcFromDate,
 });
 
 const expiryFrom = (now: DateTime.Utc): DateTime.Utc => DateTime.addDuration(now, sessionLifetime);
@@ -80,7 +80,7 @@ export class Sessions extends Context.Service<
 >()("@quack/server/sessions/Sessions") {
   public static readonly layer = Layer.effect(
     Sessions,
-    Effect.gen(function* () {
+    Effect.gen(function* layer() {
       const users = yield* Users;
       const limiter = yield* makeAttemptLimiter;
       const random = yield* SecureRandom.SecureRandom;
@@ -136,56 +136,21 @@ export class Sessions extends Context.Service<
       const hashOf = (token: Redacted.Redacted) =>
         digest.digestHex(Digest.sha256, new TextEncoder().encode(Redacted.value(token)));
 
-      const openSession = Effect.fn("Sessions.openSession")(function* (user: User) {
+      const openSession = Effect.fn("Sessions.openSession")(function* openSession(user: User) {
         const token = Redacted.make(Base64Url.encode(yield* random.randomBytes(sessionTokenBytes)));
         const expiresAt = expiryFrom(yield* DateTime.now);
 
-        yield* insert({ tokenHash: yield* hashOf(token), userId: user.id, expiresAt }).pipe(
+        yield* insert({ expiresAt, tokenHash: yield* hashOf(token), userId: user.id }).pipe(
           Effect.orDie,
         );
 
-        return { token, expiresAt } satisfies OpenedSession;
+        return { expiresAt, token } satisfies OpenedSession;
       });
 
       const end = (tokenHash: string) => remove(tokenHash).pipe(Effect.orDie);
 
       return Sessions.of({
-        signUp: Effect.fn("Sessions.signUp")(function* ({ email, password, timeZone }, ip) {
-          // Counted before it is known to succeed: one that fails costs a hash, and tells whether a User has the email.
-          yield* limiter.take([{ limit: "signUpsPerIp", subject: ip }]);
-          const user = yield* users.register(email, password, timeZone);
-
-          return { user, session: yield* openSession(user) };
-        }),
-        signIn: Effect.fn("Sessions.signIn")(function* (email, password, ip) {
-          const failuresOfEmail: AttemptCounter = {
-            limit: "signInFailuresPerEmail",
-            subject: email,
-          };
-
-          const failuresOfIp: AttemptCounter = { limit: "signInFailuresPerIp", subject: ip };
-          // Before the lookup and the hash, so a refusal costs nothing and says nothing of the email.
-          // Counted as a failure up front: sign-ins arriving at once would all pass before the first one is counted.
-          yield* limiter.take([failuresOfEmail, failuresOfIp]);
-
-          const found = yield* users.signIn(email, password);
-
-          if (Option.isNone(found)) {
-            return yield* Effect.fail(InvalidCredentials.make({}));
-          }
-
-          // The address only gives this attempt back: signing into one's own account must not clear
-          // the failures on the emails of others.
-          yield* limiter.reset(failuresOfEmail);
-          yield* limiter.giveBack(failuresOfIp);
-          const user = found.value;
-
-          return { user, session: yield* openSession(user) };
-        }),
-        signOut: Effect.fn("Sessions.signOut")(function* (token) {
-          yield* end(yield* hashOf(token));
-        }),
-        authenticate: Effect.fn("Sessions.authenticate")(function* (token) {
+        authenticate: Effect.fn("Sessions.authenticate")(function* authenticate(token) {
           const now = yield* DateTime.now;
           const tokenHash = yield* hashOf(token);
           const session = yield* findByTokenHash(tokenHash).pipe(Effect.orDie);
@@ -218,16 +183,51 @@ export class Sessions extends Context.Service<
             : Option.none();
 
           if (Option.isSome(extendedUntil)) {
-            yield* extend({ tokenHash, expiresAt: extendedUntil.value }).pipe(Effect.orDie);
+            yield* extend({ expiresAt: extendedUntil.value, tokenHash }).pipe(Effect.orDie);
           }
 
-          return { user: user.value, extendedUntil };
+          return { extendedUntil, user: user.value };
         }),
         endAllOf: Effect.fn("Sessions.endAllOf")((userId) =>
           removeAllOf(userId).pipe(Effect.orDie),
         ),
-        endOthersOf: Effect.fn("Sessions.endOthersOf")(function* (userId, kept) {
-          yield* removeOthersOf({ userId, tokenHash: yield* hashOf(kept) }).pipe(Effect.orDie);
+        endOthersOf: Effect.fn("Sessions.endOthersOf")(function* endOthersOf(userId, kept) {
+          yield* removeOthersOf({ tokenHash: yield* hashOf(kept), userId }).pipe(Effect.orDie);
+        }),
+        signIn: Effect.fn("Sessions.signIn")(function* signIn(email, password, ip) {
+          const failuresOfEmail: AttemptCounter = {
+            limit: "signInFailuresPerEmail",
+            subject: email,
+          };
+
+          const failuresOfIp: AttemptCounter = { limit: "signInFailuresPerIp", subject: ip };
+          // Before the lookup and the hash, so a refusal costs nothing and says nothing of the email.
+          // Counted as a failure up front: sign-ins arriving at once would all pass before the first one is counted.
+          yield* limiter.take([failuresOfEmail, failuresOfIp]);
+
+          const found = yield* users.signIn(email, password);
+
+          if (Option.isNone(found)) {
+            return yield* Effect.fail(InvalidCredentials.make({}));
+          }
+
+          // The address only gives this attempt back: signing into one's own account must not clear
+          // the failures on the emails of others.
+          yield* limiter.reset(failuresOfEmail);
+          yield* limiter.giveBack(failuresOfIp);
+          const user = found.value;
+
+          return { session: yield* openSession(user), user };
+        }),
+        signOut: Effect.fn("Sessions.signOut")(function* signOut(token) {
+          yield* end(yield* hashOf(token));
+        }),
+        signUp: Effect.fn("Sessions.signUp")(function* signUp({ email, password, timeZone }, ip) {
+          // Counted before it is known to succeed: one that fails costs a hash, and tells whether a User has the email.
+          yield* limiter.take([{ limit: "signUpsPerIp", subject: ip }]);
+          const user = yield* users.register(email, password, timeZone);
+
+          return { session: yield* openSession(user), user };
         }),
       });
     }),

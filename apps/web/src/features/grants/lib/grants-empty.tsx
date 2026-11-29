@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { MCP_PATH } from "@quack/contracts/api";
 import {
   Empty,
@@ -10,7 +11,7 @@ import {
 import { BotIcon } from "lucide-react";
 
 /** How an AI Client gets access, for a User who gave none any. */
-export function GrantsEmpty() {
+export function GrantsEmpty(): ReactElement {
   // The browser and AI Clients see one origin, the page's: the web app relays `/api` to the server.
   const mcpUrl = `${globalThis.location.origin}${MCP_PATH}`;
 

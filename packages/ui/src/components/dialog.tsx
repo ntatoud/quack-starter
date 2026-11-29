@@ -1,6 +1,6 @@
 "use client";
 
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, ReactElement, ReactNode } from "react";
 
 import {
   DialogBackdrop as DialogBackdropPrimitive,
@@ -23,7 +23,7 @@ function DialogContent({
   className?: string | undefined;
   children?: ReactNode;
   showCloseButton?: boolean;
-}) {
+}): ReactElement {
   return (
     <>
       <DialogBackdropPrimitive className="fixed inset-0 isolate z-50 bg-black/10 transition-opacity duration-100 supports-backdrop-filter:backdrop-blur-xs data-ending-style:opacity-0 data-starting-style:opacity-0" />
@@ -48,7 +48,7 @@ function DialogContent({
   );
 }
 
-function DialogHeader({ className, ...props }: ComponentProps<"div">) {
+function DialogHeader({ className, ...props }: ComponentProps<"div">): ReactElement {
   return (
     <div data-slot="dialog-header" className={cn("flex flex-col gap-2", className)} {...props} />
   );
@@ -61,7 +61,7 @@ function DialogFooter({
   ...props
 }: ComponentProps<"div"> & {
   showCloseButton?: boolean;
-}) {
+}): ReactElement {
   return (
     <div
       data-slot="dialog-footer"
@@ -82,7 +82,7 @@ function DialogTitle({
   ...props
 }: Omit<ComponentProps<typeof DialogTitlePrimitive>, "className"> & {
   className?: string | undefined;
-}) {
+}): ReactElement {
   return (
     <DialogTitlePrimitive
       className={cn("font-heading text-base leading-none font-medium", className)}
@@ -96,7 +96,7 @@ function DialogDescription({
   ...props
 }: Omit<ComponentProps<typeof DialogDescriptionPrimitive>, "className"> & {
   className?: string | undefined;
-}) {
+}): ReactElement {
   return (
     <DialogDescriptionPrimitive
       className={cn(

@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { Schema, SchemaTransformation } from "effect";
 
 import { schemaFormOptions } from "#/schema-form-options.ts";
@@ -25,9 +26,9 @@ const OptionalColor = Schema.Struct({
 const decodeOptionalColor = Schema.decodeSync(OptionalColor);
 
 const colors = [
-  { value: "red", label: "Red" },
-  { value: "blue", label: "Blue" },
-  { value: "green", label: "Green" },
+  { label: "Red", value: "red" },
+  { label: "Blue", value: "blue" },
+  { label: "Green", value: "green" },
 ];
 
 function ignore(): void {
@@ -40,10 +41,12 @@ export function ColorForm({
 }: {
   control: "Select" | "Combobox";
   onSubmit?: (color: string) => void;
-}) {
+}): ReactElement {
   const form = useAppForm({
     ...schemaFormOptions(Color, { color: "" }),
-    onSubmit: ({ value }) => onSubmit(value.color),
+    onSubmit: ({ value }) => {
+      onSubmit(value.color);
+    },
   });
 
   return (
@@ -77,10 +80,12 @@ export function OptionalColorForm({
   control: "Select" | "Combobox";
   initial?: string;
   onSubmit: (color: string | null) => void;
-}) {
+}): ReactElement {
   const form = useAppForm({
     ...schemaFormOptions(OptionalColor, { color: initial }),
-    onSubmit: ({ value }) => onSubmit(decodeOptionalColor(value).color),
+    onSubmit: ({ value }) => {
+      onSubmit(decodeOptionalColor(value).color);
+    },
   });
 
   return (

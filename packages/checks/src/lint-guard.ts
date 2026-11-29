@@ -10,14 +10,6 @@ import type { Counts } from "#/lint-ratchet.ts";
 import { fallowLoosenings, lintLoosenings } from "#/loosenings.ts";
 import { addedSuppressions } from "#/suppressions.ts";
 
-export const TRAILER = "Lint-approved-by";
-
-export interface Finding {
-  readonly file: string;
-  readonly details: readonly string[];
-  readonly approvedBy: string | undefined;
-}
-
 // Rules are code: a change to one can loosen it as surely as a change to its options. A new rule or file passes. The
 // hooks run the checks before a push.
 const GUARDED =
@@ -63,9 +55,11 @@ const lintConfigOf = (root: string, source: string | null): LintConfig => {
 
     return { lint: config.default?.lint ?? {}, staged: config.default?.staged ?? {} };
   } finally {
-    rmSync(folder, { recursive: true, force: true });
+    rmSync(folder, { force: true, recursive: true });
   }
 };
+
+const TRAILER = "Lint-approved-by";
 
 /**
  * The Lint-approved-by value of the newest commit since the base that changes the file, so a later change asks again.
@@ -102,6 +96,12 @@ const scriptsOf = (source: string | null) => {
 
   return recordOf(scripts);
 };
+
+export interface Finding {
+  readonly file: string;
+  readonly details: readonly string[];
+  readonly approvedBy: string | undefined;
+}
 
 /**
  * What the working tree changes since its merge base with `against` and needs a human's approval for: a looser lint
@@ -199,8 +199,10 @@ export const findings = (root: string, against: string): readonly Finding[] => {
   for (const [file, change] of rules) add(file, [`a rule, the guard or a hook, ${change}`]);
 
   return [...byFile].map(([file, details]) => ({
-    file,
-    details,
     approvedBy: approvalOf(root, base, file),
+    details,
+    file,
   }));
 };
+
+export { TRAILER };

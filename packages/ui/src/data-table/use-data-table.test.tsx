@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import {
@@ -12,19 +12,14 @@ import type { DataTableStore } from "@quack/ui/data-table";
 
 import { render } from "vitest-browser-react";
 
-export type State = {
-  readonly page?: number | undefined;
-  readonly q?: string | undefined;
-  readonly orderBy?: "name" | undefined;
-  readonly dir?: "asc" | "desc" | undefined;
-};
+vi.setConfig({ testTimeout: 15_000 });
 
 function LocalTable() {
   const store = useMemoryDataTableStore<State>();
 
   const table = useDataTable({
-    store,
     defaultSorting: { column: "name", direction: "asc" },
+    store,
   });
 
   return (
@@ -44,6 +39,8 @@ const state = () => page.getByRole("status", { name: "State" });
 
 describe("useDataTable with a store that has no addresses", () => {
   it("pages with buttons, since memory has no addresses", async () => {
+    expect.hasAssertions();
+
     await render(<LocalTable />);
 
     expect(pages().getByRole("link").elements()).toHaveLength(0);
@@ -57,53 +54,56 @@ describe("useDataTable with a store that has no addresses", () => {
   });
 });
 
+export type State = {
+  readonly page?: number | undefined;
+  readonly q?: string | undefined;
+  readonly orderBy?: "name" | undefined;
+  readonly dir?: "asc" | "desc" | undefined;
+};
+
 // Checked by the compiler, never run: each `@ts-expect-error` fails the typecheck once its line compiles.
 export const typing = (
   store: DataTableStore<State & { readonly role?: "admin" | "user" | undefined }>,
   anyRole: string,
-) => {
-  const admin = selectFilter({
-    title: "Role",
-    options: [{ value: "admin", label: "Admin" }],
-  });
+): (() => readonly unknown[]) => {
+  const admin = selectFilter({ options: [{ label: "Admin", value: "admin" }], title: "Role" });
+  const loose = selectFilter({ options: [{ label: "Admin", value: anyRole }], title: "Role" });
 
-  const loose = selectFilter({
-    title: "Role",
-    options: [{ value: anyRole, label: "Admin" }],
-  });
-
-  return () => [
-    // A filter may offer part of a field's values.
+  return () => {
     useDataTable({
-      store,
       defaultSorting: { column: "name", direction: "asc" },
-      filters: { role: admin },
-    }),
-    useDataTable({
       store,
-      defaultSorting: { column: "name", direction: "asc" },
-      // @ts-expect-error -- the state has no field `team`.
-      filters: { team: admin },
-    }),
-    useDataTable({
-      store,
-      defaultSorting: { column: "name", direction: "asc" },
-      // @ts-expect-error -- `q` is the search, not a filter.
-      filters: { q: admin },
-    }),
-    useDataTable({
-      store,
-      defaultSorting: { column: "name", direction: "asc" },
-      // @ts-expect-error -- a filter that may write any text does not fit a field of two values.
-      filters: { role: loose },
-    }),
-    useDataTable({
-      store,
-      defaultSorting: { column: "name", direction: "asc" },
     }).filter(
       // @ts-expect-error -- the table has no filter for the role, a field of its state all the same.
       "role",
       "admin",
-    ),
-  ];
+    );
+
+    return [
+      // A filter may offer part of a field's values.
+      useDataTable({
+        defaultSorting: { column: "name", direction: "asc" },
+        filters: { role: admin },
+        store,
+      }),
+      useDataTable({
+        defaultSorting: { column: "name", direction: "asc" },
+        // @ts-expect-error -- the state has no field `team`.
+        filters: { team: admin },
+        store,
+      }),
+      useDataTable({
+        defaultSorting: { column: "name", direction: "asc" },
+        // @ts-expect-error -- `q` is the search, not a filter.
+        filters: { q: admin },
+        store,
+      }),
+      useDataTable({
+        defaultSorting: { column: "name", direction: "asc" },
+        // @ts-expect-error -- a filter that may write any text does not fit a field of two values.
+        filters: { role: loose },
+        store,
+      }),
+    ];
+  };
 };

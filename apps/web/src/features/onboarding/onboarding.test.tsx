@@ -1,17 +1,19 @@
 import { brand } from "@quack/brand/brand";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import { renderApp, testUser } from "#/testing/render-app.tsx";
 import type { ApiHandler } from "#/testing/render-app.tsx";
 
+vi.setConfig({ testTimeout: 15_000 });
+
 const profile = {
-  firstName: "Ada",
-  lastName: "Lovelace",
   avatarUrl: null,
-  jobTitle: "",
-  team: null,
   country: null,
+  firstName: "Ada",
+  jobTitle: "",
+  lastName: "Lovelace",
+  team: null,
 };
 
 const newcomer = testUser({ email: "ada@example.com", onboardedAt: null });
@@ -20,9 +22,9 @@ const newcomer = testUser({ email: "ada@example.com", onboardedAt: null });
 const notYetOnboarded = testUser({ email: "ada@example.com", onboardedAt: null, profile });
 
 const endpoints = {
-  "/api/todos": "todos",
   "/api/me/onboarding": "onboard",
   "/api/sign-out": "signOut",
+  "/api/todos": "todos",
 } as const;
 
 type Endpoint = (typeof endpoints)[keyof typeof endpoints];
@@ -41,9 +43,9 @@ const onboardingApi = () => {
   const overrides: Partial<Record<Endpoint, ApiHandler>> = {};
 
   const answer: Record<Endpoint, ApiHandler> = {
-    todos: () => Response.json([]),
     onboard: () => Response.json({ ...newcomer, onboardedAt: "2026-01-01T00:05:00.000Z", profile }),
     signOut: () => new Response(null, { status: 204 }),
+    todos: () => Response.json([]),
   };
 
   const handler: ApiHandler = async (request) => {
@@ -54,9 +56,9 @@ const onboardingApi = () => {
 
     const body = request.method === "POST" ? await request.clone().text() : "";
     requests.push({
+      body: body === "" ? undefined : JSON.parse(body),
       endpoint,
       method: request.method,
-      body: body === "" ? undefined : JSON.parse(body),
     });
 
     return await (overrides[endpoint] ?? answer[endpoint])(request);
@@ -83,6 +85,8 @@ const todosPage = () => page.getByRole("textbox", { name: "New todo" });
 
 describe("the onboarding", () => {
   it("is not shown to an onboarded User, who sees their page", async () => {
+    expect.hasAssertions();
+
     await renderApp("/app", { api, currentUser: testUser({ profile }) });
 
     await expect.element(todosPage()).toBeVisible();
@@ -90,6 +94,8 @@ describe("the onboarding", () => {
   });
 
   it("keeps the page out of reach of a User with no Profile", async () => {
+    expect.hasAssertions();
+
     await renderApp("/app", { api, currentUser: newcomer });
 
     await expect.element(page.getByRole("dialog")).toBeVisible();
@@ -100,12 +106,16 @@ describe("the onboarding", () => {
   });
 
   it("keeps the page out of reach of a User with a Profile who has not completed it", async () => {
+    expect.hasAssertions();
+
     await renderApp("/app", { api, currentUser: notYetOnboarded });
 
     await expect.element(page.getByRole("dialog")).toBeVisible();
   });
 
   it("leaves the User on their page once onboarded", async () => {
+    expect.hasAssertions();
+
     await renderApp("/app", { api, currentUser: newcomer });
     await firstName().fill("Ada");
     await lastName().fill("Lovelace");
@@ -118,6 +128,8 @@ describe("the onboarding", () => {
   });
 
   it("opens on the first name, in a dialog named by its title", async () => {
+    expect.hasAssertions();
+
     await renderApp("/app", { api, currentUser: newcomer });
 
     await expect
@@ -127,6 +139,8 @@ describe("the onboarding", () => {
   });
 
   it("has Get started as its main action and Sign out as a secondary one", async () => {
+    expect.hasAssertions();
+
     await renderApp("/app", { api, currentUser: newcomer });
     const footerButtons = page.getByRole("dialog").getByRole("button");
 
@@ -139,6 +153,8 @@ describe("the onboarding", () => {
   });
 
   it("signs out to the sign-in page", async () => {
+    expect.hasAssertions();
+
     const onboarding = onboardingApi();
 
     const { router } = await renderApp("/app", {
@@ -153,6 +169,8 @@ describe("the onboarding", () => {
   });
 
   it("stays open on Escape", async () => {
+    expect.hasAssertions();
+
     await renderApp("/app", { api, currentUser: newcomer });
 
     await userEvent.keyboard("{Escape}");
@@ -161,6 +179,8 @@ describe("the onboarding", () => {
   });
 
   it("reports a missing name on its field, and sends nothing", async () => {
+    expect.hasAssertions();
+
     const onboarding = onboardingApi();
     await renderApp("/app", { api: onboarding.handler, currentUser: newcomer });
 
@@ -173,6 +193,8 @@ describe("the onboarding", () => {
   });
 
   it("saves the name as the contract spells it, then hands over the User", async () => {
+    expect.hasAssertions();
+
     const onboarding = onboardingApi();
     await renderApp("/app", { api: onboarding.handler, currentUser: newcomer });
 
@@ -183,14 +205,16 @@ describe("the onboarding", () => {
     await expect.poll(() => page.getByRole("dialog").elements()).toEqual([]);
     expect(onboarding.sent("onboard")).toStrictEqual([
       {
+        body: { firstName: "Ada", lastName: "Lovelace" },
         endpoint: "onboard",
         method: "POST",
-        body: { firstName: "Ada", lastName: "Lovelace" },
       },
     ]);
   });
 
   it("says that the name could not be saved, and keeps it", async () => {
+    expect.hasAssertions();
+
     const onboarding = onboardingApi();
     onboarding.overrides.onboard = () => new Response(null, { status: 500 });
     await renderApp("/app", { api: onboarding.handler, currentUser: newcomer });

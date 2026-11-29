@@ -84,11 +84,11 @@ const bodyOf = (response: HttpClientResponse.HttpClientResponse) =>
  * the document's server says. Answers with the JSON as fetched: what it holds is checked by
  * `checkAuthorizationRequest`.
  */
-export const makeAiClientDocuments = Effect.gen(function* () {
+export const makeAiClientDocuments = Effect.gen(function* makeAiClientDocuments() {
   const client = yield* HttpClient.HttpClient;
 
   const fetchDocument = Effect.fnUntraced(
-    function* (url: string) {
+    function* fetchDocument(url: string) {
       const response = yield* client
         .execute(HttpClientRequest.get(url).pipe(HttpClientRequest.acceptJson))
         .pipe(Effect.mapError(() => unavailable("the request failed")));
@@ -121,12 +121,12 @@ export const makeAiClientDocuments = Effect.gen(function* () {
   });
 
   return {
-    fetch: (url: URL) => Effect.map(Cache.get(cache, url.href), ({ document }) => document),
     /** The document while it is still fresh from an earlier fetch, without fetching it. */
     cached: (url: URL) =>
       Effect.map(
         Cache.getSuccess(cache, url.href),
         Option.map(({ document }) => document),
       ),
+    fetch: (url: URL) => Effect.map(Cache.get(cache, url.href), ({ document }) => document),
   };
 });

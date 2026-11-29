@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import {
   Combobox,
   ComboboxContent,
@@ -22,7 +23,7 @@ export function FormComboboxField({
   empty?: string;
   /** Shows a button that empties the field, for a field that may stay empty. */
   clearable?: boolean;
-}) {
+}): ReactElement {
   const control = useFieldControl();
   const { field, id, size, invalid, describedBy } = control;
 
@@ -33,9 +34,11 @@ export function FormComboboxField({
       <Combobox
         // The list is closed until opened: the input still shows the label of the value.
         itemToLabel={(value) => labels.get(value) ?? value}
-        // ui-sdk calls `null` the value of nothing chosen, which the field holds as `""`.
+        // `ui-sdk` calls `null` the value of nothing chosen, which the field holds as `""`.
         value={field.state.value === "" ? null : field.state.value}
-        onValueChange={(value) => field.handleChange(value ?? "")}
+        onValueChange={(value) => {
+          field.handleChange(value ?? "");
+        }}
         name={field.name}
       >
         <ComboboxInput

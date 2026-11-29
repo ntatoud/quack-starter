@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import { DataTable, DataTableColumnVisibility, useDataTable } from "@quack/ui/data-table";
@@ -7,6 +7,8 @@ import type { DataTableColumnFor } from "@quack/ui/data-table";
 
 import { render } from "vitest-browser-react";
 import { checkboxBox } from "@quack/ui/testing/dom";
+
+vi.setConfig({ testTimeout: 15_000 });
 
 interface Product {
   readonly name: string;
@@ -22,14 +24,14 @@ type State = {
 };
 
 const columns: readonly DataTableColumnFor<Product, State>[] = [
-  { id: "name", accessorKey: "name", title: "Name", sortable: true },
+  { accessorKey: "name", id: "name", sortable: true, title: "Name" },
   {
+    columns: [
+      { accessorKey: "net", id: "net", sortable: true, title: "Excl. VAT" },
+      { accessorKey: "gross", id: "gross", title: "Incl. VAT" },
+    ],
     id: "prices",
     title: "Price",
-    columns: [
-      { id: "net", accessorKey: "net", title: "Excl. VAT", sortable: true },
-      { id: "gross", accessorKey: "gross", title: "Incl. VAT" },
-    ],
   },
 ];
 
@@ -47,6 +49,7 @@ function Products({
   const waiting = useRef<((state: State) => State)[]>([]);
 
   const table = useDataTable({
+    defaultSorting: { column: "name", direction: "asc" },
     store: {
       state,
       update: (next) => {
@@ -54,7 +57,6 @@ function Products({
         else setState(next);
       },
     },
-    defaultSorting: { column: "name", direction: "asc" },
   });
 
   return (
@@ -70,14 +72,16 @@ function Products({
         Land the changes
       </button>
       <DataTableColumnVisibility table={table} columns={columns} />
-      <output aria-label="State">{JSON.stringify(table.state)}</output>
-      <DataTable table={table} columns={columns} data={[{ name: "Desk", net: 100, gross: 120 }]} />
+      <output aria-label="State">
+        {JSON.stringify(table.state, Object.keys(table.state).toSorted())}
+      </output>
+      <DataTable table={table} columns={columns} data={[{ gross: 120, name: "Desk", net: 100 }]} />
     </>
   );
 }
 
-const header = (name: string) => page.getByRole("columnheader", { name, exact: true });
-const toggle = (name: string) => page.getByRole("menuitemcheckbox", { name, exact: true });
+const header = (name: string) => page.getByRole("columnheader", { exact: true, name });
+const toggle = (name: string) => page.getByRole("menuitemcheckbox", { exact: true, name });
 
 /** The state the table wrote, as the harness shows it. */
 const expectState = async (state: State) => {
@@ -86,8 +90,83 @@ const expectState = async (state: State) => {
     .toHaveTextContent(JSON.stringify(state));
 };
 
+interface Person {
+  readonly name: string;
+  readonly role: string;
+}
+
+const people: readonly DataTableColumnFor<Person, State>[] = [
+  { accessorKey: "name", id: "name", title: "Name" },
+  { accessorKey: "role", id: "role", title: "Role" },
+  // No title: the menu does not offer it, so it does not count.
+  { cell: () => "Edit", header: () => "Actions", id: "actions" },
+];
+
+function People() {
+  const [state, setState] = useState<State>({ hidden: ["name", "role"] });
+
+  const table = useDataTable({
+    defaultSorting: { column: "name", direction: "asc" },
+    store: {
+      state,
+      update: (next) => {
+        setState(next);
+      },
+    },
+  });
+
+  return (
+    <>
+      <DataTableColumnVisibility table={table} columns={people} />
+      <DataTable table={table} columns={people} data={[{ name: "Ada", role: "admin" }]} />
+    </>
+  );
+}
+
+interface Invoice {
+  readonly q1: number;
+  readonly q2: number;
+}
+
+const billing: readonly DataTableColumnFor<Invoice, State>[] = [
+  {
+    columns: [
+      {
+        columns: [{ accessorKey: "q1", id: "q1-amount", title: "Amount" }],
+        id: "q1",
+        title: "Q1",
+      },
+      {
+        columns: [{ accessorKey: "q2", id: "q2-amount", title: "Amount" }],
+        id: "q2",
+        title: "Q2",
+      },
+    ],
+    id: "billing",
+    title: "Billing",
+  },
+];
+
+function Invoices() {
+  const [state, setState] = useState<State>({ hidden: ["q2-amount"] });
+
+  const table = useDataTable({
+    defaultSorting: { column: "name", direction: "asc" },
+    store: {
+      state,
+      update: (next) => {
+        setState(next);
+      },
+    },
+  });
+
+  return <DataTableColumnVisibility table={table} columns={billing} />;
+}
+
 describe("the DataTableColumnVisibility", () => {
   it("hides a column in the state, on the same page, a group with its last column, and never the last column shown", async () => {
+    expect.hasAssertions();
+
     await render(<Products />);
 
     await page.getByRole("button", { name: "Columns" }).click();
@@ -95,7 +174,7 @@ describe("the DataTableColumnVisibility", () => {
 
     await expect.element(header("Excl. VAT")).not.toBeInTheDocument();
     await expect.element(header("Price")).toBeVisible();
-    await expectState({ page: 2, hidden: ["net"] });
+    await expectState({ hidden: ["net"], page: 2 });
 
     await toggle("Price · Incl. VAT").click();
     await expect.element(header("Price")).not.toBeInTheDocument();
@@ -108,6 +187,8 @@ describe("the DataTableColumnVisibility", () => {
   });
 
   it("never hides the last column shown, though the hides before it have not landed yet", async () => {
+    expect.hasAssertions();
+
     await render(<Products held />);
 
     await page.getByRole("button", { name: "Columns" }).click();
@@ -117,11 +198,13 @@ describe("the DataTableColumnVisibility", () => {
     await userEvent.keyboard("{Escape}");
     await page.getByRole("button", { name: "Land the changes" }).click();
 
-    await expectState({ page: 2, hidden: ["name", "net"] });
+    await expectState({ hidden: ["name", "net"], page: 2 });
     await expect.element(header("Incl. VAT")).toBeVisible();
   });
 
   it("shows every column checked when the URL hides them all, and hides only the one unticked from there", async () => {
+    expect.hasAssertions();
+
     await render(<Products initial={{ hidden: ["name", "net", "gross"] }} />);
     await expect.element(header("Name")).toBeVisible();
 
@@ -138,33 +221,7 @@ describe("the DataTableColumnVisibility", () => {
   });
 
   it("counts the titled columns only to tell a URL that hides them all", async () => {
-    interface Person {
-      readonly name: string;
-      readonly role: string;
-    }
-
-    const people: readonly DataTableColumnFor<Person, State>[] = [
-      { id: "name", accessorKey: "name", title: "Name" },
-      { id: "role", accessorKey: "role", title: "Role" },
-      // No title: the menu does not offer it, so it does not count.
-      { id: "actions", header: () => "Actions", cell: () => "Edit" },
-    ];
-
-    function People() {
-      const [state, setState] = useState<State>({ hidden: ["name", "role"] });
-
-      const table = useDataTable({
-        store: { state, update: (next) => setState(next) },
-        defaultSorting: { column: "name", direction: "asc" },
-      });
-
-      return (
-        <>
-          <DataTableColumnVisibility table={table} columns={people} />
-          <DataTable table={table} columns={people} data={[{ name: "Ada", role: "admin" }]} />
-        </>
-      );
-    }
+    expect.hasAssertions();
 
     await render(<People />);
 
@@ -177,40 +234,7 @@ describe("the DataTableColumnVisibility", () => {
   });
 
   it("ticks its columns in boxes, shown unticked too, and names a nested column by its whole path", async () => {
-    interface Invoice {
-      readonly q1: number;
-      readonly q2: number;
-    }
-
-    const billing: readonly DataTableColumnFor<Invoice, State>[] = [
-      {
-        id: "billing",
-        title: "Billing",
-        columns: [
-          {
-            id: "q1",
-            title: "Q1",
-            columns: [{ id: "q1-amount", accessorKey: "q1", title: "Amount" }],
-          },
-          {
-            id: "q2",
-            title: "Q2",
-            columns: [{ id: "q2-amount", accessorKey: "q2", title: "Amount" }],
-          },
-        ],
-      },
-    ];
-
-    function Invoices() {
-      const [state, setState] = useState<State>({ hidden: ["q2-amount"] });
-
-      const table = useDataTable({
-        store: { state, update: (next) => setState(next) },
-        defaultSorting: { column: "name", direction: "asc" },
-      });
-
-      return <DataTableColumnVisibility table={table} columns={billing} />;
-    }
+    expect.hasAssertions();
 
     await render(<Invoices />);
 

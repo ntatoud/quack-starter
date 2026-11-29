@@ -1,7 +1,5 @@
 import type { ESTree, Visitor } from "vite-plus/lint/plugins";
 
-export type Node = ESTree.Node;
-
 const isString = (value: unknown): value is string => typeof value === "string";
 
 /** Of a template literal, only the text before the first `${}` is known. */
@@ -17,6 +15,8 @@ const specifierOf = (source: Node | null): string | undefined => {
   return undefined;
 };
 
+export type Node = ESTree.Node;
+
 export const forEachImport = (visit: (specifier: string, node: Node) => void): Visitor => {
   const check = (node: Node, source: Node | null) => {
     const specifier = specifierOf(source);
@@ -25,15 +25,25 @@ export const forEachImport = (visit: (specifier: string, node: Node) => void): V
   };
 
   return {
-    ImportDeclaration: (node) => check(node, node.source),
-    ExportNamedDeclaration: (node) => check(node, node.source),
-    ExportAllDeclaration: (node) => check(node, node.source),
-    ImportExpression: (node) => check(node, node.source),
-    TSImportType: (node) => check(node, node.source),
+    ExportAllDeclaration: (node) => {
+      check(node, node.source);
+    },
+    ExportNamedDeclaration: (node) => {
+      check(node, node.source);
+    },
+    ImportDeclaration: (node) => {
+      check(node, node.source);
+    },
+    ImportExpression: (node) => {
+      check(node, node.source);
+    },
+    TSImportType: (node) => {
+      check(node, node.source);
+    },
   };
 };
 
-export const isRelative = (specifier: string) =>
+export const isRelative = (specifier: string): boolean =>
   specifier === "." ||
   specifier === ".." ||
   specifier.startsWith("./") ||

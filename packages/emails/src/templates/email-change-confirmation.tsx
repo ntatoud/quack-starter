@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { brand } from "@quack/brand/brand";
 import { Duration } from "effect";
 import { Button } from "#/components/button.tsx";
@@ -7,16 +8,17 @@ import { LinkFallback } from "#/components/link-fallback.tsx";
 import { Text } from "#/components/text.tsx";
 import { formatLifetime } from "#/lifetime.ts";
 import { renderEmail } from "#/render-email.ts";
+import type { RenderedEmail } from "#/render-email.ts";
 
 interface EmailChangeConfirmationProps {
   readonly url: string;
   readonly lifetime: Duration.Duration;
 }
 
-export default function EmailChangeConfirmationEmail({
+function EmailChangeConfirmationEmail({
   url,
   lifetime,
-}: EmailChangeConfirmationProps) {
+}: EmailChangeConfirmationProps): ReactElement {
   return (
     <EmailLayout
       preview={`Open the link to sign in with this email from now on. It lasts ${formatLifetime(lifetime)}.`}
@@ -35,11 +37,15 @@ export default function EmailChangeConfirmationEmail({
 }
 
 EmailChangeConfirmationEmail.PreviewProps = {
-  url: "https://quack.localhost/confirm-email?token=preview",
   lifetime: Duration.hours(24),
+  url: "https://quack.localhost/confirm-email?token=preview",
 } satisfies EmailChangeConfirmationProps;
 
-export const emailChangeConfirmation = async (props: EmailChangeConfirmationProps) =>
+export default EmailChangeConfirmationEmail;
+
+export const emailChangeConfirmation = async (
+  props: EmailChangeConfirmationProps,
+): Promise<RenderedEmail> =>
   await renderEmail(
     `Confirm your new ${brand.name} email`,
     <EmailChangeConfirmationEmail url={props.url} lifetime={props.lifetime} />,

@@ -17,20 +17,7 @@ import { seedDevAccount, seedUsers } from "#/modules/users/index.ts";
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1"]);
 
-export const isLocalDatabaseUrl = (url: string): boolean => {
-  const parsed = URL.parse(url);
-
-  return (
-    parsed !== null &&
-    ["postgres:", "postgresql:"].includes(parsed.protocol) &&
-    LOCAL_HOSTS.has(parsed.hostname) &&
-    // libpq lets a host parameter override the host of the URL.
-    !parsed.searchParams.has("host") &&
-    !parsed.searchParams.has("hostaddr")
-  );
-};
-
-const truncateTables = Effect.gen(function* () {
+const truncateTables = Effect.gen(function* truncateTables() {
   const sql = yield* SqlClient.SqlClient;
 
   const tables = yield* SqlSchema.findAll({
@@ -88,7 +75,7 @@ const clientWithSession = (response: { readonly cookies: Cookies.Cookies }) => {
 };
 
 /** Signs the dev account up through the Api, as a browser would, and answers a client with its Session. */
-const signUpDevAccount = Effect.fn("signUpDevAccount")(function* (role: Role) {
+const signUpDevAccount = Effect.fn("signUpDevAccount")(function* signUpDevAccount(role: Role) {
   const visitor = yield* makeVisitor;
 
   const [user, response] = yield* visitor.sessions.signUp({
@@ -96,14 +83,14 @@ const signUpDevAccount = Effect.fn("signUpDevAccount")(function* (role: Role) {
     responseMode: "decoded-and-response",
   });
 
-  return { user, client: yield* clientWithSession(response) };
+  return { client: yield* clientWithSession(response), user };
 });
 
 // The dev accounts and their Todos go through the Api: the seed makes no state the Api can make.
 const seedDevAccounts = Effect.forEach(
   Role.literals,
   (role) =>
-    Effect.gen(function* () {
+    Effect.gen(function* runSeedDevAccounts() {
       const { user, client } = yield* signUpDevAccount(role);
       yield* seedDevAccount(client.users, user.id, role);
       yield* seedTodos(client.todos);
@@ -111,7 +98,7 @@ const seedDevAccounts = Effect.forEach(
   { discard: true },
 ).pipe(Effect.provide(SeedApi));
 
-const reset = Effect.gen(function* () {
+const reset = Effect.gen(function* reset() {
   const sql = yield* SqlClient.SqlClient;
   yield* sql.withTransaction(
     truncateTables.pipe(Effect.andThen(seedUsers), Effect.andThen(seedDevAccounts), Effect.scoped),
@@ -120,13 +107,28 @@ const reset = Effect.gen(function* () {
 
 const NotLocalDatabase = Schema.TaggedStruct("NotLocalDatabase", { url: Schema.String });
 
+export const isLocalDatabaseUrl = (url: string): boolean => {
+  const parsed = URL.parse(url);
+
+  return (
+    parsed !== null &&
+    ["postgres:", "postgresql:"].includes(parsed.protocol) &&
+    LOCAL_HOSTS.has(parsed.hostname) &&
+    // `libpq` lets a host parameter override the host of the URL.
+    !parsed.searchParams.has("host") &&
+    !parsed.searchParams.has("hostaddr")
+  );
+};
+
 export type NotLocalDatabase = typeof NotLocalDatabase.Type;
 
 export function notLocalDatabaseMessage(error: NotLocalDatabase): string {
   return `pnpm db:seed resets the database, so it runs on localhost or 127.0.0.1 only, not on ${error.url}.`;
 }
 
-export const seedDatabase = Effect.fn("seedDatabase")(function* (config: DatabaseSettings) {
+export const seedDatabase = Effect.fn("seedDatabase")(function* seedDatabase(
+  config: DatabaseSettings,
+) {
   const url = Redacted.value(config.url);
 
   if (!isLocalDatabaseUrl(url)) {

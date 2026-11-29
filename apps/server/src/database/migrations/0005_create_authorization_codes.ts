@@ -4,7 +4,7 @@ import { sql } from "kysely";
 
 const { schema } = postgres();
 
-export default Effect.gen(function* () {
+export default Effect.gen(function* createAuthorizationCodes() {
   const execute = yield* executor;
   yield* execute(
     schema
@@ -36,7 +36,7 @@ export default Effect.gen(function* () {
 });
 
 // The codes live a minute: dropping them loses nothing an AI Client could not ask for again.
-export const down = Effect.gen(function* () {
+export const down = Effect.gen(function* dropTables() {
   const execute = yield* executor;
   yield* execute(schema.dropTable("authorization_codes"));
 });

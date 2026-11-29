@@ -32,7 +32,7 @@ export const consentSentence = (
   aiClient: { readonly name: string; readonly host: string },
   permissions: readonly Permission[],
   ask: ConsentAsk,
-) => {
+): string => {
   const from = `${aiClient.name}, from ${aiClient.host},`;
 
   return ask._tag === "More"

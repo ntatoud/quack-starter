@@ -115,13 +115,6 @@ function messageOf(lines: readonly string[], described: string): string | null {
 }
 
 export const noUselessComments = defineRule({
-  meta: {
-    type: "suggestion",
-    docs: {
-      description:
-        "A comment says why, or what the code cannot show: not what the code or its names already say.",
-    },
-  },
   create: (context) => ({
     Program: () => {
       const { sourceCode } = context;
@@ -140,8 +133,8 @@ export const noUselessComments = defineRule({
           if (message !== null) {
             context.report({
               loc: {
-                start: sourceCode.getLoc(first).start,
                 end: sourceCode.getLoc(last).end,
+                start: sourceCode.getLoc(first).start,
               },
               message,
             });
@@ -150,4 +143,11 @@ export const noUselessComments = defineRule({
       }
     },
   }),
+  meta: {
+    docs: {
+      description:
+        "A comment says why, or what the code cannot show: not what the code or its names already say.",
+    },
+    type: "suggestion",
+  },
 });

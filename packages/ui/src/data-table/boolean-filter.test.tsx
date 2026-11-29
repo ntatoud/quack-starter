@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import {
@@ -10,6 +10,8 @@ import {
 
 import { render } from "vitest-browser-react";
 
+vi.setConfig({ testTimeout: 15_000 });
+
 type State = {
   readonly onboarded?: boolean | undefined;
 };
@@ -18,9 +20,9 @@ function Toolbar({ initial }: { initial: State }) {
   const store = useMemoryDataTableStore<State>(initial);
 
   const table = useDataTable({
-    store,
     defaultSorting: { column: "name", direction: "asc" },
     filters: { onboarded: booleanFilter({ title: "Onboarded" }) },
+    store,
   });
 
   return (
@@ -36,6 +38,8 @@ const chip = () =>
 
 describe("booleanFilter()", () => {
   it("holds false, not an empty value, once No is chosen", async () => {
+    expect.hasAssertions();
+
     await render(<Toolbar initial={{}} />);
 
     await page.getByRole("button", { name: "Add filter" }).click();
@@ -47,6 +51,8 @@ describe("booleanFilter()", () => {
   });
 
   it("marks the value held, and clears it", async () => {
+    expect.hasAssertions();
+
     await render(<Toolbar initial={{ onboarded: true }} />);
 
     await chip().click();

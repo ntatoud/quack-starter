@@ -1,7 +1,8 @@
+import type { ReactElement } from "react";
 import { ButtonLink } from "#/components/button-link.tsx";
 
 /** What an Email Change link that was used, cancelled, replaced, or has expired leads to. */
-export function ExpiredEmailLink() {
+export function ExpiredEmailLink(): ReactElement {
   return (
     <div className="flex flex-col gap-4">
       <output className="block text-sm">

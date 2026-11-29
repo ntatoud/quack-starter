@@ -6,9 +6,16 @@ import { AnchorButton } from "@quack/ui/components/anchor-button";
 import { render } from "vitest-browser-react";
 import { elementOf } from "@quack/ui/testing/dom";
 
+vi.setConfig({ testTimeout: 15_000 });
+
 describe("the AnchorButton", () => {
   it("is a link to its href, which runs its onClick", async () => {
-    const onClick = vi.fn<(event: React.MouseEvent) => void>((event) => event.preventDefault());
+    expect.hasAssertions();
+
+    const onClick = vi.fn<(event: React.MouseEvent) => void>((event) => {
+      event.preventDefault();
+    });
+
     await render(
       <AnchorButton href="/next" onClick={onClick}>
         Next
@@ -22,6 +29,8 @@ describe("the AnchorButton", () => {
   });
 
   it("once disabled, has no href, says so, looks it, and does nothing on a click", async () => {
+    expect.hasAssertions();
+
     const onClick = vi.fn<() => void>();
     await render(
       <AnchorButton href="/next" onClick={onClick} disabled>

@@ -20,20 +20,20 @@ const McpRoutes = McpEndpoint.pipe(Layer.provide(ApiHandlers));
 
 const DocsRoute = HttpApiScalar.layer(Api, { path: `${API_PREFIX}/docs` });
 
+const Server = Layer.unwrap(
+  Effect.gen(function* Server() {
+    const port = yield* ServerConfig.port;
+
+    return NodeHttpServer.layer(createServer, { port });
+  }),
+);
+
 export const Routes = Layer.mergeAll(
   ApiRoutes,
   DocsRoute,
   OAuthMetadataRoutes,
   TokenEndpointHeaders,
   McpRoutes,
-);
-
-const Server = Layer.unwrap(
-  Effect.gen(function* () {
-    const port = yield* ServerConfig.port;
-
-    return NodeHttpServer.layer(createServer, { port });
-  }),
 );
 
 export const ServerLayer = HttpRouter.serve(Routes).pipe(Layer.provide(Server));

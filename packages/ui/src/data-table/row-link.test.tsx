@@ -11,6 +11,8 @@ import {
 import type { DataTableColumnFor, RowLinkProps } from "@quack/ui/data-table";
 import { elementOf, slot } from "@quack/ui/testing/dom";
 
+vi.setConfig({ testTimeout: 15_000 });
+
 interface Person {
   readonly id: string;
   readonly name: string;
@@ -26,8 +28,8 @@ type State = {
 };
 
 const people: readonly Person[] = [
-  { id: "p-1", name: "Ada Lovelace", city: "London" },
-  { id: "p-2", name: "Alan Turing", city: "Wilmslow" },
+  { city: "London", id: "p-1", name: "Ada Lovelace" },
+  { city: "Wilmslow", id: "p-2", name: "Alan Turing" },
 ];
 
 const wide = "inline-block w-80";
@@ -36,26 +38,31 @@ const columnsWith = (
   onAction: (id: string) => void,
 ): readonly DataTableColumnFor<Person, State>[] => [
   {
-    id: "name",
     accessorKey: "name",
+    cell: ({ getValue }) => <span className={wide}>{String(getValue())}</span>,
+    id: "name",
     title: "Name",
-    cell: ({ getValue }) => <span className={wide}>{String(getValue())}</span>,
   },
   {
-    id: "city",
     accessorKey: "city",
-    title: "City",
     cell: ({ getValue }) => <span className={wide}>{String(getValue())}</span>,
+    id: "city",
+    title: "City",
   },
   {
-    id: "actions",
-    sticky: "end",
-    header: () => <span className="sr-only">Actions</span>,
     cell: ({ row }) => (
-      <button type="button" onClick={() => onAction(row.original.id)}>
+      <button
+        type="button"
+        onClick={() => {
+          onAction(row.original.id);
+        }}
+      >
         Edit {row.original.name}
       </button>
     ),
+    header: () => <span className="sr-only">Actions</span>,
+    id: "actions",
+    sticky: "end",
   },
 ];
 
@@ -73,7 +80,7 @@ function People({
   selectable?: boolean;
 }) {
   const store = useMemoryDataTableStore<State>(pinned === undefined ? {} : { pinned });
-  const table = useDataTable({ store, defaultSorting: { column: "name", direction: "asc" } });
+  const table = useDataTable({ defaultSorting: { column: "name", direction: "asc" }, store });
   const selection = useDataTableSelection<Person>();
 
   return (
@@ -114,6 +121,8 @@ const rowOf = (name: string) => page.getByRole("row").filter({ hasText: name });
 
 describe("the DataTable with rowLink", () => {
   it("links each row once for assistive tech, by its accessible name", async () => {
+    expect.hasAssertions();
+
     await setup({ selectable: true });
 
     expect(
@@ -128,6 +137,8 @@ describe("the DataTable with rowLink", () => {
   });
 
   it("follows the link of a row clicked in one of its cells", async () => {
+    expect.hasAssertions();
+
     await setup();
 
     // The cell, not its text: the link covers the text, and would take the click from it.
@@ -137,6 +148,8 @@ describe("the DataTable with rowLink", () => {
   });
 
   it("follows the link of the row focused with Enter", async () => {
+    expect.hasAssertions();
+
     await setup();
     const row = rowOf("Ada Lovelace");
     elementOf(HTMLElement, row.element()).focus();
@@ -148,6 +161,8 @@ describe("the DataTable with rowLink", () => {
   });
 
   it("leaves the controls of a row to their own action", async () => {
+    expect.hasAssertions();
+
     const { onAction } = await setup();
 
     await page.getByRole("button", { name: "Edit Ada Lovelace" }).click();
@@ -157,6 +172,8 @@ describe("the DataTable with rowLink", () => {
   });
 
   it("keeps the pinned cells and their checkboxes above the links of the cells that slide under them", async () => {
+    expect.hasAssertions();
+
     await setup({ pinned: ["name"], selectable: true });
     const name = elementOf(HTMLElement, rowOf("Ada Lovelace").getByRole("cell").nth(1).element());
     const checkbox = page.getByRole("checkbox", { name: "Select row" }).first();

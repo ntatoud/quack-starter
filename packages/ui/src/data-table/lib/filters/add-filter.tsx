@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import { PlusIcon } from "lucide-react";
 
 import { Button } from "@quack/ui/components/button";
@@ -15,7 +15,7 @@ export function DataTableAddFilter<Key extends string>({
   /** Called once the menu has closed, so the filter it adds can take the focus. */
   onAdd: (key: Key) => void;
   ref?: Ref<HTMLButtonElement>;
-}) {
+}): ReactNode {
   // Read when the menu closes: the filter added takes the focus, not this button.
   const chosen = useRef<Key | null>(null);
 

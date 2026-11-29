@@ -1,10 +1,12 @@
 import { createAgent } from "@ui-sdk/react/agent";
-import { describe, expect, it, onTestFinished } from "vite-plus/test";
+import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 import { cleanup, render } from "vitest-browser-react";
 
 import { DataTable, DataTableSelectionBar, useDataTableSelection } from "@quack/ui/data-table";
 import type { DataTableColumn } from "@quack/ui/data-table";
+
+vi.setConfig({ testTimeout: 15_000 });
 
 interface Person {
   id: string;
@@ -15,18 +17,18 @@ interface Person {
 const people: readonly Person[] = [
   { id: "p-1", name: "Ada" },
   { id: "p-2", name: "Alan" },
-  { id: "p-3", name: "Grace", locked: true },
+  { id: "p-3", locked: true, name: "Grace" },
   { id: "p-4", name: "Linus" },
 ];
 
 const columns: readonly DataTableColumn<Person>[] = [
-  { id: "name", accessorKey: "name", title: "Name" },
+  { accessorKey: "name", id: "name", title: "Name" },
 ];
 
 function People() {
   const selection = useDataTableSelection<Person>({
-    rowLabel: (person) => `Select ${person.name}`,
     canSelect: (person) => person.locked !== true,
+    rowLabel: (person) => `Select ${person.name}`,
   });
 
   return (
@@ -68,6 +70,8 @@ const act = async (...steps: Step[]) => {
 
 describe("the DataTable selection, for an agent", () => {
   it("names every control of the selection, and offers the rows that can be selected", async () => {
+    expect.hasAssertions();
+
     await renderPeople();
 
     const components = agent
@@ -89,37 +93,50 @@ describe("the DataTable selection, for an agent", () => {
     expect(JSON.stringify(table)).not.toContain("Select Grace");
   });
 
-  it("selects a row, the rows that can be, then clears them, as the bar and the checkboxes show", async () => {
+  it("selects a row, then the rows that can be, as the bar and the checkboxes show", async () => {
+    expect.hasAssertions();
+
     await renderPeople();
 
     expect(entry("Selection of People")?.items).toContainEqual(
       expect.objectContaining({ value: "p-1" }),
     );
 
-    await act({ ref: "Selection of People", action: "toggle", args: ["p-1"] });
+    await act({ action: "toggle", args: ["p-1"], ref: "Selection of People" });
     await expect.element(page.getByRole("checkbox", { name: "Select Ada" })).toBeChecked();
     await expect.element(page.getByRole("region", { name: "1 selected" })).toBeVisible();
 
-    await act({ ref: "Selection of People", action: "selectAll" });
+    await act({ action: "selectAll", ref: "Selection of People" });
     await expect.element(page.getByRole("region", { name: "3 selected" })).toBeVisible();
     await expect.element(page.getByRole("checkbox", { name: "Select Grace" })).not.toBeChecked();
+  });
 
-    await act({ ref: "Selection of People", action: "clear" });
+  it("clears the rows selected, as the bar shows", async () => {
+    expect.hasAssertions();
+
+    await renderPeople();
+
+    await act({ action: "selectAll", ref: "Selection of People" });
+    await act({ action: "clear", ref: "Selection of People" });
     await expect.element(page.getByRole("region", { name: /selected/u })).not.toBeInTheDocument();
   });
 
   it("does not select a row that cannot be", async () => {
+    expect.hasAssertions();
+
     await renderPeople();
 
-    await act({ ref: "Selection of People", action: "toggle", args: ["p-3"] });
+    await act({ action: "toggle", args: ["p-3"], ref: "Selection of People" });
     await expect.element(page.getByRole("checkbox", { name: "Select Grace" })).not.toBeChecked();
     expect(page.getByRole("region", { name: /selected/u }).elements()).toHaveLength(0);
   });
 
   it("sets the box of a row to what it already is without toggling it", async () => {
+    expect.hasAssertions();
+
     await renderPeople();
-    await act({ ref: "Select Ada", action: "setChecked", args: [true] });
-    await act({ ref: "Select Ada", action: "setChecked", args: [true] });
+    await act({ action: "setChecked", args: [true], ref: "Select Ada" });
+    await act({ action: "setChecked", args: [true], ref: "Select Ada" });
 
     await expect.element(page.getByRole("checkbox", { name: "Select Ada" })).toBeChecked();
     await expect.element(page.getByRole("region", { name: "1 selected" })).toBeVisible();

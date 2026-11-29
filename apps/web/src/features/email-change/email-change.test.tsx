@@ -1,12 +1,14 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { renderApp, testUser } from "#/testing/render-app.tsx";
 import type { ApiHandler } from "#/testing/render-app.tsx";
 
+vi.setConfig({ testTimeout: 15_000 });
+
 const password = "correct horse battery staple";
 
-const ada = testUser({ id: "user-ada", email: "ada@example.com" });
+const ada = testUser({ email: "ada@example.com", id: "user-ada" });
 
 type Endpoint = "me" | "request" | "cancel" | "confirm";
 
@@ -33,18 +35,18 @@ const emailChangeApi = () => {
   const overrides: Partial<Record<Endpoint, ApiHandler>> = {};
 
   const answer: Record<Endpoint, ApiHandler> = {
-    me: () => Response.json({ ...ada, pendingEmail }),
-    request: async (request) => {
-      pendingEmail = ((await request.clone().json()) as { newEmail: string }).newEmail;
-
-      return new Response(null, { status: 202 });
-    },
     cancel: () => {
       pendingEmail = null;
 
       return new Response(null, { status: 204 });
     },
     confirm: () => new Response(null, { status: 204 }),
+    me: () => Response.json({ ...ada, pendingEmail }),
+    request: async (request) => {
+      pendingEmail = ((await request.clone().json()) as { newEmail: string }).newEmail;
+
+      return new Response(null, { status: 202 });
+    },
   };
 
   const handler: ApiHandler = async (request) => {
@@ -53,7 +55,7 @@ const emailChangeApi = () => {
     if (endpoint === undefined) return new Response(null, { status: 404 });
 
     const text = request.method === "POST" ? await request.clone().text() : "";
-    requests.push({ endpoint, body: text === "" ? undefined : JSON.parse(text) });
+    requests.push({ body: text === "" ? undefined : JSON.parse(text), endpoint });
 
     return await (overrides[endpoint] ?? answer[endpoint])(request);
   };
@@ -83,6 +85,8 @@ describe("the email settings page", () => {
   };
 
   it("shows the current email, and no pending change", async () => {
+    expect.hasAssertions();
+
     await open();
 
     await expect.element(page.getByRole("main").getByText("ada@example.com")).toBeInTheDocument();
@@ -90,6 +94,8 @@ describe("the email settings page", () => {
   });
 
   it("asks for the change as the contract spells it, then says where the link went", async () => {
+    expect.hasAssertions();
+
     const api = await open();
 
     await ask("  New.Ada@Example.COM ");
@@ -103,6 +109,8 @@ describe("the email settings page", () => {
   });
 
   it("cancels the pending change", async () => {
+    expect.hasAssertions();
+
     const api = await open();
     await ask("new.ada@example.com");
 
@@ -113,6 +121,8 @@ describe("the email settings page", () => {
   });
 
   it("marks the current password invalid when it is wrong, and focuses it", async () => {
+    expect.hasAssertions();
+
     const api = emailChangeApi();
     api.overrides.request = () => Response.json({ _tag: "WrongPassword" }, { status: 400 });
     await open(api);
@@ -129,6 +139,8 @@ describe("the email settings page", () => {
   });
 
   it("marks the new email invalid when an account has it, and focuses it", async () => {
+    expect.hasAssertions();
+
     const api = emailChangeApi();
     api.overrides.request = () => Response.json({ _tag: "EmailAlreadyTaken" }, { status: 409 });
     await open(api);
@@ -145,6 +157,8 @@ describe("the email settings page", () => {
   });
 
   it("says how long to wait when too many changes were asked for", async () => {
+    expect.hasAssertions();
+
     const api = emailChangeApi();
     api.overrides.request = () =>
       Response.json({ _tag: "TooManyAttempts", retryAfter: 120 }, { status: 429 });
@@ -173,6 +187,8 @@ describe("the confirm email page", () => {
   };
 
   it("sends the token of the link, then leads to the email settings", async () => {
+    expect.hasAssertions();
+
     const { api, router } = await open();
 
     await confirm().click();
@@ -182,6 +198,8 @@ describe("the confirm email page", () => {
   });
 
   it("says the link has expired, and leads to ask for a new one", async () => {
+    expect.hasAssertions();
+
     const api = emailChangeApi();
     api.overrides.confirm = () => Response.json({ _tag: "ExpiredLink" }, { status: 410 });
     const { router } = await open(api);
@@ -198,6 +216,8 @@ describe("the confirm email page", () => {
   });
 
   it("says another account took the email meanwhile", async () => {
+    expect.hasAssertions();
+
     const api = emailChangeApi();
     api.overrides.confirm = () => Response.json({ _tag: "EmailAlreadyTaken" }, { status: 409 });
     const { router } = await open(api);
@@ -211,6 +231,8 @@ describe("the confirm email page", () => {
   });
 
   it("says the link has expired when it carries no token", async () => {
+    expect.hasAssertions();
+
     const api = emailChangeApi();
     await open(api, "");
 

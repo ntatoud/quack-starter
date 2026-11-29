@@ -17,7 +17,7 @@ const realPause = Effect.promise(async () => {
  * The mails sent to `email`, once there are `count` of them, or after a second: a request may answer before its
  * mail is sent, and the mail is rendered in real time, which the TestClock does not drive.
  */
-export const mailsTo = Effect.fn("mailsTo")(function* (email: string, count: number) {
+export const mailsTo = Effect.fn("mailsTo")(function* mailsTo(email: string, count: number) {
   const sent = yield* SentMails;
 
   const sentTo = Effect.gen(function* readSent() {
@@ -36,7 +36,7 @@ export const mailsTo = Effect.fn("mailsTo")(function* (email: string, count: num
 });
 
 /** The token of the link to `pathname` of the web app in the `nth` mail sent to `email`. */
-export const mailedTokenOf = Effect.fn("mailedTokenOf")(function* (
+export const mailedTokenOf = Effect.fn("mailedTokenOf")(function* mailedTokenOf(
   email: string,
   pathname: "/reset-password" | "/confirm-email",
   nth: number,

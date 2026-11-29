@@ -1,16 +1,16 @@
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactElement } from "react";
 import { mergeProps, renderElement } from "@ui-sdk/react/primitive";
 import type { PartProps } from "@ui-sdk/react/primitive";
 import { cn } from "cn";
 import { ChevronRightIcon, MoreHorizontalIcon } from "lucide-react";
 
-function Breadcrumb({ className, ...props }: ComponentProps<"nav">) {
+function Breadcrumb({ className, ...props }: ComponentProps<"nav">): ReactElement {
   return (
     <nav aria-label="breadcrumb" data-slot="breadcrumb" className={cn(className)} {...props} />
   );
 }
 
-function BreadcrumbList({ className, ...props }: ComponentProps<"ol">) {
+function BreadcrumbList({ className, ...props }: ComponentProps<"ol">): ReactElement {
   return (
     <ol
       data-slot="breadcrumb-list"
@@ -23,7 +23,7 @@ function BreadcrumbList({ className, ...props }: ComponentProps<"ol">) {
   );
 }
 
-function BreadcrumbItem({ className, ...props }: ComponentProps<"li">) {
+function BreadcrumbItem({ className, ...props }: ComponentProps<"li">): ReactElement {
   return (
     <li
       data-slot="breadcrumb-item"
@@ -37,13 +37,13 @@ function BreadcrumbLink({
   className,
   render,
   ...props
-}: Omit<PartProps<"a">, "className"> & { className?: string | undefined }) {
+}: Omit<PartProps<"a">, "className"> & { className?: string | undefined }): ReactElement {
   return renderElement(
     "a",
     mergeProps(
       {
-        "data-slot": "breadcrumb-link",
         className: cn("transition-colors hover:text-foreground", className),
+        "data-slot": "breadcrumb-link",
       },
       props,
     ),
@@ -51,7 +51,7 @@ function BreadcrumbLink({
   );
 }
 
-function BreadcrumbPage({ className, ...props }: ComponentProps<"span">) {
+function BreadcrumbPage({ className, ...props }: ComponentProps<"span">): ReactElement {
   return (
     <span
       data-slot="breadcrumb-page"
@@ -64,7 +64,11 @@ function BreadcrumbPage({ className, ...props }: ComponentProps<"span">) {
   );
 }
 
-function BreadcrumbSeparator({ children, className, ...props }: ComponentProps<"li">) {
+function BreadcrumbSeparator({
+  children,
+  className,
+  ...props
+}: ComponentProps<"li">): ReactElement {
   return (
     <li
       data-slot="breadcrumb-separator"
@@ -78,7 +82,7 @@ function BreadcrumbSeparator({ children, className, ...props }: ComponentProps<"
   );
 }
 
-function BreadcrumbEllipsis({ className, ...props }: ComponentProps<"span">) {
+function BreadcrumbEllipsis({ className, ...props }: ComponentProps<"span">): ReactElement {
   return (
     <span
       data-slot="breadcrumb-ellipsis"

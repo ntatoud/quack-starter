@@ -7,6 +7,22 @@ import type {
 import { Cause, Exit, Option } from "effect";
 import type { Effect } from "effect";
 
+/** Rejects with the typed failure, so TanStack Query exposes it as `error`. */
+const unwrap = <A, E>(exit: Exit.Exit<A, E>): A => {
+  if (Exit.isSuccess(exit)) return exit.value;
+  const error = Cause.findErrorOption(exit.cause);
+  throw Option.isSome(error) ? error.value : Cause.squash(exit.cause);
+};
+
+const makeKey = (
+  path: readonly string[],
+  { type, input }: ProcedureKeyOptions = {},
+): ProcedureKey => {
+  if (type === undefined && input === undefined) return [path];
+
+  return [path, { ...(type && { type }), ...(input !== undefined && { input }) }];
+};
+
 export type OperationType = "query" | "mutation";
 
 /** TanStack Query matches keys partially: a shorter path, or no `type` or `input`, matches every entry below it. */
@@ -51,22 +67,6 @@ export interface Procedure<Input, A, E> {
   ) => UseMutationOptions<A, E, Input, TOnMutateResult>;
 }
 
-/** Rejects with the typed failure, so TanStack Query exposes it as `error`. */
-const unwrap = <A, E>(exit: Exit.Exit<A, E>): A => {
-  if (Exit.isSuccess(exit)) return exit.value;
-  const error = Cause.findErrorOption(exit.cause);
-  throw Option.isSome(error) ? error.value : Cause.squash(exit.cause);
-};
-
-const makeKey = (
-  path: readonly string[],
-  { type, input }: ProcedureKeyOptions = {},
-): ProcedureKey => {
-  if (type === undefined && input === undefined) return [path];
-
-  return [path, { ...(type && { type }), ...(input !== undefined && { input }) }];
-};
-
 export const makeProcedure = <Input, A, E, R, ER>(
   path: readonly string[],
   effect: (input: Input) => Effect.Effect<A, E, R>,
@@ -79,21 +79,21 @@ export const makeProcedure = <Input, A, E, R, ER>(
 
     return {
       ...overrides,
-      queryKey: makeKey(path, { input, type: "query" }) as QueryKeyOf<A, E | ER>,
       // A cancelled query interrupts the Effect, which aborts the request.
       queryFn: async ({ signal }: { readonly signal: AbortSignal }) =>
         await run(effect(input as Input), { signal }).then(unwrap),
+      queryKey: makeKey(path, { input, type: "query" }) as QueryKeyOf<A, E | ER>,
     };
   };
 
   return {
     key: (options) => makeKey(path, options),
-    queryOptions,
     mutationOptions: (overrides) => ({
       ...overrides,
-      mutationKey: makeKey(path, { type: "mutation" }),
       mutationFn: async (input) => await run(effect(input)).then(unwrap),
+      mutationKey: makeKey(path, { type: "mutation" }),
     }),
+    queryOptions,
   };
 };
 

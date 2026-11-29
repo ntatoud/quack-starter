@@ -22,24 +22,24 @@ export class EmailChangeApi extends HttpApiGroup.make("emailChange").add(
    * is the proof.
    */
   HttpApiEndpoint.post("confirmEmailChange", "/email-change/confirm", {
-    payload: EmailChangeConfirmPayload,
     error: [
       ExpiredLink.pipe(HttpApiSchema.status(410)),
       EmailAlreadyTaken.pipe(HttpApiSchema.status(409)),
     ],
+    payload: EmailChangeConfirmPayload,
   }),
   /**
    * Mails a link to the new email, in place of any earlier one, and a notice to the current one. The email stays
    * the same until the link is opened.
    */
   HttpApiEndpoint.post("requestEmailChange", "/me/email-change", {
-    payload: EmailChangeRequestPayload,
-    success: HttpApiSchema.Accepted,
     error: [
       WrongPassword.pipe(HttpApiSchema.status(400)),
       EmailAlreadyTaken.pipe(HttpApiSchema.status(409)),
       TooManyAttempts.pipe(HttpApiSchema.status(429)),
     ],
+    payload: EmailChangeRequestPayload,
+    success: HttpApiSchema.Accepted,
   })
     .annotate(RequiredPermission, "none")
     .middleware(Authentication),

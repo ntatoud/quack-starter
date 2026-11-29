@@ -1,8 +1,9 @@
+import type { ReactElement } from "react";
 import { cn } from "cn";
 
 import { brand } from "#/brand.ts";
 
-export function Logo({ className }: { className?: string }) {
+export function Logo({ className }: { className?: string }): ReactElement {
   return (
     <span className={cn("flex min-w-0 items-center gap-2", className)}>
       <span

@@ -13,12 +13,14 @@ import {
 } from "@quack/ui/components/select";
 import { elementOf } from "@quack/ui/testing/dom";
 
+vi.setConfig({ testTimeout: 15_000 });
+
 type OnValueChange = (value: string | null) => void;
 
 const roles = [
-  { value: "admin", label: "Admin" },
-  { value: "member", label: "Member" },
-  { value: "guest", label: "Guest" },
+  { label: "Admin", value: "admin" },
+  { label: "Member", value: "member" },
+  { label: "Guest", value: "guest" },
 ];
 
 const setup = async (onValueChange = vi.fn<OnValueChange>()) =>
@@ -41,6 +43,8 @@ const trigger = () => page.getByRole("combobox", { name: "Role" });
 
 describe("the Select", () => {
   it("opens a list as wide as its trigger in a Field, not as the page", async () => {
+    expect.hasAssertions();
+
     await page.viewport(1280, 800);
     await render(
       <Field className="w-48">
@@ -69,14 +73,18 @@ describe("the Select", () => {
       .toBe(trigger().element().getBoundingClientRect().width);
   });
 
-  // ui-sdk moves the focus into the list it opens, where the APG select-only combobox keeps it on the trigger.
+  // `ui-sdk` moves the focus into the list it opens, where the APG select-only combobox keeps it on the trigger.
   it.fails("follows the combobox pattern", async () => {
+    expect.hasAssertions();
+
     const screen = await setup();
 
     await expect(checkPattern(screen.container, "combobox")).resolves.toBeUndefined();
   });
 
   it("opens a list that follows the listbox pattern", async () => {
+    expect.hasAssertions();
+
     await setup();
     await trigger().click();
     const listbox = page.getByRole("listbox");
@@ -85,10 +93,19 @@ describe("the Select", () => {
     await checkPattern(listbox.element(), "listbox");
   });
 
-  it("shows its placeholder, then the label of the option chosen with the keyboard", async () => {
+  it("shows its placeholder", async () => {
+    expect.hasAssertions();
+
+    await setup();
+
+    await expect.element(trigger()).toHaveTextContent("Pick a role");
+  });
+
+  it("shows the label of the option chosen with the keyboard", async () => {
+    expect.hasAssertions();
+
     const onValueChange = vi.fn<OnValueChange>();
     await setup(onValueChange);
-    await expect.element(trigger()).toHaveTextContent("Pick a role");
 
     await userEvent.keyboard("{Tab}{ArrowDown}");
     await expect.element(page.getByRole("listbox")).toBeVisible();
@@ -101,13 +118,15 @@ describe("the Select", () => {
   });
 
   it("marks the chosen option, and names options without their check", async () => {
+    expect.hasAssertions();
+
     await setup();
     await trigger().click();
     await page.getByRole("option", { name: "Guest" }).click();
 
     await trigger().click();
 
-    const guest = page.getByRole("option", { name: "Guest", exact: true });
+    const guest = page.getByRole("option", { exact: true, name: "Guest" });
     await expect.element(guest).toHaveAttribute("aria-selected", "true");
     await expect.element(elementOf(SVGElement, guest.element().querySelector("svg"))).toBeVisible();
     await expect

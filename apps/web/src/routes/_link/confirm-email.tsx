@@ -5,7 +5,7 @@ import { ConfirmEmailPage, ConfirmEmailSearch } from "#/features/email-change/in
 import { pageTitle } from "#/features/layout/index.ts";
 
 export const Route = createFileRoute("/_link/confirm-email")({
-  validateSearch: Schema.toStandardSchemaV1(ConfirmEmailSearch),
-  head: () => ({ meta: [{ title: pageTitle("Confirm your new email") }] }),
   component: ConfirmEmailPage,
+  head: () => ({ meta: [{ title: pageTitle("Confirm your new email") }] }),
+  validateSearch: Schema.toStandardSchemaV1(ConfirmEmailSearch),
 });

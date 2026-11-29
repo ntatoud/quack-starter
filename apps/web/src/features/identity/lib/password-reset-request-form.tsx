@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { TooManyAttempts } from "@quack/contracts/identity/identity-errors";
 import { PasswordResetRequestPayload } from "@quack/contracts/password-reset/password-reset-api";
 import type { Email } from "@quack/contracts/identity/user";
@@ -17,7 +18,7 @@ const failureMessage = (cause: unknown) =>
     : "Could not send the link. Try again.";
 
 /** What it says once sent is the same whether a User has the email or not. */
-export function PasswordResetRequestForm() {
+export function PasswordResetRequestForm(): ReactElement {
   const requestPasswordReset = useMutation(
     api.passwordReset.requestPasswordReset.mutationOptions(),
   );

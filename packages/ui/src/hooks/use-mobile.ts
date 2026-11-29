@@ -8,10 +8,12 @@ function subscribe(onChange: () => void) {
   const query = getMobileQuery();
   query.addEventListener("change", onChange);
 
-  return () => query.removeEventListener("change", onChange);
+  return () => {
+    query.removeEventListener("change", onChange);
+  };
 }
 
-export function useIsMobile() {
+export function useIsMobile(): boolean {
   return useSyncExternalStore(
     subscribe,
     () => getMobileQuery().matches,

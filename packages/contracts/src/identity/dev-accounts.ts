@@ -4,6 +4,6 @@ import type { Role } from "#/identity/user.ts";
 export const devPassword = "quack-password";
 
 export const devAccounts: Readonly<Record<Role, string>> = {
-  user: "user@quack.dev",
   admin: "admin@quack.dev",
+  user: "user@quack.dev",
 };

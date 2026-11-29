@@ -46,13 +46,6 @@ const isAllowed = (from: Location | undefined, to: Location) => {
 };
 
 export const moduleBoundaries = defineRule({
-  meta: {
-    type: "problem",
-    docs: {
-      description:
-        "Use a module through its index.ts, from other modules and from the rest of src alike. Its lib/ is hidden from all but the testing module.",
-    },
-  },
   create(context) {
     const filename = context.filename.replaceAll("\\", "/");
     const src = srcOf(filename);
@@ -67,9 +60,16 @@ export const moduleBoundaries = defineRule({
       if (to === undefined || isAllowed(from, to)) return;
 
       context.report({
-        node,
         message: `Import another module through its index.ts (#/${to.area}/${to.module}/index.ts), not its internals.`,
+        node,
       });
     });
+  },
+  meta: {
+    docs: {
+      description:
+        "Use a module through its index.ts, from other modules and from the rest of src alike. Its lib/ is hidden from all but the testing module.",
+    },
+    type: "problem",
   },
 });

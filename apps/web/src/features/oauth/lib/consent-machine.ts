@@ -21,39 +21,45 @@ const toggle = ({
  * answer again. Once the answer is sent, they leave for the AI Client. Approving nothing would give no Permission, so
  * it needs one ticked; denying always may.
  */
-export const consentMachine = (ticked: ReadonlySet<Permission>) =>
-  setup({
+function createConsentMachine(ticked: ReadonlySet<Permission>) {
+  return setup({
     schemas: {
       context: types<Context>(),
       events: {
-        toggle: types<{ permission: Permission; on: boolean }>(),
         approve: types<undefined>(),
         deny: types<undefined>(),
-        succeeded: types<undefined>(),
         failed: types<undefined>(),
+        succeeded: types<undefined>(),
+        toggle: types<{ permission: Permission; on: boolean }>(),
       },
     },
   }).createFSM({
-    initial: "asking",
     context: { ticked },
+    initial: "asking",
     states: {
+      answering: {
+        on: { failed: { target: "failed" }, succeeded: { target: "leaving" } },
+      },
       asking: {
         on: {
-          toggle,
           approve: ({ context }) => (context.ticked.size > 0 ? { target: "answering" } : undefined),
           deny: { target: "answering" },
+          toggle,
         },
-      },
-      answering: {
-        on: { succeeded: { target: "leaving" }, failed: { target: "failed" } },
       },
       failed: {
         on: {
-          toggle,
           approve: ({ context }) => (context.ticked.size > 0 ? { target: "answering" } : undefined),
           deny: { target: "answering" },
+          toggle,
         },
       },
       leaving: {},
     },
   });
+}
+
+export type ConsentMachine = ReturnType<typeof createConsentMachine>;
+
+export const consentMachine = (ticked: ReadonlySet<Permission>): ConsentMachine =>
+  createConsentMachine(ticked);

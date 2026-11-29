@@ -1,21 +1,23 @@
 import { brand } from "@quack/brand/brand";
 import { devAccounts, devPassword } from "@quack/contracts/identity/dev-accounts";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import { renderApp, testUser } from "#/testing/render-app.tsx";
 import type { ApiHandler, RenderAppOptions } from "#/testing/render-app.tsx";
 
+vi.setConfig({ testTimeout: 15_000 });
+
 const password = "correct horse battery";
 
-const ada = testUser({ id: "user-ada", email: "ada@example.com" });
+const ada = testUser({ email: "ada@example.com", id: "user-ada" });
 
 const endpoints = {
-  "/api/sign-in": "signIn",
-  "/api/sign-up": "signUp",
-  "/api/sign-out": "signOut",
   "/api/password-reset": "requestReset",
   "/api/password-reset/confirm": "confirmReset",
+  "/api/sign-in": "signIn",
+  "/api/sign-out": "signOut",
+  "/api/sign-up": "signUp",
   "/api/todos": "todos",
 } as const;
 
@@ -33,11 +35,11 @@ const identityApi = (user = ada) => {
   const overrides: Partial<Record<Endpoint, ApiHandler>> = {};
 
   const answer: Record<Endpoint, ApiHandler> = {
-    signIn: () => Response.json(user),
-    signUp: () => Response.json(user),
-    signOut: () => new Response(null, { status: 204 }),
-    requestReset: () => new Response(null, { status: 202 }),
     confirmReset: () => new Response(null, { status: 204 }),
+    requestReset: () => new Response(null, { status: 202 }),
+    signIn: () => Response.json(user),
+    signOut: () => new Response(null, { status: 204 }),
+    signUp: () => Response.json(user),
     todos: () => Response.json([]),
   };
 
@@ -47,7 +49,7 @@ const identityApi = (user = ada) => {
     if (endpoint === undefined) return new Response(null, { status: 404 });
 
     const body = request.method === "POST" ? await request.clone().text() : "";
-    requests.push({ endpoint, body: body === "" ? undefined : JSON.parse(body) });
+    requests.push({ body: body === "" ? undefined : JSON.parse(body), endpoint });
 
     return await (overrides[endpoint] ?? answer[endpoint])(request);
   };
@@ -87,6 +89,8 @@ describe("the sign-in page", () => {
   const signIn = () => page.getByRole("button", { name: "Sign in" });
 
   it("is titled Sign in", async () => {
+    expect.hasAssertions();
+
     await visit("/sign-in", identityApi());
 
     await expect.element(heading()).toHaveTextContent("Sign in");
@@ -94,6 +98,8 @@ describe("the sign-in page", () => {
   });
 
   it("signs in with the email as the contract spells it and the password as typed, then leads to the app", async () => {
+    expect.hasAssertions();
+
     const api = identityApi();
     const { router } = await visit("/sign-in", api);
 
@@ -108,6 +114,8 @@ describe("the sign-in page", () => {
   });
 
   it("leads back to the page of the app it was given, with its search and hash", async () => {
+    expect.hasAssertions();
+
     const { router } = await visit(
       `/sign-in?${new URLSearchParams({ redirect: "/app/settings/preferences?from=mail#theme" })}`,
       identityApi(),
@@ -143,6 +151,8 @@ describe("the sign-in page", () => {
       what: "an encoded protocol-relative path",
     },
   ])("keeps $what, which stays in the app", async ({ pathname, redirect, search }) => {
+    expect.hasAssertions();
+
     const { router } = await visit(`/sign-in?${new URLSearchParams({ redirect })}`, identityApi());
 
     await email().fill(ada.email);
@@ -174,6 +184,8 @@ describe("the sign-in page", () => {
     ["a path relative to the current one", "../todos"],
     ["a search alone", "?redirect=/todos"],
   ])("leads to the app, not to %s it was given", async (_what, redirect) => {
+    expect.hasAssertions();
+
     const { router } = await visit(`/sign-in?${new URLSearchParams({ redirect })}`, identityApi());
 
     await email().fill(ada.email);
@@ -184,6 +196,8 @@ describe("the sign-in page", () => {
   });
 
   it("leads a Current User away, to the page it was given", async () => {
+    expect.hasAssertions();
+
     const { router } = await visit(
       `/sign-in?${new URLSearchParams({ redirect: "/app/settings/preferences" })}`,
       identityApi(),
@@ -194,6 +208,8 @@ describe("the sign-in page", () => {
   });
 
   it("says that the email or the password is wrong, and signs no one in", async () => {
+    expect.hasAssertions();
+
     const api = identityApi();
     api.overrides.signIn = () => Response.json({ _tag: "InvalidCredentials" }, { status: 401 });
     const { router } = await visit("/sign-in", api);
@@ -212,6 +228,8 @@ describe("the sign-in page", () => {
     [60, "1 minute"],
     [61, "2 minutes"],
   ])("says to wait %i s as %s after too many attempts", async (retryAfter, wait) => {
+    expect.hasAssertions();
+
     const api = identityApi();
     api.overrides.signIn = () =>
       Response.json({ _tag: "TooManyAttempts", retryAfter }, { status: 429 });
@@ -225,6 +243,8 @@ describe("the sign-in page", () => {
   });
 
   it("says that the sign-in failed when the API does not answer as the contract says", async () => {
+    expect.hasAssertions();
+
     const api = identityApi();
     api.overrides.signIn = failed;
     await visit("/sign-in", api);
@@ -237,6 +257,8 @@ describe("the sign-in page", () => {
   });
 
   it("links to sign up and to reset a forgotten password", async () => {
+    expect.hasAssertions();
+
     await visit("/sign-in", identityApi());
 
     await expect
@@ -248,6 +270,8 @@ describe("the sign-in page", () => {
   });
 
   it("signs in, in development, as the seeded account of a Role", async () => {
+    expect.hasAssertions();
+
     const api = identityApi(testUser({ email: devAccounts.admin, role: "admin" }));
     const { router } = await visit("/sign-in", api);
 
@@ -258,6 +282,8 @@ describe("the sign-in page", () => {
   });
 
   it("says, in development, when the seeded account is not in the database", async () => {
+    expect.hasAssertions();
+
     const api = identityApi();
     api.overrides.signIn = () => Response.json({ _tag: "InvalidCredentials" }, { status: 401 });
     const { router } = await visit("/sign-in", api);
@@ -274,6 +300,8 @@ describe("the sign-up page", () => {
   const signUp = () => page.getByRole("button", { name: "Sign up" });
 
   it("reports an email and a password the contract refuses, and sends nothing", async () => {
+    expect.hasAssertions();
+
     const api = identityApi();
     await visit("/sign-up", api);
 
@@ -292,6 +320,8 @@ describe("the sign-up page", () => {
   });
 
   it("sends the email as the contract spells it, the password as typed, and the browser's time zone, then leads to the app", async () => {
+    expect.hasAssertions();
+
     const api = identityApi();
     const { router } = await visit("/sign-up", api);
 
@@ -310,6 +340,8 @@ describe("the sign-up page", () => {
   });
 
   it("says that the email is already taken, and signs no one up", async () => {
+    expect.hasAssertions();
+
     const api = identityApi();
     api.overrides.signUp = () => Response.json({ _tag: "EmailAlreadyTaken" }, { status: 409 });
     const { router } = await visit("/sign-up", api);
@@ -324,6 +356,8 @@ describe("the sign-up page", () => {
   });
 
   it("says that the sign-up failed when the API does not answer as the contract says", async () => {
+    expect.hasAssertions();
+
     const api = identityApi();
     api.overrides.signUp = failed;
     await visit("/sign-up", api);
@@ -340,6 +374,8 @@ describe("the page to reset a forgotten password", () => {
   const send = () => page.getByRole("button", { name: "Send the link" });
 
   it("sends the email as the contract spells it, then says a link was sent if an account exists", async () => {
+    expect.hasAssertions();
+
     const api = identityApi();
     await visit("/forgot-password", api);
 
@@ -354,6 +390,8 @@ describe("the page to reset a forgotten password", () => {
   });
 
   it("reports an email the contract refuses, and sends nothing", async () => {
+    expect.hasAssertions();
+
     const api = identityApi();
     await visit("/forgot-password", api);
 
@@ -369,6 +407,8 @@ describe("the page to reset a forgotten password", () => {
   });
 
   it("says how long to wait when too many links were asked for", async () => {
+    expect.hasAssertions();
+
     const api = identityApi();
     api.overrides.requestReset = () =>
       Response.json({ _tag: "TooManyAttempts", retryAfter: 120 }, { status: 429 });
@@ -382,6 +422,8 @@ describe("the page to reset a forgotten password", () => {
   });
 
   it("says that the link could not be sent when the API does not answer as the contract says", async () => {
+    expect.hasAssertions();
+
     const api = identityApi();
     api.overrides.requestReset = failed;
     await visit("/forgot-password", api);
@@ -399,6 +441,8 @@ describe("the page to choose a new password", () => {
   const askAgain = () => page.getByRole("link", { name: "Ask for a new link" });
 
   it("sends the token of the link and the password as typed, then leads to sign in", async () => {
+    expect.hasAssertions();
+
     const api = identityApi();
     const { router } = await visit("/reset-password?token=token-from-the-mail", api);
 
@@ -408,11 +452,13 @@ describe("the page to choose a new password", () => {
     await expect.poll(() => router.state.location.pathname).toBe("/sign-in");
     await expect.element(page.getByText("Password changed")).toBeVisible();
     expect(api.sent("confirmReset")).toStrictEqual([
-      { token: "token-from-the-mail", password: ` ${password} ` },
+      { password: ` ${password} `, token: "token-from-the-mail" },
     ]);
   });
 
   it("reports a password the contract refuses, and sends nothing", async () => {
+    expect.hasAssertions();
+
     const api = identityApi();
     await visit("/reset-password?token=token-from-the-mail", api);
 
@@ -426,6 +472,8 @@ describe("the page to choose a new password", () => {
   });
 
   it("says that a used or expired link is no longer valid, and links to ask for a new one", async () => {
+    expect.hasAssertions();
+
     const api = identityApi();
     api.overrides.confirmReset = () => Response.json({ _tag: "ExpiredLink" }, { status: 410 });
     await visit("/reset-password?token=token-from-the-mail", api);
@@ -441,6 +489,8 @@ describe("the page to choose a new password", () => {
   });
 
   it("says that a link with no token is no longer valid", async () => {
+    expect.hasAssertions();
+
     await visit("/reset-password", identityApi());
 
     await expect.element(askAgain()).toHaveAttribute("href", "/forgot-password");
@@ -448,6 +498,8 @@ describe("the page to choose a new password", () => {
   });
 
   it("says that the password could not be set when the API does not answer as the contract says", async () => {
+    expect.hasAssertions();
+
     const api = identityApi();
     api.overrides.confirmReset = failed;
     const { router } = await visit("/reset-password?token=token-from-the-mail", api);
@@ -467,6 +519,8 @@ describe("signing out", () => {
   };
 
   it("leads to the sign-in page, and drops what the app kept of the User", async () => {
+    expect.hasAssertions();
+
     const api = identityApi();
     const { router, queryClient } = await visit("/app", api, { currentUser: ada });
     await expect.element(page.getByRole("textbox", { name: "New todo" })).toBeVisible();
@@ -479,6 +533,8 @@ describe("signing out", () => {
   });
 
   it("says that the sign-out failed, in the menu, and stays", async () => {
+    expect.hasAssertions();
+
     const api = identityApi();
     api.overrides.signOut = failed;
     const { router } = await visit("/app", api, { currentUser: ada });

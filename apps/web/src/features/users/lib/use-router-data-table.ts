@@ -2,6 +2,7 @@ import { useNavigate, useRouter } from "@tanstack/react-router";
 
 import { useDataTable } from "@quack/ui/data-table";
 import type {
+  DataTableController,
   DataTableFilterKey,
   DataTableFiltersOf,
   DataTableSorting,
@@ -25,24 +26,20 @@ export function useRouterDataTable<
   defaultSorting: DataTableSorting<NonNullable<S["orderBy"]>>;
   defaultPageSize?: number;
   filters?: Filters & Record<Exclude<keyof Filters, DataTableFilterKey<S>>, never>;
-}) {
+}): DataTableController<S, Filters> {
   const router = useRouter();
   const navigate = useNavigate();
 
   // The router types a search by route; this store keeps the route it is on, whose search is `S`.
   const to = (next: (state: S) => S, replace?: boolean) =>
     ({
-      to: ".",
-      search: (current: S) => next(current),
       replace,
       resetScroll: false,
+      search: (current: S) => next(current),
+      to: ".",
     }) as never;
 
   const store: DataTableStore<S> = {
-    state: search,
-    update: (next, how) => {
-      inBackground(navigate(to(next, how?.replace)));
-    },
     link: (next) => ({
       href: router.buildLocation(to(next)).href,
       onClick: (event) => {
@@ -53,6 +50,10 @@ export function useRouterDataTable<
         inBackground(navigate(to(next)));
       },
     }),
+    state: search,
+    update: (next, how) => {
+      inBackground(navigate(to(next, how?.replace)));
+    },
   };
 
   return useDataTable<S, Filters>({ store, ...options });

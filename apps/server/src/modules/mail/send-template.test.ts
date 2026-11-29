@@ -3,11 +3,11 @@ import { Effect } from "effect";
 
 import { Mailer, MailerMemory, SentMails, sendTemplate } from "#/modules/mail/index.ts";
 
-const rendered = { subject: "Hello", html: "<p>Hello</p>", text: "Hello" };
+const rendered = { html: "<p>Hello</p>", subject: "Hello", text: "Hello" };
 
 describe("sendTemplate()", () => {
   it.effect("sends the rendered template to its recipient", () =>
-    Effect.gen(function* () {
+    Effect.gen(function* sendsRenderedTemplateRecipient() {
       // A template renders after its module loads, a tick later.
       yield* sendTemplate(yield* Mailer, "ada@example.com", async () => {
         await Promise.resolve();
@@ -22,7 +22,7 @@ describe("sendTemplate()", () => {
   );
 
   it.effect("sends nothing and does not fail the caller when the template cannot be rendered", () =>
-    Effect.gen(function* () {
+    Effect.gen(function* sendsNothingDoesNot() {
       yield* sendTemplate(
         yield* Mailer,
         "ada@example.com",

@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useId, useState } from "react";
-import type { CSSProperties, ComponentProps } from "react";
+import type { CSSProperties, ComponentProps, ReactElement } from "react";
 
 import { createCookieStorage } from "@ui-sdk/core";
 import { mergeProps, renderElement } from "@ui-sdk/react/primitive";
@@ -27,7 +27,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@quack/ui/components/to
 import { PanelLeftIcon } from "lucide-react";
 import { isFunction, isText } from "#/lib/guards.ts";
 
-export const SIDEBAR_COOKIE_NAME = "sidebar_state";
+const SIDEBAR_COOKIE_NAME = "sidebar_state";
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
 const SIDEBAR_WIDTH = "16rem";
 const SIDEBAR_WIDTH_MOBILE = "18rem";
@@ -46,7 +46,7 @@ interface SidebarContextProps {
 
 const SidebarContext = createContext<SidebarContextProps | null>(null);
 
-function useSidebar() {
+function useSidebar(): SidebarContextProps {
   const context = useContext(SidebarContext);
 
   if (!context) {
@@ -68,7 +68,7 @@ function SidebarProvider({
   defaultOpen?: boolean;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
-}) {
+}): ReactElement {
   const isMobile = useIsMobile();
   const [openMobile, setOpenMobile] = useState(false);
 
@@ -89,20 +89,25 @@ function SidebarProvider({
     );
   };
 
-  const toggleSidebar = () =>
-    isMobile ? setOpenMobile((previous) => !previous) : setOpen((previous) => !previous);
+  const toggleSidebar = () => {
+    if (isMobile) {
+      setOpenMobile((previous) => !previous);
+    } else {
+      setOpen((previous) => !previous);
+    }
+  };
 
   useShortcut(SIDEBAR_KEYBOARD_SHORTCUT, toggleSidebar, { description: "Toggle Sidebar" });
 
   const state = open ? "expanded" : "collapsed";
 
   const contextValue: SidebarContextProps = {
-    state,
-    open,
-    setOpen,
     isMobile,
+    open,
     openMobile,
+    setOpen,
     setOpenMobile,
+    state,
     toggleSidebar,
   };
 
@@ -141,7 +146,7 @@ function Sidebar({
   side?: "left" | "right";
   variant?: "sidebar" | "floating" | "inset";
   collapsible?: "offcanvas" | "icon" | "none";
-}) {
+}): ReactElement {
   const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
 
   if (collapsible === "none") {
@@ -230,7 +235,11 @@ function Sidebar({
   );
 }
 
-function SidebarTrigger({ className, onClick, ...props }: ComponentProps<typeof Button>) {
+function SidebarTrigger({
+  className,
+  onClick,
+  ...props
+}: ComponentProps<typeof Button>): ReactElement {
   const { toggleSidebar } = useSidebar();
   const hint = useShortcutHint(SIDEBAR_KEYBOARD_SHORTCUT);
 
@@ -254,7 +263,7 @@ function SidebarTrigger({ className, onClick, ...props }: ComponentProps<typeof 
   );
 }
 
-function SidebarRail({ className, ...props }: ComponentProps<"button">) {
+function SidebarRail({ className, ...props }: ComponentProps<"button">): ReactElement {
   const { toggleSidebar } = useSidebar();
 
   return (
@@ -280,7 +289,7 @@ function SidebarRail({ className, ...props }: ComponentProps<"button">) {
   );
 }
 
-function SidebarInset({ className, ...props }: ComponentProps<"main">) {
+function SidebarInset({ className, ...props }: ComponentProps<"main">): ReactElement {
   return (
     <main
       data-slot="sidebar-inset"
@@ -293,7 +302,7 @@ function SidebarInset({ className, ...props }: ComponentProps<"main">) {
   );
 }
 
-function SidebarInput({ className, ...props }: ComponentProps<typeof Input>) {
+function SidebarInput({ className, ...props }: ComponentProps<typeof Input>): ReactElement {
   return (
     <Input
       data-sidebar="input"
@@ -303,7 +312,7 @@ function SidebarInput({ className, ...props }: ComponentProps<typeof Input>) {
   );
 }
 
-function SidebarHeader({ className, ...props }: ComponentProps<"div">) {
+function SidebarHeader({ className, ...props }: ComponentProps<"div">): ReactElement {
   return (
     <div
       data-slot="sidebar-header"
@@ -314,7 +323,7 @@ function SidebarHeader({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-function SidebarFooter({ className, ...props }: ComponentProps<"div">) {
+function SidebarFooter({ className, ...props }: ComponentProps<"div">): ReactElement {
   return (
     <div
       data-slot="sidebar-footer"
@@ -325,7 +334,7 @@ function SidebarFooter({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-function SidebarSeparator({ className, ...props }: ComponentProps<typeof Separator>) {
+function SidebarSeparator({ className, ...props }: ComponentProps<typeof Separator>): ReactElement {
   return (
     <Separator
       data-slot="sidebar-separator"
@@ -336,7 +345,7 @@ function SidebarSeparator({ className, ...props }: ComponentProps<typeof Separat
   );
 }
 
-function SidebarContent({ className, ...props }: ComponentProps<"div">) {
+function SidebarContent({ className, ...props }: ComponentProps<"div">): ReactElement {
   return (
     <div
       data-slot="sidebar-content"
@@ -350,7 +359,7 @@ function SidebarContent({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-function SidebarGroup({ className, ...props }: ComponentProps<"div">) {
+function SidebarGroup({ className, ...props }: ComponentProps<"div">): ReactElement {
   return (
     <div
       data-slot="sidebar-group"
@@ -365,17 +374,17 @@ function SidebarGroupLabel({
   className,
   render,
   ...props
-}: Omit<PartProps<"div">, "className"> & { className?: string | undefined }) {
+}: Omit<PartProps<"div">, "className"> & { className?: string | undefined }): ReactElement {
   return renderElement(
     "div",
     mergeProps(
       {
-        "data-slot": "sidebar-group-label",
-        "data-sidebar": "group-label",
         className: cn(
           "flex h-8 shrink-0 items-center rounded-md px-2 text-xs font-medium text-sidebar-foreground/70 ring-sidebar-ring outline-hidden transition-[margin,opacity] duration-200 ease-linear group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0 focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
           className,
         ),
+        "data-sidebar": "group-label",
+        "data-slot": "sidebar-group-label",
       },
       props,
     ),
@@ -387,17 +396,17 @@ function SidebarGroupAction({
   className,
   render,
   ...props
-}: Omit<PartProps<"button">, "className"> & { className?: string | undefined }) {
+}: Omit<PartProps<"button">, "className"> & { className?: string | undefined }): ReactElement {
   return renderElement(
     "button",
     mergeProps(
       {
-        "data-slot": "sidebar-group-action",
-        "data-sidebar": "group-action",
         className: cn(
           "absolute top-3.5 right-3 flex aspect-square w-5 items-center justify-center rounded-md p-0 text-sidebar-foreground ring-sidebar-ring outline-hidden transition-transform group-data-[collapsible=icon]:hidden after:absolute after:-inset-2 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 md:after:hidden [&>svg]:size-4 [&>svg]:shrink-0",
           className,
         ),
+        "data-sidebar": "group-action",
+        "data-slot": "sidebar-group-action",
       },
       props,
     ),
@@ -405,7 +414,7 @@ function SidebarGroupAction({
   );
 }
 
-function SidebarGroupContent({ className, ...props }: ComponentProps<"div">) {
+function SidebarGroupContent({ className, ...props }: ComponentProps<"div">): ReactElement {
   return (
     <div
       data-slot="sidebar-group-content"
@@ -416,7 +425,7 @@ function SidebarGroupContent({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-function SidebarMenu({ className, ...props }: ComponentProps<"ul">) {
+function SidebarMenu({ className, ...props }: ComponentProps<"ul">): ReactElement {
   return (
     <ul
       data-slot="sidebar-menu"
@@ -427,7 +436,7 @@ function SidebarMenu({ className, ...props }: ComponentProps<"ul">) {
   );
 }
 
-function SidebarMenuItem({ className, ...props }: ComponentProps<"li">) {
+function SidebarMenuItem({ className, ...props }: ComponentProps<"li">): ReactElement {
   return (
     <li
       data-slot="sidebar-menu-item"
@@ -441,21 +450,21 @@ function SidebarMenuItem({ className, ...props }: ComponentProps<"li">) {
 const sidebarMenuButtonVariants = cva(
   "peer/menu-button group/menu-button flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm ring-sidebar-ring outline-hidden transition-[width,height,padding] group-has-data-[sidebar=menu-action]/menu-item:pr-8 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2! hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-open:hover:bg-sidebar-accent data-open:hover:text-sidebar-accent-foreground data-active:bg-sidebar-accent data-active:font-medium data-active:text-sidebar-accent-foreground [&_svg]:size-4 [&_svg]:shrink-0 [&>span:last-child]:truncate",
   {
+    defaultVariants: {
+      size: "default",
+      variant: "default",
+    },
     variants: {
+      size: {
+        default: "h-8 text-sm",
+        lg: "h-12 text-sm group-data-[collapsible=icon]:p-0!",
+        sm: "h-7 text-xs",
+      },
       variant: {
         default: "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
         outline:
           "bg-background shadow-[0_0_0_1px_var(--sidebar-border)] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:shadow-[0_0_0_1px_var(--sidebar-accent)]",
       },
-      size: {
-        default: "h-8 text-sm",
-        sm: "h-7 text-xs",
-        lg: "h-12 text-sm group-data-[collapsible=icon]:p-0!",
-      },
-    },
-    defaultVariants: {
-      variant: "default",
-      size: "default",
     },
   },
 );
@@ -472,7 +481,7 @@ function SidebarMenuButton({
   className?: string | undefined;
   isActive?: boolean;
   tooltip?: string | ComponentProps<typeof TooltipContent>;
-} & VariantProps<typeof sidebarMenuButtonVariants>) {
+} & VariantProps<typeof sidebarMenuButtonVariants>): ReactElement {
   const { isMobile, state } = useSidebar();
   const hasTooltip = (tooltip ?? "") !== "";
 
@@ -480,11 +489,11 @@ function SidebarMenuButton({
     "button",
     mergeProps(
       {
-        "data-slot": "sidebar-menu-button",
+        className: cn(sidebarMenuButtonVariants({ size, variant }), className),
+        "data-active": isActive ? "" : undefined,
         "data-sidebar": "menu-button",
         "data-size": size,
-        "data-active": isActive ? "" : undefined,
-        className: cn(sidebarMenuButtonVariants({ variant, size }), className),
+        "data-slot": "sidebar-menu-button",
       },
       props,
     ),
@@ -515,19 +524,19 @@ function SidebarMenuAction({
 }: Omit<PartProps<"button">, "className"> & {
   className?: string | undefined;
   showOnHover?: boolean;
-}) {
+}): ReactElement {
   return renderElement(
     "button",
     mergeProps(
       {
-        "data-slot": "sidebar-menu-action",
-        "data-sidebar": "menu-action",
         className: cn(
           "absolute top-1.5 right-1 flex aspect-square w-5 items-center justify-center rounded-md p-0 text-sidebar-foreground ring-sidebar-ring outline-hidden transition-transform group-data-[collapsible=icon]:hidden peer-hover/menu-button:text-sidebar-accent-foreground peer-data-[size=default]/menu-button:top-1.5 peer-data-[size=lg]/menu-button:top-2.5 peer-data-[size=sm]/menu-button:top-1 after:absolute after:-inset-2 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 md:after:hidden [&>svg]:size-4 [&>svg]:shrink-0",
           showOnHover &&
             "group-focus-within/menu-item:opacity-100 group-hover/menu-item:opacity-100 peer-data-active/menu-button:text-sidebar-accent-foreground aria-expanded:opacity-100 md:opacity-0",
           className,
         ),
+        "data-sidebar": "menu-action",
+        "data-slot": "sidebar-menu-action",
       },
       props,
     ),
@@ -535,7 +544,7 @@ function SidebarMenuAction({
   );
 }
 
-function SidebarMenuBadge({ className, ...props }: ComponentProps<"div">) {
+function SidebarMenuBadge({ className, ...props }: ComponentProps<"div">): ReactElement {
   return (
     <div
       data-slot="sidebar-menu-badge"
@@ -557,7 +566,7 @@ function SidebarMenuSkeleton({
   ...props
 }: ComponentProps<"div"> & {
   showIcon?: boolean;
-}) {
+}): ReactElement {
   // Picked by the id, which is the same on the server and in the browser, where a random width would not hydrate.
   const id = useId();
 
@@ -587,7 +596,7 @@ function SidebarMenuSkeleton({
   );
 }
 
-function SidebarMenuSub({ className, ...props }: ComponentProps<"ul">) {
+function SidebarMenuSub({ className, ...props }: ComponentProps<"ul">): ReactElement {
   return (
     <ul
       data-slot="sidebar-menu-sub"
@@ -601,7 +610,7 @@ function SidebarMenuSub({ className, ...props }: ComponentProps<"ul">) {
   );
 }
 
-function SidebarMenuSubItem({ className, ...props }: ComponentProps<"li">) {
+function SidebarMenuSubItem({ className, ...props }: ComponentProps<"li">): ReactElement {
   return (
     <li
       data-slot="sidebar-menu-sub-item"
@@ -622,19 +631,19 @@ function SidebarMenuSubButton({
   className?: string | undefined;
   size?: "sm" | "md";
   isActive?: boolean;
-}) {
+}): ReactElement {
   return renderElement(
     "a",
     mergeProps(
       {
-        "data-slot": "sidebar-menu-sub-button",
-        "data-sidebar": "menu-sub-button",
-        "data-size": size,
-        "data-active": isActive ? "" : undefined,
         className: cn(
           "flex h-7 min-w-0 -translate-x-px items-center gap-2 overflow-hidden rounded-md px-2 text-sidebar-foreground ring-sidebar-ring outline-hidden group-data-[collapsible=icon]:hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[size=md]:text-sm data-[size=sm]:text-xs data-active:bg-sidebar-accent data-active:text-sidebar-accent-foreground [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-sidebar-accent-foreground",
           className,
         ),
+        "data-active": isActive ? "" : undefined,
+        "data-sidebar": "menu-sub-button",
+        "data-size": size,
+        "data-slot": "sidebar-menu-sub-button",
       },
       props,
     ),
@@ -643,6 +652,7 @@ function SidebarMenuSubButton({
 }
 
 export {
+  SIDEBAR_COOKIE_NAME,
   Sidebar,
   SidebarContent,
   SidebarFooter,
@@ -668,3 +678,5 @@ export {
   SidebarTrigger,
   useSidebar,
 };
+
+export type { SidebarContextProps };

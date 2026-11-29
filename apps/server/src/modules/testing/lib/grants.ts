@@ -8,7 +8,7 @@ import { db } from "#/database/db.ts";
  * Sets when the User's Grants end, as no endpoint does: approving and refreshing always give a Grant 30 days, which
  * outlive the hour of any access token.
  */
-export const setGrantsExpiry = Effect.fn("setGrantsExpiry")(function* (
+export const setGrantsExpiry = Effect.fn("setGrantsExpiry")(function* setGrantsExpiry(
   userId: UserId,
   expiresAt: DateTime.Utc,
 ) {

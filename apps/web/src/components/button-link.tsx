@@ -16,9 +16,9 @@ export const ButtonLink = createLink(
       data-slot="button"
       // A disabled link has no `disabled` state, only `aria-disabled`.
       className={buttonVariants({
-        variant,
-        size,
         className: ["aria-disabled:pointer-events-none aria-disabled:opacity-50", className],
+        size,
+        variant,
       })}
       {...props}
     >

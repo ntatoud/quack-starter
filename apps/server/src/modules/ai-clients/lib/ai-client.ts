@@ -35,6 +35,17 @@ const sharedSecretMethods = new Set([
 // RFC 7636 s4.2: the base64url of a SHA-256, unpadded.
 const s256Challenge = /^[A-Za-z0-9_-]{43}$/u;
 
+/** Where an authorization response may go: an https address, or one on the User's machine (RFC 8252 s7.3). */
+const isRedirectable = (uri: string) => {
+  const url = URL.parse(uri);
+
+  return (
+    url !== null &&
+    !uri.includes("#") &&
+    (url.protocol === "https:" || (url.protocol === "http:" && isLoopback(url)))
+  );
+};
+
 export interface AuthorizationServer {
   readonly issuer: string;
   readonly mcpResource: string;
@@ -43,7 +54,10 @@ export interface AuthorizationServer {
 }
 
 /** The address of the document to fetch, refused before any fetch when it could not be an AI Client's. */
-export const aiClientUrlOf = (clientId: string | undefined, server: AuthorizationServer) => {
+export const aiClientUrlOf = (
+  clientId: string | undefined,
+  server: AuthorizationServer,
+): Effect.Effect<URL, AuthorizationRequestRefused> => {
   if (clientId === undefined)
     return Effect.fail(refused("invalid_request", "client_id is missing"));
   const url = URL.parse(clientId);
@@ -73,17 +87,6 @@ export const aiClientUrlOf = (clientId: string | undefined, server: Authorizatio
   return Effect.succeed(url);
 };
 
-/** Where an authorization response may go: an https address, or one on the User's machine (RFC 8252 s7.3). */
-const isRedirectable = (uri: string) => {
-  const url = URL.parse(uri);
-
-  return (
-    url !== null &&
-    !uri.includes("#") &&
-    (url.protocol === "https:" || (url.protocol === "http:" && isLoopback(url)))
-  );
-};
-
 /** An authorization request Quack has verified: the AI Client's document lists its redirect URI. */
 export interface ValidAuthorizationRequest extends GrantTerms {
   readonly aiClient: {
@@ -97,7 +100,7 @@ export interface ValidAuthorizationRequest extends GrantTerms {
   readonly state: string | undefined;
 }
 
-export const checkAuthorizationRequest = Effect.fn(function* (
+export const checkAuthorizationRequest = Effect.fn(function* checkAuthorizationRequest(
   params: AuthorizationRequestParams,
   {
     clientId,
@@ -187,18 +190,18 @@ export const checkAuthorizationRequest = Effect.fn(function* (
   }
 
   return {
-    aiClient: { id: client_id, host: clientId.hostname, name: client_name },
+    aiClient: { host: clientId.hostname, id: client_id, name: client_name },
     aiClientId: client_id,
-    redirectUri,
-    redirectHost: new URL(redirectUri).hostname,
+    codeChallenge,
     loopbackOnly: redirect_uris.every((listed) => {
       const url = URL.parse(listed);
 
       return url !== null && isLoopback(url);
     }),
-    resource,
     permissions: permissions.value,
-    codeChallenge,
+    redirectHost: new URL(redirectUri).hostname,
+    redirectUri,
+    resource,
     state: params.state,
   } satisfies ValidAuthorizationRequest;
 });

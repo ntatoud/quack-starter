@@ -1,10 +1,11 @@
+import type { ReactElement } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 
 import { GuestCard } from "#/features/identity/lib/guest-card.tsx";
 import { useSetCurrentUser } from "#/features/identity/lib/current-user.ts";
 import { SignUpForm } from "#/features/identity/lib/sign-up-form.tsx";
 
-export function SignUpPage() {
+export function SignUpPage(): ReactElement {
   const setCurrentUser = useSetCurrentUser();
   const navigate = useNavigate();
 

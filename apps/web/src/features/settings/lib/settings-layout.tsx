@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@quack/ui/components/sidebar";
 import { Link, Outlet, useMatchRoute } from "@tanstack/react-router";
 import { BotIcon, KeyRoundIcon, MailIcon, SlidersHorizontalIcon, UserIcon } from "lucide-react";
@@ -5,18 +6,18 @@ import { BotIcon, KeyRoundIcon, MailIcon, SlidersHorizontalIcon, UserIcon } from
 import { PageContent, PageHeader } from "#/features/layout/index.ts";
 
 export const sections = [
-  { to: "/app/settings/profile", label: "Profile", icon: UserIcon },
-  { to: "/app/settings/email", label: "Email", icon: MailIcon },
-  { to: "/app/settings/password", label: "Password", icon: KeyRoundIcon },
-  { to: "/app/settings/preferences", label: "Preferences", icon: SlidersHorizontalIcon },
-  { to: "/app/settings/ai-clients", label: "AI Clients", icon: BotIcon },
+  { icon: UserIcon, label: "Profile", to: "/app/settings/profile" },
+  { icon: MailIcon, label: "Email", to: "/app/settings/email" },
+  { icon: KeyRoundIcon, label: "Password", to: "/app/settings/password" },
+  { icon: SlidersHorizontalIcon, label: "Preferences", to: "/app/settings/preferences" },
+  { icon: BotIcon, label: "AI Clients", to: "/app/settings/ai-clients" },
 ] as const;
 
 /**
  * The pages of the settings, a section each, with the menu of the sections on their left. A phone, too narrow for
  * both, lists the sections on `/app/settings` instead (`SettingsHome`), and shows one at a time.
  */
-export function SettingsLayout() {
+export function SettingsLayout(): ReactElement {
   const matchRoute = useMatchRoute();
   const current = sections.find(({ to }) => matchRoute({ to }) !== false);
 

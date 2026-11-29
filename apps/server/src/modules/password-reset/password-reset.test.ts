@@ -21,7 +21,7 @@ const passwordResetApi = (env: Record<string, string>) =>
   testApi({ env: { PUBLIC_URL: "https://quack.test/ignored", ...env } });
 
 // Every browser of these tests has the same address, none.
-const roomyLimits = { SIGN_UPS_PER_IP: "1000", PASSWORD_RESETS_PER_IP: "1000" };
+const roomyLimits = { PASSWORD_RESETS_PER_IP: "1000", SIGN_UPS_PER_IP: "1000" };
 
 const withApi = (env: Record<string, string> = roomyLimits) =>
   Effect.provide(passwordResetApi(env));
@@ -39,7 +39,7 @@ const refusal = (error: { readonly _tag: string; readonly retryAfter?: number } 
 });
 
 it.effect("answers an unknown email and a known one the same: 202, and mails only the User", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* answersUnknownEmailKnown() {
     const browser = yield* makeBrowser;
     yield* browser.signUp(asTyped("reset.ada@example.com"));
 
@@ -54,7 +54,7 @@ it.effect("answers an unknown email and a known one the same: 202, and mails onl
 );
 
 it.effect("mails a link to the web app's origin, never to the request's", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* mailsLinkWebApp() {
     const browser = yield* makeBrowser;
     yield* browser.signUp(asTyped("reset.origin@example.com"));
 
@@ -67,7 +67,7 @@ it.effect("mails a link to the web app's origin, never to the request's", () =>
 );
 
 it.effect("mails nothing to a suspended or an invited User, and answers the same", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* mailsNothingSuspendedOr() {
     const browser = yield* makeBrowser;
     yield* aUserWithStatus("reset.suspended@example.com", "suspended");
     yield* aUserWithStatus("reset.invited@example.com", "invited");
@@ -87,7 +87,7 @@ it.effect("mails nothing to a suspended or an invited User, and answers the same
 );
 
 it.effect("sets the new password: the User signs in with it, and no longer with the old one", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* setsNewPasswordUser() {
     const browser = yield* makeBrowser;
     yield* browser.signUp(asTyped("reset.grace@example.com"));
     yield* browser.requestPasswordReset(asTyped("reset.grace@example.com"));
@@ -105,7 +105,7 @@ it.effect("sets the new password: the User signs in with it, and no longer with 
 );
 
 it.effect("ends every Session of the User, and opens none", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* endsEverySessionUser() {
     const laptop = yield* makeBrowser;
     const phone = yield* makeBrowser;
     const stranger = yield* makeBrowser;
@@ -126,7 +126,7 @@ it.effect("ends every Session of the User, and opens none", () =>
 );
 
 it.effect("uses a link once: a second confirm fails with ExpiredLink", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* usesLinkOnceSecond() {
     const browser = yield* makeBrowser;
     yield* browser.signUp(asTyped("reset.once@example.com"));
     yield* browser.requestPasswordReset(asTyped("reset.once@example.com"));
@@ -141,7 +141,7 @@ it.effect("uses a link once: a second confirm fails with ExpiredLink", () =>
 );
 
 it.effect("uses a link once, even by two confirms at once", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* usesLinkOnceEven() {
     const browser = yield* makeBrowser;
     yield* browser.signUp(asTyped("reset.race@example.com"));
     yield* browser.requestPasswordReset(asTyped("reset.race@example.com"));
@@ -162,7 +162,7 @@ it.effect("uses a link once, even by two confirms at once", () =>
 );
 
 it.effect("leaves one working link when the User asks twice at once", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* leavesOneWorkingLink() {
     const browser = yield* makeBrowser;
     yield* browser.signUp(asTyped("reset.asked.twice@example.com"));
 
@@ -188,7 +188,7 @@ it.effect("leaves one working link when the User asks twice at once", () =>
 );
 
 it.effect("refuses a link after 1 hour, and takes it one second before", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* refusesLinkAfter1() {
     const browser = yield* makeBrowser;
     yield* browser.signUp(asTyped("reset.late@example.com"));
     yield* browser.signUp(asTyped("reset.early@example.com"));
@@ -210,7 +210,7 @@ it.effect("refuses a link after 1 hour, and takes it one second before", () =>
 );
 
 it.effect("invalidates the earlier links of the User when they ask again", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* invalidatesEarlierLinksUser() {
     const browser = yield* makeBrowser;
     yield* browser.signUp(asTyped("reset.twice@example.com"));
     yield* browser.requestPasswordReset(asTyped("reset.twice@example.com"));
@@ -227,7 +227,7 @@ it.effect("invalidates the earlier links of the User when they ask again", () =>
 );
 
 it.effect("fails with ExpiredLink for a token it never gave", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* failsExpiredLinkTokenNever() {
     const browser = yield* makeBrowser;
 
     const error = yield* browser.confirmPasswordReset("not-a-token", newPassword).pipe(Effect.flip);
@@ -237,7 +237,7 @@ it.effect("fails with ExpiredLink for a token it never gave", () =>
 );
 
 it.effect("fails with ExpiredLink for a User suspended after asking", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* failsExpiredLinkUserSuspended() {
     const browser = yield* makeBrowser;
     const { user } = yield* browser.signUp(asTyped("reset.later.suspended@example.com"));
     yield* browser.requestPasswordReset(asTyped("reset.later.suspended@example.com"));
@@ -251,7 +251,7 @@ it.effect("fails with ExpiredLink for a User suspended after asking", () =>
 );
 
 it.effect("refuses a request past the limit on the email, known or not: TooManyAttempts", () =>
-  Effect.gen(function* () {
+  Effect.gen(function* refusesRequestPastLimit() {
     const browser = yield* makeBrowser;
     yield* browser.signUp(asTyped("limit.ada@example.com"));
 

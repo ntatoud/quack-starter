@@ -1,10 +1,12 @@
 import type { Role } from "@quack/contracts/identity/user";
 import { createMemoryHistory, createRouter } from "@tanstack/react-router";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { currentUserQueryOptions } from "#/features/identity/index.ts";
 import { routeTree } from "#/routeTree.gen.ts";
 import { testProviders } from "#/testing/test-providers.tsx";
+
+vi.setConfig({ testTimeout: 15_000 });
 
 const routerAt = async (path: string, who: Role | "visitor") => {
   const { queryClient } = testProviders();
@@ -13,22 +15,22 @@ const routerAt = async (path: string, who: Role | "visitor") => {
     who === "visitor"
       ? null
       : {
-          id: "user-1",
-          email: "someone@quack.dev",
-          role: who,
-          status: "active",
           createdAt: "2026-01-01T00:00:00.000Z",
+          email: "someone@quack.dev",
+          id: "user-1",
           lastSignInAt: null,
           onboardedAt: "2026-01-01T00:00:00.000Z",
-          timeZone: "Europe/Paris",
           profile: null,
+          role: who,
+          status: "active",
+          timeZone: "Europe/Paris",
         },
   );
 
   const router = createRouter({
-    routeTree,
     context: { queryClient },
     history: createMemoryHistory({ initialEntries: [path] }),
+    routeTree,
   });
 
   await router.load();
@@ -54,6 +56,8 @@ describe("the roots of the app", () => {
     ["/app", "visitor", "/sign-in"],
     ["/admin/users", "visitor", "/sign-in"],
   ] as const)("lead %s, for a %s, to %s", async (path, who, landing) => {
+    expect.hasAssertions();
+
     await expect(landingOf(path, who)).resolves.toBe(landing);
   });
 });
@@ -70,6 +74,8 @@ describe("the authorization page of an AI Client", () => {
   const authorizeSearch = authorize.slice(authorize.indexOf("?"));
 
   it("sends a visitor to sign in, and back to the whole authorization URL", async () => {
+    expect.hasAssertions();
+
     const signIn = await routerAt(authorize, "visitor");
 
     expect(signIn.pathname).toBe("/sign-in");
@@ -80,6 +86,8 @@ describe("the authorization page of an AI Client", () => {
   });
 
   it("stays for a signed-in User", async () => {
+    expect.hasAssertions();
+
     const location = await routerAt(authorize, "user");
 
     expect(location.pathname).toBe("/oauth/authorize");

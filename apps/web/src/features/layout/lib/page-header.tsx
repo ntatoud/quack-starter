@@ -2,7 +2,7 @@ import { Button } from "@quack/ui/components/button";
 import { SidebarTrigger } from "@quack/ui/components/sidebar";
 import { useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
 import { ArrowLeftIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ReactNode, ReactElement } from "react";
 
 import { AppBreadcrumb } from "#/features/layout/lib/breadcrumb.tsx";
 import type { Crumb } from "#/features/layout/lib/breadcrumb.tsx";
@@ -49,7 +49,7 @@ export function PageHeader({
   trail?: readonly Crumb[];
   back?: boolean | { readonly fallback: LinkTarget };
   children?: ReactNode;
-}) {
+}): ReactElement {
   const mobileHeader = useMobileHeader();
 
   return (

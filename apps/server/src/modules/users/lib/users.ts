@@ -35,7 +35,7 @@ const whileActive = (user: User) =>
 
 /** Sets the name of the Profile, creating it when the User has none. A second onboarding keeps the first date. */
 const onboarded = (user: User, name: OnboardingPayload, at: DateTime.Utc): User => {
-  const blank = { avatarUrl: null, jobTitle: "", team: null, country: null };
+  const blank = { avatarUrl: null, country: null, jobTitle: "", team: null };
   const profile = Profile.make(Struct.assign(Struct.assign(blank, user.profile ?? {}), name));
 
   return User.make(Struct.assign(user, { onboardedAt: user.onboardedAt ?? at, profile }));
@@ -101,10 +101,10 @@ export class Users extends Context.Service<
 >()("@quack/server/users/Users") {
   public static readonly layer = Layer.effect(
     Users,
-    Effect.gen(function* () {
+    Effect.gen(function* layer() {
       const queries = yield* userQueries;
 
-      const verifyPassword = Effect.fn("Users.verifyPassword")(function* (
+      const verifyPassword = Effect.fn("Users.verifyPassword")(function* verifyPassword(
         email: Email,
         password: Password,
       ) {
@@ -127,7 +127,7 @@ export class Users extends Context.Service<
 
       // Read again rather than taken from the Current User: the write must not bring back what changed since the
       // request was authenticated.
-      const amendCurrentUser = Effect.fn("Users.amendCurrentUser")(function* (
+      const amendCurrentUser = Effect.fn("Users.amendCurrentUser")(function* amendCurrentUser(
         id: UserId,
         change: (user: User) => User,
       ) {
@@ -144,18 +144,74 @@ export class Users extends Context.Service<
       });
 
       return Users.of({
-        register: Effect.fn("Users.register")(function* (email, password, timeZone) {
+        changeEmail: Effect.fn("Users.changeEmail")(function* changeEmail(id, email) {
+          // Checked before it is set: a unique violation would abort the transaction the caller runs it in.
+          if (Option.isSome(yield* queries.findByEmail(email))) {
+            return yield* Effect.fail(EmailAlreadyTaken.make({}));
+          }
+
+          return yield* queries.setEmail(id, email);
+        }),
+        changePassword: Effect.fn("Users.changePassword")(function* changePassword(id, password) {
+          yield* queries.setPasswordHash(id, yield* hashPassword(password));
+        }),
+        completeOnboarding: Effect.fn("Users.completeOnboarding")(
+          function* completeOnboarding(id, name) {
+            const now = yield* DateTime.now;
+
+            return yield* amendCurrentUser(id, (user) => onboarded(user, name, now));
+          },
+        ),
+        find: Effect.fn("Users.find")(function* find(key) {
+          const found =
+            "email" in key
+              ? (yield* queries.findByEmail(key.email)).pipe(Option.map(({ user }) => user))
+              : yield* queries.findById(key.id);
+
+          return Option.isSome(found) ? yield* whileActive(found.value) : found;
+        }),
+        get: Effect.fn("Users.get")(function* get(id) {
+          const found = yield* queries.findById(id);
+
+          if (Option.isNone(found)) {
+            return yield* Effect.fail(UserNotFound.make({ id }));
+          }
+
+          return found.value;
+        }),
+        grantRole: Effect.fn("Users.grantRole")((id, role) => queries.setRole(id, role)),
+        isEmailTaken: Effect.fn("Users.isEmailTaken")((email) =>
+          Effect.map(queries.findByEmail(email), Option.isSome),
+        ),
+        list: Effect.fn("Users.list")(function* list(query) {
+          return UserList.make(yield* queries.findAll(query));
+        }),
+        proveCurrentPassword: Effect.fn("Users.proveCurrentPassword")(
+          function* proveCurrentPassword(id, password) {
+            // Found, since their Session was.
+            const user = yield* Effect.orDie(
+              Effect.flatMap(queries.findById(id), (found) => Effect.fromOption(found)),
+            );
+
+            if (Option.isNone(yield* verifyPassword(user.email, password))) {
+              return yield* Effect.fail(WrongPassword.make({}));
+            }
+
+            return user;
+          },
+        ),
+        register: Effect.fn("Users.register")(function* register(email, password, timeZone) {
           const now = yield* DateTime.now;
 
           const user = User.make({
-            id: UserId.make(globalThis.crypto.randomUUID()),
-            email,
-            role: "user",
-            status: "active",
             createdAt: now,
+            email,
+            id: UserId.make(globalThis.crypto.randomUUID()),
             lastSignInAt: now,
             onboardedAt: null,
             profile: null,
+            role: "user",
+            status: "active",
             timeZone,
           });
 
@@ -163,20 +219,15 @@ export class Users extends Context.Service<
 
           return user;
         }),
-        verifyPassword,
-        proveCurrentPassword: Effect.fn("Users.proveCurrentPassword")(function* (id, password) {
-          // Found, since their Session was.
-          const user = yield* Effect.orDie(
-            Effect.flatMap(queries.findById(id), (found) => Effect.fromOption(found)),
-          );
+        remove: Effect.fn("Users.remove")(function* remove(id, by) {
+          if (id === by) return yield* Effect.fail(CannotDeleteSelf.make({}));
+          const removed = yield* queries.remove(id);
 
-          if (Option.isNone(yield* verifyPassword(user.email, password))) {
-            return yield* Effect.fail(WrongPassword.make({}));
-          }
+          if (!removed) return yield* Effect.fail(UserNotFound.make({ id }));
 
-          return user;
+          return yield* Effect.void;
         }),
-        signIn: Effect.fn("Users.signIn")(function* (email, password) {
+        signIn: Effect.fn("Users.signIn")(function* signIn(email, password) {
           const found = yield* verifyPassword(email, password);
 
           if (Option.isNone(found)) return found;
@@ -186,42 +237,7 @@ export class Users extends Context.Service<
 
           return Option.some(User.make(Struct.assign(found.value, { lastSignInAt: at })));
         }),
-        find: Effect.fn("Users.find")(function* (key) {
-          const found =
-            "email" in key
-              ? (yield* queries.findByEmail(key.email)).pipe(Option.map(({ user }) => user))
-              : yield* queries.findById(key.id);
-
-          return Option.isSome(found) ? yield* whileActive(found.value) : found;
-        }),
-        isEmailTaken: Effect.fn("Users.isEmailTaken")((email) =>
-          Effect.map(queries.findByEmail(email), Option.isSome),
-        ),
-        changePassword: Effect.fn("Users.changePassword")(function* (id, password) {
-          yield* queries.setPasswordHash(id, yield* hashPassword(password));
-        }),
-        changeEmail: Effect.fn("Users.changeEmail")(function* (id, email) {
-          // Checked before it is set: a unique violation would abort the transaction the caller runs it in.
-          if (Option.isSome(yield* queries.findByEmail(email))) {
-            return yield* Effect.fail(EmailAlreadyTaken.make({}));
-          }
-
-          return yield* queries.setEmail(id, email);
-        }),
-        grantRole: Effect.fn("Users.grantRole")((id, role) => queries.setRole(id, role)),
-        list: Effect.fn("Users.list")(function* (query) {
-          return UserList.make(yield* queries.findAll(query));
-        }),
-        get: Effect.fn("Users.get")(function* (id) {
-          const found = yield* queries.findById(id);
-
-          if (Option.isNone(found)) {
-            return yield* Effect.fail(UserNotFound.make({ id }));
-          }
-
-          return found.value;
-        }),
-        update: Effect.fn("Users.update")(function* (id, changes, by) {
+        update: Effect.fn("Users.update")(function* update(id, changes, by) {
           if (id === by) return yield* Effect.fail(CannotChangeOwnAccess.make({}));
           const found = yield* queries.findById(id);
 
@@ -242,25 +258,13 @@ export class Users extends Context.Service<
 
           return user;
         }),
-        remove: Effect.fn("Users.remove")(function* (id, by) {
-          if (id === by) return yield* Effect.fail(CannotDeleteSelf.make({}));
-          const removed = yield* queries.remove(id);
-
-          if (!removed) return yield* Effect.fail(UserNotFound.make({ id }));
-
-          return yield* Effect.void;
-        }),
         updateProfile: Effect.fn("Users.updateProfile")((id, profile) =>
           amendCurrentUser(id, (user) => User.make(Struct.assign(user, { profile }))),
         ),
         updateTimeZone: Effect.fn("Users.updateTimeZone")((id, timeZone) =>
           amendCurrentUser(id, (user) => User.make(Struct.assign(user, { timeZone }))),
         ),
-        completeOnboarding: Effect.fn("Users.completeOnboarding")(function* (id, name) {
-          const now = yield* DateTime.now;
-
-          return yield* amendCurrentUser(id, (user) => onboarded(user, name, now));
-        }),
+        verifyPassword,
       });
     }),
   );

@@ -15,14 +15,14 @@ const paris = Schema.decodeSync(TimeZone)("Europe/Paris");
  * A browser on the sessions, password reset and identity endpoints: it keeps the cookies each answer sets, and sends them back. It signs up and
  * signs in with `knownPassword` unless told otherwise.
  */
-export const makeBrowser = Effect.gen(function* () {
+export const makeBrowser = Effect.gen(function* makeBrowser() {
   const jar = yield* Ref.make(Cookies.empty);
 
   const client = yield* HttpApiTest.groups(Api, ["sessions", "passwordReset", "identity"]).pipe(
     Effect.provide(
       HttpApiMiddleware.layerClient(
         Authentication,
-        Effect.fn(function* ({ next, request }) {
+        Effect.fn(function* client({ next, request }) {
           const cookies = yield* Ref.get(jar);
 
           return yield* next(
@@ -35,7 +35,9 @@ export const makeBrowser = Effect.gen(function* () {
     ),
   );
 
-  const keepCookies = Effect.fn(function* (response: HttpClientResponse.HttpClientResponse) {
+  const keepCookies = Effect.fn(function* keepCookies(
+    response: HttpClientResponse.HttpClientResponse,
+  ) {
     yield* Ref.update(jar, (cookies) =>
       Cookies.fromIterable(
         Object.values(Cookies.merge(cookies, response.cookies).cookies).filter(
@@ -49,44 +51,43 @@ export const makeBrowser = Effect.gen(function* () {
     return Cookies.toSetCookieHeaders(response.cookies);
   });
 
-  const signUp = Effect.fn(function* (email: Email, timeZone: TimeZone = paris) {
+  const signUp = Effect.fn(function* signUp(email: Email, timeZone: TimeZone = paris) {
     const [user, response] = yield* client.sessions.signUp({
       payload: { email, password, timeZone },
       responseMode: "decoded-and-response",
     });
 
-    return { user, setCookie: yield* keepCookies(response) };
+    return { setCookie: yield* keepCookies(response), user };
   });
 
-  const signIn = Effect.fn(function* (email: Email, withPassword: Password = password) {
+  const signIn = Effect.fn(function* signIn(email: Email, withPassword: Password = password) {
     const [user, response] = yield* client.sessions.signIn({
       payload: { email, password: withPassword },
       responseMode: "decoded-and-response",
     });
 
-    return { user, setCookie: yield* keepCookies(response) };
+    return { setCookie: yield* keepCookies(response), user };
   });
 
-  const signOut = Effect.gen(function* () {
+  const signOut = Effect.gen(function* signOut() {
     const response = yield* client.sessions.signOut({ responseMode: "response-only" });
 
-    return { status: response.status, setCookie: yield* keepCookies(response) };
+    return { setCookie: yield* keepCookies(response), status: response.status };
   });
 
   return {
-    signUp,
-    signIn,
-    signOut,
-    session: Effect.map(Ref.get(jar), (cookies) => Cookies.getValue(cookies, "session")),
+    changePassword: (newPassword: Password, currentPassword: Password = password) =>
+      client.identity.changePassword({ payload: { currentPassword, newPassword } }),
+    confirmPasswordReset: (token: string, newPassword: Password) =>
+      client.passwordReset.confirmPasswordReset({ payload: { password: newPassword, token } }),
     // The User alone, as the other endpoints answer it: `pendingEmail` reads the rest.
     me: Effect.map(client.sessions.me(), ({ pendingEmail: _, ...user }) => User.make(user)),
-    pendingEmail: Effect.map(client.sessions.me(), (me) => me.pendingEmail),
-    meResponse: Effect.gen(function* () {
+    meResponse: Effect.gen(function* meResponse() {
       const response = yield* client.sessions.me({ responseMode: "response-only" });
 
-      return { status: response.status, setCookie: yield* keepCookies(response) };
+      return { setCookie: yield* keepCookies(response), status: response.status };
     }),
-    setCookie: (name: string, value: string) => Ref.update(jar, Cookies.setUnsafe(name, value)),
+    pendingEmail: Effect.map(client.sessions.me(), (me) => me.pendingEmail),
     requestPasswordReset: (email: Email) =>
       Effect.map(
         client.passwordReset.requestPasswordReset({
@@ -95,9 +96,10 @@ export const makeBrowser = Effect.gen(function* () {
         }),
         ([, response]) => response.status,
       ),
-    confirmPasswordReset: (token: string, newPassword: Password) =>
-      client.passwordReset.confirmPasswordReset({ payload: { token, password: newPassword } }),
-    changePassword: (newPassword: Password, currentPassword: Password = password) =>
-      client.identity.changePassword({ payload: { currentPassword, newPassword } }),
+    session: Effect.map(Ref.get(jar), (cookies) => Cookies.getValue(cookies, "session")),
+    setCookie: (name: string, value: string) => Ref.update(jar, Cookies.setUnsafe(name, value)),
+    signIn,
+    signOut,
+    signUp,
   };
 });

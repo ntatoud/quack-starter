@@ -13,7 +13,7 @@ import {
  * The URL of a database of its own, cloned from the template the global setup migrated, and dropped when the scope
  * closes: for a test of what connects by URL, such as the seed.
  */
-export const testDatabaseUrl = Effect.gen(function* () {
+export const testDatabaseUrl = Effect.gen(function* testDatabaseUrl() {
   // `ProvidedContext` cannot be augmented from here: vitest is a dependency of vite-plus, not of the server.
   const { url, template } = yield* Schema.decodeEffect(TestServer)(inject(testServerKey as never));
 
@@ -38,10 +38,10 @@ export const TestDatabase = Layer.unwrap(
   testDatabaseUrl.pipe(
     Effect.map((url) =>
       PgClient.layer({
-        url: Redacted.make(url),
         maxConnections: 4,
         transformQueryNames: String.camelToSnake,
         transformResultNames: String.snakeToCamel,
+        url: Redacted.make(url),
       }).pipe(
         // A test that moves its TestClock would otherwise expire the pool's connections, and wait for new ones.
         Layer.provide(Layer.succeed(Clock.Clock, Clock.Clock.defaultValue())),

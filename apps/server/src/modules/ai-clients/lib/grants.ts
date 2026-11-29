@@ -122,7 +122,7 @@ export class Grants extends Context.Service<
 >()("@quack/server/ai-clients/Grants") {
   public static readonly layer = Layer.effect(
     Grants,
-    Effect.gen(function* () {
+    Effect.gen(function* layer() {
       const codes = yield* authorizationCodeQueries;
       const grants = yield* grantQueries;
       const users = yield* Users;
@@ -143,7 +143,7 @@ export class Grants extends Context.Service<
         params: TokenRequestParams,
         { code, verifier }: Extract<TokenRequestSecrets, { _tag: "Code" }>,
       ) =>
-        Effect.gen(function* () {
+        Effect.gen(function* runRedeem() {
           // Taken before anything is checked: a code whose exchange fails is spent, so it cannot be tried again.
           const found = yield* codes.take(yield* sha256Hex(digest, code));
 
@@ -170,32 +170,32 @@ export class Grants extends Context.Service<
 
       /** A new token, and its hash, the only part of it Quack keeps. */
       const newToken = (bytes: number) =>
-        Effect.gen(function* () {
+        Effect.gen(function* runNewToken() {
           const token = Base64Url.encode(yield* random.randomBytes(bytes));
 
           return { token, tokenHash: yield* sha256Hex(digest, token) };
         });
 
       /** New tokens of the Grant, as Quack keeps them and as the AI Client gets them. */
-      const tokensOf = Effect.fnUntraced(function* (grantId: string, terms: TokenTerms) {
+      const tokensOf = Effect.fnUntraced(function* tokensOf(grantId: string, terms: TokenTerms) {
         const access = yield* newToken(accessTokenBytes);
         const refresh = yield* newToken(refreshTokenBytes);
         const now = yield* DateTime.now;
 
         return {
           accessToken: {
-            tokenHash: access.tokenHash,
             grantId,
+            tokenHash: access.tokenHash,
             ...terms,
             expiresAt: DateTime.addDuration(now, accessTokenLifetime),
           },
-          refreshToken: { tokenHash: refresh.tokenHash, grantId, ...terms, replaced: false },
+          refreshToken: { grantId, tokenHash: refresh.tokenHash, ...terms, replaced: false },
           response: {
             access_token: access.token,
-            token_type: "Bearer" as const,
             expires_in: Duration.toSeconds(accessTokenLifetime),
-            scope: terms.permissions.join(" "),
             refresh_token: refresh.token,
+            scope: terms.permissions.join(" "),
+            token_type: "Bearer" as const,
           },
         };
       });
@@ -205,7 +205,7 @@ export class Grants extends Context.Service<
        * Nothing sweeps the store: a Grant that expired, or whose User is no longer `active`, leaves it when
        * it is read, as their Session does.
        */
-      const revokeUnlessLive = Effect.fnUntraced(function* (grant: Grant) {
+      const revokeUnlessLive = Effect.fnUntraced(function* revokeUnlessLive(grant: Grant) {
         const user = yield* users.find({ id: grant.userId });
 
         if (
@@ -220,7 +220,7 @@ export class Grants extends Context.Service<
         return user;
       });
 
-      const exchangeCode = Effect.fnUntraced(function* (
+      const exchangeCode = Effect.fnUntraced(function* exchangeCode(
         params: TokenRequestParams,
         secrets: Extract<TokenRequestSecrets, { _tag: "Code" }>,
       ) {
@@ -230,8 +230,8 @@ export class Grants extends Context.Service<
         if (Option.isNone(grant)) return yield* Effect.fail(invalidGrant);
 
         const tokens = yield* tokensOf(grant.value.id, {
-          resource: code.resource,
           permissions: held(code.permissions, grant.value.permissions),
+          resource: code.resource,
         });
 
         yield* grants.saveAccessToken(tokens.accessToken);
@@ -242,7 +242,10 @@ export class Grants extends Context.Service<
 
       // Unlike a code, a refresh token is replaced only once the request is valid: an AI Client that sent a
       // wrong parameter may try again, where a replaced token would revoke its Grant.
-      const refresh = Effect.fnUntraced(function* (params: TokenRequestParams, token: string) {
+      const refresh = Effect.fnUntraced(function* refresh(
+        params: TokenRequestParams,
+        token: string,
+      ) {
         const tokenHash = yield* sha256Hex(digest, token);
         const found = yield* grants.findByRefreshToken(tokenHash);
 
@@ -270,8 +273,8 @@ export class Grants extends Context.Service<
         }
 
         const tokens = yield* tokensOf(grant.id, {
-          resource: refreshToken.resource,
           permissions: held(refreshToken.permissions, grant.permissions),
+          resource: refreshToken.resource,
         });
 
         const rotated = yield* grants.rotateRefreshToken(tokenHash, {
@@ -290,7 +293,7 @@ export class Grants extends Context.Service<
       });
 
       const activeGrantsOf = (userId: UserId) =>
-        Effect.gen(function* () {
+        Effect.gen(function* runActiveGrantsOf() {
           const now = yield* DateTime.now;
 
           return (yield* grants.listOf(userId)).filter((grant) =>
@@ -299,25 +302,7 @@ export class Grants extends Context.Service<
         });
 
       return Grants.of({
-        exchange: Effect.fn("Grants.exchange")(function* (params, ip) {
-          const failures: AttemptCounter = { limit: "tokenFailuresPerIp", subject: ip };
-          // Counted as a failure before it is tried, in one step with the refusal, so concurrent guesses do not
-          // all get through; given back unless it fails as one.
-          yield* limiter.take([failures]);
-
-          return yield* Effect.gen(function* () {
-            const secrets = yield* secretsOf(params);
-
-            return yield* secrets._tag === "Code"
-              ? exchangeCode(params, secrets)
-              : refresh(params, secrets.refreshToken);
-          }).pipe(
-            Effect.onExit((exit) =>
-              isCountedFailure(exit) ? Effect.void : limiter.giveBack(failures),
-            ),
-          );
-        }),
-        authenticate: Effect.fn("Grants.authenticate")(function* (token) {
+        authenticate: Effect.fn("Grants.authenticate")(function* authenticate(token) {
           const now = yield* DateTime.now;
 
           const found = yield* grants.findByAccessToken(
@@ -353,11 +338,8 @@ export class Grants extends Context.Service<
             token: accessToken.permissions,
           });
         }),
-        listOf: Effect.fn("Grants.listOf")(function* (userId) {
-          return yield* activeGrantsOf(userId);
-        }),
         changePermissions: Effect.fn("Grants.changePermissions")(
-          function* (userId, grantId, permissions) {
+          function* changePermissions(userId, grantId, permissions) {
             const notGrantable = permissions.find(
               (permission) => !grantablePermissions.some((grantable) => grantable === permission),
             );
@@ -383,7 +365,28 @@ export class Grants extends Context.Service<
             );
           },
         ),
-        revoke: Effect.fn("Grants.revoke")(function* (userId, grantId) {
+        exchange: Effect.fn("Grants.exchange")(function* exchange(params, ip) {
+          const failures: AttemptCounter = { limit: "tokenFailuresPerIp", subject: ip };
+          // Counted as a failure before it is tried, in one step with the refusal, so concurrent guesses do not
+          // all get through; given back unless it fails as one.
+          yield* limiter.take([failures]);
+
+          return yield* Effect.gen(function* runExchange() {
+            const secrets = yield* secretsOf(params);
+
+            return yield* secrets._tag === "Code"
+              ? exchangeCode(params, secrets)
+              : refresh(params, secrets.refreshToken);
+          }).pipe(
+            Effect.onExit((exit) =>
+              isCountedFailure(exit) ? Effect.void : limiter.giveBack(failures),
+            ),
+          );
+        }),
+        listOf: Effect.fn("Grants.listOf")(function* listOf(userId) {
+          return yield* activeGrantsOf(userId);
+        }),
+        revoke: Effect.fn("Grants.revoke")(function* revoke(userId, grantId) {
           // Another User's Grant is not found, so the API never tells it exists.
           if (!(yield* grants.revokeOf(userId, grantId))) {
             return yield* Effect.fail(GrantNotFound.make({ id: grantId }));

@@ -5,6 +5,40 @@ import type { HttpApi, HttpApiClient, HttpApiEndpoint, HttpApiGroup } from "effe
 import { makeProcedure } from "#/procedure.ts";
 import type { Procedure, ProcedureKey } from "#/procedure.ts";
 
+/** `Groups` is only a type constraint; at runtime every group carries its top-level flag. */
+interface RuntimeGroup extends HttpApiGroup.Constraint {
+  readonly topLevel: boolean;
+}
+
+type EndpointRequest = HttpApiEndpoint.ClientRequest<never, never, never, never, "decoded-only">;
+
+/** At runtime an endpoint takes the request its schemas describe, or nothing. */
+type RuntimeInput = EndpointRequest | undefined;
+
+type RuntimeCall = (input: RuntimeInput) => Effect.Effect<unknown, unknown>;
+
+/** The client nests its methods like the groups and endpoints of the API. */
+interface ClientNode {
+  readonly [name: string]: ClientNode | RuntimeCall;
+}
+
+type RuntimeProcedure = Procedure<RuntimeInput, unknown, unknown>;
+
+interface ProcedureNode {
+  [name: string]: ProcedureNode | RuntimeProcedure | (() => ProcedureKey);
+}
+
+/** The client nests its methods exactly like the path. */
+function endpointOf(client: ClientNode, path: readonly string[], name: string): RuntimeCall {
+  let owner = client;
+
+  for (const key of path.slice(0, -1)) {
+    owner = owner[key] as ClientNode;
+  }
+
+  return owner[name] as RuntimeCall;
+}
+
 export type EndpointProcedure<Endpoint extends HttpApiEndpoint.ConstraintRequest, ER> =
   HttpApiClient.Client.MethodReturn<
     Endpoint,
@@ -46,40 +80,6 @@ export type HttpApiProcedures<Groups extends HttpApiGroup.Constraint, ER = never
     > as Endpoint["identifier"]
   ]: EndpointProcedure<Endpoint, ER>;
 };
-
-/** `Groups` is only a type constraint; at runtime every group carries its top-level flag. */
-interface RuntimeGroup extends HttpApiGroup.Constraint {
-  readonly topLevel: boolean;
-}
-
-type EndpointRequest = HttpApiEndpoint.ClientRequest<never, never, never, never, "decoded-only">;
-
-/** At runtime an endpoint takes the request its schemas describe, or nothing. */
-type RuntimeInput = EndpointRequest | undefined;
-
-type RuntimeCall = (input: RuntimeInput) => Effect.Effect<unknown, unknown>;
-
-/** The client nests its methods like the groups and endpoints of the API. */
-interface ClientNode {
-  readonly [name: string]: ClientNode | RuntimeCall;
-}
-
-type RuntimeProcedure = Procedure<RuntimeInput, unknown, unknown>;
-
-interface ProcedureNode {
-  [name: string]: ProcedureNode | RuntimeProcedure | (() => ProcedureKey);
-}
-
-/** The client nests its methods exactly like the path. */
-function endpointOf(client: ClientNode, path: readonly string[], name: string): RuntimeCall {
-  let owner = client;
-
-  for (const key of path.slice(0, -1)) {
-    owner = owner[key] as ClientNode;
-  }
-
-  return owner[name] as RuntimeCall;
-}
 
 export const makeHttpApiProcedures = <
   ApiId extends string,

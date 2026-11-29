@@ -9,54 +9,54 @@ import { db, isStorableId } from "#/database/db.ts";
 import type { AccessToken, GrantDraft, RefreshToken } from "#/modules/ai-clients/lib/grant.ts";
 
 const GrantRow = Schema.Struct({
-  id: Schema.String,
-  userId: UserId,
   aiClientId: Schema.String,
   aiClientName: Schema.String,
+  expiresAt: Schema.DateTimeUtcFromDate,
+  id: Schema.String,
+  lastUsedAt: Schema.NullOr(Schema.DateTimeUtcFromDate),
+  permissions: Schema.Array(Permission),
   redirectUri: Schema.String,
   resource: Schema.String,
-  permissions: Schema.Array(Permission),
-  expiresAt: Schema.DateTimeUtcFromDate,
-  lastUsedAt: Schema.NullOr(Schema.DateTimeUtcFromDate),
+  userId: UserId,
 });
 
 const GrantDraftRow = GrantRow.mapFields(Struct.omit(["id", "lastUsedAt"]));
 
 const AccessTokenRow = Schema.Struct({
-  tokenHash: Schema.String,
-  grantId: Schema.String,
-  resource: Schema.String,
-  permissions: Schema.Array(Permission),
   expiresAt: Schema.DateTimeUtcFromDate,
+  grantId: Schema.String,
+  permissions: Schema.Array(Permission),
+  resource: Schema.String,
+  tokenHash: Schema.String,
 });
 
 const RefreshTokenRow = Schema.Struct({
-  tokenHash: Schema.String,
   grantId: Schema.String,
-  resource: Schema.String,
   permissions: Schema.Array(Permission),
   replaced: Schema.Boolean,
+  resource: Schema.String,
+  tokenHash: Schema.String,
 });
 
 // One row of the join: the Grant's columns, and its token's under an `access_token_` prefix.
 const GrantWithAccessTokenRow = Schema.Struct({
   ...GrantRow.fields,
-  accessTokenHash: Schema.String,
-  accessTokenResource: Schema.String,
-  accessTokenPermissions: Schema.Array(Permission),
   accessTokenExpiresAt: Schema.DateTimeUtcFromDate,
+  accessTokenHash: Schema.String,
+  accessTokenPermissions: Schema.Array(Permission),
+  accessTokenResource: Schema.String,
 });
 
 const GrantWithRefreshTokenRow = Schema.Struct({
   ...GrantRow.fields,
   refreshTokenHash: Schema.String,
-  refreshTokenResource: Schema.String,
   refreshTokenPermissions: Schema.Array(Permission),
   refreshTokenReplaced: Schema.Boolean,
+  refreshTokenResource: Schema.String,
 });
 
 /** The queries of the Grants and of their tokens, which `Grants` and `AuthorizationRequests` run. */
-export const grantQueries = Effect.gen(function* () {
+export const grantQueries = Effect.gen(function* grantQueries() {
   const sql = yield* SqlClient.SqlClient;
   const execute = yield* executor;
 
@@ -86,10 +86,10 @@ export const grantQueries = Effect.gen(function* () {
               .onConflict((conflict) =>
                 conflict.constraint("grants_user_id_ai_client_id_key").doUpdateSet((eb) => ({
                   aiClientName: eb.ref("excluded.aiClientName"),
+                  expiresAt: eb.ref("excluded.expiresAt"),
+                  permissions: eb.ref("excluded.permissions"),
                   redirectUri: eb.ref("excluded.redirectUri"),
                   resource: eb.ref("excluded.resource"),
-                  permissions: eb.ref("excluded.permissions"),
-                  expiresAt: eb.ref("excluded.expiresAt"),
                 })),
               )
               .returning(grantColumns),
@@ -268,23 +268,14 @@ export const grantQueries = Effect.gen(function* () {
 
   return {
     /**
-     * One Grant per User and AI Client: saving one they already gave replaces its terms, keeps its id, and
-     * revokes its access and refresh tokens at once, since a token given before could hold more than the
-     * new terms.
+     * At once: sets the Permissions of the Grant, and of its access and refresh tokens, to `permissions`, as the User
+     * approves them in their settings. None when the User gave no Grant of this id.
      */
-    save: Effect.fn("grantQueries.save")((draft: GrantDraft) => upsert(draft).pipe(Effect.orDie)),
-    findOf: Effect.fn("grantQueries.findOf")((userId: UserId, aiClientId: string) =>
-      isStorableId(userId) ? findOf({ userId, aiClientId }).pipe(Effect.orDie) : Effect.succeedNone,
-    ),
-    /** Expired ones too, last used first, then those never used. */
-    listOf: Effect.fn("grantQueries.listOf")((userId: UserId) =>
-      isStorableId(userId) ? listOf(userId).pipe(Effect.orDie) : Effect.succeed([]),
-    ),
-    markUsed: Effect.fn("grantQueries.markUsed")((id: string, lastUsedAt: DateTime.Utc) =>
-      markUsed({ id, lastUsedAt }).pipe(Effect.orDie),
-    ),
-    saveAccessToken: Effect.fn("grantQueries.saveAccessToken")((token: AccessToken) =>
-      insertAccessToken(token).pipe(Effect.orDie),
+    changePermissionsOf: Effect.fn("grantQueries.changePermissionsOf")(
+      (userId: UserId, id: string, permissions: readonly Permission[]) =>
+        isStorableId(userId) && isStorableId(id)
+          ? changePermissionsOf({ id, permissions, userId }).pipe(Effect.orDie)
+          : Effect.succeedNone,
     ),
     /** Gives back an expired token or Grant as well: their reader judges expiry. */
     findByAccessToken: Effect.fn("grantQueries.findByAccessToken")((tokenHash: string) =>
@@ -298,22 +289,19 @@ export const grantQueries = Effect.gen(function* () {
               accessTokenExpiresAt,
               ...grant
             }) => ({
-              grant,
               accessToken: {
-                tokenHash: accessTokenHash,
-                grantId: grant.id,
-                resource: accessTokenResource,
-                permissions: accessTokenPermissions,
                 expiresAt: accessTokenExpiresAt,
+                grantId: grant.id,
+                permissions: accessTokenPermissions,
+                resource: accessTokenResource,
+                tokenHash: accessTokenHash,
               },
+              grant,
             }),
           ),
         ),
         Effect.orDie,
       ),
-    ),
-    saveRefreshToken: Effect.fn("grantQueries.saveRefreshToken")((token: RefreshToken) =>
-      insertRefreshToken(token).pipe(Effect.orDie),
     ),
     /** Gives back a replaced token as well: its reader judges reuse. */
     findByRefreshToken: Effect.fn("grantQueries.findByRefreshToken")((tokenHash: string) =>
@@ -329,17 +317,37 @@ export const grantQueries = Effect.gen(function* () {
             }) => ({
               grant,
               refreshToken: {
-                tokenHash: refreshTokenHash,
                 grantId: grant.id,
-                resource: refreshTokenResource,
                 permissions: refreshTokenPermissions,
                 replaced: refreshTokenReplaced,
+                resource: refreshTokenResource,
+                tokenHash: refreshTokenHash,
               },
             }),
           ),
         ),
         Effect.orDie,
       ),
+    ),
+    findOf: Effect.fn("grantQueries.findOf")((userId: UserId, aiClientId: string) =>
+      isStorableId(userId) ? findOf({ aiClientId, userId }).pipe(Effect.orDie) : Effect.succeedNone,
+    ),
+    /** Expired ones too, last used first, then those never used. */
+    listOf: Effect.fn("grantQueries.listOf")((userId: UserId) =>
+      isStorableId(userId) ? listOf(userId).pipe(Effect.orDie) : Effect.succeed([]),
+    ),
+    markUsed: Effect.fn("grantQueries.markUsed")((id: string, lastUsedAt: DateTime.Utc) =>
+      markUsed({ id, lastUsedAt }).pipe(Effect.orDie),
+    ),
+    revoke: Effect.fn("grantQueries.revoke")((id: string) => revoke(id).pipe(Effect.orDie)),
+    /** False when the User gave no Grant of this id. */
+    revokeOf: Effect.fn("grantQueries.revokeOf")((userId: UserId, id: string) =>
+      isStorableId(userId) && isStorableId(id)
+        ? revokeOf({ id, userId }).pipe(
+            Effect.map((revoked) => revoked.length > 0),
+            Effect.orDie,
+          )
+        : Effect.succeed(false),
     ),
     /**
      * At once: replaces the token, unless it was already, with the tokens of `next`, and extends its
@@ -361,38 +369,30 @@ export const grantQueries = Effect.gen(function* () {
       ) => {
         const { grantId } = refreshToken;
 
-        return Effect.gen(function* () {
+        return Effect.gen(function* rotateRefreshToken() {
           if ((yield* lockGrant(grantId)).length === 0) return false;
 
-          if ((yield* markReplaced({ tokenHash, grantId })).length === 0) return false;
+          if ((yield* markReplaced({ grantId, tokenHash })).length === 0) return false;
 
           yield* insertAccessToken(accessToken);
           yield* insertRefreshToken(refreshToken);
-          yield* extend({ id: grantId, expiresAt: grantExpiresAt });
+          yield* extend({ expiresAt: grantExpiresAt, id: grantId });
 
           return true;
         }).pipe(sql.withTransaction, Effect.orDie);
       },
     ),
     /**
-     * At once: sets the Permissions of the Grant, and of its access and refresh tokens, to `permissions`, as the User
-     * approves them in their settings. None when the User gave no Grant of this id.
+     * One Grant per User and AI Client: saving one they already gave replaces its terms, keeps its id, and
+     * revokes its access and refresh tokens at once, since a token given before could hold more than the
+     * new terms.
      */
-    changePermissionsOf: Effect.fn("grantQueries.changePermissionsOf")(
-      (userId: UserId, id: string, permissions: readonly Permission[]) =>
-        isStorableId(userId) && isStorableId(id)
-          ? changePermissionsOf({ id, userId, permissions }).pipe(Effect.orDie)
-          : Effect.succeedNone,
+    save: Effect.fn("grantQueries.save")((draft: GrantDraft) => upsert(draft).pipe(Effect.orDie)),
+    saveAccessToken: Effect.fn("grantQueries.saveAccessToken")((token: AccessToken) =>
+      insertAccessToken(token).pipe(Effect.orDie),
     ),
-    revoke: Effect.fn("grantQueries.revoke")((id: string) => revoke(id).pipe(Effect.orDie)),
-    /** False when the User gave no Grant of this id. */
-    revokeOf: Effect.fn("grantQueries.revokeOf")((userId: UserId, id: string) =>
-      isStorableId(userId) && isStorableId(id)
-        ? revokeOf({ id, userId }).pipe(
-            Effect.map((revoked) => revoked.length > 0),
-            Effect.orDie,
-          )
-        : Effect.succeed(false),
+    saveRefreshToken: Effect.fn("grantQueries.saveRefreshToken")((token: RefreshToken) =>
+      insertRefreshToken(token).pipe(Effect.orDie),
     ),
   };
 });

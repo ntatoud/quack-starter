@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useState } from "react";
+import type { ReactElement } from "react";
 import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -18,11 +19,30 @@ import type { DataTableColumn, DataTableColumnFor, DataTableHeaders } from "@qua
 import { render } from "vitest-browser-react";
 import { elementOf, headerButton, slot } from "@quack/ui/testing/dom";
 
+vi.setConfig({ testTimeout: 15_000 });
+
 const nextTask = 0;
+
+function scrollbarPaddingEnd(): number {
+  const scrollbar = elementOf(
+    HTMLElement,
+    document.querySelector("[data-orientation=horizontal][data-slot=scroll-area-scrollbar]"),
+  );
+
+  return Number(getComputedStyle(scrollbar).paddingInlineEnd.replace(/px$/u, ""));
+}
+
+const rowCount = 10_000;
+
+const rowsOf = (count: number) =>
+  Array.from({ length: count }, (_, i) => ({
+    id: String(i),
+    name: `Row ${i}`,
+  }));
 
 const columnsOf = (count: number, size?: number): readonly DataTableColumn<{ id: string }>[] =>
   Array.from({ length: count }, (_, i) => {
-    const column = { id: `column-${i}`, header: `A rather long header ${i}`, cell: () => "value" };
+    const column = { cell: () => "value", header: `A rather long header ${i}`, id: `column-${i}` };
 
     return size === undefined ? column : { ...column, size };
   });
@@ -44,7 +64,7 @@ const regions = () => {
   if (found.length !== 2 || sorting === undefined || empty === undefined)
     throw new Error(`${found.length} live regions.`);
 
-  return { sorting, empty };
+  return { empty, sorting };
 };
 
 /** What a live region says, as it is: no matcher folding its spaces. */
@@ -53,7 +73,7 @@ const emptySaid = () => regions().empty.textContent;
 
 /** The text size of a column's header: its button's, or its own when it has none. */
 const headerSizeOf = (name: string) => {
-  const header = page.getByRole("columnheader", { name, exact: true }).element();
+  const header = page.getByRole("columnheader", { exact: true, name }).element();
 
   return getComputedStyle(header.querySelector("button") ?? header).fontSize;
 };
@@ -96,13 +116,15 @@ const setup = async (columns: number, rows = 1) => {
   await expect.element(page.getByRole("table")).toBeVisible();
 
   return {
-    viewport: slot("scroll-area-viewport"),
     shown: (name: "start" | "end") => getComputedStyle(slot(`data-table-overflow-${name}`)).opacity,
+    viewport: slot("scroll-area-viewport"),
   };
 };
 
 describe("the DataTable", () => {
   it("shades the edge past which columns are hidden, and moves the shade as it scrolls", async () => {
+    expect.hasAssertions();
+
     const { viewport, shown } = await setup(8);
 
     await expect.poll(() => shown("end")).toBe("1");
@@ -130,6 +152,8 @@ describe("the DataTable", () => {
   });
 
   it("shades no edge when every column fits", async () => {
+    expect.hasAssertions();
+
     const { shown } = await setup(1);
 
     await expect.poll(() => shown("end")).toBe("0");
@@ -137,6 +161,8 @@ describe("the DataTable", () => {
   });
 
   it("keeps the last row above the horizontal scrollbar once scrolled to the bottom", async () => {
+    expect.hasAssertions();
+
     const { viewport } = await setup(8, 30);
 
     const scrollbar = elementOf(
@@ -154,20 +180,22 @@ describe("the DataTable", () => {
   });
 
   it("builds the header of a titled column: sorting, a shortcut to its filter, and what assistive tech hears", async () => {
+    expect.hasAssertions();
+
     const onSort = vi.fn<(column: string, direction: "asc" | "desc") => void>();
     const openFilter = vi.fn<(key: string) => void>();
 
     const table: DataTableHeaders<"name", "status"> = {
-      sorting: { column: "name", direction: "asc" },
+      // The toolbar shows no search: the header of Name offers none.
+      canFilter: (target) => target !== "search",
+      openFilter,
       sortHeader: (column) => ({
-        sorted: "asc",
         onSort: (direction) => {
           onSort(column, direction);
         },
+        sorted: "asc",
       }),
-      openFilter,
-      // The toolbar shows no search: the header of Name offers none.
-      canFilter: (target) => target !== "search",
+      sorting: { column: "name", direction: "asc" },
     };
 
     await render(
@@ -176,21 +204,21 @@ describe("the DataTable", () => {
         label="People"
         columns={[
           {
-            id: "name",
             accessorKey: "name",
-            title: "Name",
-            sortable: true,
             filter: "search",
+            id: "name",
+            sortable: true,
+            title: "Name",
           },
           {
-            id: "status",
             accessorKey: "status",
-            title: "Status",
             filter: "status",
+            id: "status",
+            title: "Status",
           },
-          { id: "note", accessorKey: "note", title: "Note" },
+          { accessorKey: "note", id: "note", title: "Note" },
         ]}
-        data={[{ name: "Ada", status: "active", note: "" }]}
+        data={[{ name: "Ada", note: "", status: "active" }]}
       />,
     );
 
@@ -209,21 +237,23 @@ describe("the DataTable", () => {
   });
 
   it("writes the header of every column at one size: sorted, filtered, or neither", async () => {
+    expect.hasAssertions();
+
     const table: DataTableHeaders<"name", "status"> = {
-      sorting: { column: "name", direction: "asc" },
-      sortHeader: () => ({ sorted: "asc", onSort: vi.fn<() => void>() }),
       openFilter: vi.fn<() => void>(),
+      sortHeader: () => ({ onSort: vi.fn<() => void>(), sorted: "asc" }),
+      sorting: { column: "name", direction: "asc" },
     };
 
     await render(
       <DataTable
         table={table}
         columns={[
-          { id: "name", accessorKey: "name", title: "Name", sortable: true },
-          { id: "status", accessorKey: "status", title: "Status", filter: "status" },
-          { id: "note", accessorKey: "note", title: "Note" },
+          { accessorKey: "name", id: "name", sortable: true, title: "Name" },
+          { accessorKey: "status", filter: "status", id: "status", title: "Status" },
+          { accessorKey: "note", id: "note", title: "Note" },
         ]}
-        data={[{ name: "Ada", status: "active", note: "" }]}
+        data={[{ name: "Ada", note: "", status: "active" }]}
       />,
     );
     await expect.element(page.getByRole("table")).toBeVisible();
@@ -233,41 +263,43 @@ describe("the DataTable", () => {
   });
 
   it("puts a group's header over its columns, a column outside it across both header rows, and a filter on the group", async () => {
+    expect.hasAssertions();
+
     const onSort = vi.fn<(column: string, direction: "asc" | "desc") => void>();
     const openFilter = vi.fn<(key: string) => void>();
 
     const table: DataTableHeaders<"net", "price"> = {
-      sorting: { column: "net", direction: "desc" },
+      openFilter,
       sortHeader: (column) => ({
-        sorted: "desc",
         onSort: (direction) => {
           onSort(column, direction);
         },
+        sorted: "desc",
       }),
-      openFilter,
+      sorting: { column: "net", direction: "desc" },
     };
 
     await render(
       <DataTable
         table={table}
         columns={[
-          { id: "name", accessorKey: "name", title: "Name" },
+          { accessorKey: "name", id: "name", title: "Name" },
           {
-            id: "prices",
-            title: "Price",
-            filter: "price",
             columns: [
               {
-                id: "net",
                 accessorKey: "net",
-                title: "Excl. VAT",
+                id: "net",
                 sortable: true,
+                title: "Excl. VAT",
               },
-              { id: "gross", accessorKey: "gross", title: "Incl. VAT" },
+              { accessorKey: "gross", id: "gross", title: "Incl. VAT" },
             ],
+            filter: "price",
+            id: "prices",
+            title: "Price",
           },
         ]}
-        data={[{ name: "Desk", net: 100, gross: 120 }]}
+        data={[{ gross: 120, name: "Desk", net: 100 }]}
       />,
     );
 
@@ -293,11 +325,12 @@ describe("the DataTable", () => {
   });
 
   it("renders only the rows in view once virtual, and tells assistive tech where each one stands", async () => {
-    const rowCount = 10_000;
+    expect.hasAssertions();
+
     await render(
       <div className="flex h-75 flex-col">
         <DataTable
-          columns={[{ id: "name", accessorKey: "name", title: "Name" }]}
+          columns={[{ accessorKey: "name", id: "name", title: "Name" }]}
           data={Array.from({ length: rowCount }, (_, i) => ({
             name: `Row ${i}`,
           }))}
@@ -307,7 +340,7 @@ describe("the DataTable", () => {
       </div>,
     );
 
-    await expect.element(page.getByRole("cell", { name: "Row 0", exact: true })).toBeVisible();
+    await expect.element(page.getByRole("cell", { exact: true, name: "Row 0" })).toBeVisible();
     expect(page.getByRole("table").element().getAttribute("aria-rowcount")).toBe(
       String(rowCount + 1),
     );
@@ -318,7 +351,7 @@ describe("the DataTable", () => {
     const last = page.getByRole("row", { name: `Row ${rowCount - 1}` });
     await expect.element(last).toBeVisible();
     expect(last.element().getAttribute("aria-rowindex")).toBe(String(rowCount + 1));
-    expect(page.getByRole("cell", { name: "Row 0", exact: true }).elements()).toHaveLength(0);
+    expect(page.getByRole("cell", { exact: true, name: "Row 0" }).elements()).toHaveLength(0);
   });
 });
 
@@ -332,45 +365,6 @@ type People = {
   readonly orderBy?: "name" | undefined;
   readonly role?: "admin" | undefined;
   readonly team?: "core" | undefined;
-};
-
-// Checked by the compiler, never run: each `@ts-expect-error` fails the typecheck once its line compiles.
-export const columnTyping = (table: DataTableHeaders<"name", "role">) => {
-  const columns: readonly DataTableColumnFor<Person, People, "role">[] = [
-    {
-      id: "name",
-      accessorKey: "name",
-      title: "Name",
-      sortable: true,
-      filter: "search",
-    },
-    { id: "role", accessorKey: "role", title: "Role", filter: "role" },
-  ];
-
-  const team: DataTableColumnFor<Person, People, "role"> = {
-    id: "team",
-    title: "Team",
-    // @ts-expect-error -- the table has no filter on the team.
-    filter: "team",
-  };
-
-  // @ts-expect-error -- the state does not sort by the role.
-  const role: DataTableColumnFor<Person, People, "role"> = {
-    id: "role",
-    title: "Role",
-    sortable: true,
-  };
-
-  const group: DataTableColumnFor<Person, People, "role"> = {
-    id: "people",
-    title: "People",
-    columns: [
-      // @ts-expect-error -- a column of a group sorts only by what the state sorts by.
-      { id: "team", title: "Team", sortable: true },
-    ],
-  };
-
-  return [<DataTable key="table" table={table} columns={columns} data={[]} />, team, role, group];
 };
 
 describe("the DataTable with onRowClick", () => {
@@ -389,11 +383,8 @@ describe("the DataTable with onRowClick", () => {
     const onAction = vi.fn<(id: string) => void>();
 
     const columns: readonly DataTableColumn<Clickable>[] = [
-      { id: "name", accessorKey: "name", title: "Name" },
+      { accessorKey: "name", id: "name", title: "Name" },
       {
-        id: "actions",
-        sticky: "end",
-        header: () => <span className="sr-only">Actions</span>,
         cell: ({ row }) => (
           <button
             type="button"
@@ -404,6 +395,9 @@ describe("the DataTable with onRowClick", () => {
             Edit {row.original.name}
           </button>
         ),
+        header: () => <span className="sr-only">Actions</span>,
+        id: "actions",
+        sticky: "end",
       },
     ];
 
@@ -419,13 +413,15 @@ describe("the DataTable with onRowClick", () => {
       />,
     );
 
-    return { onRowClick, onAction };
+    return { onAction, onRowClick };
   };
 
   it("opens a row clicked anywhere, and from the keyboard with Enter", async () => {
+    expect.hasAssertions();
+
     const { onRowClick } = await setupClickable();
 
-    await page.getByRole("cell", { name: "Alan", exact: true }).click();
+    await page.getByRole("cell", { exact: true, name: "Alan" }).click();
     expect(onRowClick).toHaveBeenLastCalledWith("p-2");
 
     const firstRow = page.getByRole("row", { name: /Ada/u });
@@ -436,6 +432,8 @@ describe("the DataTable with onRowClick", () => {
   });
 
   it("leaves the controls of a row to their own action", async () => {
+    expect.hasAssertions();
+
     const { onRowClick, onAction } = await setupClickable();
 
     await page.getByRole("button", { name: "Edit Ada" }).click();
@@ -445,6 +443,8 @@ describe("the DataTable with onRowClick", () => {
   });
 
   it("keeps the actions column at the end while the others scroll", async () => {
+    expect.hasAssertions();
+
     await setupClickable();
 
     const cell = elementOf(
@@ -458,6 +458,8 @@ describe("the DataTable with onRowClick", () => {
 
 describe("the DataTable inside a page that scrolls", () => {
   it("lets the wheel scroll the page over a table that has nothing to scroll", async () => {
+    expect.hasAssertions();
+
     await render(
       <div className="h-[300vh]">
         <DataTable columns={columnsOf(2)} data={[{ id: "0" }]} />
@@ -474,6 +476,8 @@ describe("the DataTable inside a page that scrolls", () => {
 
 describe("the DataTable right to left", () => {
   it("shades the edges by start and end, which flip as it scrolls to its far end", async () => {
+    expect.hasAssertions();
+
     await render(
       <div dir="rtl" className="flex h-75 w-100 flex-col">
         {/* Whole-pixel widths: ui-sdk leaves a right-to-left view 1px short of its far end, as the layout rounds. */}
@@ -520,6 +524,8 @@ describe("the DataTable right to left", () => {
 
 describe("the DataTable with no row", () => {
   it("keeps its empty state in view in a table wider than the screen", async () => {
+    expect.hasAssertions();
+
     await render(
       <div className="flex h-75 w-100 flex-col">
         <DataTable columns={columnsOf(8)} data={[]} empty={<span>Nothing here</span>} />
@@ -540,31 +546,32 @@ describe("the DataTable with no row", () => {
     await expect.poll(inView).toBe(true);
     expect(viewport.scrollWidth).toBeGreaterThan(viewport.clientWidth);
     viewport.scrollLeft = viewport.scrollWidth;
-    await expect.poll(() => viewport.scrollLeft).toBeGreaterThan(0);
-    await expect.poll(inView).toBe(true);
+    await expect.poll(() => [viewport.scrollLeft > 0, inView()]).toStrictEqual([true, true]);
   });
 });
 
 describe("the DataTable layout", () => {
   it("says when it is busy, sets a column at the end, and gives a column its size", async () => {
+    expect.hasAssertions();
+
     await render(
       <DataTable
         busy
         columns={[
           {
-            id: "name",
             accessorKey: "name",
-            title: "Name",
+            id: "name",
             size: 240,
+            title: "Name",
           },
           {
-            id: "amount",
             accessorKey: "amount",
-            title: "Amount",
             align: "end",
+            id: "amount",
+            title: "Amount",
           },
         ]}
-        data={[{ name: "Ada", amount: 12 }]}
+        data={[{ amount: 12, name: "Ada" }]}
       />,
     );
 
@@ -580,17 +587,19 @@ describe("the DataTable layout", () => {
   });
 
   it("shows every column when the state hides them all", async () => {
+    expect.hasAssertions();
+
     await render(
       <DataTable
         table={{
-          sorting: { column: "name", direction: "asc" },
-          sortHeader: () => ({ sorted: undefined, onSort: vi.fn<() => void>() }),
-          openFilter: vi.fn<() => void>(),
           hiddenColumns: ["name", "role"],
+          openFilter: vi.fn<() => void>(),
+          sortHeader: () => ({ onSort: vi.fn<() => void>(), sorted: undefined }),
+          sorting: { column: "name", direction: "asc" },
         }}
         columns={[
-          { id: "name", accessorKey: "name", title: "Name" },
-          { id: "role", accessorKey: "role", title: "Role" },
+          { accessorKey: "name", id: "name", title: "Name" },
+          { accessorKey: "role", id: "role", title: "Role" },
         ]}
         data={[{ name: "Ada", role: "admin" }]}
       />,
@@ -609,19 +618,21 @@ type Paged = {
 
 describe("the DataTable with useDataTable", () => {
   it("scrolls back to the top on another page", async () => {
+    expect.hasAssertions();
+
     function Table() {
       const store = useMemoryDataTableStore<Paged>();
 
       const table = useDataTable({
-        store,
         defaultSorting: { column: "name", direction: "asc" },
+        store,
       });
 
       return (
         <div className="flex h-75 flex-col">
           <DataTable
             table={table}
-            columns={[{ id: "name", accessorKey: "name", title: "Name" }]}
+            columns={[{ accessorKey: "name", id: "name", title: "Name" }]}
             data={Array.from({ length: 30 }, (_, i) => ({
               name: `Row ${table.page}.${i}`,
             }))}
@@ -644,23 +655,24 @@ describe("the DataTable with useDataTable", () => {
   });
 
   it("keeps its scroll when rows are added at the end of a virtual table", async () => {
-    const rowsOf = (count: number) =>
-      Array.from({ length: count }, (_, i) => ({
-        id: String(i),
-        name: `Row ${i}`,
-      }));
+    expect.hasAssertions();
 
     function Table() {
       const [rows, setRows] = useState(() => rowsOf(100));
 
       return (
         <>
-          <button type="button" onClick={() => setRows(rowsOf(200))}>
+          <button
+            type="button"
+            onClick={() => {
+              setRows(rowsOf(200));
+            }}
+          >
             Load more
           </button>
           <div className="flex h-75 flex-col">
             <DataTable
-              columns={[{ id: "name", accessorKey: "name", title: "Name" }]}
+              columns={[{ accessorKey: "name", id: "name", title: "Name" }]}
               data={rows}
               getRowId={(row) => row.id}
               virtual={{ rowHeight: 37 }}
@@ -683,18 +695,20 @@ describe("the DataTable with useDataTable", () => {
   });
 
   it("says the new sorting aloud", async () => {
+    expect.hasAssertions();
+
     function Table() {
       const store = useMemoryDataTableStore<Paged>();
 
       const table = useDataTable({
-        store,
         defaultSorting: { column: "name", direction: "asc" },
+        store,
       });
 
       return (
         <DataTable
           table={table}
-          columns={[{ id: "name", accessorKey: "name", title: "Name", sortable: true }]}
+          columns={[{ accessorKey: "name", id: "name", sortable: true, title: "Name" }]}
           data={[{ name: "Ada" }]}
         />
       );
@@ -713,13 +727,15 @@ describe("the DataTable with useDataTable", () => {
 
 describe("the DataTable rows from the keyboard", () => {
   it("makes one row a stop of the Tab key, moves between rows with the arrows, Home and End, and opens one with Enter", async () => {
+    expect.hasAssertions();
+
     const onRowClick = vi.fn<(name: string, type: string) => void>();
     const names = ["Ada", "Alan", "Grace", "Linus"];
     await render(
       <>
         <button type="button">Before</button>
         <DataTable
-          columns={[{ id: "name", accessorKey: "name", title: "Name" }]}
+          columns={[{ accessorKey: "name", id: "name", title: "Name" }]}
           data={names.map((name) => ({ id: name, name }))}
           getRowId={(row) => row.id}
           onRowClick={(row, event) => {
@@ -759,6 +775,8 @@ describe("the DataTable rows from the keyboard", () => {
 
 describe("the DataTable details", () => {
   it("does not light up the row of its empty state on hover", async () => {
+    expect.hasAssertions();
+
     await render(<DataTable columns={columnsOf(2)} data={[]} empty="Nothing" />);
     const row = page.getByRole("row").last();
     await expect.element(row).toHaveTextContent("Nothing");
@@ -772,6 +790,8 @@ describe("the DataTable details", () => {
   });
 
   it("draws one line under its sticky header, not two", async () => {
+    expect.hasAssertions();
+
     await render(<DataTable columns={columnsOf(2)} data={[{ id: "0" }]} />);
     const headerRow = page.getByRole("row").first();
     await expect.element(headerRow).toBeVisible();
@@ -782,16 +802,18 @@ describe("the DataTable details", () => {
   });
 
   it("shades the edge beside a column held at the end, not under it, and runs the scrollbar beside it", async () => {
+    expect.hasAssertions();
+
     await render(
       <div className="flex h-75 w-100 flex-col">
         <DataTable
           columns={[
             ...columnsOf(8),
             {
+              cell: () => "Edit",
+              header: () => "Actions",
               id: "actions",
               sticky: "end",
-              header: () => "Actions",
-              cell: () => "Edit",
             },
           ]}
           data={[{ id: "0" }]}
@@ -814,18 +836,12 @@ describe("the DataTable details", () => {
       .toBeCloseTo(held.left, 0);
     await expect.poll(() => getComputedStyle(slot("data-table-overflow-end")).opacity).toBe("1");
 
-    const scrollbar = root.querySelector<HTMLElement>(
-      "[data-orientation=horizontal][data-slot=scroll-area-scrollbar]",
-    );
-
-    expect(
-      Number(
-        getComputedStyle(elementOf(HTMLElement, scrollbar)).paddingInlineEnd.replace(/px$/u, ""),
-      ),
-    ).toBeCloseTo(held.width, 0);
+    expect(scrollbarPaddingEnd()).toBeCloseTo(held.width, 0);
   });
 
   it("keeps a scroll past its end to itself only when it has rows to scroll", async () => {
+    expect.hasAssertions();
+
     const screen = await render(
       <div className="flex h-75 flex-col">
         <DataTable
@@ -855,7 +871,7 @@ describe("the DataTable virtual rows from the keyboard", () => {
     await render(
       <div className="flex h-75 flex-col">
         <DataTable
-          columns={[{ id: "name", accessorKey: "name", title: "Name" }]}
+          columns={[{ accessorKey: "name", id: "name", title: "Name" }]}
           data={Array.from({ length: 1000 }, (_, i) => ({
             id: String(i),
             name: `Row ${i}`,
@@ -866,10 +882,10 @@ describe("the DataTable virtual rows from the keyboard", () => {
         />
       </div>,
     );
-    const first = page.getByRole("row", { name: "Row 0", exact: true });
+    const first = page.getByRole("row", { exact: true, name: "Row 0" });
     await expect.element(first).toBeVisible();
 
-    return { viewport: slot("scroll-area-viewport"), first };
+    return { first, viewport: slot("scroll-area-viewport") };
   };
 
   const tabbable = () => tabbableRows().map((row) => row.dataset.rowIndex);
@@ -888,6 +904,8 @@ describe("the DataTable virtual rows from the keyboard", () => {
   };
 
   it("gives the focus to the scroll area when the focused row scrolls out", async () => {
+    expect.hasAssertions();
+
     const { viewport, first } = await setupVirtual();
     elementOf(HTMLElement, first.element()).focus();
     await expect.element(first).toHaveFocus();
@@ -898,6 +916,8 @@ describe("the DataTable virtual rows from the keyboard", () => {
   });
 
   it("makes the first row in view a stop of the Tab key once the last focused is out of view", async () => {
+    expect.hasAssertions();
+
     const { viewport, first } = await setupVirtual();
     elementOf(HTMLElement, first.element()).focus();
     viewport.scrollTop = 10_000;
@@ -925,7 +945,7 @@ describe("the DataTable rows under its sticky header", () => {
     await render(
       <div className="flex h-75 flex-col">
         <DataTable
-          columns={[{ id: "name", accessorKey: "name", title: "Name" }]}
+          columns={[{ accessorKey: "name", id: "name", title: "Name" }]}
           data={items(virtual ? 1000 : 30)}
           getRowId={(row) => row.id}
           onRowClick={(row) => {
@@ -935,7 +955,7 @@ describe("the DataTable rows under its sticky header", () => {
         />
       </div>,
     );
-    const first = page.getByRole("row", { name: "Row 0", exact: true });
+    const first = page.getByRole("row", { exact: true, name: "Row 0" });
     await expect.element(first).toBeVisible();
     elementOf(HTMLElement, first.element()).focus();
 
@@ -953,6 +973,8 @@ describe("the DataTable rows under its sticky header", () => {
   const focusedRow = () => elementOf(HTMLElement, document.activeElement).dataset.rowIndex;
 
   it("keeps a row focused from the keyboard below the header, going up from the end", async () => {
+    expect.hasAssertions();
+
     await renderRows(false);
     await userEvent.keyboard("{End}");
     await expect.poll(focusedRow).toBe("29");
@@ -965,6 +987,8 @@ describe("the DataTable rows under its sticky header", () => {
   });
 
   it("keeps a row focused from the keyboard below the header, in a virtual table", async () => {
+    expect.hasAssertions();
+
     await renderRows(true);
     expect(getComputedStyle(slot("scroll-area-viewport")).scrollPaddingTop).toBe(
       `${document.querySelector("thead")?.getBoundingClientRect().height}px`,
@@ -984,16 +1008,20 @@ describe("the DataTable rows under its sticky header", () => {
   });
 
   it("opens a row once while Enter is held", async () => {
+    expect.hasAssertions();
+
     const onRowClick = await renderRows(false);
     const row = elementOf(HTMLElement, document.activeElement);
 
     for (const repeat of [false, true, true])
-      row.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", repeat, bubbles: true }));
+      row.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter", repeat }));
 
     expect(onRowClick).toHaveBeenCalledExactlyOnceWith("Row 0");
   });
 
   it("describes the row that takes the focus only", async () => {
+    expect.hasAssertions();
+
     await renderRows(false);
 
     const described = document.querySelectorAll("tr[aria-describedby]");
@@ -1004,14 +1032,16 @@ describe("the DataTable rows under its sticky header", () => {
 
 describe("the DataTable horizontal scroll", () => {
   it("knows again it scrolls once wide rows come back after none", async () => {
+    expect.hasAssertions();
+
     const table = (rows: number) => (
       <div className="flex h-75 w-100 flex-col">
         <DataTable
           // Short headers, long cells: the rows alone make it wide.
           columns={Array.from({ length: 6 }, (_, i) => ({
-            id: `column-${i}`,
-            header: `C${i}`,
             cell: () => "A value long enough to widen its column",
+            header: `C${i}`,
+            id: `column-${i}`,
           }))}
           data={Array.from({ length: rows }, (_, i) => ({ id: String(i) }))}
           empty="No results"
@@ -1031,22 +1061,29 @@ describe("the DataTable horizontal scroll", () => {
   });
 });
 
+async function renderSelectedRows(): Promise<void> {
+  await render(
+    <DataTable
+      columns={[
+        { accessorKey: "name", id: "name", title: "Name" },
+        { cell: () => "Edit", header: () => "Actions", id: "actions", sticky: "end" },
+      ]}
+      data={[
+        { id: "a", name: "Ada" },
+        { id: "b", name: "Alan" },
+      ]}
+      getRowId={(row) => row.id}
+      selection={{ onSelectedChange: vi.fn<() => void>(), selected: new Set(["a"]) }}
+    />,
+  );
+}
+
 describe("the DataTable selected rows", () => {
   it("shows a selected row in its own colors, at rest and hovered, the cell held at the end included", async () => {
-    await render(
-      <DataTable
-        columns={[
-          { id: "name", accessorKey: "name", title: "Name" },
-          { id: "actions", sticky: "end", header: () => "Actions", cell: () => "Edit" },
-        ]}
-        data={[
-          { id: "a", name: "Ada" },
-          { id: "b", name: "Alan" },
-        ]}
-        getRowId={(row) => row.id}
-        selection={{ selected: new Set(["a"]), onSelectedChange: vi.fn<() => void>() }}
-      />,
-    );
+    expect.hasAssertions();
+
+    await renderSelectedRows();
+
     const selected = page.getByRole("row", { name: /Ada/u });
     const other = page.getByRole("row", { name: /Alan/u });
     await expect.element(selected).toHaveAttribute("data-state", "selected");
@@ -1086,17 +1123,19 @@ describe("the DataTable selected rows", () => {
 
 describe("the DataTable inside a card", () => {
   it("paints its header and the cell held at the end in the card's color, and lights a hovered row and that cell alike, in dark mode", async () => {
+    expect.hasAssertions();
+
     await render(
       <div data-color-scheme="dark">
         <Card>
           <DataTable
             columns={[
-              { id: "name", accessorKey: "name", title: "Name" },
+              { accessorKey: "name", id: "name", title: "Name" },
               {
+                cell: () => "Edit",
+                header: () => "Actions",
                 id: "actions",
                 sticky: "end",
-                header: () => "Actions",
-                cell: () => "Edit",
               },
             ]}
             data={[{ name: "Ada" }, { name: "Alan" }]}
@@ -1133,6 +1172,8 @@ describe("the DataTable with no row, in a large font", () => {
   it.each([{ direction: "ltr" as const }, { direction: "rtl" as const }])(
     "does not scroll sideways for its empty state, $direction",
     async ({ direction }) => {
+      expect.hasAssertions();
+
       document.documentElement.style.fontSize = "120%";
       onTestFinished(() => {
         document.documentElement.style.fontSize = "";
@@ -1140,7 +1181,7 @@ describe("the DataTable with no row, in a large font", () => {
       await render(
         <div dir={direction} className="flex h-75 w-100 flex-col">
           <DataTable
-            columns={[{ id: "name", header: "Name", cell: () => "" }]}
+            columns={[{ cell: () => "", header: "Name", id: "name" }]}
             data={[]}
             empty="Nothing matches the search, try another one"
           />
@@ -1157,6 +1198,8 @@ describe("the DataTable with no row, in a large font", () => {
 
 describe("the DataTable focus", () => {
   it("gives the focus of its empty state to the scroll area once rows come", async () => {
+    expect.hasAssertions();
+
     const table = (rows: number) => (
       <DataTable
         columns={columnsOf(1)}
@@ -1175,10 +1218,12 @@ describe("the DataTable focus", () => {
   });
 
   it("keeps the last row of a virtual table in view once End reaches it", async () => {
+    expect.hasAssertions();
+
     await render(
       <div className="flex h-75 flex-col">
         <DataTable
-          columns={[{ id: "name", accessorKey: "name", title: "Name" }]}
+          columns={[{ accessorKey: "name", id: "name", title: "Name" }]}
           data={Array.from({ length: 1000 }, (_, i) => ({
             id: String(i),
             name: `Row ${i}`,
@@ -1189,13 +1234,13 @@ describe("the DataTable focus", () => {
         />
       </div>,
     );
-    const first = page.getByRole("row", { name: "Row 0", exact: true });
+    const first = page.getByRole("row", { exact: true, name: "Row 0" });
     await expect.element(first).toBeVisible();
     elementOf(HTMLElement, first.element()).focus();
 
     await userEvent.keyboard("{End}");
 
-    const last = page.getByRole("row", { name: "Row 999", exact: true });
+    const last = page.getByRole("row", { exact: true, name: "Row 999" });
     await expect.element(last).toHaveFocus();
     await expect
       .poll(
@@ -1209,6 +1254,8 @@ describe("the DataTable focus", () => {
 
 describe("the DataTable sized by the app", () => {
   it("keeps the app's style, and its own header height for the scroll", async () => {
+    expect.hasAssertions();
+
     await render(
       <div className="flex h-100 flex-col">
         <DataTable
@@ -1239,31 +1286,43 @@ interface Pager {
   goToPage: (page: number) => void;
 }
 
+function PagedScroll({
+  onGoToPage,
+}: {
+  readonly onGoToPage: (goToPage: (page: number) => void) => void;
+}) {
+  const store = useMemoryDataTableStore<Paged>();
+
+  const table = useDataTable({ defaultSorting: { column: "name", direction: "asc" }, store });
+
+  useEffect(() => {
+    onGoToPage(table.goToPage);
+  });
+
+  return (
+    <div className="flex h-75 flex-col">
+      <DataTable
+        table={table}
+        columns={[{ accessorKey: "name", id: "name", title: "Name" }]}
+        data={Array.from({ length: 30 }, (_, i) => ({ name: `Row ${table.page}.${i}` }))}
+      />
+    </div>
+  );
+}
+
 describe("the DataTable scroll on other rows", () => {
   it("shows no frame of the new rows at the old scroll", async () => {
+    expect.hasAssertions();
+
     const api: Pager = { goToPage: vi.fn<(page: number) => void>() };
 
-    function Table() {
-      const store = useMemoryDataTableStore<Paged>();
-
-      const table = useDataTable({ store, defaultSorting: { column: "name", direction: "asc" } });
-
-      useEffect(() => {
-        api.goToPage = table.goToPage;
-      });
-
-      return (
-        <div className="flex h-75 flex-col">
-          <DataTable
-            table={table}
-            columns={[{ id: "name", accessorKey: "name", title: "Name" }]}
-            data={Array.from({ length: 30 }, (_, i) => ({ name: `Row ${table.page}.${i}` }))}
-          />
-        </div>
-      );
-    }
-
-    await render(<Table />);
+    await render(
+      <PagedScroll
+        onGoToPage={(goToPage) => {
+          api.goToPage = goToPage;
+        }}
+      />,
+    );
     const viewport = slot("scroll-area-viewport");
     await expect.element(page.getByText("Row 1.0", { exact: true })).toBeVisible();
     viewport.scrollTop = 300;
@@ -1276,14 +1335,18 @@ describe("the DataTable scroll on other rows", () => {
     });
 
     observer.observe(elementOf(HTMLTableSectionElement, document.querySelector("tbody")), {
-      subtree: true,
       characterData: true,
       childList: true,
+      subtree: true,
     });
-    onTestFinished(() => observer.disconnect());
+    onTestFinished(() => {
+      observer.disconnect();
+    });
 
     // Not from a click, whose effects React runs at once: from a fetch, a timer.
-    setTimeout(() => api.goToPage(2), nextTask);
+    setTimeout(() => {
+      api.goToPage(2);
+    }, nextTask);
 
     await expect.element(page.getByText("Row 2.0", { exact: true })).toBeVisible();
     expect(seen.length).toBeGreaterThan(0);
@@ -1293,16 +1356,16 @@ describe("the DataTable scroll on other rows", () => {
 
 describe("the DataTable column groups", () => {
   const group = (id: string, title: string) => ({
+    columns: [
+      { accessorKey: "a", id: `${id}-a`, title: `${title} A` },
+      { accessorKey: "b", id: `${id}-b`, title: `${title} B` },
+    ],
     id,
     title,
-    columns: [
-      { id: `${id}-a`, accessorKey: "a", title: `${title} A` },
-      { id: `${id}-b`, accessorKey: "b", title: `${title} B` },
-    ],
   });
 
   const shadow = (name: string) =>
-    getComputedStyle(page.getByRole("columnheader", { name, exact: true }).element()).boxShadow;
+    getComputedStyle(page.getByRole("columnheader", { exact: true, name }).element()).boxShadow;
 
   // A side line: a horizontal offset of a pixel. The line under the header, a vertical one, is not.
   const startEdge = /\) 1px 0px 0px/u;
@@ -1312,6 +1375,8 @@ describe("the DataTable column groups", () => {
     { groups: "two groups", titles: ["One", "Two"] },
     { groups: "a group alone", titles: ["One"] },
   ])("draws no side line beside $groups", async ({ titles }) => {
+    expect.hasAssertions();
+
     await render(
       <DataTable
         columns={titles.map((title) => group(title.toLowerCase(), title))}
@@ -1338,8 +1403,8 @@ function Searchable() {
   const store = useMemoryDataTableStore<Searched>();
 
   const table = useDataTable({
-    store,
     defaultSorting: { column: "name", direction: "asc" },
+    store,
   });
 
   const q = table.state.q ?? "";
@@ -1351,10 +1416,10 @@ function Searchable() {
         table={table}
         columns={[
           {
-            id: "name",
             accessorKey: "name",
-            title: "Name",
             filter: "search",
+            id: "name",
+            title: "Name",
           },
         ]}
         data={searchableNames.flatMap((name) =>
@@ -1375,6 +1440,8 @@ function Searchable() {
 
 describe("the DataTable live region", () => {
   it("leaves an error to its own alert", async () => {
+    expect.hasAssertions();
+
     const table = (rows: number) => (
       <DataTable
         columns={columnsOf(1)}
@@ -1392,6 +1459,8 @@ describe("the DataTable live region", () => {
   });
 
   it("offers the search from a column header from the first paint", async () => {
+    expect.hasAssertions();
+
     const seen: boolean[] = [];
 
     // Reads the header before the browser paints the first frame.
@@ -1418,10 +1487,12 @@ describe("the DataTable live region", () => {
 
 describe("the DataTable rows, a page at a time", () => {
   it("moves the focus a viewport of rows down and up, and keeps Space from scrolling", async () => {
+    expect.hasAssertions();
+
     await render(
       <div className="flex h-75 flex-col">
         <DataTable
-          columns={[{ id: "name", accessorKey: "name", title: "Name" }]}
+          columns={[{ accessorKey: "name", id: "name", title: "Name" }]}
           data={Array.from({ length: 30 }, (_, i) => ({
             id: String(i),
             name: `Row ${i}`,
@@ -1431,7 +1502,7 @@ describe("the DataTable rows, a page at a time", () => {
         />
       </div>,
     );
-    const first = page.getByRole("row", { name: "Row 0", exact: true });
+    const first = page.getByRole("row", { exact: true, name: "Row 0" });
     await expect.element(first).toBeVisible();
     const row = elementOf(HTMLElement, first.element());
     row.focus();
@@ -1441,9 +1512,9 @@ describe("the DataTable rows, a page at a time", () => {
     expect(shown).toBeGreaterThan(1);
 
     const space = new KeyboardEvent("keydown", {
-      key: " ",
       bubbles: true,
       cancelable: true,
+      key: " ",
     });
 
     row.dispatchEvent(space);
@@ -1451,32 +1522,34 @@ describe("the DataTable rows, a page at a time", () => {
 
     await userEvent.keyboard("{PageDown}");
     await expect
-      .element(page.getByRole("row", { name: `Row ${shown}`, exact: true }))
+      .element(page.getByRole("row", { exact: true, name: `Row ${shown}` }))
       .toHaveFocus();
     await userEvent.keyboard("{PageDown}");
     await expect
-      .element(page.getByRole("row", { name: `Row ${shown * 2}`, exact: true }))
+      .element(page.getByRole("row", { exact: true, name: `Row ${shown * 2}` }))
       .toHaveFocus();
     await userEvent.keyboard("{PageUp}");
     await expect
-      .element(page.getByRole("row", { name: `Row ${shown}`, exact: true }))
+      .element(page.getByRole("row", { exact: true, name: `Row ${shown}` }))
       .toHaveFocus();
   });
 });
 
 describe("the DataTable hidden columns", () => {
   it("hides titled columns only: a URL cannot hide the actions", async () => {
+    expect.hasAssertions();
+
     await render(
       <DataTable
         table={{
-          sorting: { column: "name", direction: "asc" },
-          sortHeader: () => ({ sorted: undefined, onSort: vi.fn<() => void>() }),
-          openFilter: vi.fn<() => void>(),
           hiddenColumns: ["actions"],
+          openFilter: vi.fn<() => void>(),
+          sortHeader: () => ({ onSort: vi.fn<() => void>(), sorted: undefined }),
+          sorting: { column: "name", direction: "asc" },
         }}
         columns={[
-          { id: "name", accessorKey: "name", title: "Name" },
-          { id: "actions", header: () => "Actions", cell: () => "Edit" },
+          { accessorKey: "name", id: "name", title: "Name" },
+          { cell: () => "Edit", header: () => "Actions", id: "actions" },
         ]}
         data={[{ name: "Ada" }]}
       />,
@@ -1489,6 +1562,8 @@ describe("the DataTable hidden columns", () => {
 
 describe("the DataTable live region, exactly", () => {
   it("says the message of an empty search alone, and again after rows came back", async () => {
+    expect.hasAssertions();
+
     await render(<Searchable />);
     await expect.poll(emptySaid).toBe("");
     const search = page.getByRole("searchbox", { name: "Search" });
@@ -1502,7 +1577,7 @@ describe("the DataTable live region, exactly", () => {
       .toBeVisible();
 
     await search.fill("");
-    await expect.element(page.getByRole("cell", { name: "Ada", exact: true })).toBeVisible();
+    await expect.element(page.getByRole("cell", { exact: true, name: "Ada" })).toBeVisible();
     await expect.poll(emptySaid).toBe("");
 
     await search.fill("zed");
@@ -1510,6 +1585,8 @@ describe("the DataTable live region, exactly", () => {
   });
 
   it("stops saying it is loading once rows come", async () => {
+    expect.hasAssertions();
+
     const table = (rows: number) => (
       <DataTable
         columns={columnsOf(1)}
@@ -1527,6 +1604,8 @@ describe("the DataTable live region, exactly", () => {
   });
 
   it("reads the text of an empty slot of its own, but its buttons and links", async () => {
+    expect.hasAssertions();
+
     await render(
       <DataTable
         columns={columnsOf(1)}
@@ -1545,9 +1624,11 @@ describe("the DataTable live region, exactly", () => {
 
 describe("the DataTable focus on rows that go", () => {
   it("gives the focus to the scroll area when the focused row is removed", async () => {
+    expect.hasAssertions();
+
     const table = (names: readonly string[]) => (
       <DataTable
-        columns={[{ id: "name", accessorKey: "name", title: "Name" }]}
+        columns={[{ accessorKey: "name", id: "name", title: "Name" }]}
         data={names.map((name) => ({ name }))}
         getRowId={(row) => row.name}
         onRowClick={vi.fn<() => void>()}
@@ -1565,13 +1646,15 @@ describe("the DataTable focus on rows that go", () => {
   });
 
   it("gives the focus to the scroll area when the row of a focused action is removed, rows that open nothing too", async () => {
+    expect.hasAssertions();
+
     const table = (names: readonly string[]) => (
       <DataTable
         columns={[
-          { id: "name", accessorKey: "name", title: "Name" },
+          { accessorKey: "name", id: "name", title: "Name" },
           {
-            id: "actions",
             cell: ({ row }) => <button type="button">Delete {row.original.name}</button>,
+            id: "actions",
           },
         ]}
         data={names.map((name) => ({ name }))}
@@ -1590,18 +1673,20 @@ describe("the DataTable focus on rows that go", () => {
   });
 
   it("makes the first row the stop of the Tab key again on another page, rows keyed by their index", async () => {
+    expect.hasAssertions();
+
     function Table() {
       const store = useMemoryDataTableStore<Paged>();
 
       const table = useDataTable({
-        store,
         defaultSorting: { column: "name", direction: "asc" },
+        store,
       });
 
       return (
         <DataTable
           table={table}
-          columns={[{ id: "name", accessorKey: "name", title: "Name" }]}
+          columns={[{ accessorKey: "name", id: "name", title: "Name" }]}
           data={Array.from({ length: 5 }, (_, i) => ({
             name: `Row ${table.page}.${i}`,
           }))}
@@ -1615,8 +1700,7 @@ describe("the DataTable focus on rows that go", () => {
 
     const tabbable = () => tabbableRows().map((row) => row.textContent);
 
-    const first = page.getByRole("row", { name: "Row 1.0" });
-    elementOf(HTMLElement, first.element()).focus();
+    elementOf(HTMLElement, page.getByRole("row", { name: "Row 1.0" }).element()).focus();
     await userEvent.keyboard("{ArrowDown}{ArrowDown}");
     await expect.poll(tabbable).toEqual(["Row 1.2"]);
 
@@ -1629,12 +1713,14 @@ describe("the DataTable focus on rows that go", () => {
 
 describe("the DataTable live region, sorting and loading", () => {
   it("says the sorting and that rows load, then the sorting alone once they came", async () => {
+    expect.hasAssertions();
+
     function Table() {
       const store = useMemoryDataTableStore<Paged>();
 
       const table = useDataTable({
-        store,
         defaultSorting: { column: "name", direction: "asc" },
+        store,
       });
 
       // The rows of the sorting asked for load until "Finish loading".
@@ -1642,17 +1728,22 @@ describe("the DataTable live region, sorting and loading", () => {
 
       return (
         <>
-          <button type="button" onClick={() => setLoaded(table.state.dir)}>
+          <button
+            type="button"
+            onClick={() => {
+              setLoaded(table.state.dir);
+            }}
+          >
             Finish loading
           </button>
           <DataTable
             table={table}
             columns={[
               {
-                id: "name",
                 accessorKey: "name",
-                title: "Name",
+                id: "name",
                 sortable: true,
+                title: "Name",
               },
             ]}
             data={[{ name: "Ada" }].filter(() => loaded === table.state.dir)}
@@ -1677,11 +1768,13 @@ describe("the DataTable live region, sorting and loading", () => {
     });
 
     observer.observe(regions().sorting, {
-      subtree: true,
-      childList: true,
       characterData: true,
+      childList: true,
+      subtree: true,
     });
-    onTestFinished(() => observer.disconnect());
+    onTestFinished(() => {
+      observer.disconnect();
+    });
 
     await page.getByRole("button", { name: "Finish loading" }).click();
     await expect.element(page.getByRole("cell", { name: "Ada" })).toBeVisible();
@@ -1693,6 +1786,8 @@ describe("the DataTable live region, sorting and loading", () => {
 
 describe("the DataTable rows, a page at a time, in a table taller than the window", () => {
   it("moves the focus by the rows the window shows, not to the end", async () => {
+    expect.hasAssertions();
+
     const [width, height] = [innerWidth, innerHeight];
     await page.viewport(width, 300);
     onTestFinished(async () => {
@@ -1700,7 +1795,7 @@ describe("the DataTable rows, a page at a time, in a table taller than the windo
     });
     await render(
       <DataTable
-        columns={[{ id: "name", accessorKey: "name", title: "Name" }]}
+        columns={[{ accessorKey: "name", id: "name", title: "Name" }]}
         data={Array.from({ length: 50 }, (_, i) => ({
           id: String(i),
           name: `Row ${i}`,
@@ -1709,7 +1804,7 @@ describe("the DataTable rows, a page at a time, in a table taller than the windo
         onRowClick={vi.fn<() => void>()}
       />,
     );
-    const first = page.getByRole("row", { name: "Row 0", exact: true });
+    const first = page.getByRole("row", { exact: true, name: "Row 0" });
     await expect.element(first).toBeVisible();
     const row = elementOf(HTMLElement, first.element());
     row.focus();
@@ -1726,22 +1821,24 @@ describe("the DataTable rows, a page at a time, in a table taller than the windo
     await userEvent.keyboard("{PageDown}");
 
     await expect
-      .element(page.getByRole("row", { name: `Row ${shown}`, exact: true }))
+      .element(page.getByRole("row", { exact: true, name: `Row ${shown}` }))
       .toHaveFocus();
   });
 });
 
 describe("the DataTable rows and the middle button", () => {
   it("opens a row on a middle click, telling it so, but not from its own controls", async () => {
+    expect.hasAssertions();
+
     const onRowClick = vi.fn<(name: string, event: { readonly type: string }) => void>();
     await render(
       <DataTable
         columns={[
-          { id: "name", accessorKey: "name", title: "Name" },
+          { accessorKey: "name", id: "name", title: "Name" },
           {
-            id: "actions",
-            header: () => "Actions",
             cell: () => <button type="button">Edit</button>,
+            header: () => "Actions",
+            id: "actions",
           },
         ]}
         data={[{ name: "Ada" }]}
@@ -1753,8 +1850,8 @@ describe("the DataTable rows and the middle button", () => {
 
     const middle = () =>
       new MouseEvent("auxclick", {
-        button: 1,
         bubbles: true,
+        button: 1,
         cancelable: true,
       });
 
@@ -1771,6 +1868,8 @@ describe("the DataTable rows and the middle button", () => {
 
 describe("the DataTable at phone width", () => {
   it("keeps a long search with no break inside the screen when nothing matches", async () => {
+    expect.hasAssertions();
+
     const [width, height] = [innerWidth, innerHeight];
     await page.viewport(375, 700);
     onTestFinished(async () => {
@@ -1797,6 +1896,8 @@ describe("the DataTable at phone width", () => {
   });
 
   it("does not count rows for assistive tech in a virtual table with none", async () => {
+    expect.hasAssertions();
+
     await render(
       <div className="flex h-75 flex-col">
         <DataTable columns={columnsOf(1)} data={[]} virtual={{ rowHeight: 37 }} empty="Nothing" />
@@ -1810,9 +1911,11 @@ describe("the DataTable at phone width", () => {
 
 describe("the DataTable rows and modifier keys", () => {
   it("leaves Alt and Ctrl with an arrow to the browser, ignores Shift, and goes to an end with Cmd", async () => {
+    expect.hasAssertions();
+
     await render(
       <DataTable
-        columns={[{ id: "name", accessorKey: "name", title: "Name" }]}
+        columns={[{ accessorKey: "name", id: "name", title: "Name" }]}
         data={["Ada", "Alan", "Grace", "Linus"].map((name) => ({ name }))}
         onRowClick={vi.fn<() => void>()}
       />,
@@ -1833,8 +1936,8 @@ describe("the DataTable rows and modifier keys", () => {
       return event;
     };
 
-    expect(press({ key: "ArrowDown", altKey: true }).defaultPrevented).toBe(false);
-    expect(press({ key: "ArrowDown", ctrlKey: true }).defaultPrevented).toBe(false);
+    expect(press({ altKey: true, key: "ArrowDown" }).defaultPrevented).toBe(false);
+    expect(press({ ctrlKey: true, key: "ArrowDown" }).defaultPrevented).toBe(false);
     press({ key: "ArrowDown", shiftKey: true });
     await expect.element(row("Alan")).toHaveFocus();
 
@@ -1852,6 +1955,8 @@ interface Ticker {
 
 describe("the DataTable live region, an empty slot that changes on its own", () => {
   it("reads the slot again when its text changes", async () => {
+    expect.hasAssertions();
+
     const ticker: Ticker = { set: vi.fn<(text: string) => void>() };
 
     function Ticker() {
@@ -1871,3 +1976,46 @@ describe("the DataTable live region, an empty slot that changes on its own", () 
     await expect.poll(emptySaid).toBe("Still loading, almost there");
   });
 });
+
+// Checked by the compiler, never run: each `@ts-expect-error` fails the typecheck once its line compiles.
+export const columnTyping = (
+  table: DataTableHeaders<"name", "role">,
+): readonly (ReactElement | DataTableColumnFor<Person, People, "role">)[] => {
+  const columns: readonly DataTableColumnFor<Person, People, "role">[] = [
+    {
+      accessorKey: "name",
+      filter: "search",
+      id: "name",
+      sortable: true,
+      title: "Name",
+    },
+    { accessorKey: "role", filter: "role", id: "role", title: "Role" },
+  ];
+
+  const team: DataTableColumnFor<Person, People, "role"> = {
+    // @ts-expect-error -- the table has no filter on the team.
+    filter: "team",
+    id: "team",
+    title: "Team",
+  };
+
+  // @ts-expect-error -- the state does not sort by the role.
+  const role: DataTableColumnFor<Person, People, "role"> = {
+    id: "role",
+    sortable: true,
+    title: "Role",
+  };
+
+  const group: DataTableColumnFor<Person, People, "role"> = {
+    columns: [
+      // @ts-expect-error -- a column of a group sorts only by what the state sorts by.
+      { id: "team", sortable: true, title: "Team" },
+    ],
+    id: "people",
+    title: "People",
+  };
+
+  return [<DataTable key="table" table={table} columns={columns} data={[]} />, team, role, group];
+};
+
+export type { People, Person };

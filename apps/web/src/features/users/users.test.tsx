@@ -1,33 +1,35 @@
 import type { Role, User } from "@quack/contracts/identity/user";
 import { defaultPageSize } from "@quack/contracts/pagination/paginated";
 import { elementOf } from "@quack/ui/testing/dom";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import { renderApp, testUser } from "#/testing/render-app.tsx";
 import type { ApiHandler, RenderAppOptions } from "#/testing/render-app.tsx";
 
+vi.setConfig({ testTimeout: 15_000 });
+
 type EncodedUser = typeof User.Encoded;
 
-const admin = testUser({ id: "user-admin", email: "admin@quack.dev", role: "admin" });
+const admin = testUser({ email: "admin@quack.dev", id: "user-admin", role: "admin" });
 
 const user = (n: number, role: Role = "user") =>
-  testUser({ id: `user-${n}`, email: `user-${n}@quack.dev`, role, onboardedAt: null });
+  testUser({ email: `user-${n}@quack.dev`, id: `user-${n}`, onboardedAt: null, role });
 
 const ada = testUser({
-  id: "user-ada",
   email: "ada@quack.dev",
-  role: "admin",
-  status: "suspended",
+  id: "user-ada",
   onboardedAt: "2026-01-02T00:00:00.000Z",
   profile: {
-    firstName: "Ada",
-    lastName: "Lovelace",
     avatarUrl: null,
-    jobTitle: "Analyst",
-    team: "engineering",
     country: "GB",
+    firstName: "Ada",
+    jobTitle: "Analyst",
+    lastName: "Lovelace",
+    team: "engineering",
   },
+  role: "admin",
+  status: "suspended",
 });
 
 type Endpoint = "list" | "get" | "update" | "remove";
@@ -57,25 +59,17 @@ const usersApi = (...initial: readonly EncodedUser[]) => {
   const overrides: Partial<Record<Endpoint, ApiHandler>> = {};
 
   const answer: Record<Endpoint, ApiHandler> = {
+    get: (request) => {
+      const found = users.find((one) => one.id === idOf(request));
+
+      return found === undefined ? notFound(idOf(request)) : Response.json(found);
+    },
     list: (request) => {
       const { searchParams } = new URL(request.url);
       const size = Number(searchParams.get("pageSize"));
       const start = (Number(searchParams.get("page")) - 1) * size;
 
       return Response.json({ items: users.slice(start, start + size), total: users.length });
-    },
-    get: (request) => {
-      const found = users.find((one) => one.id === idOf(request));
-
-      return found === undefined ? notFound(idOf(request)) : Response.json(found);
-    },
-    update: async (request) => {
-      const id = idOf(request);
-      const changes = (await request.json()) as Partial<EncodedUser>;
-      users = users.map((one) => (one.id === id ? { ...one, ...changes } : one));
-      const found = users.find((one) => one.id === id);
-
-      return found === undefined ? notFound(id) : Response.json(found);
     },
     remove: (request) => {
       const id = idOf(request);
@@ -86,12 +80,20 @@ const usersApi = (...initial: readonly EncodedUser[]) => {
 
       return new Response(null, { status: 204 });
     },
+    update: async (request) => {
+      const id = idOf(request);
+      const changes = (await request.json()) as Partial<EncodedUser>;
+      users = users.map((one) => (one.id === id ? { ...one, ...changes } : one));
+      const found = users.find((one) => one.id === id);
+
+      return found === undefined ? notFound(id) : Response.json(found);
+    },
   };
 
   const handler: ApiHandler = async (request) => {
     const endpoint = endpointOf(request);
     const body: unknown = endpoint === "update" ? await request.clone().json() : undefined;
-    requests.push({ endpoint, url: new URL(request.url), body });
+    requests.push({ body, endpoint, url: new URL(request.url) });
 
     return await (overrides[endpoint] ?? answer[endpoint])(request);
   };
@@ -105,12 +107,14 @@ const usersApi = (...initial: readonly EncodedUser[]) => {
       return await answer[endpoint](request);
     };
 
-    return () => release.resolve();
+    return () => {
+      release.resolve();
+    };
   };
 
   const sent = (endpoint: Endpoint) => requests.filter((request) => request.endpoint === endpoint);
 
-  return { handler, answer, overrides, hold, sent };
+  return { answer, handler, hold, overrides, sent };
 };
 
 type UsersApi = ReturnType<typeof usersApi>;
@@ -137,7 +141,7 @@ const nextPage = () => pagination().getByRole("link", { name: "Next" });
 
 const sortOf = (column: string) =>
   page
-    .getByRole("button", { name: column, exact: true })
+    .getByRole("button", { exact: true, name: column })
     .element()
     .closest("th")
     ?.getAttribute("aria-sort");
@@ -148,8 +152,13 @@ const lastQuery = (api: UsersApi) => api.sent("list").at(-1)?.url.searchParams;
 
 const openUser = async (api: UsersApi, id = ada.id) => await open(`/admin/users/${id}`, api);
 
+async function confirmSuspension(): Promise<void> {
+  await page.getByRole("button", { name: "Suspend" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Suspend user" }).click();
+}
+
 /** The heading of the User in the page, not the title of its top bar. */
-const userHeading = (name: string) => page.getByRole("heading", { name, level: 2 });
+const userHeading = (name: string) => page.getByRole("heading", { level: 2, name });
 
 const summary = () => page.getByRole("region", { name: "Summary" });
 
@@ -209,6 +218,8 @@ const scrollerOfTable = () =>
 
 describe("the Users page", () => {
   it("says it is loading while the users are on their way", async () => {
+    expect.hasAssertions();
+
     const api = twoPages();
     const release = api.hold("list");
     await open("/admin/users", api);
@@ -218,9 +229,11 @@ describe("the Users page", () => {
   });
 
   it("lists the email and the Role of each user of the page", async () => {
+    expect.hasAssertions();
+
     await open("/admin/users", twoPages());
 
-    await expect.element(page.getByRole("heading", { name: "Users", level: 1 })).toBeVisible();
+    await expect.element(page.getByRole("heading", { level: 1, name: "Users" })).toBeVisible();
     const first = page.getByRole("row").filter({ hasText: "user-1@quack.dev" });
     await expect.element(first.getByRole("cell", { name: "Admin" })).toBeVisible();
     const other = page.getByRole("row").filter({ hasText: "user-2@quack.dev" });
@@ -230,6 +243,8 @@ describe("the Users page", () => {
   });
 
   it("links to each page by its number, and marks the current one", async () => {
+    expect.hasAssertions();
+
     const { router } = await open("/admin/users", twoPages());
     await expect
       .element(pagination().getByRole("link", { name: "Page 1" }))
@@ -243,18 +258,24 @@ describe("the Users page", () => {
   });
 
   it("counts the users in its footer", async () => {
+    expect.hasAssertions();
+
     await open("/admin/users", twoPages());
 
     await expect.element(page.getByText(`Page 1 of 2, ${total} users`)).toBeVisible();
   });
 
   it("counts the users found in its footer once filtered", async () => {
+    expect.hasAssertions();
+
     await open("/admin/users?q=duck", twoPages());
 
     await expect.element(page.getByText(`Page 1 of 2, ${total} users found`)).toBeVisible();
   });
 
   it("keeps the rest of the search when it changes page", async () => {
+    expect.hasAssertions();
+
     const { router } = await open("/admin/users?page=2&q=duck", twoPages());
     await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
 
@@ -265,6 +286,8 @@ describe("the Users page", () => {
   });
 
   it("asks the API for the page of the URL", async () => {
+    expect.hasAssertions();
+
     const api = twoPages();
     await open("/admin/users?page=2", api);
 
@@ -275,6 +298,8 @@ describe("the Users page", () => {
   });
 
   it("links to the next and the previous page through the URL", async () => {
+    expect.hasAssertions();
+
     const { router } = await open("/admin/users", twoPages());
     await expect.element(previous()).toHaveAttribute("aria-disabled", "true");
 
@@ -291,6 +316,8 @@ describe("the Users page", () => {
   });
 
   it("keeps the page shown while the next one is on its way", async () => {
+    expect.hasAssertions();
+
     const api = twoPages();
     await open("/admin/users", api);
     await expect.element(page.getByText("user-1@quack.dev")).toBeVisible();
@@ -309,6 +336,8 @@ describe("the Users page", () => {
   });
 
   it("shows the first page for a page that is not a page number", async () => {
+    expect.hasAssertions();
+
     await open("/admin/users?page=abc", twoPages());
 
     await expect.element(page.getByText("user-1@quack.dev")).toBeVisible();
@@ -317,6 +346,8 @@ describe("the Users page", () => {
   });
 
   it("marks the first page current when the URL names it", async () => {
+    expect.hasAssertions();
+
     await open("/admin/users?page=1", twoPages());
 
     await expect.element(page.getByText("user-1@quack.dev")).toBeVisible();
@@ -324,6 +355,8 @@ describe("the Users page", () => {
   });
 
   it("keeps the focus in the pagination when Next leads to the last page", async () => {
+    expect.hasAssertions();
+
     await open("/admin/users", twoPages());
     await expect.element(page.getByText("user-1@quack.dev")).toBeVisible();
 
@@ -335,6 +368,8 @@ describe("the Users page", () => {
   });
 
   it("keeps the focus in the pagination when Previous leads to the first page", async () => {
+    expect.hasAssertions();
+
     await open("/admin/users?page=2", twoPages());
     await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
 
@@ -346,12 +381,14 @@ describe("the Users page", () => {
   });
 
   it("adds a filter on the Role from its header, and keeps the Role chosen in the URL", async () => {
+    expect.hasAssertions();
+
     const api = twoPages();
     const { router } = await open("/admin/users?page=2", api);
     await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
     api.overrides.list = () => Response.json({ items: [user(1, "admin")], total: 1 });
 
-    await page.getByRole("button", { name: "Role", exact: true }).click();
+    await page.getByRole("button", { exact: true, name: "Role" }).click();
     await page.getByRole("menuitem", { name: "Filter" }).click();
     await page.getByRole("menuitemradio", { name: "Admin" }).click();
 
@@ -363,8 +400,10 @@ describe("the Users page", () => {
   });
 
   it("keeps the Role filter it adds until it is removed, even without a Role", async () => {
+    expect.hasAssertions();
+
     await open("/admin/users", twoPages());
-    await page.getByRole("button", { name: "Role", exact: true }).click();
+    await page.getByRole("button", { exact: true, name: "Role" }).click();
     await page.getByRole("menuitem", { name: "Filter" }).click();
     await expect.element(page.getByRole("menuitemradio", { name: "Admin" })).toBeVisible();
 
@@ -374,6 +413,8 @@ describe("the Users page", () => {
   });
 
   it("removes the Role filter, and hands the focus to the search", async () => {
+    expect.hasAssertions();
+
     const { router } = await open("/admin/users?role=admin&q=user", twoPages());
 
     await page.getByRole("button", { name: "Remove the Role filter" }).click();
@@ -384,9 +425,11 @@ describe("the Users page", () => {
   });
 
   it.each(["Email", "Name"])("filters by %s from its header in the search", async (column) => {
+    expect.hasAssertions();
+
     await open("/admin/users", twoPages());
 
-    await page.getByRole("button", { name: column, exact: true }).click();
+    await page.getByRole("button", { exact: true, name: column }).click();
     await page.getByRole("menuitem", { name: "Filter" }).click();
 
     await expect
@@ -395,6 +438,8 @@ describe("the Users page", () => {
   });
 
   it("says no user has the Role of a filter that finds none", async () => {
+    expect.hasAssertions();
+
     await open("/admin/users?role=admin", none());
 
     await expect
@@ -403,8 +448,10 @@ describe("the Users page", () => {
   });
 
   it("hides a Role filter that loses its value when going back", async () => {
+    expect.hasAssertions();
+
     const { router } = await open("/admin/users", twoPages());
-    await page.getByRole("button", { name: "Role", exact: true }).click();
+    await page.getByRole("button", { exact: true, name: "Role" }).click();
     await page.getByRole("menuitem", { name: "Filter" }).click();
     await page.getByRole("menuitemradio", { name: "Admin" }).click();
     await expect.element(page.getByRole("button", { name: "Role: Admin" })).toBeVisible();
@@ -418,9 +465,11 @@ describe("the Users page", () => {
   });
 
   it("selects the search from the Email column, so typing replaces it", async () => {
+    expect.hasAssertions();
+
     await open("/admin/users?q=duck", twoPages());
 
-    await page.getByRole("button", { name: "Email", exact: true }).click();
+    await page.getByRole("button", { exact: true, name: "Email" }).click();
     await page.getByRole("menuitem", { name: "Filter" }).click();
 
     const searchbox = page.getByRole("searchbox");
@@ -430,6 +479,8 @@ describe("the Users page", () => {
   });
 
   it("adds a filter from the button next to the search", async () => {
+    expect.hasAssertions();
+
     const api = twoPages();
     const { router } = await open("/admin/users", api);
 
@@ -443,6 +494,8 @@ describe("the Users page", () => {
   });
 
   it("hides the button once every filter is shown", async () => {
+    expect.hasAssertions();
+
     await open("/admin/users?status=active&role=user&team=design&onboarded=true", twoPages());
 
     await expect.element(page.getByRole("button", { name: "Onboarded: Yes" })).toBeVisible();
@@ -450,6 +503,8 @@ describe("the Users page", () => {
   });
 
   it("shows the Profile, the Status, and the dates of a User, and Never for one who never signed in", async () => {
+    expect.hasAssertions();
+
     await open("/admin/users", usersApi(ada, user(2)));
 
     const row = page.getByRole("row").filter({ hasText: "ada@quack.dev" });
@@ -467,40 +522,46 @@ describe("the Users page", () => {
   });
 
   it.each([
-    { title: "Last sign-in", orderBy: "lastSignInAt" },
-    { title: "Onboarded", orderBy: "onboardedAt" },
-    { title: "Created", orderBy: "createdAt" },
+    { orderBy: "lastSignInAt", title: "Last sign-in" },
+    { orderBy: "onboardedAt", title: "Onboarded" },
+    { orderBy: "createdAt", title: "Created" },
   ])("sorts by the date $title from its header", async ({ title, orderBy }) => {
+    expect.hasAssertions();
+
     const api = twoPages();
     const { router } = await open("/admin/users", api);
     await expect.element(page.getByText("user-1@quack.dev")).toBeVisible();
 
-    await page.getByRole("button", { name: title, exact: true }).click();
+    await page.getByRole("button", { exact: true, name: title }).click();
     await page.getByRole("menuitemradio", { name: "Descending" }).click();
 
-    await expect.poll(() => router.state.location.search).toEqual({ orderBy, dir: "desc" });
+    await expect.poll(() => router.state.location.search).toEqual({ dir: "desc", orderBy });
     await expect.poll(() => sortOf(title)).toBe("descending");
     expect(lastQuery(api)?.get("orderBy")).toBe(orderBy);
   });
 
   it("offers no filter from the header of a column that has none", async () => {
+    expect.hasAssertions();
+
     await open("/admin/users", twoPages());
 
-    await page.getByRole("button", { name: "Country", exact: true }).click();
+    await page.getByRole("button", { exact: true, name: "Country" }).click();
 
     await expect.element(page.getByRole("menuitemradio", { name: "Ascending" })).toBeVisible();
     expect(page.getByRole("menuitem", { name: "Filter" }).elements()).toHaveLength(0);
   });
 
   it("filters by the status and the team from their header, and keeps both in the URL", async () => {
+    expect.hasAssertions();
+
     const api = twoPages();
     const { router } = await open("/admin/users", api);
     await expect.element(page.getByText("user-1@quack.dev")).toBeVisible();
 
-    await page.getByRole("button", { name: "Status", exact: true }).click();
+    await page.getByRole("button", { exact: true, name: "Status" }).click();
     await page.getByRole("menuitem", { name: "Filter" }).click();
     await page.getByRole("menuitemradio", { name: "Suspended" }).click();
-    await page.getByRole("button", { name: "Team", exact: true }).click();
+    await page.getByRole("button", { exact: true, name: "Team" }).click();
     await page.getByRole("menuitem", { name: "Filter" }).click();
     await page.getByRole("menuitemradio", { name: "Design" }).click();
 
@@ -514,11 +575,13 @@ describe("the Users page", () => {
   });
 
   it("filters the Users not yet onboarded from the header, and keeps it in the URL", async () => {
+    expect.hasAssertions();
+
     const api = twoPages();
     const { router } = await open("/admin/users", api);
     await expect.element(page.getByText("user-1@quack.dev")).toBeVisible();
 
-    await page.getByRole("button", { name: "Onboarded", exact: true }).click();
+    await page.getByRole("button", { exact: true, name: "Onboarded" }).click();
     await page.getByRole("menuitem", { name: "Filter" }).click();
     await page.getByRole("menuitemradio", { name: "No" }).click();
 
@@ -528,6 +591,8 @@ describe("the Users page", () => {
   });
 
   it("says no user matches the filters when none does", async () => {
+    expect.hasAssertions();
+
     await open("/admin/users?status=invited&team=sales", none());
 
     await expect
@@ -536,6 +601,8 @@ describe("the Users page", () => {
   });
 
   it("asks the API for every status and team when the URL names neither", async () => {
+    expect.hasAssertions();
+
     const api = twoPages();
     await open("/admin/users?status=deleted&team=Sales", api);
 
@@ -545,6 +612,8 @@ describe("the Users page", () => {
   });
 
   it("hides a column from the column picker, and keeps the columns hidden in the URL", async () => {
+    expect.hasAssertions();
+
     const { router } = await open("/admin/users", twoPages());
     await expect.element(headerOf("Country")).toBeVisible();
 
@@ -556,6 +625,8 @@ describe("the Users page", () => {
   });
 
   it("asks the API for the page size chosen, from the first page", async () => {
+    expect.hasAssertions();
+
     const api = twoPages();
     const { router } = await open("/admin/users?page=2", api);
     await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
@@ -569,6 +640,8 @@ describe("the Users page", () => {
   });
 
   it("opens the page of a User clicked anywhere in their row", async () => {
+    expect.hasAssertions();
+
     const { router } = await open("/admin/users", twoPages());
     const row = page.getByRole("row").filter({ hasText: "user-2@quack.dev" });
 
@@ -576,12 +649,14 @@ describe("the Users page", () => {
     await row.getByRole("cell").nth(1).click();
 
     await expect
-      .element(page.getByRole("heading", { name: "user-2@quack.dev", level: 1 }))
+      .element(page.getByRole("heading", { level: 1, name: "user-2@quack.dev" }))
       .toBeVisible();
     expect(router.state.location.pathname).toBe("/admin/users/user-2");
   });
 
   it("makes each row a link to its User, named by the User", async () => {
+    expect.hasAssertions();
+
     await open("/admin/users", usersApi(ada, user(2)));
 
     await expect
@@ -594,6 +669,8 @@ describe("the Users page", () => {
   });
 
   it("scrolls its rows under the header, and keeps the footer in the window", async () => {
+    expect.hasAssertions();
+
     await open("/admin/users", twoPages());
     await expect.element(page.getByText("user-1@quack.dev")).toBeVisible();
 
@@ -610,6 +687,8 @@ describe("the Users page", () => {
   });
 
   it("stacks the footer when the table is narrow, beside the sidebar of a wide window", async () => {
+    expect.hasAssertions();
+
     await open("/admin/users?page=5", ninePages());
     await page.viewport(800, 800);
     await expect.element(nextPage()).toBeVisible();
@@ -628,6 +707,8 @@ describe("the Users page", () => {
   });
 
   it("puts the footer on one row when the table is wide", async () => {
+    expect.hasAssertions();
+
     await open("/admin/users?page=5", ninePages());
     await expect.element(nextPage()).toBeVisible();
 
@@ -642,6 +723,8 @@ describe("the Users page", () => {
   });
 
   it("fits the pagination in the width of a phone", async () => {
+    expect.hasAssertions();
+
     await open("/admin/users?page=5", ninePages(), { viewport: "phone" });
 
     await expect.element(nextPage()).toBeVisible();
@@ -653,6 +736,8 @@ describe("the Users page", () => {
   });
 
   it("goes to the last page from a page past it, in place in the history", async () => {
+    expect.hasAssertions();
+
     const { router } = await open("/admin/users?page=9", twoPages());
 
     await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
@@ -661,6 +746,8 @@ describe("the Users page", () => {
   });
 
   it("brings each page back on Back and Forward", async () => {
+    expect.hasAssertions();
+
     const { router } = await open("/admin/users", twoPages());
     await expect
       .element(pagination().getByRole("link", { name: "Page 2" }))
@@ -681,6 +768,8 @@ describe("the Users page", () => {
   });
 
   it("leaves a click with a modifier on a page to the browser", async () => {
+    expect.hasAssertions();
+
     const { router } = await open("/admin/users", twoPages());
     const link = pagination().getByRole("link", { name: "Page 2" });
     await expect.element(link).toBeVisible();
@@ -704,6 +793,8 @@ describe("the Users page", () => {
   });
 
   it("drops a blank search from the URL in place, without a history entry", async () => {
+    expect.hasAssertions();
+
     const { router } = await open("/admin/users?q=%20&page=2", twoPages());
 
     await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
@@ -713,18 +804,22 @@ describe("the Users page", () => {
   });
 
   it("keeps the pinned columns of the URL from page to page", async () => {
+    expect.hasAssertions();
+
     const pinned = encodeURIComponent(JSON.stringify(["email"]));
     const { router } = await open(`/admin/users?pinned=${pinned}`, twoPages());
 
     await nextPage().click();
 
     await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
-    expect({ ...router.state.location.search }).toStrictEqual({ pinned: ["email"], page: 2 });
+    expect({ ...router.state.location.search }).toStrictEqual({ page: 2, pinned: ["email"] });
     router.history.back();
     await expect.poll(() => router.state.location.search).toEqual({ pinned: ["email"] });
   });
 
   it("offers to try again when the users cannot be loaded, and loads them on the retry", async () => {
+    expect.hasAssertions();
+
     const api = twoPages();
     api.overrides.list = failed;
     await open("/admin/users", api);
@@ -740,6 +835,8 @@ describe("the Users page", () => {
   });
 
   it("asks the API once the typing pauses, from the first page, and keeps the search in the URL", async () => {
+    expect.hasAssertions();
+
     const api = twoPages();
     const { router } = await open("/admin/users?page=2", api);
     await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
@@ -759,6 +856,8 @@ describe("the Users page", () => {
   });
 
   it("waits for the typing to pause before it asks the API", async () => {
+    expect.hasAssertions();
+
     const api = twoPages();
     await open("/admin/users", api);
     await expect.element(page.getByText("user-1@quack.dev")).toBeVisible();
@@ -771,6 +870,8 @@ describe("the Users page", () => {
   });
 
   it("drops the search from the URL once the field is cleared", async () => {
+    expect.hasAssertions();
+
     const { router } = await open("/admin/users?q=duck", twoPages());
     await expect.element(page.getByRole("searchbox")).toHaveValue("duck");
 
@@ -780,14 +881,15 @@ describe("the Users page", () => {
   });
 
   it("keeps a search typed then cleared in the history, one entry each: Back brings it back", async () => {
+    expect.hasAssertions();
+
     const { router } = await open("/admin/users", twoPages());
     const search = page.getByRole("searchbox");
 
     await userEvent.type(search, "duck");
     await expect.poll(() => router.state.location.search).toEqual({ q: "duck" });
     await userEvent.clear(search);
-    await expect.poll(() => router.state.location.search).toEqual({});
-    expect(router.history).toHaveLength(3);
+    await expect.poll(() => [router.state.location.search, router.history.length]).toEqual([{}, 3]);
 
     router.history.back();
     await expect.poll(() => router.state.location.search).toEqual({ q: "duck" });
@@ -795,21 +897,25 @@ describe("the Users page", () => {
   });
 
   it("says no user matches a search that finds none", async () => {
+    expect.hasAssertions();
+
     await open("/admin/users?q=duck", none());
 
     await expect.element(page.getByRole("table").getByText("No results for “duck”")).toBeVisible();
   });
 
   it("sorts by a column from its header, from the first page, and keeps the order in the URL", async () => {
+    expect.hasAssertions();
+
     const api = twoPages();
     const { router } = await open("/admin/users?page=2", api);
     await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
     await expect.poll(() => sortOf("Email")).toBe("ascending");
 
-    await page.getByRole("button", { name: "Role", exact: true }).click();
+    await page.getByRole("button", { exact: true, name: "Role" }).click();
     await page.getByRole("menuitemradio", { name: "Descending" }).click();
 
-    await expect.poll(() => router.state.location.search).toEqual({ orderBy: "role", dir: "desc" });
+    await expect.poll(() => router.state.location.search).toEqual({ dir: "desc", orderBy: "role" });
     await expect.poll(() => sortOf("Role")).toBe("descending");
     expect(sortOf("Email")).toBeNull();
     expect(lastQuery(api)?.get("orderBy")).toBe("role");
@@ -818,9 +924,11 @@ describe("the Users page", () => {
   });
 
   it("marks the order of its column in the menu of its header", async () => {
+    expect.hasAssertions();
+
     await open("/admin/users?orderBy=role&dir=desc", twoPages());
 
-    await page.getByRole("button", { name: "Role", exact: true }).click();
+    await page.getByRole("button", { exact: true, name: "Role" }).click();
 
     await expect
       .element(page.getByRole("menuitemradio", { name: "Descending" }))
@@ -831,10 +939,12 @@ describe("the Users page", () => {
   });
 
   it("leaves the default order out of the URL", async () => {
+    expect.hasAssertions();
+
     const { router } = await open("/admin/users?orderBy=role&dir=desc&q=user", twoPages());
     await expect.poll(() => sortOf("Role")).toBe("descending");
 
-    await page.getByRole("button", { name: "Email", exact: true }).click();
+    await page.getByRole("button", { exact: true, name: "Email" }).click();
     await page.getByRole("menuitemradio", { name: "Ascending" }).click();
 
     await expect.poll(() => router.state.location.search).toEqual({ q: "user" });
@@ -842,6 +952,8 @@ describe("the Users page", () => {
   });
 
   it("asks the API for the default order and every Role when the URL names neither", async () => {
+    expect.hasAssertions();
+
     const api = twoPages();
     await open("/admin/users?orderBy=id&dir=up&role=owner", api);
 
@@ -854,18 +966,22 @@ describe("the Users page", () => {
 
 describe("the page of a User", () => {
   it("asks the API for the User of the id, and names the page after them", async () => {
+    expect.hasAssertions();
+
     const api = usersApi(ada);
     await openUser(api);
 
     await expect.element(userHeading("Ada Lovelace")).toBeVisible();
     await expect
-      .element(page.getByRole("heading", { name: "Ada Lovelace", level: 1 }))
+      .element(page.getByRole("heading", { level: 1, name: "Ada Lovelace" }))
       .toBeVisible();
     expect(api.sent("get").map(({ url }) => url.pathname)).toStrictEqual(["/api/users/user-ada"]);
     await expect.poll(() => document.title).toMatch(/^Ada Lovelace/u);
   });
 
   it("says it is loading while the User is on its way", async () => {
+    expect.hasAssertions();
+
     const api = usersApi(ada);
     const release = api.hold("get");
     await openUser(api);
@@ -875,6 +991,8 @@ describe("the page of a User", () => {
   });
 
   it("shows who the User is once, then their Profile and their activity", async () => {
+    expect.hasAssertions();
+
     await openUser(usersApi(ada));
 
     await expect.element(userHeading("Ada Lovelace")).toBeVisible();
@@ -892,7 +1010,9 @@ describe("the page of a User", () => {
   });
 
   it("says a User who has not onboarded has no Profile yet", async () => {
-    await openUser(usersApi({ ...ada, profile: null, onboardedAt: null }));
+    expect.hasAssertions();
+
+    await openUser(usersApi({ ...ada, onboardedAt: null, profile: null }));
 
     await expect.element(page.getByText(/No profile yet/u)).toBeVisible();
     expect(detailOf("Onboarded")).toBe("Not yet");
@@ -901,6 +1021,8 @@ describe("the page of a User", () => {
   });
 
   it("says no User has an id the API does not know, and links to the list", async () => {
+    expect.hasAssertions();
+
     await openUser(usersApi(), "nobody");
 
     await expect.element(page.getByRole("alert").getByText("No such user")).toBeVisible();
@@ -910,6 +1032,8 @@ describe("the page of a User", () => {
   });
 
   it("offers to try again when the User cannot be loaded, and loads them on the retry", async () => {
+    expect.hasAssertions();
+
     const api = usersApi(ada);
     api.overrides.get = failed;
     await openUser(api);
@@ -924,6 +1048,8 @@ describe("the page of a User", () => {
   });
 
   it("suspends an active User once confirmed, and shows them suspended", async () => {
+    expect.hasAssertions();
+
     const api = usersApi({ ...ada, status: "active" });
     await openUser(api);
 
@@ -940,6 +1066,8 @@ describe("the page of a User", () => {
   });
 
   it("makes an admin a user at once", async () => {
+    expect.hasAssertions();
+
     const api = usersApi(ada);
     await openUser(api);
 
@@ -950,6 +1078,8 @@ describe("the page of a User", () => {
   });
 
   it("makes a user an admin once confirmed", async () => {
+    expect.hasAssertions();
+
     const api = usersApi({ ...ada, role: "user" });
     await openUser(api);
 
@@ -962,6 +1092,8 @@ describe("the page of a User", () => {
   });
 
   it("offers neither to suspend nor to reactivate an invited User", async () => {
+    expect.hasAssertions();
+
     await openUser(usersApi({ ...ada, status: "invited" }));
 
     await expect.element(page.getByRole("button", { name: "Remove admin" })).toBeVisible();
@@ -969,6 +1101,8 @@ describe("the page of a User", () => {
   });
 
   it("offers no change to the Admin looking at their own page", async () => {
+    expect.hasAssertions();
+
     await openUser(usersApi(admin), admin.id);
 
     await expect.element(userHeading(admin.email)).toBeVisible();
@@ -976,6 +1110,8 @@ describe("the page of a User", () => {
   });
 
   it("offers no other change while one runs", async () => {
+    expect.hasAssertions();
+
     const api = usersApi(ada);
     await openUser(api);
     const release = api.hold("update");
@@ -990,6 +1126,8 @@ describe("the page of a User", () => {
   });
 
   it("says so beside the buttons when a change fails", async () => {
+    expect.hasAssertions();
+
     const api = usersApi(ada);
     api.overrides.update = failed;
     await openUser(api);
@@ -1000,6 +1138,8 @@ describe("the page of a User", () => {
   });
 
   it("stops saying a change failed once another one starts", async () => {
+    expect.hasAssertions();
+
     const api = usersApi(ada);
     api.overrides.update = failed;
     await openUser(api);
@@ -1013,6 +1153,8 @@ describe("the page of a User", () => {
   });
 
   it("suspends nobody when the confirmation is cancelled", async () => {
+    expect.hasAssertions();
+
     const api = usersApi({ ...ada, status: "active" });
     await openUser(api);
 
@@ -1024,13 +1166,15 @@ describe("the page of a User", () => {
   });
 
   it("keeps the confirmation open while its request runs, and lets nothing else be pressed", async () => {
+    expect.hasAssertions();
+
     const api = usersApi({ ...ada, status: "active" });
     await openUser(api);
     const release = api.hold("update");
 
-    await page.getByRole("button", { name: "Suspend" }).click();
+    await confirmSuspension();
+
     const dialog = page.getByRole("alertdialog");
-    await dialog.getByRole("button", { name: "Suspend user" }).click();
 
     await expect.element(dialog.getByRole("button", { name: "Suspend user" })).toBeDisabled();
     await expect.element(dialog.getByRole("button", { name: "Cancel" })).toBeDisabled();
@@ -1039,6 +1183,8 @@ describe("the page of a User", () => {
   });
 
   it("keeps the confirmation open and says so when the suspension fails, then forgets it once closed", async () => {
+    expect.hasAssertions();
+
     const api = usersApi({ ...ada, status: "active" });
     api.overrides.update = failed;
     await openUser(api);
@@ -1056,6 +1202,8 @@ describe("the page of a User", () => {
   });
 
   it("succeeds when the confirmation is tried again after a failure", async () => {
+    expect.hasAssertions();
+
     const api = usersApi({ ...ada, status: "active" });
     api.overrides.update = failed;
     await openUser(api);
@@ -1072,6 +1220,8 @@ describe("the page of a User", () => {
   });
 
   it("deletes a User once confirmed, and leads back to the Users table, without them", async () => {
+    expect.hasAssertions();
+
     const api = usersApi(ada, user(2));
     const { router } = await openUser(api);
 
@@ -1090,6 +1240,8 @@ describe("the page of a User", () => {
   });
 
   it("keeps the User page and says so when the deletion fails", async () => {
+    expect.hasAssertions();
+
     const api = usersApi(ada);
     api.overrides.remove = failed;
     await openUser(api);
@@ -1106,6 +1258,8 @@ describe("the page of a User", () => {
   });
 
   it("leads to the Users table when another Admin deleted the User first", async () => {
+    expect.hasAssertions();
+
     const api = usersApi(ada);
     api.overrides.remove = (request) => notFound(idOf(request));
     const { router } = await openUser(api);

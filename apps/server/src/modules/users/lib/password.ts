@@ -12,7 +12,7 @@ interface Costs {
 }
 
 /** The costs OWASP recommends for argon2id: 19 MiB of memory, 2 passes, 1 lane. */
-const currentCosts: Costs = { memory: 19_456, passes: 2, parallelism: 1 };
+const currentCosts: Costs = { memory: 19_456, parallelism: 1, passes: 2 };
 const saltLength = 16;
 const tagLength = 32;
 
@@ -47,14 +47,14 @@ const parsePhc = (hash: string): Option.Option<Argon2Hash> => {
   if (saltBytes === undefined || tagBytes === undefined) return Option.none();
 
   return Option.some({
-    costs: { memory: Number(memory), passes: Number(passes), parallelism: Number(parallelism) },
+    costs: { memory: Number(memory), parallelism: Number(parallelism), passes: Number(passes) },
     salt: saltBytes,
     tag: tagBytes,
   });
 };
 
 // A failure here is a runtime without Argon2id or a cost out of bounds: a defect, not a wrong password.
-const derive = Effect.fnUntraced(function* (
+const derive = Effect.fnUntraced(function* derive(
   password: Password,
   {
     costs,
@@ -66,8 +66,8 @@ const derive = Effect.fnUntraced(function* (
 
   return yield* kdf
     .derive(Kdf.argon2id(costs), new TextEncoder().encode(Redacted.value(password)), {
-      salt,
       length,
+      salt,
     })
     .pipe(Effect.orDie);
 });
@@ -76,7 +76,7 @@ const derive = Effect.fnUntraced(function* (
 const nodeCrypto = Effect.provide([NodeCrypto.layerKdf, NodeCrypto.layerSecureRandom]);
 
 // The costs travel in the PHC string, so they can be raised without breaking stored hashes.
-export const hashPassword = Effect.fn("hashPassword")(function* (password: Password) {
+export const hashPassword = Effect.fn("hashPassword")(function* hashPassword(password: Password) {
   const random = yield* SecureRandom.SecureRandom;
   const salt = yield* random.randomBytes(saltLength);
   const tag = yield* derive(password, { costs: currentCosts, length: tagLength, salt });
@@ -85,7 +85,7 @@ export const hashPassword = Effect.fn("hashPassword")(function* (password: Passw
 }, nodeCrypto);
 
 /** A hash this module cannot read is `false`, not an error. */
-export const isPasswordOf = Effect.fn("isPasswordOf")(function* (
+export const isPasswordOf = Effect.fn("isPasswordOf")(function* isPasswordOf(
   password: Password,
   storedHash: string,
 ) {

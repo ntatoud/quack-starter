@@ -30,84 +30,84 @@ const sessionModel = setup({
       readonly answer: Answer;
     }>(),
     events: {
+      /** From the browser, proven with the current password. */
+      changePassword: types<undefined>(),
+      /** With the link the last one replaced. */
+      confirmReplacedLink: types<undefined>(),
+      /** With the last link mailed. */
+      confirmReset: types<undefined>(),
+      reactivate: types<undefined>(),
+      requestReset: types<undefined>(),
       signIn: types<undefined>(),
       signInWithFormerPassword: types<undefined>(),
       signOut: types<undefined>(),
       suspend: types<undefined>(),
-      reactivate: types<undefined>(),
-      requestReset: types<undefined>(),
-      /** With the last link mailed. */
-      confirmReset: types<undefined>(),
-      /** With the link the last one replaced. */
-      confirmReplacedLink: types<undefined>(),
-      /** From the browser, proven with the current password. */
-      changePassword: types<undefined>(),
       /** The link's hour passes, far within a Session's. */
       waitAnHour: types<undefined>(),
     },
   },
 }).createFSM({
+  context: { answer: null, hasFormerPassword: false, holdsReplacedLink: false, link: "none" },
   initial: "signedOut",
-  context: { link: "none", holdsReplacedLink: false, hasFormerPassword: false, answer: null },
   states: {
-    signedOut: {
-      on: {
-        signIn: { target: "signedIn", context: { answer: "ok" } },
-        signInWithFormerPassword: { target: "signedOut", context: { answer: "refused" } },
-        suspend: { target: "suspended", context: { answer: "ok" } },
-        // Asking again makes the earlier link useless.
-        requestReset: ({ context }) => ({
-          target: "signedOut",
-          context: { link: "live", holdsReplacedLink: context.link !== "none", answer: "mailed" },
-        }),
-        confirmReset: ({ context }) =>
-          context.link === "live"
-            ? {
-                target: "signedOut",
-                context: { link: "dead", hasFormerPassword: true, answer: "ok" },
-              }
-            : { target: "signedOut", context: { answer: "refused" } },
-        confirmReplacedLink: { target: "signedOut", context: { answer: "refused" } },
-        changePassword: { target: "signedOut", context: { answer: "Unauthenticated" } },
-        waitAnHour: { target: "signedOut", context: { link: "dead", answer: "ok" } },
-      },
-    },
     signedIn: {
       on: {
-        signIn: { target: "signedIn", context: { answer: "ok" } },
-        signInWithFormerPassword: { target: "signedIn", context: { answer: "refused" } },
-        signOut: { target: "signedOut", context: { answer: "ok" } },
-        // The Session ends at its next request.
-        suspend: { target: "suspended", context: { answer: "ok" } },
-        requestReset: ({ context }) => ({
-          target: "signedIn",
-          context: { link: "live", holdsReplacedLink: context.link !== "none", answer: "mailed" },
-        }),
+        // Ends the other Sessions of the User, and keeps the browser's.
+        changePassword: { context: { answer: "ok", hasFormerPassword: true }, target: "signedIn" },
+        confirmReplacedLink: { context: { answer: "refused" }, target: "signedIn" },
         // A new password ends every Session of the User.
         confirmReset: ({ context }) =>
           context.link === "live"
             ? {
+                context: { answer: "ok", hasFormerPassword: true, link: "dead" },
                 target: "signedOut",
-                context: { link: "dead", hasFormerPassword: true, answer: "ok" },
               }
-            : { target: "signedIn", context: { answer: "refused" } },
-        confirmReplacedLink: { target: "signedIn", context: { answer: "refused" } },
-        // Ends the other Sessions of the User, and keeps the browser's.
-        changePassword: { target: "signedIn", context: { hasFormerPassword: true, answer: "ok" } },
-        waitAnHour: { target: "signedIn", context: { link: "dead", answer: "ok" } },
+            : { context: { answer: "refused" }, target: "signedIn" },
+        requestReset: ({ context }) => ({
+          context: { answer: "mailed", holdsReplacedLink: context.link !== "none", link: "live" },
+          target: "signedIn",
+        }),
+        signIn: { context: { answer: "ok" }, target: "signedIn" },
+        signInWithFormerPassword: { context: { answer: "refused" }, target: "signedIn" },
+        signOut: { context: { answer: "ok" }, target: "signedOut" },
+        // The Session ends at its next request.
+        suspend: { context: { answer: "ok" }, target: "suspended" },
+        waitAnHour: { context: { answer: "ok", link: "dead" }, target: "signedIn" },
+      },
+    },
+    signedOut: {
+      on: {
+        changePassword: { context: { answer: "Unauthenticated" }, target: "signedOut" },
+        confirmReplacedLink: { context: { answer: "refused" }, target: "signedOut" },
+        confirmReset: ({ context }) =>
+          context.link === "live"
+            ? {
+                context: { answer: "ok", hasFormerPassword: true, link: "dead" },
+                target: "signedOut",
+              }
+            : { context: { answer: "refused" }, target: "signedOut" },
+        // Asking again makes the earlier link useless.
+        requestReset: ({ context }) => ({
+          context: { answer: "mailed", holdsReplacedLink: context.link !== "none", link: "live" },
+          target: "signedOut",
+        }),
+        signIn: { context: { answer: "ok" }, target: "signedIn" },
+        signInWithFormerPassword: { context: { answer: "refused" }, target: "signedOut" },
+        suspend: { context: { answer: "ok" }, target: "suspended" },
+        waitAnHour: { context: { answer: "ok", link: "dead" }, target: "signedOut" },
       },
     },
     suspended: {
       on: {
-        signIn: { target: "suspended", context: { answer: "refused" } },
-        signInWithFormerPassword: { target: "suspended", context: { answer: "refused" } },
-        reactivate: { target: "signedOut", context: { answer: "ok" } },
-        requestReset: { target: "suspended", context: { answer: "notMailed" } },
+        changePassword: { context: { answer: "Unauthenticated" }, target: "suspended" },
+        confirmReplacedLink: { context: { answer: "refused" }, target: "suspended" },
         // Refused as a stranger's, and spent all the same.
-        confirmReset: { target: "suspended", context: { link: "dead", answer: "refused" } },
-        confirmReplacedLink: { target: "suspended", context: { answer: "refused" } },
-        changePassword: { target: "suspended", context: { answer: "Unauthenticated" } },
-        waitAnHour: { target: "suspended", context: { link: "dead", answer: "ok" } },
+        confirmReset: { context: { answer: "refused", link: "dead" }, target: "suspended" },
+        reactivate: { context: { answer: "ok" }, target: "signedOut" },
+        requestReset: { context: { answer: "notMailed" }, target: "suspended" },
+        signIn: { context: { answer: "refused" }, target: "suspended" },
+        signInWithFormerPassword: { context: { answer: "refused" }, target: "suspended" },
+        waitAnHour: { context: { answer: "ok", link: "dead" }, target: "suspended" },
       },
     },
   },

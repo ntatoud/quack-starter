@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import type { User } from "@quack/contracts/identity/user";
 import {
   Menu,
@@ -52,7 +53,7 @@ export function UserMenu({
 }: {
   currentUser: typeof User.Encoded;
   sidebarSide: "left" | "right";
-}) {
+}): ReactElement {
   const { isMobile } = useSidebar();
   const signOut = useSignOut();
 
@@ -101,7 +102,9 @@ export function UserMenu({
             <MenuItem
               closeOnSelect={false}
               disabled={signOut.isPending}
-              onSelect={() => signOut.mutate()}
+              onSelect={() => {
+                signOut.mutate();
+              }}
             >
               <LogOutIcon />
               {signOutLabel(signOut)}

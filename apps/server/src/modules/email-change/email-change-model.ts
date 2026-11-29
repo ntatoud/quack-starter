@@ -36,76 +36,76 @@ const emailChangeModel = setup({
   schemas: {
     context: types<Context>(),
     events: {
-      /** With the current password and an email no User has. */
-      request: types<undefined>(),
-      requestWithWrongPassword: types<undefined>(),
-      /** With the email of another User. */
-      requestTakenEmail: types<undefined>(),
       cancel: types<undefined>(),
       /** With the last link mailed. */
       confirm: types<undefined>(),
       /** With the link the last one replaced. */
       confirmReplacedLink: types<undefined>(),
+      /** With the current password and an email no User has. */
+      request: types<undefined>(),
+      /** With the email of another User. */
+      requestTakenEmail: types<undefined>(),
+      requestWithWrongPassword: types<undefined>(),
+      /** With the User's current email. */
+      signIn: types<undefined>(),
+      signInWithFormerEmail: types<undefined>(),
       /** Another User signs up with the pending new email. */
       takeNewEmail: types<undefined>(),
       /** The link's 24 hours pass, far within a Session's 30 days. */
       waitADay: types<undefined>(),
-      /** With the User's current email. */
-      signIn: types<undefined>(),
-      signInWithFormerEmail: types<undefined>(),
     },
   },
 }).createFSM({
-  initial: "idle",
   context: {
+    answer: null,
+    hasFormerEmail: false,
     holdsLink: false,
     holdsReplacedLink: false,
     newEmailTaken: false,
-    hasFormerEmail: false,
-    answer: null,
   },
+  initial: "idle",
   states: {
     /** No link works: `me` answers no pending email. */
     idle: {
       on: {
+        cancel: { context: { answer: "ok" }, target: "idle" },
+        confirm: { context: { answer: "refused" }, target: "idle" },
+        confirmReplacedLink: { context: { answer: "refused" }, target: "idle" },
         request: ({ context }) => ({
+          context: { answer: "ok", holdsLink: true, holdsReplacedLink: context.holdsLink },
           target: "pending",
-          context: { holdsLink: true, holdsReplacedLink: context.holdsLink, answer: "ok" },
         }),
-        requestWithWrongPassword: { target: "idle", context: { answer: "WrongPassword" } },
-        requestTakenEmail: { target: "idle", context: { answer: "EmailAlreadyTaken" } },
-        cancel: { target: "idle", context: { answer: "ok" } },
-        confirm: { target: "idle", context: { answer: "refused" } },
-        confirmReplacedLink: { target: "idle", context: { answer: "refused" } },
-        signIn: { target: "idle", context: { answer: "ok" } },
-        signInWithFormerEmail: { target: "idle", context: { answer: "refused" } },
+        requestTakenEmail: { context: { answer: "EmailAlreadyTaken" }, target: "idle" },
+        requestWithWrongPassword: { context: { answer: "WrongPassword" }, target: "idle" },
+        signIn: { context: { answer: "ok" }, target: "idle" },
+        signInWithFormerEmail: { context: { answer: "refused" }, target: "idle" },
       },
     },
     /** The last link works: `me` answers its new email as pending, and the User's email is still the former one. */
     pending: {
       on: {
-        // Asking again makes the earlier link useless.
-        request: {
-          target: "pending",
-          context: { holdsReplacedLink: true, newEmailTaken: false, answer: "ok" },
-        },
-        // A refused request leaves the pending link as it was.
-        requestWithWrongPassword: { target: "pending", context: { answer: "WrongPassword" } },
-        requestTakenEmail: { target: "pending", context: { answer: "EmailAlreadyTaken" } },
-        cancel: { target: "idle", context: { ...noLongerPending, answer: "ok" } },
+        cancel: { context: { ...noLongerPending, answer: "ok" }, target: "idle" },
         // A refused link stays spent: the User asks again.
         confirm: ({ context }) =>
           context.newEmailTaken
-            ? { target: "idle", context: { ...noLongerPending, answer: "EmailAlreadyTaken" } }
+            ? { context: { ...noLongerPending, answer: "EmailAlreadyTaken" }, target: "idle" }
             : {
+                context: { ...noLongerPending, answer: "ok", hasFormerEmail: true },
                 target: "idle",
-                context: { ...noLongerPending, hasFormerEmail: true, answer: "ok" },
               },
-        confirmReplacedLink: { target: "pending", context: { answer: "refused" } },
-        takeNewEmail: { target: "pending", context: { newEmailTaken: true, answer: "ok" } },
-        waitADay: { target: "idle", context: { ...noLongerPending, answer: "ok" } },
-        signIn: { target: "pending", context: { answer: "ok" } },
-        signInWithFormerEmail: { target: "pending", context: { answer: "refused" } },
+        confirmReplacedLink: { context: { answer: "refused" }, target: "pending" },
+        // Asking again makes the earlier link useless.
+        request: {
+          context: { answer: "ok", holdsReplacedLink: true, newEmailTaken: false },
+          target: "pending",
+        },
+        requestTakenEmail: { context: { answer: "EmailAlreadyTaken" }, target: "pending" },
+        // A refused request leaves the pending link as it was.
+        requestWithWrongPassword: { context: { answer: "WrongPassword" }, target: "pending" },
+        signIn: { context: { answer: "ok" }, target: "pending" },
+        signInWithFormerEmail: { context: { answer: "refused" }, target: "pending" },
+        takeNewEmail: { context: { answer: "ok", newEmailTaken: true }, target: "pending" },
+        waitADay: { context: { ...noLongerPending, answer: "ok" }, target: "idle" },
       },
     },
   },

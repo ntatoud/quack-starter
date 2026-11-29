@@ -15,11 +15,11 @@ export const PasswordChangePayload = Schema.Struct({
 export class IdentityApi extends HttpApiGroup.make("identity").add(
   /** Sets the new password and ends the User's other Sessions: the one that made the change stays. */
   HttpApiEndpoint.post("changePassword", "/me/password", {
-    payload: PasswordChangePayload,
     error: [
       WrongPassword.pipe(HttpApiSchema.status(400)),
       TooManyAttempts.pipe(HttpApiSchema.status(429)),
     ],
+    payload: PasswordChangePayload,
   })
     .annotate(RequiredPermission, "none")
     .middleware(Authentication),

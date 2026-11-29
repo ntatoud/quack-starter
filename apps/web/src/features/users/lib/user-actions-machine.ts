@@ -4,12 +4,12 @@ import { setup, types } from "xstate/fsm";
 // since a patch keeps every field it does not set.
 const noDialog = { schemas: { context: types<{ which?: undefined }>() } };
 
-/** The actions asked about in a dialog before they run. */
-export type Confirmed = "promote" | "suspend" | "delete";
-
 interface Asked {
   which: Confirmed;
 }
+
+/** The actions asked about in a dialog before they run. */
+export type Confirmed = "promote" | "suspend" | "delete";
 
 /**
  * The actions on a User, one at a time. A change made at once fails beside the buttons; one confirmed in a dialog
@@ -20,56 +20,56 @@ export const userActionsMachine = setup({
     events: {
       apply: types<undefined>(),
       ask: types<Asked>(),
-      dismiss: types<undefined>(),
       confirm: types<undefined>(),
-      succeeded: types<undefined>(),
+      dismiss: types<undefined>(),
       failed: types<undefined>(),
+      succeeded: types<undefined>(),
     },
   },
   states: {
-    idle: noDialog,
-    changing: noDialog,
-    changeFailed: noDialog,
     asking: { schemas: { context: types<Asked>() } },
+    changeFailed: noDialog,
+    changing: noDialog,
+    confirmFailed: { schemas: { context: types<Asked>() } },
     // Closing while the request runs would hide whether it succeeded: it takes no `dismiss`.
     confirming: { schemas: { context: types<Asked>() } },
-    confirmFailed: { schemas: { context: types<Asked>() } },
+    idle: noDialog,
   },
 }).createFSM({
-  initial: "idle",
   context: {},
+  initial: "idle",
   states: {
-    idle: {
+    asking: {
       on: {
-        apply: { target: "changing" },
-        ask: ({ event }) => ({ target: "asking", context: { which: event.which } }),
+        confirm: { target: "confirming" },
+        dismiss: { context: { which: undefined }, target: "idle" },
       },
-    },
-    changing: {
-      on: { succeeded: { target: "idle" }, failed: { target: "changeFailed" } },
     },
     changeFailed: {
       on: {
         apply: { target: "changing" },
-        ask: ({ event }) => ({ target: "asking", context: { which: event.which } }),
+        ask: ({ event }) => ({ context: { which: event.which }, target: "asking" }),
       },
     },
-    asking: {
-      on: {
-        confirm: { target: "confirming" },
-        dismiss: { target: "idle", context: { which: undefined } },
-      },
-    },
-    confirming: {
-      on: {
-        succeeded: { target: "idle", context: { which: undefined } },
-        failed: { target: "confirmFailed" },
-      },
+    changing: {
+      on: { failed: { target: "changeFailed" }, succeeded: { target: "idle" } },
     },
     confirmFailed: {
       on: {
         confirm: { target: "confirming" },
-        dismiss: { target: "idle", context: { which: undefined } },
+        dismiss: { context: { which: undefined }, target: "idle" },
+      },
+    },
+    confirming: {
+      on: {
+        failed: { target: "confirmFailed" },
+        succeeded: { context: { which: undefined }, target: "idle" },
+      },
+    },
+    idle: {
+      on: {
+        apply: { target: "changing" },
+        ask: ({ event }) => ({ context: { which: event.which }, target: "asking" }),
       },
     },
   },

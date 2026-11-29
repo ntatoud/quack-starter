@@ -3,8 +3,6 @@ import { booleanFilter, selectFilter } from "@quack/ui/data-table";
 import type { UsersSearch } from "#/features/users/lib/users-search.ts";
 import { teamOptions } from "#/features/users/lib/team-options.ts";
 
-export type UsersFilterKey = "status" | "role" | "team";
-
 type UsersFilterOptions = {
   readonly [Key in UsersFilterKey]: readonly {
     readonly value: NonNullable<UsersSearch[Key]>;
@@ -13,26 +11,28 @@ type UsersFilterOptions = {
 };
 
 const usersFilterOptions: UsersFilterOptions = {
-  status: [
-    { value: "active", label: "Active" },
-    { value: "invited", label: "Invited" },
-    { value: "suspended", label: "Suspended" },
-  ],
   role: [
-    { value: "admin", label: "Admin" },
-    { value: "user", label: "User" },
+    { label: "Admin", value: "admin" },
+    { label: "User", value: "user" },
+  ],
+  status: [
+    { label: "Active", value: "active" },
+    { label: "Invited", value: "invited" },
+    { label: "Suspended", value: "suspended" },
   ],
   team: teamOptions,
 };
 
+export type UsersFilterKey = "status" | "role" | "team";
+
 export const labelOf = <Key extends UsersFilterKey>(
   key: Key,
   value: NonNullable<UsersSearch[Key]>,
-) => usersFilterOptions[key].find((option) => option.value === value)?.label ?? value;
+): string => usersFilterOptions[key].find((option) => option.value === value)?.label ?? value;
 
 export const usersFilters = {
-  status: selectFilter({ title: "Status", options: usersFilterOptions.status }),
-  role: selectFilter({ title: "Role", options: usersFilterOptions.role }),
-  team: selectFilter({ title: "Team", options: usersFilterOptions.team }),
   onboarded: booleanFilter({ title: "Onboarded" }),
+  role: selectFilter({ options: usersFilterOptions.role, title: "Role" }),
+  status: selectFilter({ options: usersFilterOptions.status, title: "Status" }),
+  team: selectFilter({ options: usersFilterOptions.team, title: "Team" }),
 };

@@ -1,6 +1,6 @@
 import { brand } from "@quack/brand/brand";
 import { emailTheme } from "@quack/brand/email-theme";
-import type { ReactNode } from "react";
+import type { ReactNode, ReactElement } from "react";
 import {
   Body,
   Column,
@@ -17,7 +17,7 @@ import {
 
 const tailwindConfig = {
   presets: [pixelBasedPreset],
-  theme: { extend: { colors: emailTheme.colors, borderRadius: emailTheme.radii } },
+  theme: { extend: { borderRadius: emailTheme.radii, colors: emailTheme.colors } },
 };
 
 export function EmailLayout({
@@ -28,7 +28,7 @@ export function EmailLayout({
   preview: string;
   reason: string;
   children: ReactNode;
-}) {
+}): ReactElement {
   return (
     <Html lang="en">
       <Tailwind config={tailwindConfig}>

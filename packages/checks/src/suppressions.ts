@@ -1,11 +1,5 @@
 import { matchesGlob } from "node:path/posix";
 
-export interface Suppression {
-  readonly file: string;
-  readonly line: number;
-  readonly text: string;
-}
-
 // A directive opens its comment; prose that names one is no directive.
 const SUPPRESSION =
   /(?:\/\/|\/\*+|^\s*\*)\s*(?:(?:oxlint|eslint)-(?:disable|enable)|@ts-(?:ignore|nocheck|expect-error)\b|fallow-ignore|@expected-unused\b)/u;
@@ -67,6 +61,12 @@ const suppressionsOfFile = (part: string): readonly Suppression[] => {
     SUPPRESSION.test(text) && !exempt(file, text) ? [{ file, line, text: text.trim() }] : [],
   );
 };
+
+export interface Suppression {
+  readonly file: string;
+  readonly line: number;
+  readonly text: string;
+}
 
 /**
  * The suppressions a unified diff (`git diff --unified=0 --no-prefix`) adds, each on its line of the new file. An

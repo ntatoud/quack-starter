@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
@@ -6,8 +6,12 @@ import { Button } from "@quack/ui/components/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@quack/ui/components/tooltip";
 import { SettingsIcon } from "lucide-react";
 
+vi.setConfig({ testTimeout: 15_000 });
+
 describe("the Tooltip", () => {
   it("names an icon-only trigger, and shows on keyboard focus", async () => {
+    expect.hasAssertions();
+
     await render(
       <Tooltip>
         <TooltipTrigger render={<Button size="icon" />}>
@@ -30,6 +34,8 @@ describe("the Tooltip", () => {
   });
 
   it("describes a trigger that has a name", async () => {
+    expect.hasAssertions();
+
     await render(
       <Tooltip>
         <TooltipTrigger render={<Button />}>Save</TooltipTrigger>

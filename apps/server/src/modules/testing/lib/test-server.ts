@@ -1,15 +1,16 @@
 import { PgClient } from "@effect/sql-pg";
 import { Effect, Redacted, Schema } from "effect";
 import { SqlClient } from "effect/sql";
+import type { SqlError } from "effect/sql/SqlError";
 
 /** What the global setup hands the tests: the Postgres server, and the migrated database each test clones. */
-export const TestServer = Schema.Struct({ url: Schema.String, template: Schema.String });
+export const TestServer = Schema.Struct({ template: Schema.String, url: Schema.String });
 
 export type TestServer = typeof TestServer.Type;
 
 export const testServerKey = "testServer";
 
-export const databaseUrl = (serverUrl: string, database: string) => {
+export const databaseUrl = (serverUrl: string, database: string): string => {
   const url = new URL(serverUrl);
   url.pathname = `/${database}`;
 
@@ -20,15 +21,15 @@ export const databaseUrl = (serverUrl: string, database: string) => {
 export const onServer = <A, E>(
   serverUrl: string,
   statement: (sql: SqlClient.SqlClient) => Effect.Effect<A, E>,
-) =>
-  Effect.gen(function* () {
+): Effect.Effect<A, E | SqlError> =>
+  Effect.gen(function* runOnServer() {
     return yield* statement(yield* SqlClient.SqlClient);
   }).pipe(
     Effect.provide(
       PgClient.layer({
-        url: Redacted.make(databaseUrl(serverUrl, "postgres")),
-        maxConnections: 1,
         connectTimeout: "2 seconds",
+        maxConnections: 1,
+        url: Redacted.make(databaseUrl(serverUrl, "postgres")),
       }),
     ),
   );

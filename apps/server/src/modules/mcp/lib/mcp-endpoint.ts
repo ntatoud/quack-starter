@@ -59,16 +59,16 @@ const accessToken = (publicOrigin: string, endpoints: ReadonlyMap<string, HttpAp
 
   const challenge = (status: 401 | 403, ...params: readonly string[]) =>
     HttpServerResponse.empty({
-      status,
       headers: { "www-authenticate": `Bearer ${[...params, resourceMetadata].join(", ")}` },
+      status,
     });
 
   return HttpRouter.middleware(
-    Effect.gen(function* () {
+    Effect.gen(function* readBearerToken() {
       const grants = yield* Grants;
 
       return (toMcpServer) =>
-        Effect.gen(function* () {
+        Effect.gen(function* readAccessToken() {
           const { headers } = yield* HttpServerRequest.HttpServerRequest;
 
           // A page of another origin is refused before anything else: a browser sends its Origin (DNS rebinding).
@@ -100,7 +100,7 @@ const accessToken = (publicOrigin: string, endpoints: ReadonlyMap<string, HttpAp
  * tools are not `registrations` of the transport (see below), whose request services only MCP middleware meets.
  */
 const asGrantCaller = McpServer.middleware<{ provides: McpCaller }>()(
-  Effect.gen(function* () {
+  Effect.gen(function* asGrantCaller() {
     const grants = yield* Grants;
 
     return (effect, { headers }) =>
@@ -116,20 +116,20 @@ const asGrantCaller = McpServer.middleware<{ provides: McpCaller }>()(
 );
 
 export const McpEndpoint = Layer.unwrap(
-  Effect.gen(function* () {
+  Effect.gen(function* McpEndpoint() {
     const publicOrigin = yield* ServerConfig.publicOrigin;
     const tools = yield* deriveTools(Api);
     const endpoints = endpointsByTool(tools);
 
     const transport = McpServer.layerHttp({
-      name: brand.name,
-      version: "1.0.0",
-      instructions,
-      path: MCP_PATH,
-      protocols: [McpProtocol.v2026_07_28],
       // The middleware answers another origin first; the server, which refuses any origin it is not
       // told of, must still let the public one through.
       allowedOrigins: [publicOrigin],
+      instructions,
+      name: brand.name,
+      path: MCP_PATH,
+      protocols: [McpProtocol.v2026_07_28],
+      version: "1.0.0",
     }).pipe(Layer.provide(accessToken(publicOrigin, endpoints).layer));
 
     // The tools are built outside the scope of `accessToken`, which would otherwise also wrap the routes of

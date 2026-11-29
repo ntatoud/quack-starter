@@ -9,25 +9,25 @@ import {
 } from "@quack/ui/components/menu";
 
 // A radio item holds text, so each boolean goes through the text of its item.
-const valueOf = { true: true, false: false } as const;
+const valueOf = { false: false, true: true } as const;
 
 /** A filter that holds `true` or `false`, each under its label: "Yes" and "No" by default. */
 export const booleanFilter = ({
   title,
-  labels = { true: "Yes", false: "No" },
+  labels = { false: "No", true: "Yes" },
 }: {
   title: string;
   labels?: { readonly true: string; readonly false: string };
 }): DataTableFilter<boolean> => ({
-  title,
-  summary: (value) => labels[`${value}`],
   editor: ({ trigger, value, onValueChange, open, onOpenChange }) => (
     <Menu open={open} onOpenChange={onOpenChange}>
       <MenuTrigger {...trigger} />
       <MenuContent className="min-w-32">
         <MenuRadioGroup
           value={value === undefined ? null : `${value}`}
-          onValueChange={(next: keyof typeof valueOf) => onValueChange(valueOf[next])}
+          onValueChange={(next: keyof typeof valueOf) => {
+            onValueChange(valueOf[next]);
+          }}
         >
           <MenuRadioItem value="true" closeOnSelect>
             {labels.true}
@@ -36,8 +36,16 @@ export const booleanFilter = ({
             {labels.false}
           </MenuRadioItem>
         </MenuRadioGroup>
-        {value !== undefined && <ClearOptionsItem onClear={() => onValueChange()} />}
+        {value !== undefined && (
+          <ClearOptionsItem
+            onClear={() => {
+              onValueChange();
+            }}
+          />
+        )}
       </MenuContent>
     </Menu>
   ),
+  summary: (value) => labels[`${value}`],
+  title,
 });

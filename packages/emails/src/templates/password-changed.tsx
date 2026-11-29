@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { brand } from "@quack/brand/brand";
 import { Button } from "#/components/button.tsx";
 import { EmailLayout } from "#/components/email-layout.tsx";
@@ -5,12 +6,13 @@ import { Heading } from "#/components/heading.tsx";
 import { LinkFallback } from "#/components/link-fallback.tsx";
 import { Text } from "#/components/text.tsx";
 import { renderEmail } from "#/render-email.ts";
+import type { RenderedEmail } from "#/render-email.ts";
 
 interface PasswordChangedProps {
   readonly resetUrl: string;
 }
 
-export default function PasswordChangedEmail({ resetUrl }: PasswordChangedProps) {
+function PasswordChangedEmail({ resetUrl }: PasswordChangedProps): ReactElement {
   return (
     <EmailLayout
       preview="If it was not you, reset your password now."
@@ -32,7 +34,9 @@ PasswordChangedEmail.PreviewProps = {
   resetUrl: "https://quack.localhost/forgot-password",
 } satisfies PasswordChangedProps;
 
-export const passwordChanged = async (props: PasswordChangedProps) =>
+export default PasswordChangedEmail;
+
+export const passwordChanged = async (props: PasswordChangedProps): Promise<RenderedEmail> =>
   await renderEmail(
     `Your ${brand.name} password changed`,
     <PasswordChangedEmail resetUrl={props.resetUrl} />,

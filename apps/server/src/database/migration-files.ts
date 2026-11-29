@@ -1,8 +1,17 @@
 import { Array, Effect, FileSystem, Order, Path } from "effect";
 
-export const migrationsDirectory = `${import.meta.dirname}/migrations`;
-
 const NAME = /^(?<id>\d{4})_(?<name>[a-z0-9]+(?:_[a-z0-9]+)*)\.ts$/u;
+
+const exportProblems = ({ name, exports }: MigrationFile): readonly string[] => [
+  ...(Effect.isEffect(exports.default)
+    ? []
+    : [`${name} exports no default Effect: it is the migration's up.`]),
+  ...(Effect.isEffect(exports.down)
+    ? []
+    : [`${name} exports no down Effect: every migration can be reverted.`]),
+];
+
+export const migrationsDirectory = `${import.meta.dirname}/migrations`;
 
 export const parseMigrationFileName = (
   file: string,
@@ -51,20 +60,11 @@ export const loadMigrationFiles = Effect.fn("loadMigrationFiles")(function* load
   );
 });
 
-const exportProblems = ({ name, exports }: MigrationFile): readonly string[] => [
-  ...(Effect.isEffect(exports.default)
-    ? []
-    : [`${name} exports no default Effect: it is the migration's up.`]),
-  ...(Effect.isEffect(exports.down)
-    ? []
-    : [`${name} exports no down Effect: every migration can be reverted.`]),
-];
-
 export const migrationProblems = (files: readonly MigrationFile[]): readonly string[] => {
   const named = files.flatMap((file) => {
     const id = NAME.exec(file.name)?.[1];
 
-    return id === undefined ? [] : [{ id: Number(id), file }];
+    return id === undefined ? [] : [{ file, id: Number(id) }];
   });
 
   const byId = Array.groupBy(named, ({ id }) => String(id));

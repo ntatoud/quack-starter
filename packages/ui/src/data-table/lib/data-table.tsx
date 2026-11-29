@@ -13,6 +13,7 @@ import type {
   FocusEvent,
   KeyboardEvent,
   MouseEvent,
+  RefCallback,
   ReactElement,
   ReactNode,
   RefObject,
@@ -65,107 +66,6 @@ const features = tableFeatures({});
 
 const ariaSort = { asc: "ascending", desc: "descending" } as const;
 
-export type ColumnDefOf<TData extends RowData> = ColumnDef<
-  typeof features,
-  TData,
-  // The columns of one table hold values of different types.
-  any
->;
-
-// `ColumnDef` is a union of the accessor and display columns: omit from each, not from what they share.
-export type OmitEach<T, Key extends PropertyKey> = T extends unknown ? Omit<T, Key> : never;
-
-/** What the headers of a table read from it, which `useDataTable` answers. */
-export interface DataTableHeaders<Sort extends string = string, FilterKey extends string = string> {
-  readonly sorting: DataTableSorting<Sort>;
-  readonly sortHeader: (column: Sort) => {
-    sorted: SortDirection | undefined;
-    onSort: (direction: SortDirection) => void;
-  };
-  readonly openFilter: (key: FilterKey | "search") => void;
-  /** Whether a header can offer `target` as its filter: the search only while the toolbar shows one. */
-  readonly canFilter?: (target: FilterKey | "search") => boolean;
-  readonly hiddenColumns?: readonly string[];
-  /** The ids of the columns pinned at the start of the rows, in order. */
-  readonly pinnedColumns?: readonly string[];
-  /** Changes whenever other rows show (a page, a sorting, a search): the rows scroll back to the top. */
-  readonly rowsKey?: string;
-}
-
-/** How a column sits in its row, whether its header is built by the table or not. */
-export interface ColumnLayout {
-  /** `'end'`: the column stays at the end of the row while the others scroll, as narrow as its content. */
-  readonly sticky?: "end";
-  /** `true`: the column is as narrow as its content, such as the actions of a row. */
-  readonly shrink?: boolean;
-  /** `'end'`: the header and cells sit at the end, for numbers and amounts, in tabular figures. */
-  readonly align?: "start" | "end";
-  /**
-   * The width of the column, in pixels, at least: rows narrower keep it from one page to the next; a value wider than
-   * it widens the column, as cells do not wrap.
-   */
-  readonly size?: number;
-}
-
-/**
- * A column whose header the table builds from its `title`: sorted by its `id` when `sortable`, which must then be a
- * column the state sorts by, and with a shortcut to the filter `filter`, a filter of the table or `"search"`.
- */
-export type DataTableTitledColumn<
-  TData extends RowData,
-  Sort extends string = string,
-  FilterKey extends string = string,
-> = OmitEach<ColumnDefOf<TData>, "header" | "id" | "columns"> & {
-  readonly title: string;
-  readonly filter?: FilterKey | "search";
-  readonly columns?: never;
-} & ColumnLayout &
-  (
-    | { readonly id: Sort; readonly sortable: true }
-    | { readonly id: string; readonly sortable?: false }
-  );
-
-/**
- * Columns under one header, which spans them: a column split in two, or more. Its header sorts nothing, and may
- * hold a shortcut to the filter `filter`.
- */
-export interface DataTableColumnGroup<
-  TData extends RowData,
-  Sort extends string = string,
-  FilterKey extends string = string,
-> {
-  readonly id: string;
-  readonly title: string;
-  readonly columns: readonly DataTableColumn<TData, Sort, FilterKey>[];
-  readonly sortable?: never;
-  readonly filter?: FilterKey | "search";
-}
-
-/** A column: titled, its header built by the table, with a `header` of its own, or a group of columns. */
-export type DataTableColumn<
-  TData extends RowData,
-  Sort extends string = string,
-  FilterKey extends string = string,
-> =
-  | DataTableTitledColumn<TData, Sort, FilterKey>
-  | DataTableColumnGroup<TData, Sort, FilterKey>
-  | (OmitEach<ColumnDefOf<TData>, "columns"> & {
-      readonly columns?: never;
-      readonly title?: never;
-      readonly sortable?: never;
-      readonly filter?: never;
-    } & ColumnLayout);
-
-/**
- * The columns of a table over the state `S`: sorted by the columns it sorts by, filtered by its filters. A table
- * with a filter for only some fields of its state names them in `FilterKey`.
- */
-export type DataTableColumnFor<
-  TData extends RowData,
-  S extends DataTableStateValue,
-  FilterKey extends DataTableFilterKey<S> = DataTableFilterKey<S>,
-> = DataTableColumn<TData, NonNullable<S["orderBy"]>, FilterKey>;
-
 const filterOpener = (
   column: DataTableTitledColumn<RowData>,
   table: DataTableHeaders | undefined,
@@ -176,7 +76,9 @@ const filterOpener = (
     return null;
   }
 
-  return () => table.openFilter(filter);
+  return () => {
+    table.openFilter(filter);
+  };
 };
 
 function TitledHeader({
@@ -233,10 +135,10 @@ const layoutOf = <TData extends RowData>(column: ColumnDefOf<TData>, id: string)
   const layout = column as ColumnLayout;
 
   return {
-    sticky: layout.sticky === "end" ? ("end" as const) : false,
-    shrink: layout.shrink === true || id === selectColumnId,
     align: layout.align ?? "start",
+    shrink: layout.shrink === true || id === selectColumnId,
     size: layout.size,
+    sticky: layout.sticky === "end" ? ("end" as const) : false,
   };
 };
 
@@ -251,9 +153,9 @@ function SelectCell({ row }: { row: { id: string } }) {
 }
 
 const selectColumn: ColumnDefOf<RowData> = {
-  id: selectColumnId,
-  header: SelectHeader,
   cell: SelectCell,
+  header: SelectHeader,
+  id: selectColumnId,
 };
 
 // What a click on a row leaves alone: its own controls, and what renders outside it (a menu, a dialog opened from it,
@@ -283,8 +185,8 @@ const definitionOf = (column: DataTableColumn<RowData>): ColumnDefOf<RowData> =>
   if (isGroup(column))
     return {
       ...column,
-      header: column.title,
       columns: column.columns.map(definitionOf),
+      header: column.title,
     };
 
   return isTitled(column) ? { ...column, header: column.title } : column;
@@ -305,13 +207,14 @@ const titleOf = (columns: readonly DataTableColumn<RowData>[], id: string): stri
 
 /** Watches the width of an element and the height of another, in pixels. */
 const useSize = (width: RefObject<HTMLElement | null>, height: RefObject<HTMLElement | null>) => {
-  const [size, setSize] = useState({ width: 0, height: 0 });
+  const [size, setSize] = useState({ height: 0, width: 0 });
   useLayoutEffect(() => {
-    const measure = () =>
+    const measure = () => {
       setSize({
-        width: width.current?.clientWidth ?? 0,
         height: height.current?.offsetHeight ?? 0,
+        width: width.current?.clientWidth ?? 0,
       });
+    };
 
     measure();
     const observer = new ResizeObserver(measure);
@@ -320,13 +223,13 @@ const useSize = (width: RefObject<HTMLElement | null>, height: RefObject<HTMLEle
 
     if (height.current !== null) observer.observe(height.current);
 
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+    };
   }, [width, height]);
 
   return size;
 };
-
-export type RowClickEvent = MouseEvent<HTMLTableRowElement> | KeyboardEvent<HTMLTableRowElement>;
 
 /** The root of the table: with a selection, the root of its primitive (the table is named for an agent by it). */
 function TableRoot({
@@ -352,8 +255,6 @@ function TableRoot({
     />
   );
 }
-
-export type RowLink<TData> = (row: TData, props: RowLinkProps) => ReactElement;
 
 /** What the parts of the table (its headers, rows and cells) read from it, so they need no props to carry it. */
 interface View<TData extends RowData> {
@@ -436,13 +337,13 @@ function useSelectionRows<TData extends RowData>(
 
   const { selectableKey, labelsKey } = useMemo(
     () => ({
-      selectableKey: selecting
-        ? rows.flatMap((row) => ((canSelect?.(row.original) ?? true) ? [row.id] : [])).join("\n")
-        : "",
       labelsKey:
         selecting && rowLabel !== undefined
           ? JSON.stringify(rows.map((row) => rowLabel(row.original)))
           : "[]",
+      selectableKey: selecting
+        ? rows.flatMap((row) => ((canSelect?.(row.original) ?? true) ? [row.id] : [])).join("\n")
+        : "",
     }),
     [rows, selecting, canSelect, rowLabel],
   );
@@ -453,9 +354,9 @@ function useSelectionRows<TData extends RowData>(
     const names = JSON.parse(labelsKey) as readonly string[];
 
     return rows.map((row, i) => ({
-      value: row.id,
       label: names[i] === "" ? undefined : names[i],
       selectable: selectableIds.has(row.id),
+      value: row.id,
     }));
   }, [rows, selecting, selectableKey, labelsKey]);
 }
@@ -502,13 +403,13 @@ const useRowVirtualizer = (
 ) =>
   // oxlint-disable-next-line react/incompatible-library -- the hooks that read the virtualizer opt out of the compiler
   useVirtualizer({
-    enabled: virtual !== undefined,
     count: rowCount,
-    getScrollElement: () => viewport.current,
+    enabled: virtual !== undefined,
     estimateSize: () => virtual?.rowHeight ?? 0,
+    getScrollElement: () => viewport.current,
+    overscan: virtual?.overscan ?? 8,
     // The sticky header covers the top of the viewport: a row scrolled to lands below it.
     scrollPaddingStart: headerHeight,
-    overscan: virtual?.overscan ?? 8,
   });
 
 // Clickable rows are one stop of the Tab key, at the row last focused (the first at the start). In a virtual table,
@@ -588,35 +489,35 @@ function useRowsView<TData extends RowData>({
   const isVirtual = virtualizer.options.enabled;
 
   const focus = useRowFocus({
-    viewport,
-    virtualizer,
     rowCount: rows.length,
     rowsKey: headers?.rowsKey ?? rows[0]?.id,
+    viewport,
+    virtualizer,
   });
 
   return {
-    table,
-    headers,
-    pins,
-    focus,
-    viewport,
-    headerHeight,
-    headerRowCount: table.getHeaderGroups().length,
-    rowCount: rows.length,
-    virtual: isVirtual,
-    opens: onRowClick !== undefined || rowLink !== undefined,
-    selecting: selectable,
     // The checkbox column comes first, and holds no link.
     firstLinkedIndex: selectable ? 1 : 0,
+    focus,
+    headerHeight,
+    headerRowCount: table.getHeaderGroups().length,
+    headers,
     hintId: useId(),
+    onRowClick,
+    opens: onRowClick !== undefined || rowLink !== undefined,
+    pins,
+    rowCount: rows.length,
+    rowLink,
+    selecting: selectable,
     tabbableId: tabbableRowOf(rows, {
       activeRow: focus.activeRow,
       isVirtual,
       items: virtualizer.getVirtualItems(),
       scrollOffset: virtualizer.scrollOffset,
     }),
-    rowLink,
-    onRowClick,
+    table,
+    viewport,
+    virtual: isVirtual,
   };
 }
 
@@ -741,12 +642,12 @@ const clickProps = <TData extends RowData>(
   onRowClick: (row: TData, event: RowClickEvent) => void,
   row: TData,
 ) => ({
-  onClick: (event: MouseEvent<HTMLTableRowElement>) => {
-    if (isOwnClick(event)) onRowClick(row, event);
-  },
   // The middle button clicks through `auxclick`: it opens the row too, the event telling where (a new tab).
   onAuxClick: (event: MouseEvent<HTMLTableRowElement>) => {
     if (event.button === 1 && isOwnClick(event)) onRowClick(row, event);
+  },
+  onClick: (event: MouseEvent<HTMLTableRowElement>) => {
+    if (isOwnClick(event)) onRowClick(row, event);
   },
 });
 
@@ -759,23 +660,24 @@ const openRowProps = <TData extends RowData>(
   const tabbable = row.id === tabbableId;
 
   return {
-    tabIndex: tabbable ? 0 : -1,
     // Said when the focus enters the rows, not again on every row it moves to.
     "aria-describedby": tabbable ? hintId : undefined,
     onFocus: (event: FocusEvent<HTMLTableRowElement>) => {
       if (event.target === event.currentTarget) focus.setActiveRow(row.id);
     },
+    tabIndex: tabbable ? 0 : -1,
     ...(onRowClick !== undefined && rowLink === undefined && clickProps(onRowClick, row.original)),
-    onKeyDown: (event: KeyboardEvent<HTMLTableRowElement>) =>
+    onKeyDown: (event: KeyboardEvent<HTMLTableRowElement>) => {
       onRowKeyDown(event, {
-        index,
-        rowCount: view.rowCount,
-        viewport: view.viewport,
-        headerHeight: view.headerHeight,
-        selecting: view.selecting,
         focusRow: focus.focusRow,
+        headerHeight: view.headerHeight,
+        index,
         open: openRowWith(view, row),
-      }),
+        rowCount: view.rowCount,
+        selecting: view.selecting,
+        viewport: view.viewport,
+      });
+    },
   };
 };
 
@@ -797,10 +699,10 @@ function DataTableRow<TData extends RowData>({
       {...(!virtual && { ref: focus.keepRowFocus })}
       {...(opens && openRowProps(view, row, index))}
       {...(virtual && {
-        "data-index": index,
-        ref: focus.measureRow,
         // The header rows come first, and `aria-rowindex` starts at 1.
         "aria-rowindex": headerRowCount + index + 1,
+        "data-index": index,
+        ref: focus.measureRow,
       })}
     >
       {row.getAllCells().map((cell, cellIndex) => (
@@ -834,7 +736,7 @@ function TableRows<TData extends RowData>({
   totalSize: number;
   columnCount: number;
   empty: ReactNode;
-  keepFocusInTable: (node: HTMLDivElement | null) => () => void;
+  keepFocusInTable: RefCallback<HTMLDivElement>;
 }) {
   const { virtual } = useView();
 
@@ -890,12 +792,12 @@ function TableScroll({
     <ScrollAreaPrimitive
       style={
         {
-          "--header-height": `${size.height}px`,
-          "--held-start": `${heldEdges.start}px`,
-          "--held-end": `${heldEdges.end}px`,
           // The viewport less the padding of a cell; `auto` until measured (the server knows no width), so the
           // empty slot spans its cell meanwhile.
           "--empty-width": size.width > 0 ? `calc(${size.width}px - var(--spacing) * 6)` : "auto",
+          "--header-height": `${size.height}px`,
+          "--held-end": `${heldEdges.end}px`,
+          "--held-start": `${heldEdges.start}px`,
         } as CSSProperties
       }
       className="group/scroll relative flex min-h-0 flex-1 flex-col"
@@ -969,10 +871,10 @@ const rootSelection = <TData extends RowData>(
   selection !== undefined && rows !== null
     ? {
         selection: {
-          selected: selection.selected,
+          allRows,
           onSelectedChange: selection.onSelectedChange,
           rows,
-          allRows,
+          selected: selection.selected,
         },
       }
     : {};
@@ -1047,9 +949,9 @@ function useGrid<TData extends RowData>({
   const { definitions, pinned } = useColumnDefinitions(columns, headers, selectable);
 
   const table = useTable({
-    features,
     columns: definitions,
     data,
+    features,
     ...(getRowId && { getRowId }),
   });
 
@@ -1059,7 +961,7 @@ function useGrid<TData extends RowData>({
   const viewport = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLTableSectionElement>(null);
   const size = useSize(viewport, head);
-  const { pins, heldEdges } = usePinLayout({ pinned, selectable, head, hasStickyEnd });
+  const { pins, heldEdges } = usePinLayout({ hasStickyEnd, head, pinned, selectable });
 
   const virtualizer = useRowVirtualizer(virtual, {
     headerHeight: size.height,
@@ -1072,37 +974,142 @@ function useGrid<TData extends RowData>({
     headers?.sorting,
   );
 
-  const emptySlot = useEmptySlot({ viewport, rowCount: rows.length, empty });
+  const emptySlot = useEmptySlot({ empty, rowCount: rows.length, viewport });
 
   const view = useRowsView<TData>({
-    table,
-    headers,
-    pins,
-    viewport,
     headerHeight: size.height,
-    virtualizer,
-    selectable,
-    rowLink,
+    headers,
     onRowClick,
+    pins,
+    rowLink,
+    selectable,
+    table,
+    viewport,
+    virtualizer,
   });
 
   return {
-    view,
-    rows,
-    selectionRows,
+    columnCount: table.getAllLeafColumns().length,
+    emptyMessage: emptySlot.message,
     hasStickyEnd,
-    viewport,
     head,
-    size,
     heldEdges,
     items: virtualizer.getVirtualItems(),
-    totalSize: virtualizer.getTotalSize(),
-    columnCount: table.getAllLeafColumns().length,
     keepFocusInTable: emptySlot.keepFocusInTable,
+    rows,
+    selectionRows,
+    size,
     sortMessage,
-    emptyMessage: emptySlot.message,
+    totalSize: virtualizer.getTotalSize(),
+    view,
+    viewport,
   };
 }
+
+export type ColumnDefOf<TData extends RowData> = ColumnDef<
+  typeof features,
+  TData,
+  // The columns of one table hold values of different types.
+  any
+>;
+
+// `ColumnDef` is a union of the accessor and display columns: omit from each, not from what they share.
+export type OmitEach<T, Key extends PropertyKey> = T extends unknown ? Omit<T, Key> : never;
+
+/** What the headers of a table read from it, which `useDataTable` answers. */
+export interface DataTableHeaders<Sort extends string = string, FilterKey extends string = string> {
+  readonly sorting: DataTableSorting<Sort>;
+  readonly sortHeader: (column: Sort) => {
+    sorted: SortDirection | undefined;
+    onSort: (direction: SortDirection) => void;
+  };
+  readonly openFilter: (key: FilterKey | "search") => void;
+  /** Whether a header can offer `target` as its filter: the search only while the toolbar shows one. */
+  readonly canFilter?: (target: FilterKey | "search") => boolean;
+  readonly hiddenColumns?: readonly string[];
+  /** The ids of the columns pinned at the start of the rows, in order. */
+  readonly pinnedColumns?: readonly string[];
+  /** Changes whenever other rows show (a page, a sorting, a search): the rows scroll back to the top. */
+  readonly rowsKey?: string;
+}
+
+/** How a column sits in its row, whether its header is built by the table or not. */
+export interface ColumnLayout {
+  /** `'end'`: the column stays at the end of the row while the others scroll, as narrow as its content. */
+  readonly sticky?: "end";
+  /** `true`: the column is as narrow as its content, such as the actions of a row. */
+  readonly shrink?: boolean;
+  /** `'end'`: the header and cells sit at the end, for numbers and amounts, in tabular figures. */
+  readonly align?: "start" | "end";
+  /**
+   * The width of the column, in pixels, at least: rows narrower keep it from one page to the next; a value wider than
+   * it widens the column, as cells do not wrap.
+   */
+  readonly size?: number;
+}
+
+/**
+ * A column whose header the table builds from its `title`: sorted by its `id` when `sortable`, which must then be a
+ * column the state sorts by, and with a shortcut to the filter `filter`, a filter of the table or `"search"`.
+ */
+export type DataTableTitledColumn<
+  TData extends RowData,
+  Sort extends string = string,
+  FilterKey extends string = string,
+> = OmitEach<ColumnDefOf<TData>, "header" | "id" | "columns"> & {
+  readonly title: string;
+  readonly filter?: FilterKey | "search";
+  readonly columns?: never;
+} & ColumnLayout &
+  (
+    | { readonly id: Sort; readonly sortable: true }
+    | { readonly id: string; readonly sortable?: false }
+  );
+
+/**
+ * Columns under one header, which spans them: a column split in two, or more. Its header sorts nothing, and may
+ * hold a shortcut to the filter `filter`.
+ */
+export interface DataTableColumnGroup<
+  TData extends RowData,
+  Sort extends string = string,
+  FilterKey extends string = string,
+> {
+  readonly id: string;
+  readonly title: string;
+  readonly columns: readonly DataTableColumn<TData, Sort, FilterKey>[];
+  readonly sortable?: never;
+  readonly filter?: FilterKey | "search";
+}
+
+/** A column: titled, its header built by the table, with a `header` of its own, or a group of columns. */
+export type DataTableColumn<
+  TData extends RowData,
+  Sort extends string = string,
+  FilterKey extends string = string,
+> =
+  | DataTableTitledColumn<TData, Sort, FilterKey>
+  | DataTableColumnGroup<TData, Sort, FilterKey>
+  | (OmitEach<ColumnDefOf<TData>, "columns"> & {
+      readonly columns?: never;
+      readonly title?: never;
+      readonly sortable?: never;
+      readonly filter?: never;
+    } & ColumnLayout);
+
+/**
+ * The columns of a table over the state `S`: sorted by the columns it sorts by, filtered by its filters. A table
+ * with a filter for only some fields of its state names them in `FilterKey`.
+ */
+export type DataTableColumnFor<
+  TData extends RowData,
+  S extends DataTableStateValue,
+  FilterKey extends DataTableFilterKey<S> = DataTableFilterKey<S>,
+> = DataTableColumn<TData, NonNullable<S["orderBy"]>, FilterKey>;
+
+export type RowClickEvent = MouseEvent<HTMLTableRowElement> | KeyboardEvent<HTMLTableRowElement>;
+
+export type RowLink<TData> = (row: TData, props: RowLinkProps) => ReactElement;
 
 export function DataTable<
   TData extends RowData,
@@ -1174,17 +1181,17 @@ export function DataTable<
       getRowId?: (row: TData) => string;
     }
 ) &
-  Omit<ComponentProps<"div">, "children">) {
+  Omit<ComponentProps<"div">, "children">): ReactElement {
   const grid = useGrid({
-    headers: headers as DataTableHeaders | undefined,
     columns,
     data,
+    empty,
     getRowId,
+    headers: headers as DataTableHeaders | undefined,
+    onRowClick,
+    rowLink,
     selection,
     virtual,
-    rowLink,
-    onRowClick,
-    empty,
   });
 
   const { view, rows } = grid;

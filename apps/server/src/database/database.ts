@@ -1,7 +1,9 @@
 import { NodeServices } from "@effect/platform-node";
 import { PgClient, PgMigrator } from "@effect/sql-pg";
 import { Effect, Layer, Redacted, Schema, String } from "effect";
+import type { Config } from "effect";
 import type { SqlClient } from "effect/sql";
+import type { MigrationError } from "effect/sql/Migrator";
 import { isSqlError } from "effect/sql/SqlError";
 import type { SqlError } from "effect/sql/SqlError";
 
@@ -9,14 +11,7 @@ import { DatabaseConfig } from "#/config.ts";
 import type { DatabaseSettings } from "#/config.ts";
 import { migrationsDirectory } from "#/database/migration-files.ts";
 
-const DatabaseUnreachable = Schema.TaggedStruct("DatabaseUnreachable", {
-  url: Schema.String,
-  cause: Schema.Defect(),
-});
-
-export type DatabaseUnreachable = typeof DatabaseUnreachable.Type;
-
-export const withoutPassword = (url: string): string => {
+const withoutPassword = (url: string): string => {
   const parsed = URL.parse(url);
 
   if (parsed === null || !["postgres:", "postgresql:"].includes(parsed.protocol)) {
@@ -30,27 +25,34 @@ export const withoutPassword = (url: string): string => {
   return parsed.href;
 };
 
+const DatabaseUnreachable = Schema.TaggedStruct("DatabaseUnreachable", {
+  cause: Schema.Defect(),
+  url: Schema.String,
+});
+
 const refusesConnection = (error: SqlError) =>
   error.reason._tag === "ConnectionError" || error.reason._tag === "AuthenticationError";
 
 const unreachable = (url: Redacted.Redacted, cause: SqlError) =>
   refusesConnection(cause)
-    ? DatabaseUnreachable.make({ url: withoutPassword(Redacted.value(url)), cause })
+    ? DatabaseUnreachable.make({ cause, url: withoutPassword(Redacted.value(url)) })
     : cause;
 
 const connectionTo = ({ url, maxConnections }: DatabaseSettings) => ({
-  url,
   client: PgClient.layer({
-    url,
     maxConnections,
     transformQueryNames: String.camelToSnake,
     transformResultNames: String.snakeToCamel,
+    url,
   }),
+  url,
 });
 
 const connection = DatabaseConfig.pipe(Effect.map(connectionTo));
 
 const Migrations = PgMigrator.layer({ loader: PgMigrator.fromFileSystem(migrationsDirectory) });
+
+export type DatabaseUnreachable = typeof DatabaseUnreachable.Type;
 
 export function databaseUnreachableMessage(error: DatabaseUnreachable): string {
   const reason = error.cause instanceof Error ? error.cause.message : "no reason given";
@@ -58,7 +60,12 @@ export function databaseUnreachableMessage(error: DatabaseUnreachable): string {
   return `The server cannot connect to Postgres at ${error.url}: ${reason}`;
 }
 
-export const databaseAt = (config: DatabaseSettings) => {
+export const databaseAt = (
+  config: DatabaseSettings,
+): Layer.Layer<
+  PgClient.PgClient | SqlClient.SqlClient,
+  MigrationError | SqlError | DatabaseUnreachable
+> => {
   const { url, client } = connectionTo(config);
 
   return Migrations.pipe(
@@ -77,7 +84,13 @@ export const databaseAt = (config: DatabaseSettings) => {
 
 export const Database = Layer.unwrap(DatabaseConfig.pipe(Effect.map(databaseAt)));
 
-export const withDatabase = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+export const withDatabase = <A, E, R>(
+  effect: Effect.Effect<A, E, R>,
+): Effect.Effect<
+  A,
+  E | Config.ConfigError | SqlError | DatabaseUnreachable,
+  Exclude<R, PgClient.PgClient | SqlClient.SqlClient>
+> =>
   connection.pipe(
     Effect.flatMap(({ url, client }) =>
       effect.pipe(
@@ -86,3 +99,5 @@ export const withDatabase = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
       ),
     ),
   );
+
+export { withoutPassword };

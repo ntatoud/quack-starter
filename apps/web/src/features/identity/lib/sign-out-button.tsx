@@ -1,9 +1,10 @@
+import type { ReactElement } from "react";
 import { Button } from "@quack/ui/components/button";
 import { LogOutIcon } from "lucide-react";
 
 import { signOutFailed, signOutLabel, useSignOut } from "#/features/identity/lib/use-sign-out.ts";
 
-export function SignOutButton({ className }: { className?: string }) {
+export function SignOutButton({ className }: { className?: string }): ReactElement {
   const signOut = useSignOut();
 
   return (
@@ -12,7 +13,9 @@ export function SignOutButton({ className }: { className?: string }) {
         variant="destructive"
         className="w-full"
         disabled={signOut.isPending}
-        onClick={() => signOut.mutate()}
+        onClick={() => {
+          signOut.mutate();
+        }}
       >
         <LogOutIcon aria-hidden />
         {signOutLabel(signOut)}

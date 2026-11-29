@@ -3,7 +3,7 @@ import { Effect } from "effect";
 
 const { schema } = postgres();
 
-export default Effect.gen(function* () {
+export default Effect.gen(function* createUserProfiles() {
   const execute = yield* executor;
   yield* execute(
     schema
@@ -22,7 +22,7 @@ export default Effect.gen(function* () {
   );
 });
 
-export const down = Effect.gen(function* () {
+export const down = Effect.gen(function* dropTables() {
   const execute = yield* executor;
   yield* execute(schema.dropTable("user_profiles"));
 });

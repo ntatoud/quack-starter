@@ -1,27 +1,7 @@
+import type { ReactElement, ReactNode } from "react";
 import { LoaderCircleIcon, RotateCwIcon } from "lucide-react";
 
 import { MenuItem, MenuSeparator } from "@quack/ui/components/menu";
-
-export interface DataTableFilterOption<Value extends string> {
-  readonly value: Value;
-  readonly label: string;
-  /** How many rows hold it, shown next to its label. */
-  readonly count?: number | undefined;
-}
-
-/** The label of `value` among `options`, or `undefined` when they do not hold it. */
-export const labelOf = (options: readonly DataTableFilterOption<string>[], value: string) =>
-  options.find((option) => option.value === value)?.label;
-
-/** Where options that a request loads stand: on their way, or failed with a way to ask again. */
-export interface DataTableOptionsStatus {
-  /**
-   * True while the options are on their way, a retry after an error included: a failed TanStack Query keeps its
-   * error while it fetches again, so pass `isFetching`, not `isPending`.
-   */
-  readonly loading?: boolean | undefined;
-  readonly error?: { readonly retry: () => void } | undefined;
-}
 
 /**
  * Whether the options are still to come: loading with none yet, or after an error. A refetch of options already
@@ -38,6 +18,29 @@ function phaseOf(status: DataTableOptionsStatus, count: number): "failed" | "loa
   return status.error === undefined ? "loaded" : "failed";
 }
 
+export interface DataTableFilterOption<Value extends string> {
+  readonly value: Value;
+  readonly label: string;
+  /** How many rows hold it, shown next to its label. */
+  readonly count?: number | undefined;
+}
+
+/** The label of `value` among `options`, or `undefined` when they do not hold it. */
+export const labelOf = (
+  options: readonly DataTableFilterOption<string>[],
+  value: string,
+): string | undefined => options.find((option) => option.value === value)?.label;
+
+/** Where options that a request loads stand: on their way, or failed with a way to ask again. */
+export interface DataTableOptionsStatus {
+  /**
+   * True while the options are on their way, a retry after an error included: a failed TanStack Query keeps its
+   * error while it fetches again, so pass `isFetching`, not `isPending`.
+   */
+  readonly loading?: boolean | undefined;
+  readonly error?: { readonly retry: () => void } | undefined;
+}
+
 /** A value the options do not hold: not loaded yet, failed to load, or gone since the URL was written. */
 export function UnknownValue({
   value,
@@ -48,7 +51,7 @@ export function UnknownValue({
   status: DataTableOptionsStatus;
   /** How many options there are. */
   count: number;
-}) {
+}): ReactNode {
   const reason = {
     failed: "could not load",
     loaded: "not an option",
@@ -63,14 +66,14 @@ export function UnknownValue({
   );
 }
 
-export function OptionCount({ count }: { count: number | undefined }) {
+export function OptionCount({ count }: { count: number | undefined }): ReactNode {
   return count === undefined ? null : (
     <span className="ms-auto ps-3 text-xs text-muted-foreground tabular-nums">{count}</span>
   );
 }
 
 /** The item that clears a filter of options, below them. */
-export function ClearOptionsItem({ onClear }: { onClear: () => void }) {
+export function ClearOptionsItem({ onClear }: { onClear: () => void }): ReactElement {
   return (
     <>
       <MenuSeparator />
@@ -87,7 +90,7 @@ export function OptionsStatusItems({
   status: DataTableOptionsStatus;
   /** How many options there are. */
   count: number;
-}) {
+}): ReactNode {
   const empty = count === 0;
   const { error } = status;
 
@@ -141,7 +144,7 @@ export function OptionsAnnouncement({
   count: number;
   /** Whether the menu is open: a closed one has nothing to say. */
   open: boolean;
-}) {
+}): ReactElement {
   const announcement = {
     failed: "Could not load the options",
     loaded: `${count} option${count === 1 ? "" : "s"}`,

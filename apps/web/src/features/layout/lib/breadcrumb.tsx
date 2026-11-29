@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -10,7 +11,7 @@ import { Link } from "@tanstack/react-router";
 import type { LinkProps } from "@tanstack/react-router";
 import { Fragment } from "react";
 
-export interface Crumb {
+interface Crumb {
   readonly label: string;
   readonly to?: LinkProps["to"];
 }
@@ -19,13 +20,13 @@ export interface Crumb {
 const titleClassName = "min-w-0 truncate text-sm font-medium";
 
 /** The title of the page, its `h1`, after the `trail` of pages that lead to it. */
-export function AppBreadcrumb({
+function AppBreadcrumb({
   title,
   trail,
 }: {
   title: string;
   trail?: readonly Crumb[] | undefined;
-}) {
+}): ReactElement {
   if (trail === undefined || trail.length === 0) return <h1 className={titleClassName}>{title}</h1>;
 
   return (
@@ -53,3 +54,7 @@ export function AppBreadcrumb({
     </Breadcrumb>
   );
 }
+
+export { AppBreadcrumb };
+
+export type { Crumb };

@@ -13,8 +13,8 @@ export const defaultUsersSorting = { column: "email", direction: "asc" } as cons
 
 export const UsersSearch = dataTableSearchSchema({
   columns: UserOrder.literals,
+  filters: { onboarded: Schema.Boolean, role: Role, status: UserStatus, team: Team },
   pageSizes: usersPageSizes,
-  filters: { status: UserStatus, role: Role, team: Team, onboarded: Schema.Boolean },
 });
 
 export type UsersSearch = DataTableSearch<typeof UsersSearch>;

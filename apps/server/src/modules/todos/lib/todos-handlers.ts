@@ -8,14 +8,14 @@ import { Todos } from "#/modules/todos/lib/todos.ts";
 export const TodosHandlers = HttpApiBuilder.group(
   Api,
   "todos",
-  Effect.fn(function* (handlers) {
+  Effect.fn(function* TodosHandlers(handlers) {
     const todos = yield* Todos;
     const owner = CurrentUser.pipe(Effect.map(({ id }) => id));
 
     return handlers.handleAll({
-      list: () => owner.pipe(Effect.flatMap(todos.list)),
-      create: ({ payload }) => owner.pipe(Effect.flatMap((id) => todos.create(id, payload.title))),
       complete: ({ params }) => owner.pipe(Effect.flatMap((id) => todos.complete(id, params.id))),
+      create: ({ payload }) => owner.pipe(Effect.flatMap((id) => todos.create(id, payload.title))),
+      list: () => owner.pipe(Effect.flatMap(todos.list)),
       remove: ({ params }) => owner.pipe(Effect.flatMap((id) => todos.remove(id, params.id))),
     });
   }),

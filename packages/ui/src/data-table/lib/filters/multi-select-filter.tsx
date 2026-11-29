@@ -49,8 +49,64 @@ export const multiSelectFilter = <const Value extends string>({
       ...unknownOf(values),
     ] as Value[];
 
+  function toggledIn(current: readonly string[], toggled: string): Value[] {
+    return ordered(
+      current.includes(toggled)
+        ? current.filter((other) => other !== toggled)
+        : [...current, toggled],
+    );
+  }
+
   return {
-    title,
+    editor: ({ trigger, value = [], onValueChange, open, onOpenChange }) => {
+      // From the value as it is once earlier ticks land, not as this render saw it: quick ticks all count.
+      // The tick of the menu comes from this render too: a second quick tick of one option undoes the first.
+      const toggling = (toggled: string) => () => {
+        onValueChange((current = []) => toggledIn(current, toggled));
+      };
+
+      return (
+        <>
+          <Menu open={open} onOpenChange={onOpenChange}>
+            <MenuTrigger {...trigger} />
+            <MenuContent className="min-w-36">
+              <OptionsStatusItems status={status} count={options.length} />
+              {options.map((option) => (
+                <MenuCheckboxItem
+                  indicator="checkbox"
+                  key={option.value}
+                  value={option.value}
+                  checked={value.includes(option.value)}
+                  onCheckedChange={toggling(option.value)}
+                >
+                  {option.label}
+                  <OptionCount count={option.count} />
+                </MenuCheckboxItem>
+              ))}
+              {unknownOf(value).map((unknown) => (
+                <MenuCheckboxItem
+                  indicator="checkbox"
+                  key={unknown}
+                  value={unknown}
+                  checked
+                  onCheckedChange={toggling(unknown)}
+                >
+                  <UnknownValue value={unknown} status={status} count={options.length} />
+                </MenuCheckboxItem>
+              ))}
+              {value.length > 0 && (
+                <ClearOptionsItem
+                  onClear={() => {
+                    onValueChange([]);
+                  }}
+                />
+              )}
+            </MenuContent>
+          </Menu>
+          <OptionsAnnouncement status={status} count={options.length} open={open} />
+        </>
+      );
+    },
     placeholder,
     summary: (values): ReactNode => {
       const shown = ordered(values);
@@ -66,53 +122,6 @@ export const multiSelectFilter = <const Value extends string>({
         </span>
       ));
     },
-    editor: ({ trigger, value = [], onValueChange, open, onOpenChange }) => {
-      // From the value as it is once earlier ticks land, not as this render saw it: quick ticks all count.
-      // The tick of the menu comes from this render too: a second quick tick of one option undoes the first.
-      const toggle = (toggled: string) =>
-        onValueChange((current = []) =>
-          ordered(
-            current.includes(toggled)
-              ? current.filter((other) => other !== toggled)
-              : [...current, toggled],
-          ),
-        );
-
-      return (
-        <>
-          <Menu open={open} onOpenChange={onOpenChange}>
-            <MenuTrigger {...trigger} />
-            <MenuContent className="min-w-36">
-              <OptionsStatusItems status={status} count={options.length} />
-              {options.map((option) => (
-                <MenuCheckboxItem
-                  indicator="checkbox"
-                  key={option.value}
-                  value={option.value}
-                  checked={value.includes(option.value)}
-                  onCheckedChange={() => toggle(option.value)}
-                >
-                  {option.label}
-                  <OptionCount count={option.count} />
-                </MenuCheckboxItem>
-              ))}
-              {unknownOf(value).map((unknown) => (
-                <MenuCheckboxItem
-                  indicator="checkbox"
-                  key={unknown}
-                  value={unknown}
-                  checked
-                  onCheckedChange={() => toggle(unknown)}
-                >
-                  <UnknownValue value={unknown} status={status} count={options.length} />
-                </MenuCheckboxItem>
-              ))}
-              {value.length > 0 && <ClearOptionsItem onClear={() => onValueChange([])} />}
-            </MenuContent>
-          </Menu>
-          <OptionsAnnouncement status={status} count={options.length} open={open} />
-        </>
-      );
-    },
+    title,
   };
 };

@@ -8,4 +8,4 @@ export const {
   Root: SelectionBarRoot,
   Status: SelectionBarStatus,
   Bar: SelectionBarBar,
-} = createParts(selectionBar, { status: "span", bar: "div" });
+} = createParts(selectionBar, { bar: "div", status: "span" });

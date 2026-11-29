@@ -16,8 +16,8 @@ export interface Caller {
 
 /** The caller of a Session: the User, with every Permission of their Role. */
 export const sessionCaller = (user: User): Caller => ({
-  user,
   permissions: rolePermissions(user.role),
+  user,
 });
 
 /**
@@ -34,15 +34,18 @@ export const grantCaller = (
   const ofRole = rolePermissions(user.role);
 
   return {
-    user,
     permissions: new Set(
       token.filter((permission) => grant.includes(permission) && ofRole.has(permission)),
     ),
+    user,
   };
 };
 
 /** Fails closed: an endpoint that declares no `RequiredPermission` is refused to every caller. */
-export const authorize = (endpoint: HttpApiEndpoint.Top, permissions: ReadonlySet<Permission>) =>
+export const authorize = (
+  endpoint: HttpApiEndpoint.Top,
+  permissions: ReadonlySet<Permission>,
+): Effect.Effect<void, Forbidden> =>
   Option.match(Context.getOption(endpoint.annotations, RequiredPermission), {
     onNone: () => Effect.fail(Forbidden.make({})),
     onSome: (permission) =>
@@ -56,7 +59,7 @@ export const callAs = <A, E, R>(
   handler: Effect.Effect<A, E, R>,
   endpoint: HttpApiEndpoint.Top,
   { user, permissions }: Caller,
-) =>
+): Effect.Effect<A, E | Forbidden, Exclude<R, CurrentUser>> =>
   authorize(endpoint, permissions).pipe(
     Effect.andThen(Effect.provideService(handler, CurrentUser, user)),
   );

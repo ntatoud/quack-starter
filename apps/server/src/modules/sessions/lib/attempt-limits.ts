@@ -4,6 +4,13 @@ import type { Config } from "effect";
 
 import { ServerConfig } from "#/config.ts";
 
+interface AttemptWindow {
+  readonly count: number;
+  readonly endsAtMillis: number;
+}
+
+const sweepEveryMillis = Duration.toMillis(Duration.minutes(1));
+
 export type ClientIp = string;
 
 // Named by its caller, so a module adds a limit to `ServerConfig.attemptLimits` without touching this one.
@@ -12,19 +19,12 @@ export interface AttemptCounter {
   readonly subject: string;
 }
 
-interface AttemptWindow {
-  readonly count: number;
-  readonly endsAtMillis: number;
-}
-
-const sweepEveryMillis = Duration.toMillis(Duration.minutes(1));
-
 /**
  * The attempt limits of `ServerConfig.attemptLimits`, counted in memory, apart for each service that builds it.
  * Not Effect's `RateLimiter`: neither it nor its `RateLimiterStore` can set a counter back to zero.
  * Each operation reads and writes the map in one synchronous step, so two requests never interleave inside one.
  */
-export const makeAttemptLimiter = Effect.gen(function* () {
+export const makeAttemptLimiter = Effect.gen(function* makeAttemptLimiter() {
   const attemptLimits = yield* ServerConfig.attemptLimits;
   const windows = new Map<string, AttemptWindow>();
   let sweptAt = yield* Clock.currentTimeMillis;
@@ -51,8 +51,22 @@ export const makeAttemptLimiter = Effect.gen(function* () {
   };
 
   return {
+    giveBack: Effect.fn("AttemptLimiter.giveBack")(function* giveBack(counter: AttemptCounter) {
+      const now = yield* Clock.currentTimeMillis;
+      const { key } = slotOf(counter);
+      const open = openWindow(key, now);
+
+      if (open === undefined || open.count <= 1) {
+        windows.delete(key);
+      } else {
+        windows.set(key, { ...open, count: open.count - 1 });
+      }
+    }),
+    reset: Effect.fn("AttemptLimiter.reset")(function* reset(counter: AttemptCounter) {
+      yield* Effect.sync(() => windows.delete(slotOf(counter).key));
+    }),
     /** Atomic: when one counter is at its limit, it fails and counts on none, so concurrent attempts cannot overshoot. */
-    take: Effect.fn("AttemptLimiter.take")(function* (counters: readonly AttemptCounter[]) {
+    take: Effect.fn("AttemptLimiter.take")(function* take(counters: readonly AttemptCounter[]) {
       const now = yield* Clock.currentTimeMillis;
       sweep(now);
 
@@ -84,20 +98,6 @@ export const makeAttemptLimiter = Effect.gen(function* () {
       }
 
       return yield* Effect.void;
-    }),
-    giveBack: Effect.fn("AttemptLimiter.giveBack")(function* (counter: AttemptCounter) {
-      const now = yield* Clock.currentTimeMillis;
-      const { key } = slotOf(counter);
-      const open = openWindow(key, now);
-
-      if (open === undefined || open.count <= 1) {
-        windows.delete(key);
-      } else {
-        windows.set(key, { ...open, count: open.count - 1 });
-      }
-    }),
-    reset: Effect.fn("AttemptLimiter.reset")(function* (counter: AttemptCounter) {
-      yield* Effect.sync(() => windows.delete(slotOf(counter).key));
     }),
   };
 });

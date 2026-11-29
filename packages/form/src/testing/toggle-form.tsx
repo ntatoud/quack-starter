@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { Schema } from "effect";
 
 import { schemaFormOptions } from "#/schema-form-options.ts";
@@ -11,10 +12,14 @@ export function ToggleForm({
 }: {
   initial: boolean;
   onChange: (newsletter: boolean) => void;
-}) {
+}): ReactElement {
   const form = useAppForm({
     ...schemaFormOptions(Newsletter, { newsletter: initial }),
-    listeners: { onChange: ({ formApi }) => onChange(formApi.state.values.newsletter) },
+    listeners: {
+      onChange: ({ formApi }) => {
+        onChange(formApi.state.values.newsletter);
+      },
+    },
   });
 
   return (

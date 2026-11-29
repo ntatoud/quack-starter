@@ -13,11 +13,11 @@ const everyTodosPermission: readonly Permission[] = ["todos:list", "todos:write"
 
 /** An MCP client whose every request comes from a Grant of a new stored User, holding `permissions`. */
 const clientWith = (permissions: readonly Permission[] = everyTodosPermission) =>
-  Effect.gen(function* () {
+  Effect.gen(function* runClientWith() {
     const user = yield* aUser();
 
     const asCaller = McpServer.middleware<{ provides: McpCaller }>()((effect) =>
-      Effect.provideService(effect, McpCaller, { user, permissions: new Set(permissions) }),
+      Effect.provideService(effect, McpCaller, { permissions: new Set(permissions), user }),
     );
 
     const tools = contractTools(yield* deriveTools(Api));
@@ -34,47 +34,47 @@ const textOf = (content: readonly unknown[]) =>
 
 it.layer(testApi())("ContractTools", (test) => {
   test.effect("lists the tools of the Todos, with their description, input, and hints", () =>
-    Effect.gen(function* () {
+    Effect.gen(function* listsToolsTodosTheir() {
       const { client } = yield* clientWith();
 
       const { tools } = yield* client.listTools();
 
       assert.deepStrictEqual(
         tools.map(({ name, description, annotations }) => ({
-          name,
           description,
-          readOnly: annotations?.readOnlyHint,
           destructive: annotations?.destructiveHint,
           idempotent: annotations?.idempotentHint,
+          name,
+          readOnly: annotations?.readOnlyHint,
         })),
         [
           {
-            name: "todos_list",
             description: "Lists the Todos of the Current User, oldest first.",
+            destructive: false,
+            idempotent: false,
+            name: "todos_list",
             readOnly: true,
-            destructive: false,
-            idempotent: false,
           },
           {
-            name: "todos_create",
             description: "Creates a Todo with this title, not completed yet.",
-            readOnly: false,
             destructive: false,
             idempotent: false,
+            name: "todos_create",
+            readOnly: false,
           },
           {
-            name: "todos_complete",
             description: "Marks the Todo with this id as completed.",
-            readOnly: false,
             destructive: false,
             idempotent: true,
+            name: "todos_complete",
+            readOnly: false,
           },
           {
-            name: "todos_remove",
             description: "Removes the Todo with this id, for good.",
-            readOnly: false,
             destructive: true,
             idempotent: true,
+            name: "todos_remove",
+            readOnly: false,
           },
         ],
       );
@@ -85,21 +85,21 @@ it.layer(testApi())("ContractTools", (test) => {
   );
 
   test.effect("creates a Todo the caller owns, and lists it wrapped as { items }", () =>
-    Effect.gen(function* () {
+    Effect.gen(function* createsTodoCallerOwns() {
       const { client, user } = yield* clientWith();
 
       const created = yield* client.callTool({
-        name: "todos_create",
         arguments: { title: "Ship it" },
+        name: "todos_create",
       });
 
-      const listed = yield* client.callTool({ name: "todos_list", arguments: {} });
+      const listed = yield* client.callTool({ arguments: {}, name: "todos_list" });
 
       assert.isFalse(created.isError);
       assert.deepInclude(created.structuredContent, {
+        completed: false,
         ownerId: user.id,
         title: "Ship it",
-        completed: false,
       });
       assert.isString((created.structuredContent as { readonly createdAt: unknown }).createdAt);
       assert.deepStrictEqual(listed.structuredContent, { items: [created.structuredContent] });
@@ -107,18 +107,18 @@ it.layer(testApi())("ContractTools", (test) => {
   );
 
   test.effect("removes a Todo, and answers with no structured content", () =>
-    Effect.gen(function* () {
+    Effect.gen(function* removesTodoAnswersNo() {
       const { client } = yield* clientWith();
 
       const created = yield* client.callTool({
-        name: "todos_create",
         arguments: { title: "Gone" },
+        name: "todos_create",
       });
 
       const { id } = created.structuredContent as { readonly id: string };
 
-      const removed = yield* client.callTool({ name: "todos_remove", arguments: { id } });
-      const listed = yield* client.callTool({ name: "todos_list", arguments: {} });
+      const removed = yield* client.callTool({ arguments: { id }, name: "todos_remove" });
+      const listed = yield* client.callTool({ arguments: {}, name: "todos_list" });
 
       assert.isFalse(removed.isError);
       assert.isUndefined(removed.structuredContent);
@@ -127,18 +127,18 @@ it.layer(testApi())("ContractTools", (test) => {
   );
 
   test.effect("answers a Todo of another Owner as an error result, with its tag and message", () =>
-    Effect.gen(function* () {
+    Effect.gen(function* answersTodoAnotherOwner() {
       const owner = yield* clientWith();
       const other = yield* clientWith();
 
       const created = yield* owner.client.callTool({
-        name: "todos_create",
         arguments: { title: "Mine" },
+        name: "todos_create",
       });
 
       const { id } = created.structuredContent as { readonly id: string };
 
-      const result = yield* other.client.callTool({ name: "todos_complete", arguments: { id } });
+      const result = yield* other.client.callTool({ arguments: { id }, name: "todos_complete" });
 
       assert.isTrue(result.isError);
       assert.deepStrictEqual(JSON.parse(textOf(result.content)), {
@@ -149,17 +149,17 @@ it.layer(testApi())("ContractTools", (test) => {
   );
 
   test.effect("lists the tools whose Permission the Grant lacks, and refuses a call to one", () =>
-    Effect.gen(function* () {
+    Effect.gen(function* listsToolsWhosePermission() {
       const { client } = yield* clientWith(["todos:list"]);
 
       const { tools } = yield* client.listTools();
 
       const refused = yield* client.callTool({
-        name: "todos_create",
         arguments: { title: "Not allowed" },
+        name: "todos_create",
       });
 
-      const listed = yield* client.callTool({ name: "todos_list", arguments: {} });
+      const listed = yield* client.callTool({ arguments: {}, name: "todos_list" });
 
       assert.includeMembers(
         tools.map(({ name }) => name),
@@ -176,13 +176,13 @@ it.layer(testApi())("ContractTools", (test) => {
 
   // No tool stands for such an endpoint today: every tool is of the Todos, whose Permissions a Grant may all hold.
   test.effect("refuses, not steps up, a call no Grant may make: asking again would loop", () =>
-    Effect.gen(function* () {
+    Effect.gen(function* refusesNotStepsUp() {
       const user = yield* aUser();
 
       assert.deepStrictEqual(
         yield* accessTo(Api.groups.users.endpoints.list, {
-          user,
           permissions: new Set(["todos:list"]),
+          user,
         }),
         { _tag: "Refused" },
       );

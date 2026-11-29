@@ -15,13 +15,13 @@ registerHooks({
     const path = fileURLToPath(url);
 
     const { code } = transformSync(readFileSync(path, "utf8"), {
-      loader: "tsx",
-      jsx: "automatic",
       format: "esm",
+      jsx: "automatic",
+      loader: "tsx",
       sourcefile: path,
       sourcemap: "inline",
     });
 
-    return { format: "module", source: code, shortCircuit: true };
+    return { format: "module", shortCircuit: true, source: code };
   },
 });

@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import type { Todo } from "@quack/contracts/todos/todo";
 import { Button } from "@quack/ui/components/button";
 import { Checkbox } from "@quack/ui/components/checkbox";
@@ -9,7 +10,7 @@ import { api } from "#/lib/api.ts";
 import { invalidating } from "#/lib/invalidate-queries.ts";
 import { useFsm } from "#/lib/use-fsm.ts";
 
-export function TodoItem({ todo }: { todo: Todo }) {
+export function TodoItem({ todo }: { todo: Todo }): ReactElement {
   const [state, send] = useFsm(todoItemMachine);
   const invalidateTodos = invalidating(api.todos.key());
 
@@ -17,8 +18,8 @@ export function TodoItem({ todo }: { todo: Todo }) {
   const removeTodo = useMutation(api.todos.remove.mutationOptions(invalidateTodos));
 
   const settled = {
-    onSuccess: () => send({ type: "succeeded" }),
     onError: () => send({ type: "failed" }),
+    onSuccess: () => send({ type: "succeeded" }),
   };
 
   const busy = state.value === "completing" || state.value === "removing";

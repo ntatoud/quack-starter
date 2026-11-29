@@ -55,12 +55,12 @@ const randomUsers = (faker: Faker, count: number): readonly User[] => {
     emails.add(email);
 
     const status = faker.helpers.weightedArrayElement<UserStatus>([
-      { weight: 80, value: "active" },
-      { weight: 12, value: "invited" },
-      { weight: 8, value: "suspended" },
+      { value: "active", weight: 80 },
+      { value: "invited", weight: 12 },
+      { value: "suspended", weight: 8 },
     ]);
 
-    const createdAt = faker.date.past({ years: 2, refDate: seedDate });
+    const createdAt = faker.date.past({ refDate: seedDate, years: 2 });
     const id = UserId.make(faker.string.uuid());
 
     const lastSignInAt =
@@ -71,23 +71,21 @@ const randomUsers = (faker: Faker, count: number): readonly User[] => {
     const profile = faker.datatype.boolean({ probability: 0.1 })
       ? null
       : Profile.make({
-          firstName,
-          lastName,
           avatarUrl: faker.datatype.boolean({ probability: 0.6 })
             ? faker.image.personPortrait({ size: 128 })
             : null,
-          jobTitle: faker.person.jobTitle(),
-          team: faker.helpers.arrayElement(Team.literals),
           country: CountryCode.make(faker.location.countryCode("alpha-2")),
+          firstName,
+          jobTitle: faker.person.jobTitle(),
+          lastName,
+          team: faker.helpers.arrayElement(Team.literals),
         });
 
     users.push(
       User.make({
-        id,
-        email: Schema.decodeSync(Email)(email),
-        role: "user",
-        status,
         createdAt: DateTime.fromDateUnsafe(createdAt),
+        email: Schema.decodeSync(Email)(email),
+        id,
         lastSignInAt,
         // Onboarded minutes after signing up, by a constant: a draw of faker would change every User after it.
         onboardedAt:
@@ -95,6 +93,8 @@ const randomUsers = (faker: Faker, count: number): readonly User[] => {
             ? null
             : DateTime.fromDateUnsafe(new Date(createdAt.getTime() + onboardingMillis)),
         profile,
+        role: "user",
+        status,
         // `?? paris` only satisfies the index check: the list is never empty.
         timeZone: timeZones[users.length % timeZones.length] ?? paris,
       }),
@@ -111,11 +111,18 @@ const seededFaker = () => {
   return faker;
 };
 
+const devProfileOf: Readonly<
+  Record<Role, { readonly firstName: string; readonly jobTitle: string }>
+> = {
+  admin: { firstName: "Admin", jobTitle: "Administrator" },
+  user: { firstName: "User", jobTitle: "Member" },
+};
+
 /**
  * Users of every Status, some with no Profile or never signed in, the same at every run: no endpoint makes a User
  * `invited`, nor one who signed up before today.
  */
-export const seedUsers = Effect.gen(function* () {
+export const seedUsers = Effect.gen(function* seedUsers() {
   const { create } = yield* userQueries;
   const faker = seededFaker();
   const seeded = randomUsers(faker, 100);
@@ -134,18 +141,11 @@ export const seedUsers = Effect.gen(function* () {
   );
 });
 
-const devProfileOf: Readonly<
-  Record<Role, { readonly firstName: string; readonly jobTitle: string }>
-> = {
-  user: { firstName: "User", jobTitle: "Member" },
-  admin: { firstName: "Admin", jobTitle: "Administrator" },
-};
-
 /**
  * Onboards a dev account, signed up through the Api, and fills in its Profile as its User would. An Admin is no Role
  * an endpoint gives: `Users` gives it, as nothing else can make the first one.
  */
-export const seedDevAccount = Effect.fn("seedDevAccount")(function* (
+export const seedDevAccount = Effect.fn("seedDevAccount")(function* seedDevAccount(
   users: HttpApiClient.ForApi<typeof Api>["users"],
   id: UserId,
   role: Role,
@@ -157,9 +157,9 @@ export const seedDevAccount = Effect.fn("seedDevAccount")(function* (
     payload: Profile.make({
       ...name,
       avatarUrl: null,
+      country: CountryCode.make("FR"),
       jobTitle,
       team: "operations",
-      country: CountryCode.make("FR"),
     }),
   });
 

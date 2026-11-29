@@ -1,9 +1,11 @@
 import type { Grant } from "@quack/contracts/grants/grant";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import { renderApp } from "#/testing/render-app.tsx";
 import type { ApiHandler } from "#/testing/render-app.tsx";
+
+vi.setConfig({ testTimeout: 15_000 });
 
 const hour = 60 * 60 * 1000;
 
@@ -18,12 +20,12 @@ const grant = (
   name: string,
   fields: Partial<typeof Grant.Encoded> = {},
 ): typeof Grant.Encoded => ({
+  aiClient: { host: `${id}.example.com`, id: `https://${id}.example.com/client.json`, name },
+  expiresAt: ahead(29 * day),
   id,
-  aiClient: { id: `https://${id}.example.com/client.json`, host: `${id}.example.com`, name },
+  lastUsedAt: ago(2 * hour),
   loopbackOnly: false,
   permissions: ["todos:list"],
-  lastUsedAt: ago(2 * hour),
-  expiresAt: ahead(29 * day),
   ...fields,
 });
 
@@ -31,7 +33,7 @@ const claude = grant("claude", "Claude", {
   permissions: ["todos:list", "todos:write", "todos:delete"],
 });
 
-const agent = grant("agent", "My Agent", { loopbackOnly: true, lastUsedAt: null });
+const agent = grant("agent", "My Agent", { lastUsedAt: null, loopbackOnly: true });
 
 type Endpoint = "list" | "changePermissions" | "revoke";
 
@@ -45,6 +47,12 @@ const endpointOf = (request: Request): Endpoint | undefined => {
 
 const idOf = (request: Request) => new URL(request.url).pathname.split("/").at(-1);
 
+interface SentRequest {
+  readonly endpoint: Endpoint;
+  readonly id: string | undefined;
+  readonly body: unknown;
+}
+
 /**
  * The Grants of the API, kept in memory: a PATCH narrows one and a DELETE removes it. A test replaces how one endpoint
  * answers in `overrides`, and reads what the page sent with `sent`.
@@ -52,16 +60,11 @@ const idOf = (request: Request) => new URL(request.url).pathname.split("/").at(-
 const grantsApi = (...initial: readonly (typeof Grant.Encoded)[]) => {
   let listed = [...initial];
 
-  const requests: {
-    readonly endpoint: Endpoint;
-    readonly id: string | undefined;
-    readonly body: unknown;
-  }[] = [];
+  const requests: SentRequest[] = [];
 
   const overrides: Partial<Record<Endpoint, ApiHandler>> = {};
 
   const answer: Record<Endpoint, ApiHandler> = {
-    list: () => Response.json(listed),
     changePermissions: async (request) => {
       const { permissions } = (await request.clone().json()) as Pick<
         typeof Grant.Encoded,
@@ -77,6 +80,7 @@ const grantsApi = (...initial: readonly (typeof Grant.Encoded)[]) => {
 
       return Response.json(narrowed);
     },
+    list: () => Response.json(listed),
     revoke: (request) => {
       listed = listed.filter((each) => each.id !== idOf(request));
 
@@ -91,9 +95,9 @@ const grantsApi = (...initial: readonly (typeof Grant.Encoded)[]) => {
 
     const text = request.method === "PATCH" ? await request.clone().text() : "";
     requests.push({
+      body: text === "" ? undefined : JSON.parse(text),
       endpoint,
       id: idOf(request),
-      body: text === "" ? undefined : JSON.parse(text),
     });
 
     return await (overrides[endpoint] ?? answer[endpoint])(request);
@@ -118,15 +122,17 @@ const editButton = (name: string) =>
   page.getByRole("button", { name: `Edit ${name}'s permissions` });
 
 const chatgpt = grant("chatgpt", "ChatGPT", {
-  lastUsedAt: ago(26 * day),
   // An hour over: the days are rounded, and the test takes some time.
   expiresAt: ahead(3 * day + hour),
+  lastUsedAt: ago(26 * day),
 });
 
 const group = (name: string) => page.getByRole("region", { name });
 
 describe("the AI Clients page", () => {
   it("says it is loading while the Grants are on their way", async () => {
+    expect.hasAssertions();
+
     const api = grantsApi();
     const response = Promise.withResolvers<Response>();
     api.overrides.list = async () => await response.promise;
@@ -140,6 +146,8 @@ describe("the AI Clients page", () => {
   });
 
   it("explains how an AI Client gets access when none has any", async () => {
+    expect.hasAssertions();
+
     await visit(grantsApi());
 
     await expect.element(page.getByText("No AI Client can act for you yet")).toBeVisible();
@@ -150,17 +158,19 @@ describe("the AI Clients page", () => {
   });
 
   it("puts the Grants that need a look above the active ones, each saying why", async () => {
+    expect.hasAssertions();
+
     await visit(grantsApi(claude, agent, chatgpt));
 
     await expect.element(group("Needs a look")).toBeVisible();
 
-    const headings = page
-      .getByRole("main")
-      .getByRole("heading", { level: 2 })
-      .elements()
-      .map((heading) => heading.textContent);
-
-    expect(headings).toStrictEqual(["Needs a look", "Active"]);
+    expect(
+      page
+        .getByRole("main")
+        .getByRole("heading", { level: 2 })
+        .elements()
+        .map((heading) => heading.textContent),
+    ).toStrictEqual(["Needs a look", "Active"]);
 
     const flagged = group("Needs a look").getByRole("listitem", { name: /./u });
     expect(flagged.elements().map((each) => each.getAttribute("aria-label"))).toStrictEqual([
@@ -183,12 +193,16 @@ describe("the AI Clients page", () => {
   });
 
   it("says a Grant expired, rather than when, once its end is past", async () => {
+    expect.hasAssertions();
+
     await visit(grantsApi(grant("gone", "Gone", { expiresAt: ago(2 * 60 * 1000) })));
 
     await expect.element(entry("Gone").getByText("Expired", { exact: true })).toBeVisible();
   });
 
   it("shows only the active group when no Grant needs a look", async () => {
+    expect.hasAssertions();
+
     await visit(grantsApi(claude));
 
     await expect.element(group("Active")).toBeVisible();
@@ -196,6 +210,8 @@ describe("the AI Clients page", () => {
   });
 
   it("shows who each AI Client says it is, where it is verified to come from, and when it was used", async () => {
+    expect.hasAssertions();
+
     await visit(grantsApi(claude, agent));
 
     await expect.element(entry("Claude")).toMatchTextContent(/Claude\s*from claude\.example\.com/u);
@@ -204,6 +220,8 @@ describe("the AI Clients page", () => {
   });
 
   it("names each Permission as the consent page does, deleting in the destructive style", async () => {
+    expect.hasAssertions();
+
     await visit(grantsApi(claude));
     await expect.element(entry("Claude")).toBeVisible();
 
@@ -224,6 +242,8 @@ describe("the AI Clients page", () => {
   });
 
   it("offers to try again when the Grants cannot be loaded", async () => {
+    expect.hasAssertions();
+
     const api = grantsApi(claude);
     api.overrides.list = failed;
     await visit(api);
@@ -246,6 +266,8 @@ describe("editing the Permissions of a Grant", () => {
   };
 
   it("lists every Permission a Grant may hold to edit, those it holds ticked", async () => {
+    expect.hasAssertions();
+
     await editing(grantsApi(agent), "My Agent");
 
     const dialog = page.getByRole("dialog", { name: "Edit My Agent's permissions" });
@@ -255,6 +277,8 @@ describe("editing the Permissions of a Grant", () => {
   });
 
   it("reviews nothing unchanged, and never none: revoking covers that", async () => {
+    expect.hasAssertions();
+
     await editing(grantsApi(agent), "My Agent");
     const review = page.getByRole("button", { name: "Review" });
 
@@ -266,6 +290,8 @@ describe("editing the Permissions of a Grant", () => {
   });
 
   it("states what the AI Client gains and loses, and makes every change at once on confirm", async () => {
+    expect.hasAssertions();
+
     const api = grantsApi(
       grant("claude", "Claude", { permissions: ["todos:list", "todos:write"] }),
     );
@@ -305,25 +331,29 @@ describe("editing the Permissions of a Grant", () => {
 
     expect(api.sent("changePermissions")).toStrictEqual([
       {
+        body: { permissions: ["todos:list", "todos:delete"] },
         endpoint: "changePermissions",
         id: "claude",
-        body: { permissions: ["todos:list", "todos:delete"] },
       },
     ]);
   });
 
   it("goes back from the review to the choice, as it was left", async () => {
+    expect.hasAssertions();
+
     await editing(grantsApi(agent), "My Agent");
     await page.getByRole("checkbox", { name: "todos:write" }).click();
     await page.getByRole("button", { name: "Review" }).click();
 
-    await page.getByRole("dialog").getByRole("button", { name: "Back", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { exact: true, name: "Back" }).click();
 
     await expect.element(page.getByRole("checkbox", { name: "todos:list" })).toBeChecked();
     await expect.element(page.getByRole("checkbox", { name: "todos:write" })).toBeChecked();
   });
 
   it("cannot change the choice while reviewing it", async () => {
+    expect.hasAssertions();
+
     await editing(grantsApi(agent), "My Agent");
     await page.getByRole("checkbox", { name: "todos:write" }).click();
 
@@ -336,6 +366,8 @@ describe("editing the Permissions of a Grant", () => {
   });
 
   it("changes nothing on cancel, and gives the focus back", async () => {
+    expect.hasAssertions();
+
     const api = grantsApi(agent);
     await editing(api, "My Agent");
     await page.getByRole("checkbox", { name: "todos:write" }).click();
@@ -348,6 +380,8 @@ describe("editing the Permissions of a Grant", () => {
   });
 
   it("opens again on what the Grant holds, whatever was ticked and left", async () => {
+    expect.hasAssertions();
+
     await editing(grantsApi(agent), "My Agent");
     await page.getByRole("checkbox", { name: "todos:write" }).click();
     await page.getByRole("button", { name: "Review" }).click();
@@ -366,6 +400,8 @@ describe("editing the Permissions of a Grant", () => {
   });
 
   it("says when the change cannot be made, and keeps the review open to try again", async () => {
+    expect.hasAssertions();
+
     const api = grantsApi(agent);
     api.overrides.changePermissions = failed;
     await editing(api, "My Agent");
@@ -383,6 +419,8 @@ describe("editing the Permissions of a Grant", () => {
 
 describe("revoking a Grant", () => {
   it("offers to revoke each AI Client on its own, and never all at once", async () => {
+    expect.hasAssertions();
+
     await visit(grantsApi(claude, agent));
 
     await expect.element(page.getByRole("button", { name: "Revoke Claude" })).toBeVisible();
@@ -391,6 +429,8 @@ describe("revoking a Grant", () => {
   });
 
   it("asks before revoking, stating the consequence, and keeps the access on cancel", async () => {
+    expect.hasAssertions();
+
     const api = grantsApi(claude);
     await visit(api);
     const revoke = page.getByRole("button", { name: "Revoke Claude" });
@@ -414,6 +454,8 @@ describe("revoking a Grant", () => {
   });
 
   it("revokes the Grant on confirm, and lists it no more", async () => {
+    expect.hasAssertions();
+
     const api = grantsApi(claude, agent);
     await visit(api);
 
@@ -426,6 +468,8 @@ describe("revoking a Grant", () => {
   });
 
   it("moves focus to the next AI Client once one is revoked, so it is not lost", async () => {
+    expect.hasAssertions();
+
     await visit(grantsApi(agent, claude));
 
     await page.getByRole("button", { name: "Revoke My Agent" }).click();
@@ -437,6 +481,8 @@ describe("revoking a Grant", () => {
   });
 
   it("says when a Grant cannot be revoked, and keeps it", async () => {
+    expect.hasAssertions();
+
     const api = grantsApi(claude);
     api.overrides.revoke = failed;
     await visit(api);

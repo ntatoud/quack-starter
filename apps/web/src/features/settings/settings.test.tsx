@@ -1,9 +1,11 @@
 import { Option } from "effect";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { renderApp } from "#/testing/render-app.tsx";
 import type { ApiHandler, RenderAppOptions } from "#/testing/render-app.tsx";
+
+vi.setConfig({ testTimeout: 15_000 });
 
 const api: ApiHandler = (request) => {
   const { pathname } = new URL(request.url);
@@ -25,6 +27,8 @@ const themeChoice = () => page.getByRole("radiogroup", { name: "Theme" });
 
 describe("the settings", () => {
   it("name the section shown, and mark it in the menu", async () => {
+    expect.hasAssertions();
+
     await visit("/app/settings/preferences");
 
     await expect.element(heading()).toHaveTextContent("Preferences");
@@ -34,6 +38,8 @@ describe("the settings", () => {
   });
 
   it("list the AI Clients next to the Profile, the Email, the Password, and the Preferences", async () => {
+    expect.hasAssertions();
+
     await visit("/app/settings/ai-clients");
 
     await expect.element(heading()).toHaveTextContent("AI Clients");
@@ -47,6 +53,8 @@ describe("the settings", () => {
   });
 
   it("lead from one section to another", async () => {
+    expect.hasAssertions();
+
     await visit("/app/settings/preferences");
 
     await link("Profile").click();
@@ -59,6 +67,8 @@ describe("the settings", () => {
   it.each(["left", "right"] as const)(
     "put their menu on the left of the section, level with its top, sidebar on the %s",
     async (sidebarSide) => {
+      expect.hasAssertions();
+
       await visit("/app/settings/preferences", { preferences: { sidebarSide } });
       const nav = menu().element();
       const section = Option.getOrThrow(Option.fromNullOr(nav.nextElementSibling));
@@ -71,6 +81,8 @@ describe("the settings", () => {
   );
 
   it("show the first section next to the menu on a wide screen, rather than the list a phone gets", async () => {
+    expect.hasAssertions();
+
     const { router } = await visit("/app/settings");
 
     await expect.element(heading()).toHaveTextContent("Profile");
@@ -79,6 +91,8 @@ describe("the settings", () => {
 
   describe("on a phone", () => {
     it("list the sections, and the way to sign out", async () => {
+      expect.hasAssertions();
+
       const { router } = await visit("/app/settings", { viewport: "phone" });
 
       await expect.element(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();

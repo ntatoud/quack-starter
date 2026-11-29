@@ -1,9 +1,10 @@
+import type { ReactElement } from "react";
 import { Link } from "@tanstack/react-router";
 
 import { PasswordResetRequestForm } from "#/features/identity/lib/password-reset-request-form.tsx";
 import { GuestCard } from "#/features/identity/lib/guest-card.tsx";
 
-export function PasswordResetRequestPage() {
+export function PasswordResetRequestPage(): ReactElement {
   return (
     <GuestCard
       title="Reset your password"

@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactElement } from "react";
 import { Label as LabelPrimitive } from "@ui-sdk/react/label";
 import { cn } from "cn";
 
@@ -10,7 +10,7 @@ function Label({
   ...props
 }: Omit<ComponentProps<typeof LabelPrimitive>, "className"> & {
   className?: string | undefined;
-}) {
+}): ReactElement {
   return <LabelPrimitive className={cn(labelClassName, className)} {...props} />;
 }
 

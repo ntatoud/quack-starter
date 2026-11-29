@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import type { User } from "@quack/contracts/identity/user";
 import type {
   AuthorizationRequest,
@@ -35,13 +36,6 @@ import { userLabel } from "#/features/users/index.ts";
 import { api } from "#/lib/api.ts";
 import { useFsm } from "#/lib/use-fsm.ts";
 
-export interface ConsentPromptProps {
-  readonly params: AuthorizationRequestParams;
-  readonly currentUser: typeof User.Encoded;
-  readonly onRedirect: (url: string) => void;
-  readonly onSwitchAccount: () => void;
-}
-
 // Stable, so React calls it once, as the sentence mounts: read first by a screen reader, and the place Tab
 // starts from, Approve coming next.
 const focusOnMount = (element: HTMLElement | null) => element?.focus();
@@ -74,14 +68,17 @@ function ConsentQuestion({
     },
   };
 
-  const onSuccess = ({ redirectTo }: { readonly redirectTo: string }) => onRedirect(redirectTo);
+  const onSuccess = ({ redirectTo }: { readonly redirectTo: string }) => {
+    onRedirect(redirectTo);
+  };
+
   const approve = useMutation(api.oauth.approveAuthorization.mutationOptions({ onSuccess }));
   const deny = useMutation(api.oauth.denyAuthorization.mutationOptions({ onSuccess }));
   const ask = consentAsk(request);
 
   const settled = {
-    onSuccess: () => send({ type: "succeeded" }),
     onError: () => send({ type: "failed" }),
+    onSuccess: () => send({ type: "succeeded" }),
   };
 
   if (state.value === "leaving") {
@@ -122,9 +119,9 @@ function ConsentQuestion({
           <Field key={permission} orientation="horizontal">
             <Checkbox
               checked={ticked.has(permission)}
-              disabled={!can({ type: "toggle", permission, on: !ticked.has(permission) })}
+              disabled={!can({ on: !ticked.has(permission), permission, type: "toggle" })}
               onCheckedChange={(checked) => {
-                send({ type: "toggle", permission, on: checked === true });
+                send({ on: checked === true, permission, type: "toggle" });
               }}
             />
             <FieldContent>
@@ -191,23 +188,23 @@ function ConsentQuestion({
   );
 }
 
+export interface ConsentPromptProps {
+  readonly params: AuthorizationRequestParams;
+  readonly currentUser: typeof User.Encoded;
+  readonly onRedirect: (url: string) => void;
+  readonly onSwitchAccount: () => void;
+}
+
 /** Asks the Current User whether an AI Client may act for them, once Quack has checked its request. */
 export function ConsentPrompt({
   params,
   currentUser,
   onRedirect,
   onSwitchAccount,
-}: ConsentPromptProps) {
+}: ConsentPromptProps): ReactElement {
   const check = useQuery(authorizationCheckOptions(params));
 
   return matchQuery(check, {
-    Pending: () => (
-      <div className="flex flex-col gap-4">
-        <output className="sr-only">Checking the request…</output>
-        <Skeleton aria-hidden className="h-9 w-full" />
-        <Skeleton aria-hidden className="h-12 w-full" />
-      </div>
-    ),
     Error: ({ error }) =>
       error._tag === "AuthorizationRequestRefused" ? (
         <div role="alert" className="flex flex-col gap-2 text-center">
@@ -240,6 +237,13 @@ export function ConsentPrompt({
           </EmptyContent>
         </Empty>
       ),
+    Pending: () => (
+      <div className="flex flex-col gap-4">
+        <output className="sr-only">Checking the request…</output>
+        <Skeleton aria-hidden className="h-9 w-full" />
+        <Skeleton aria-hidden className="h-12 w-full" />
+      </div>
+    ),
     Success: ({ data }) => (
       <ConsentQuestion
         request={data}

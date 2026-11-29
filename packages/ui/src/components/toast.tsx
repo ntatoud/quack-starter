@@ -1,5 +1,7 @@
 "use client";
 
+import type { ReactElement } from "react";
+
 import { Toast, ToastClose, ToastDescription, ToastRegion, ToastTitle } from "@ui-sdk/react/toast";
 import { XIcon } from "lucide-react";
 
@@ -7,7 +9,7 @@ import { XIcon } from "lucide-react";
  * Where the toasts of `toast()` show, stacked at the bottom of the page: render it once, near the root.
  * The stack follows the variables ui-sdk sets on the region and each toast (`--toast-index`, `--toast-height`...).
  */
-function Toaster() {
+function Toaster(): ReactElement {
   return (
     <ToastRegion
       side="bottom"

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactElement } from "react";
 
 import {
   PopoverContent as PopoverContentPrimitive,
@@ -14,7 +14,7 @@ function PopoverContent({
   ...props
 }: Omit<ComponentProps<typeof PopoverContentPrimitive>, "className"> & {
   className?: string | undefined;
-}) {
+}): ReactElement {
   return (
     <PopoverContentPrimitive
       className={cn(
@@ -26,7 +26,7 @@ function PopoverContent({
   );
 }
 
-function PopoverHeader({ className, ...props }: ComponentProps<"div">) {
+function PopoverHeader({ className, ...props }: ComponentProps<"div">): ReactElement {
   return (
     <div
       data-slot="popover-header"
@@ -41,7 +41,7 @@ function PopoverTitle({
   ...props
 }: Omit<ComponentProps<typeof PopoverTitlePrimitive>, "className"> & {
   className?: string | undefined;
-}) {
+}): ReactElement {
   return <PopoverTitlePrimitive className={cn("font-medium", className)} {...props} />;
 }
 
@@ -50,7 +50,7 @@ function PopoverDescription({
   ...props
 }: Omit<ComponentProps<typeof PopoverDescriptionPrimitive>, "className"> & {
   className?: string | undefined;
-}) {
+}): ReactElement {
   return (
     <PopoverDescriptionPrimitive className={cn("text-muted-foreground", className)} {...props} />
   );

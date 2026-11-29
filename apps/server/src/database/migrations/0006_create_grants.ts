@@ -4,7 +4,7 @@ import { sql } from "kysely";
 
 const { schema } = postgres();
 
-export default Effect.gen(function* () {
+export default Effect.gen(function* createGrants() {
   const execute = yield* executor;
   yield* execute(
     schema
@@ -73,7 +73,7 @@ export default Effect.gen(function* () {
 });
 
 // An AI Client whose Grant goes asks its User to approve again: nothing is lost that the User cannot give back.
-export const down = Effect.gen(function* () {
+export const down = Effect.gen(function* dropTables() {
   const execute = yield* executor;
   yield* execute(schema.dropTable("grant_refresh_tokens"));
   yield* execute(schema.dropTable("grant_access_tokens"));

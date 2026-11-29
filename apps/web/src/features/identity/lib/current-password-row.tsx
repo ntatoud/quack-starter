@@ -1,8 +1,9 @@
+import type { ReactElement } from "react";
 import { SettingsRowControl, SettingsRowText } from "@quack/ui/components/settings-card";
 import type { FieldComponents } from "@quack/form/use-app-form";
 
 /** The current password a settings section asks for before a change, to make sure whoever holds the Session is the User. */
-export function CurrentPasswordRow({ field }: { field: FieldComponents }) {
+export function CurrentPasswordRow({ field }: { field: FieldComponents }): ReactElement {
   return (
     <field.Root>
       <SettingsRowText>

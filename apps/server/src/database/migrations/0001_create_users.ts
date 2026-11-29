@@ -4,7 +4,7 @@ import { sql } from "kysely";
 
 const { schema } = postgres();
 
-export default Effect.gen(function* () {
+export default Effect.gen(function* createUsers() {
   const execute = yield* executor;
   // An enum sorts in the order of its labels: alphabetical, as the list of Users sorts by status.
   yield* execute(schema.createType("user_status").asEnum(["active", "invited", "suspended"]));
@@ -26,7 +26,7 @@ export default Effect.gen(function* () {
   );
 });
 
-export const down = Effect.gen(function* () {
+export const down = Effect.gen(function* dropTables() {
   const execute = yield* executor;
   yield* execute(schema.dropTable("users"));
   yield* execute(schema.dropType("user_status"));

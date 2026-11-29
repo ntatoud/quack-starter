@@ -22,27 +22,27 @@ const wellKnownDocument = (path: `/${string}`, body: WellKnownDocument) => {
  * where an AI Client looks for them from the issuer and the resource.
  */
 export const OAuthMetadataRoutes = HttpRouter.addAll(
-  Effect.gen(function* () {
+  Effect.gen(function* OAuthMetadataRoutes() {
     const publicOrigin = yield* ServerConfig.publicOrigin;
 
     return [
       ...wellKnownDocument("/.well-known/oauth-authorization-server", {
-        issuer: publicOrigin,
         authorization_endpoint: `${publicOrigin}/oauth/authorize`,
-        token_endpoint: `${publicOrigin}${Api.groups.oauth.endpoints.token.path}`,
-        response_types_supported: ["code"],
-        grant_types_supported: ["authorization_code", "refresh_token"],
-        code_challenge_methods_supported: ["S256"],
-        token_endpoint_auth_methods_supported: ["none"],
-        client_id_metadata_document_supported: true,
         authorization_response_iss_parameter_supported: true,
+        client_id_metadata_document_supported: true,
+        code_challenge_methods_supported: ["S256"],
+        grant_types_supported: ["authorization_code", "refresh_token"],
+        issuer: publicOrigin,
+        response_types_supported: ["code"],
         scopes_supported: grantablePermissions,
+        token_endpoint: `${publicOrigin}${Api.groups.oauth.endpoints.token.path}`,
+        token_endpoint_auth_methods_supported: ["none"],
       }),
       ...wellKnownDocument(`/.well-known/oauth-protected-resource${MCP_PATH}`, {
-        resource: `${publicOrigin}${MCP_PATH}`,
         authorization_servers: [publicOrigin],
-        scopes_supported: basicPermissions,
         bearer_methods_supported: ["header"],
+        resource: `${publicOrigin}${MCP_PATH}`,
+        scopes_supported: basicPermissions,
       }),
     ];
   }),

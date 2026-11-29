@@ -12,19 +12,13 @@ import { CsrfTokens } from "#/modules/ai-clients/lib/csrf-tokens.ts";
 export const OAuthHandlers = HttpApiBuilder.group(
   Api,
   "oauth",
-  Effect.fn(function* (handlers) {
+  Effect.fn(function* OAuthHandlers(handlers) {
     const requests = yield* AuthorizationRequests;
     const csrf = yield* CsrfTokens;
     const grants = yield* Grants;
 
     return handlers.handleAll({
-      checkAuthorization: Effect.fn(function* ({ payload }) {
-        const user = yield* CurrentUser;
-        const prompt = yield* requests.check(payload, user.id);
-
-        return AuthorizationRequest.make({ ...prompt, csrfToken: yield* csrf.ofSession });
-      }),
-      approveAuthorization: Effect.fn(function* ({
+      approveAuthorization: Effect.fn(function* approveAuthorization({
         payload: { csrfToken, permissions, ...params },
       }) {
         yield* csrf.verify(csrfToken);
@@ -32,12 +26,20 @@ export const OAuthHandlers = HttpApiBuilder.group(
 
         return { redirectTo: yield* requests.approve(params, permissions, user.id) };
       }),
-      denyAuthorization: Effect.fn(function* ({ payload: { csrfToken, ...params } }) {
+      checkAuthorization: Effect.fn(function* checkAuthorization({ payload }) {
+        const user = yield* CurrentUser;
+        const prompt = yield* requests.check(payload, user.id);
+
+        return AuthorizationRequest.make({ ...prompt, csrfToken: yield* csrf.ofSession });
+      }),
+      denyAuthorization: Effect.fn(function* denyAuthorization({
+        payload: { csrfToken, ...params },
+      }) {
         yield* csrf.verify(csrfToken);
 
         return { redirectTo: yield* requests.deny(params) };
       }),
-      token: Effect.fn(function* ({ payload }) {
+      token: Effect.fn(function* token({ payload }) {
         return yield* grants.exchange(payload, yield* clientIp);
       }),
     });

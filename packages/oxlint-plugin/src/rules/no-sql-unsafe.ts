@@ -15,13 +15,6 @@ const mayRunUnsafe = (filename: string) =>
   filename.endsWith("/packages/effect-kysely/src/kysely.ts");
 
 export const noSqlUnsafe = defineRule({
-  meta: {
-    type: "problem",
-    docs: {
-      description:
-        "Keep sql.unsafe, which sends its text unescaped, to the migrations and the executor of @quack/effect-kysely; ban Kysely's sql.raw and sql.lit everywhere.",
-    },
-  },
   create: (context) => {
     const unsafeAllowed = mayRunUnsafe(context.filename.replaceAll("\\", "/"));
     // `sql`, and any name Kysely's `sql` is imported under.
@@ -34,18 +27,19 @@ export const noSqlUnsafe = defineRule({
       if (unsafeAllowed) return;
 
       context.report({
-        node,
         message:
           "sql.unsafe sends its text unescaped. Write a sql`...` template, whose values are bound parameters; only a migration, in database/migrations/, may use sql.unsafe.",
+        node,
       });
     };
 
-    const reportRaw = (node: ESTree.Node) =>
+    const reportRaw = (node: ESTree.Node) => {
       context.report({
-        node,
         message:
           "sql.raw and sql.lit write their value into the SQL text. Interpolate it in Kysely's sql`...`, which binds it as a parameter, or use sql.ref for a column.",
+        node,
       });
+    };
 
     return {
       ImportDeclaration: (node) => {
@@ -79,5 +73,12 @@ export const noSqlUnsafe = defineRule({
         }
       },
     };
+  },
+  meta: {
+    docs: {
+      description:
+        "Keep sql.unsafe, which sends its text unescaped, to the migrations and the executor of @quack/effect-kysely; ban Kysely's sql.raw and sql.lit everywhere.",
+    },
+    type: "problem",
   },
 });

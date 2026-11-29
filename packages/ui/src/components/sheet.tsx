@@ -1,6 +1,6 @@
 "use client";
 
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, ReactElement, ReactNode } from "react";
 
 import {
   DrawerBackdrop as SheetBackdropPrimitive,
@@ -24,7 +24,7 @@ function SheetContent({
   className?: string | undefined;
   children?: ReactNode;
   showCloseButton?: boolean;
-}) {
+}): ReactElement {
   return (
     <>
       <SheetBackdropPrimitive className="bg-black/10 supports-backdrop-filter:backdrop-blur-xs" />
@@ -51,7 +51,7 @@ function SheetContent({
   );
 }
 
-function SheetHeader({ className, ...props }: ComponentProps<"div">) {
+function SheetHeader({ className, ...props }: ComponentProps<"div">): ReactElement {
   return (
     <div
       data-slot="sheet-header"
@@ -61,7 +61,7 @@ function SheetHeader({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-function SheetFooter({ className, ...props }: ComponentProps<"div">) {
+function SheetFooter({ className, ...props }: ComponentProps<"div">): ReactElement {
   return (
     <div
       data-slot="sheet-footer"
@@ -76,7 +76,7 @@ function SheetTitle({
   ...props
 }: Omit<ComponentProps<typeof SheetTitlePrimitive>, "className"> & {
   className?: string | undefined;
-}) {
+}): ReactElement {
   return (
     <SheetTitlePrimitive
       className={cn("font-heading text-base font-medium text-foreground", className)}
@@ -90,7 +90,7 @@ function SheetDescription({
   ...props
 }: Omit<ComponentProps<typeof SheetDescriptionPrimitive>, "className"> & {
   className?: string | undefined;
-}) {
+}): ReactElement {
   return (
     <SheetDescriptionPrimitive
       className={cn("text-sm text-muted-foreground", className)}

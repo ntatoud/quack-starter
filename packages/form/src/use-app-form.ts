@@ -13,22 +13,22 @@ import { FormSwitchField } from "#/form-switch-field.tsx";
 import { FormTextField } from "#/form-text-field.tsx";
 
 const fieldComponents = {
-  Root: FormField,
-  Label: FormLabel,
-  Description: FormDescription,
-  Text: FormTextField,
-  Password: FormPasswordField,
-  Select: FormSelectField,
   Combobox: FormComboboxField,
+  Description: FormDescription,
+  Label: FormLabel,
+  Password: FormPasswordField,
+  Root: FormField,
+  Select: FormSelectField,
   Switch: FormSwitchField,
+  Text: FormTextField,
 };
 
 /** What `field.` gives in the children of `form.AppField`, for a part of a form rendered by a component of its own. */
 export type FieldComponents = typeof fieldComponents;
 
 export const { useAppForm } = createFormHook({
-  fieldContext,
-  formContext,
   fieldComponents,
+  fieldContext,
   formComponents: { Root: Form, SubmitButton: FormSubmitButton },
+  formContext,
 });

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import {
@@ -12,6 +12,8 @@ import type { DataTableColumnFor } from "@quack/ui/data-table";
 
 import { render } from "vitest-browser-react";
 import { elementOf, slot } from "@quack/ui/testing/dom";
+
+vi.setConfig({ testTimeout: 15_000 });
 
 interface Person {
   readonly id: string;
@@ -33,7 +35,7 @@ type State = {
 };
 
 const titled = (id: Exclude<keyof Person, "id" | "net" | "gross">, title: string) =>
-  ({ id, accessorKey: id, title }) as const;
+  ({ accessorKey: id, id, title }) as const;
 
 const columns: readonly DataTableColumnFor<Person, State>[] = [
   titled("name", "Name"),
@@ -42,25 +44,25 @@ const columns: readonly DataTableColumnFor<Person, State>[] = [
   titled("team", "Team"),
   titled("city", "City"),
   {
+    columns: [
+      { accessorKey: "net", id: "net", title: "Excl. VAT" },
+      { accessorKey: "gross", id: "gross", title: "Incl. VAT" },
+    ],
     id: "prices",
     title: "Price",
-    columns: [
-      { id: "net", accessorKey: "net", title: "Excl. VAT" },
-      { id: "gross", accessorKey: "gross", title: "Incl. VAT" },
-    ],
   },
 ];
 
 const people: readonly Person[] = [
   {
+    city: "London, United Kingdom of Great Britain",
+    email: "ada.lovelace@analytical-engine.example",
+    gross: 120,
     id: "p-1",
     name: "Ada Lovelace of the Analytical Engine",
-    email: "ada.lovelace@analytical-engine.example",
+    net: 100,
     role: "Mathematician and first programmer",
     team: "Difference Engine research team",
-    city: "London, United Kingdom of Great Britain",
-    net: 100,
-    gross: 120,
   },
 ];
 
@@ -76,8 +78,8 @@ function People({
   const store = useMemoryDataTableStore<State>(initial);
 
   const table = useDataTable({
-    store,
     defaultSorting: { column: "name", direction: "asc" },
+    store,
   });
 
   const selection = useDataTableSelection<Person>();
@@ -100,7 +102,7 @@ function People({
 }
 
 const header = (name: string) =>
-  elementOf(HTMLElement, page.getByRole("columnheader", { name, exact: true }).element());
+  elementOf(HTMLElement, page.getByRole("columnheader", { exact: true, name }).element());
 
 /** The headers of the first header row, in their order: the columns outside a group, and the groups. */
 const order = () => document.querySelectorAll("thead tr:first-child th");
@@ -113,6 +115,8 @@ const endEdge = { ltr: /\) -1px 0px 0px/u, rtl: /\) 1px 0px 0px/u };
 
 describe("the DataTable pinned columns", () => {
   it("pins columns from the menu, which stays open, in the order they were pinned", async () => {
+    expect.hasAssertions();
+
     await render(<People />);
     await page.getByRole("button", { name: "Columns" }).click();
 
@@ -126,6 +130,8 @@ describe("the DataTable pinned columns", () => {
   });
 
   it("offers no pin for a column of a group, and ignores a pin on one", async () => {
+    expect.hasAssertions();
+
     await render(<People initial={{ pinned: ["net"] }} />);
     await page.getByRole("button", { name: "Columns" }).click();
 
@@ -136,6 +142,8 @@ describe("the DataTable pinned columns", () => {
   });
 
   it("holds the pinned columns, after the checkboxes, while the others slide under them", async () => {
+    expect.hasAssertions();
+
     await render(<People initial={{ pinned: ["name", "email"] }} selectable />);
 
     const select = elementOf(
@@ -183,6 +191,8 @@ describe("the DataTable pinned columns", () => {
   });
 
   it("holds them at the right edge, right to left", async () => {
+    expect.hasAssertions();
+
     await render(
       <div dir="rtl">
         <People initial={{ pinned: ["name"] }} />

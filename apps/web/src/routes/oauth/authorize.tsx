@@ -18,8 +18,8 @@ export const Route = createFileRoute("/oauth/authorize")({
 
     return { currentUser: context.currentUser };
   },
-  // In the browser: the check needs the Session cookie, which the API client has not in the server render.
-  ssr: false,
+  component: ConsentPage,
+  head: () => ({ meta: [{ title: pageTitle("Approve an AI Client") }] }),
   loader: async ({ context, location, preload }) => {
     // Approving issues a code: only a visit does it, never a link the pointer passes over.
     if (preload) return;
@@ -32,6 +32,6 @@ export const Route = createFileRoute("/oauth/authorize")({
     // The redirect URI is another origin: the router leaves the app for it.
     if (Option.isSome(redirectTo)) redirectNow({ href: redirectTo.value });
   },
-  head: () => ({ meta: [{ title: pageTitle("Approve an AI Client") }] }),
-  component: ConsentPage,
+  // In the browser: the check needs the Session cookie, which the API client has not in the server render.
+  ssr: false,
 });

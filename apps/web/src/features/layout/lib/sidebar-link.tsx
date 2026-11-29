@@ -2,7 +2,7 @@ import { SidebarMenuButton, SidebarMenuItem, useSidebar } from "@quack/ui/compon
 import { Link, useMatchRoute } from "@tanstack/react-router";
 import type { LinkProps } from "@tanstack/react-router";
 import { ArrowUpRightIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ReactNode, ReactElement } from "react";
 
 export type LinkTarget = NonNullable<LinkProps["to"]>;
 
@@ -14,14 +14,21 @@ export function SidebarLink({
   to: LinkTarget;
   icon: ReactNode;
   label: string;
-}) {
+}): ReactElement {
   const matchRoute = useMatchRoute();
   const { setOpenMobile } = useSidebar();
 
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
-        render={<Link to={to} onClick={() => setOpenMobile(false)} />}
+        render={
+          <Link
+            to={to}
+            onClick={() => {
+              setOpenMobile(false);
+            }}
+          />
+        }
         isActive={matchRoute({ to }) !== false}
         tooltip={label}
       >
@@ -41,7 +48,7 @@ export function SidebarExternalLink({
   href: string;
   icon: ReactNode;
   label: string;
-}) {
+}): ReactElement {
   const name = `${label}, opens in a new tab`;
 
   return (

@@ -11,7 +11,7 @@ export const useFsm = <TSnapshot, TEvent>(machine: {
     snapshot: TSnapshot,
     event: TEvent,
   ) => readonly [TSnapshot, readonly unknown[]];
-}) => {
+}): readonly [TSnapshot, (event: TEvent) => boolean, (event: TEvent) => boolean] => {
   const [snapshot, setSnapshot] = useState(machine.initialState);
   // Two events sent in one handler see each other, which a snapshot read from a render would not.
   const current = useRef(snapshot);

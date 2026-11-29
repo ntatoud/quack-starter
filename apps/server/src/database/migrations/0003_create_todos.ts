@@ -3,7 +3,7 @@ import { Effect } from "effect";
 
 const { schema } = postgres();
 
-export default Effect.gen(function* () {
+export default Effect.gen(function* createTodos() {
   const execute = yield* executor;
   yield* execute(
     schema
@@ -21,7 +21,7 @@ export default Effect.gen(function* () {
   yield* execute(schema.createIndex("todos_owner_id_idx").on("todos").column("owner_id"));
 });
 
-export const down = Effect.gen(function* () {
+export const down = Effect.gen(function* dropTables() {
   const execute = yield* executor;
   yield* execute(schema.dropTable("todos"));
 });

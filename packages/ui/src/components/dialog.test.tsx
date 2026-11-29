@@ -1,5 +1,5 @@
 import { checkPattern } from "@ui-sdk/core/testing";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
@@ -13,6 +13,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@quack/ui/components/dialog";
+
+vi.setConfig({ testTimeout: 15_000 });
 
 const trigger = () => page.getByRole("button", { name: "Edit profile" });
 const dialog = () => page.getByRole("dialog", { name: "Profile" });
@@ -37,6 +39,8 @@ const open = async ({ showCloseButton = true, footerClose = false } = {}) => {
 
 describe("the Dialog", () => {
   it("follows the dialog pattern, named and described by its title and description", async () => {
+    expect.hasAssertions();
+
     await open();
 
     await checkPattern(dialog().element(), "dialog");
@@ -44,6 +48,8 @@ describe("the Dialog", () => {
   });
 
   it("closes on its Close button and gives the focus back to its trigger", async () => {
+    expect.hasAssertions();
+
     await open();
 
     await page.getByRole("button", { name: "Close" }).click();
@@ -53,6 +59,8 @@ describe("the Dialog", () => {
   });
 
   it("closes on Escape and gives the focus back to its trigger", async () => {
+    expect.hasAssertions();
+
     await open();
 
     await userEvent.keyboard("{Escape}");
@@ -62,7 +70,9 @@ describe("the Dialog", () => {
   });
 
   it("has no Close button when asked, and one in its footer when asked", async () => {
-    await open({ showCloseButton: false, footerClose: true });
+    expect.hasAssertions();
+
+    await open({ footerClose: true, showCloseButton: false });
 
     const close = page.getByRole("button", { name: "Close" });
     await expect.element(close).toHaveTextContent("Close");

@@ -1,6 +1,6 @@
 import { NodeServices } from "@effect/platform-node";
 import { Effect } from "effect";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
   loadMigrationFiles,
@@ -8,13 +8,17 @@ import {
   migrationsDirectory,
 } from "#/database/migration-files.ts";
 
+vi.setConfig({ testTimeout: 5000 });
+
 const migration = (name: string) => ({
-  name,
   exports: { default: Effect.void, down: Effect.void },
+  name,
 });
 
 describe("migrationProblems()", () => {
   it("accepts ids that run from 1 with no gap", () => {
+    expect.hasAssertions();
+
     expect(
       migrationProblems([
         migration("0002_create_sessions.ts"),
@@ -25,22 +29,30 @@ describe("migrationProblems()", () => {
   });
 
   it("accepts no migration at all", () => {
+    expect.hasAssertions();
+
     expect(migrationProblems([])).toStrictEqual([]);
   });
 
   it("reports a gap in the ids", () => {
+    expect.hasAssertions();
+
     expect(
       migrationProblems([migration("0001_create_users.ts"), migration("0003_create_todos.ts")]),
     ).toStrictEqual(["Migration 2 is missing: the ids must run from 1 with no gap."]);
   });
 
   it("reports ids that do not start at 1", () => {
+    expect.hasAssertions();
+
     expect(migrationProblems([migration("0002_create_users.ts")])).toStrictEqual([
       "Migration 1 is missing: the ids must run from 1 with no gap.",
     ]);
   });
 
   it("reports two migrations with the same id", () => {
+    expect.hasAssertions();
+
     expect(
       migrationProblems([
         migration("0001_create_users.ts"),
@@ -53,30 +65,38 @@ describe("migrationProblems()", () => {
   });
 
   it("reports a migration without a down", () => {
+    expect.hasAssertions();
+
     expect(
-      migrationProblems([{ name: "0001_create_users.ts", exports: { default: Effect.void } }]),
+      migrationProblems([{ exports: { default: Effect.void }, name: "0001_create_users.ts" }]),
     ).toStrictEqual([
       "0001_create_users.ts exports no down Effect: every migration can be reverted.",
     ]);
   });
 
   it("reports a migration without an up", () => {
+    expect.hasAssertions();
+
     expect(
-      migrationProblems([{ name: "0001_create_users.ts", exports: { down: Effect.void } }]),
+      migrationProblems([{ exports: { down: Effect.void }, name: "0001_create_users.ts" }]),
     ).toStrictEqual(["0001_create_users.ts exports no default Effect: it is the migration's up."]);
   });
 
   it("reports a file whose name the migrator would not read as a migration", () => {
+    expect.hasAssertions();
+
     expect(migrationProblems([migration("1_create_users.ts")])).toStrictEqual([
       "1_create_users.ts is not named <4-digit id>_<snake_case_name>.ts.",
     ]);
   });
 
   it("reports a file in another format, which the check could not read", () => {
+    expect.hasAssertions();
+
     expect(
       migrationProblems([
         migration("0001_create_users.ts"),
-        { name: "0002_create_todos.js", exports: {} },
+        { exports: {}, name: "0002_create_todos.js" },
       ]),
     ).toStrictEqual(["0002_create_todos.js is not named <4-digit id>_<snake_case_name>.ts."]);
   });
@@ -84,6 +104,8 @@ describe("migrationProblems()", () => {
 
 describe("the migrations of the server", () => {
   it("run from 1 with no gap, and each one can be reverted", async () => {
+    expect.hasAssertions();
+
     const files = await Effect.runPromise(
       loadMigrationFiles(migrationsDirectory).pipe(Effect.provide(NodeServices.layer)),
     );

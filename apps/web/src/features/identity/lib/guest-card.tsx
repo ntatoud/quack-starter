@@ -5,7 +5,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@quack/ui/components/card";
-import type { ReactNode } from "react";
+import type { ReactNode, ReactElement } from "react";
 
 /** The card of a page for visitors: its `title` is the `h1` of the page. */
 export function GuestCard({
@@ -16,7 +16,7 @@ export function GuestCard({
   title: string;
   description: string;
   children: ReactNode;
-}) {
+}): ReactElement {
   return (
     <Card className="[--card-spacing:--spacing(6)]">
       <CardHeader>

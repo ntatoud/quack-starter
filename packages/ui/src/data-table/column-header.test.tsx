@@ -7,13 +7,15 @@ import type { DataTableColumn, DataTableHeaders } from "@quack/ui/data-table";
 import { render } from "vitest-browser-react";
 import { elementOf, headerButton } from "@quack/ui/testing/dom";
 
+vi.setConfig({ testTimeout: 15_000 });
+
 interface Row {
   readonly email: string;
   readonly tags: string;
   readonly amount: number;
 }
 
-const data: readonly Row[] = [{ email: "ada@example.com", tags: "vip", amount: 3 }];
+const data: readonly Row[] = [{ amount: 3, email: "ada@example.com", tags: "vip" }];
 
 /** A table whose headers sort by `sorted`, and open their filter through `openFilter`. */
 const headers = ({
@@ -25,12 +27,14 @@ const headers = ({
   onSort?: (column: string, direction: "asc" | "desc") => void;
   openFilter?: (key: string) => void;
 }): DataTableHeaders => ({
-  sorting: { column: "email", direction: sorted ?? "asc" },
-  sortHeader: (column) => ({
-    sorted: column === "email" ? sorted : undefined,
-    onSort: (direction) => onSort(column, direction),
-  }),
   openFilter,
+  sortHeader: (column) => ({
+    onSort: (direction) => {
+      onSort(column, direction);
+    },
+    sorted: column === "email" ? sorted : undefined,
+  }),
+  sorting: { column: "email", direction: sorted ?? "asc" },
 });
 
 const renderTable = async (table: DataTableHeaders, columns: readonly DataTableColumn<Row>[]) =>
@@ -42,27 +46,29 @@ const renderTable = async (table: DataTableHeaders, columns: readonly DataTableC
   );
 
 const email: DataTableColumn<Row> = {
-  id: "email",
   accessorKey: "email",
-  title: "Email",
-  sortable: true,
   filter: "email",
+  id: "email",
+  sortable: true,
+  title: "Email",
 };
 
 const setup = async () => {
   const onSort = vi.fn<(column: string, direction: "asc" | "desc") => void>();
 
-  const openFilter = vi.fn<(key: string) => void>(() =>
-    elementOf(HTMLInputElement, document.querySelector("#filter")).focus(),
-  );
+  const openFilter = vi.fn<(key: string) => void>(() => {
+    elementOf(HTMLInputElement, document.querySelector("#filter")).focus();
+  });
 
-  await renderTable(headers({ sorted: "asc", onSort, openFilter }), [email]);
+  await renderTable(headers({ onSort, openFilter, sorted: "asc" }), [email]);
 
   return { onSort, openFilter, trigger: headerButton("Email") };
 };
 
 describe("the DataTable column header", () => {
   it("sorts the other way, and gives the focus back to the header", async () => {
+    expect.hasAssertions();
+
     const { onSort, openFilter, trigger } = await setup();
 
     await trigger.click();
@@ -74,6 +80,8 @@ describe("the DataTable column header", () => {
   });
 
   it("asks for the filter once the menu has closed, and leaves the focus to it", async () => {
+    expect.hasAssertions();
+
     const { openFilter, trigger } = await setup();
 
     await trigger.click();
@@ -85,6 +93,8 @@ describe("the DataTable column header", () => {
   });
 
   it("asks for no filter when the menu closes on Escape after a filter", async () => {
+    expect.hasAssertions();
+
     const { openFilter, trigger } = await setup();
     await trigger.click();
     await page.getByRole("menuitem", { name: "Filter" }).click();
@@ -98,9 +108,11 @@ describe("the DataTable column header", () => {
   });
 
   it("opens the filter at once from a column that does not sort, with no menu", async () => {
+    expect.hasAssertions();
+
     const openFilter = vi.fn<(key: string) => void>();
-    await renderTable(headers({ sorted: undefined, openFilter }), [
-      { id: "tags", accessorKey: "tags", title: "Tags", filter: "tags" },
+    await renderTable(headers({ openFilter, sorted: undefined }), [
+      { accessorKey: "tags", filter: "tags", id: "tags", title: "Tags" },
     ]);
 
     const button = headerButton("Tags");
@@ -112,8 +124,10 @@ describe("the DataTable column header", () => {
   });
 
   it("shows how a column sorts: up, down, or both ways while unsorted", async () => {
+    expect.hasAssertions();
+
     const columns = [
-      { id: "email", accessorKey: "email", title: "Email", sortable: true },
+      { accessorKey: "email", id: "email", sortable: true, title: "Email" },
     ] as const;
 
     const screen = await renderTable(headers({ sorted: undefined }), columns);
@@ -132,9 +146,11 @@ describe("the DataTable column header", () => {
   });
 
   it("puts its icon before the title in a column set at the end", async () => {
+    expect.hasAssertions();
+
     await renderTable(headers({ sorted: "asc" }), [
-      { id: "tags", accessorKey: "tags", title: "Amount", align: "end", filter: "tags" },
-      { id: "email", accessorKey: "email", title: "Total", align: "end", sortable: true },
+      { accessorKey: "tags", align: "end", filter: "tags", id: "tags", title: "Amount" },
+      { accessorKey: "email", align: "end", id: "email", sortable: true, title: "Total" },
     ]);
 
     for (const name of ["Amount", "Total"]) {

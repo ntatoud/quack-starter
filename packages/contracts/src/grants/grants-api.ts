@@ -18,19 +18,19 @@ export class GrantsApi extends HttpApiGroup.make("grants")
      * them from its next call. Never none: revoking covers that.
      */
     HttpApiEndpoint.patch("changePermissions", "/:id", {
-      params: { id: GrantId },
-      payload: Schema.Struct({ permissions: Schema.NonEmptyArray(Permission) }),
-      success: Grant,
       error: [
         GrantNotFound.pipe(HttpApiSchema.status(404)),
         PermissionNotGrantable.pipe(HttpApiSchema.status(400)),
       ],
+      params: { id: GrantId },
+      payload: Schema.Struct({ permissions: Schema.NonEmptyArray(Permission) }),
+      success: Grant,
     }).annotate(RequiredPermission, "none"),
     /** Cuts the AI Client off at once: its tokens go with the Grant. */
     HttpApiEndpoint.delete("revoke", "/:id", {
+      error: GrantNotFound.pipe(HttpApiSchema.status(404)),
       params: { id: GrantId },
       success: HttpApiSchema.NoContent,
-      error: GrantNotFound.pipe(HttpApiSchema.status(404)),
     }).annotate(RequiredPermission, "none"),
   )
   .middleware(Authentication)

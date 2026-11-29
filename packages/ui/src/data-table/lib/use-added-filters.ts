@@ -9,7 +9,23 @@ interface Entry {
   readonly untilValue?: boolean;
 }
 
-export function useAddedFilters<Key extends string>(hasValue: (key: Key) => boolean) {
+export interface AddedFilters<Key extends string> {
+  /** Shows and opens a filter. */
+  readonly add: (key: Key) => void;
+  readonly clear: () => void;
+  readonly isOpen: (key: Key) => boolean;
+  readonly isShown: (key: Key) => boolean;
+  /** Keeps the filter shown once its value is emptied, as a filter with no value yet. */
+  readonly keep: (key: Key) => void;
+  /** Undoes `keep` once a value follows the emptying: the value shows the filter, and its going hides it. */
+  readonly release: (key: Key) => void;
+  readonly remove: (key: Key) => void;
+  readonly setOpen: (key: Key, isOpen: boolean) => void;
+}
+
+export function useAddedFilters<Key extends string>(
+  hasValue: (key: Key) => boolean,
+): AddedFilters<Key> {
   const [added, setAdded] = useState<ReadonlyMap<Key, Entry>>(new Map());
   const [open, setOpen] = useState<Key | null>(null);
 
@@ -30,41 +46,42 @@ export function useAddedFilters<Key extends string>(hasValue: (key: Key) => bool
   // A filter that goes, on Back say, closes: Forward does not bring it back open.
   if (open !== null && !hasValue(open) && !next.has(open)) setOpen(null);
 
-  const waitForEmpty = (key: Key) =>
+  const waitForEmpty = (key: Key) => {
     setAdded((keys) => new Map(keys).set(key, { seenEmpty: false }));
+  };
 
   return {
-    isShown: (key: Key) => hasValue(key) || added.has(key),
-    isOpen: (key: Key) => open === key,
-    setOpen: (key: Key, isOpen: boolean) =>
+    // A filter that already holds a value is shown by it: opening it adds nothing to wait for.
+    add: (key: Key): void => {
+      if (!hasValue(key)) waitForEmpty(key);
+      setOpen(key);
+    },
+    clear: (): void => {
+      setAdded(new Map());
+      setOpen(null);
+    },
+    isOpen: (key: Key): boolean => open === key,
+    isShown: (key: Key): boolean => hasValue(key) || added.has(key),
+    keep: waitForEmpty,
+    release: (key: Key): void => {
+      setAdded((keys) => {
+        const entry = keys.get(key);
+
+        return entry === undefined ? keys : new Map(keys).set(key, { ...entry, untilValue: true });
+      });
+    },
+    remove: (key: Key): void => {
+      setAdded((keys) => new Map([...keys].filter(([other]) => other !== key)));
+      setOpen((current) => (current === key ? null : current));
+    },
+    setOpen: (key: Key, isOpen: boolean): void => {
       setOpen((current) => {
         if (isOpen) {
           return key;
         }
 
         return current === key ? null : current;
-      }),
-    // A filter that already holds a value is shown by it: opening it adds nothing to wait for.
-    add: (key: Key) => {
-      if (!hasValue(key)) waitForEmpty(key);
-      setOpen(key);
-    },
-    /** Keeps the filter shown once its value is emptied, as a filter with no value yet. */
-    keep: waitForEmpty,
-    /** Undoes `keep` once a value follows the emptying: the value shows the filter, and its going hides it. */
-    release: (key: Key) =>
-      setAdded((keys) => {
-        const entry = keys.get(key);
-
-        return entry === undefined ? keys : new Map(keys).set(key, { ...entry, untilValue: true });
-      }),
-    clear: () => {
-      setAdded(new Map());
-      setOpen(null);
-    },
-    remove: (key: Key) => {
-      setAdded((keys) => new Map([...keys].filter(([other]) => other !== key)));
-      setOpen((current) => (current === key ? null : current));
+      });
     },
   };
 }

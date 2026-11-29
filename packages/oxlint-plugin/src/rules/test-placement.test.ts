@@ -20,24 +20,24 @@ const OUTSIDE = {
 };
 
 new ConfiguredRuleTester({ cwd }).run("test-placement", rule, {
-  valid: [
-    { filename: `${cwd}/apps/server/src/modules/todos/todos.test.ts`, code, options },
-    { filename: `${cwd}/apps/web/src/routes-redirects.test.tsx`, code, options },
-    { filename: `${cwd}/apps/server/src/modules/todos/lib/todos.ts`, code, options },
-  ],
   invalid: [
     {
-      filename: `${cwd}/apps/server/src/modules/todos/lib/todos.test.ts`,
       code,
-      options,
       errors: [OUTSIDE],
+      filename: `${cwd}/apps/server/src/modules/todos/lib/todos.test.ts`,
+      options,
     },
     {
-      filename: `${cwd}/apps/web/src/features/todos/todos-list.test.tsx`,
       code,
-      options,
       errors: [OUTSIDE],
+      filename: `${cwd}/apps/web/src/features/todos/todos-list.test.tsx`,
+      options,
     },
-    { filename: `${cwd}/apps/server/src/server.test.ts`, code, errors: [OUTSIDE] },
+    { code, errors: [OUTSIDE], filename: `${cwd}/apps/server/src/server.test.ts` },
+  ],
+  valid: [
+    { code, filename: `${cwd}/apps/server/src/modules/todos/todos.test.ts`, options },
+    { code, filename: `${cwd}/apps/web/src/routes-redirects.test.tsx`, options },
+    { code, filename: `${cwd}/apps/server/src/modules/todos/lib/todos.ts`, options },
   ],
 });

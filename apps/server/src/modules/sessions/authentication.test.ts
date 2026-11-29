@@ -43,7 +43,7 @@ const ProbeHandlers = HttpApiBuilder.group(ProbeApi, "probe", (handlers) =>
     .handle("listTodos", () => Effect.asVoid(CurrentUser)),
 );
 
-const sessionCookieOf = Effect.fn(function* (email: string) {
+const sessionCookieOf = Effect.fn(function* sessionCookieOf(email: string) {
   const client = yield* HttpApiTest.groups(Api, ["sessions"]);
 
   const [, response] = yield* client.sessions.signUp({
@@ -71,7 +71,7 @@ const TestLayer = ProbeHandlers.pipe(Layer.provideMerge(testApi()));
 
 it.layer(TestLayer)("AuthenticationMiddleware", (test) => {
   test.effect("refuses a signed-in caller an endpoint that declares no Permission, 403", () =>
-    Effect.gen(function* () {
+    Effect.gen(function* refusesSignedCallerEndpoint() {
       const probe = yield* probeAs(yield* sessionCookieOf("rosalind@example.com"));
 
       const opened = yield* probe.probe.open({ responseMode: "response-only" });
@@ -87,23 +87,23 @@ it.layer(TestLayer)("AuthenticationMiddleware", (test) => {
   test.effect(
     "takes the caller of an in-process call from McpCaller, with no cookie, and checks its Permissions",
     () =>
-      Effect.gen(function* () {
+      Effect.gen(function* takesCallerProcessCall() {
         const probe = yield* probeAs("");
 
         const user = User.make({
-          id: UserId.make("mcp-caller"),
-          email: Email.make("mcp-caller@example.com"),
-          role: "admin",
-          status: "active",
           createdAt: yield* DateTime.now,
+          email: Email.make("mcp-caller@example.com"),
+          id: UserId.make("mcp-caller"),
           lastSignInAt: null,
           onboardedAt: null,
-          timeZone: DateTime.zoneMakeNamedUnsafe("Europe/Paris"),
           profile: null,
+          role: "admin",
+          status: "active",
+          timeZone: DateTime.zoneMakeNamedUnsafe("Europe/Paris"),
         });
 
         const as = (permissions: readonly ("todos:list" | "todos:write")[]) =>
-          Effect.provideService(McpCaller, { user, permissions: new Set(permissions) });
+          Effect.provideService(McpCaller, { permissions: new Set(permissions), user });
 
         const allowed = yield* probe.probe
           .listTodos({ responseMode: "response-only" })

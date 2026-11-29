@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { brand } from "@quack/brand/brand";
 import { Duration } from "effect";
 import { Button } from "#/components/button.tsx";
@@ -7,13 +8,14 @@ import { LinkFallback } from "#/components/link-fallback.tsx";
 import { Text } from "#/components/text.tsx";
 import { formatLifetime } from "#/lifetime.ts";
 import { renderEmail } from "#/render-email.ts";
+import type { RenderedEmail } from "#/render-email.ts";
 
 interface PasswordResetProps {
   readonly url: string;
   readonly lifetime: Duration.Duration;
 }
 
-export default function PasswordResetEmail({ url, lifetime }: PasswordResetProps) {
+function PasswordResetEmail({ url, lifetime }: PasswordResetProps): ReactElement {
   return (
     <EmailLayout
       preview={`Choose a new password: the link lasts ${formatLifetime(lifetime)}.`}
@@ -32,11 +34,13 @@ export default function PasswordResetEmail({ url, lifetime }: PasswordResetProps
 }
 
 PasswordResetEmail.PreviewProps = {
-  url: "https://quack.localhost/reset-password?token=preview",
   lifetime: Duration.hours(1),
+  url: "https://quack.localhost/reset-password?token=preview",
 } satisfies PasswordResetProps;
 
-export const passwordReset = async (props: PasswordResetProps) =>
+export default PasswordResetEmail;
+
+export const passwordReset = async (props: PasswordResetProps): Promise<RenderedEmail> =>
   await renderEmail(
     `Reset your ${brand.name} password`,
     <PasswordResetEmail url={props.url} lifetime={props.lifetime} />,

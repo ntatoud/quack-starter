@@ -13,32 +13,32 @@ const EmptyAsNull = Schema.String.pipe(
 );
 
 /** What the Profile form holds: text only, trimmed first, since surrounding whitespace is not a mistake to report. */
-export const ProfileDraft = Schema.Struct({
-  firstName: Schema.Trim.pipe(Schema.decodeTo(PersonName)),
-  lastName: Schema.Trim.pipe(Schema.decodeTo(PersonName)),
-  jobTitle: Schema.Trim.pipe(Schema.decodeTo(JobTitle)),
-  team: EmptyAsNull.pipe(Schema.decodeTo(Schema.NullOr(Team))),
-  country: EmptyAsNull.pipe(Schema.decodeTo(Schema.NullOr(CountryCode))),
+const ProfileDraft = Schema.Struct({
   avatarUrl: Schema.Trim.pipe(Schema.decodeTo(EmptyAsNull)),
+  country: EmptyAsNull.pipe(Schema.decodeTo(Schema.NullOr(CountryCode))),
+  firstName: Schema.Trim.pipe(Schema.decodeTo(PersonName)),
+  jobTitle: Schema.Trim.pipe(Schema.decodeTo(JobTitle)),
+  lastName: Schema.Trim.pipe(Schema.decodeTo(PersonName)),
+  team: EmptyAsNull.pipe(Schema.decodeTo(Schema.NullOr(Team))),
 });
 
 const emptyProfileDraft: typeof ProfileDraft.Encoded = {
-  firstName: "",
-  lastName: "",
-  jobTitle: "",
-  team: "",
-  country: "",
   avatarUrl: "",
+  country: "",
+  firstName: "",
+  jobTitle: "",
+  lastName: "",
+  team: "",
 };
 
-export const profileDraftOf = (
-  profile: typeof Profile.Encoded | null,
-): typeof ProfileDraft.Encoded =>
+const profileDraftOf = (profile: typeof Profile.Encoded | null): typeof ProfileDraft.Encoded =>
   profile === null
     ? emptyProfileDraft
     : {
         ...profile,
-        team: profile.team ?? "",
-        country: profile.country ?? "",
         avatarUrl: profile.avatarUrl ?? "",
+        country: profile.country ?? "",
+        team: profile.team ?? "",
       };
+
+export { ProfileDraft, profileDraftOf };

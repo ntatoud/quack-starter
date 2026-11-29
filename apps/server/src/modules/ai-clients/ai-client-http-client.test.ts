@@ -4,9 +4,11 @@ import type { AddressInfo } from "node:net";
 import { ConfigProvider, Effect, Exit, Layer } from "effect";
 import { HttpClient } from "effect/http";
 import type { HttpClientResponse } from "effect/http";
-import { expect, it } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 
 import { AiClientHttpClient } from "#/modules/ai-clients/index.ts";
+
+vi.setConfig({ testTimeout: 5000 });
 
 /** A server on this machine, as one Quack must not reach unless told to: `/redirect` sends elsewhere. */
 async function withLocalServer(run: (port: number) => Promise<void>): Promise<void> {
@@ -67,6 +69,8 @@ async function refusalOf(url: string, allowLoopback = false): Promise<string> {
 }
 
 it("lets public addresses written in the URL through to the connection", async () => {
+  expect.hasAssertions();
+
   // No network in tests: the request may never end. A refused address fails at once, before any connection.
   for (const address of ["160.79.104.10", "8.8.8.8", "[2606:4700::1111]"]) {
     const exit = await HttpClient.get(`https://${address}/document`).pipe(
@@ -84,6 +88,8 @@ it("lets public addresses written in the URL through to the connection", async (
 });
 
 it("refuses a host that resolves to this machine", async () => {
+  expect.hasAssertions();
+
   await withLocalServer(async (port) => {
     await expect(refusalOf(`http://localhost:${port}/document`)).resolves.toMatch(
       /not a public address/u,
@@ -92,6 +98,8 @@ it("refuses a host that resolves to this machine", async () => {
 });
 
 it("refuses private, loopback, and special-use addresses written in the URL, without connecting", async () => {
+  expect.hasAssertions();
+
   await withLocalServer(async (port) => {
     const addresses = [
       `127.0.0.1:${port}`,
@@ -117,6 +125,8 @@ it("refuses private, loopback, and special-use addresses written in the URL, wit
 });
 
 it("reaches this machine when loopback AI Clients are allowed, but still no private address", async () => {
+  expect.hasAssertions();
+
   await withLocalServer(async (port) => {
     const exit = await get(`http://localhost:${port}/document`, true);
 
@@ -128,6 +138,8 @@ it("reaches this machine when loopback AI Clients are allowed, but still no priv
 });
 
 it("follows no redirect", async () => {
+  expect.hasAssertions();
+
   await withLocalServer(async (port) => {
     const exit = await get(`http://127.0.0.1:${port}/redirect`, true);
 

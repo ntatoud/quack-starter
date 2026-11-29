@@ -4,14 +4,14 @@ import { Duration, Effect } from "effect";
 import type { HttpApiClient } from "effect/http-api";
 
 const drafts = [
-  { title: "Read the README", completed: true },
-  { title: "Start Postgres with pnpm dev", completed: true },
-  { title: "Add a module, copied from todos", completed: false },
-  { title: "Rebrand the app in @quack/brand", completed: false },
-  { title: "Deploy the app", completed: false },
+  { completed: true, title: "Read the README" },
+  { completed: true, title: "Start Postgres with pnpm dev" },
+  { completed: false, title: "Add a module, copied from todos" },
+  { completed: false, title: "Rebrand the app in @quack/brand" },
+  { completed: false, title: "Deploy the app" },
 ] as const;
 
-export const seedTodos = Effect.fn("seedTodos")(function* (
+export const seedTodos = Effect.fn("seedTodos")(function* seedTodos(
   todos: HttpApiClient.ForApi<typeof Api>["todos"],
 ) {
   for (const { title, completed } of drafts) {

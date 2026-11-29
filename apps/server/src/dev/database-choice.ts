@@ -5,6 +5,15 @@ import type { AppliedMigration } from "#/database/rollback.ts";
 
 const MAX_IDENTIFIER_LENGTH = 63;
 
+interface RecordedCheck {
+  readonly behind: readonly AppliedMigration[];
+  readonly diverged: readonly {
+    readonly file: string;
+    readonly id: number;
+    readonly recorded: string;
+  }[];
+}
+
 export const sharedDatabase = "quack";
 
 export const ownDatabaseName = (branch: string): string =>
@@ -32,9 +41,9 @@ export const databaseFor = ({
 };
 
 export const Divergence = Schema.Struct({
+  file: Schema.String,
   id: Schema.Int,
   recorded: Schema.String,
-  file: Schema.String,
 });
 
 export const checkRecorded = ({
@@ -43,7 +52,7 @@ export const checkRecorded = ({
 }: {
   readonly migrations: readonly string[];
   readonly recorded: readonly AppliedMigration[];
-}) => {
+}): RecordedCheck => {
   const files = migrations.flatMap((file) => {
     const parsed = parseMigrationFileName(file);
 
@@ -54,8 +63,10 @@ export const checkRecorded = ({
     behind: recorded.filter(({ id }) => !files.some((file) => file.id === id)),
     diverged: recorded.flatMap(({ id, name }) =>
       files.flatMap((file) =>
-        file.id === id && file.name !== name ? [{ id, recorded: name, file: file.file }] : [],
+        file.id === id && file.name !== name ? [{ file: file.file, id, recorded: name }] : [],
       ),
     ),
   };
 };
+
+export type { RecordedCheck };

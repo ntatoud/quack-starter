@@ -8,7 +8,7 @@ import { BASELINE, countsOf, ratchet, tally } from "#/lint-ratchet.ts";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { write: { type: "boolean", default: false } },
+  options: { write: { default: false, type: "boolean" } },
 });
 
 function fail(message: string): never {
@@ -30,7 +30,7 @@ const lint = spawnSync(
   { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
 );
 
-// vp prints its banner on stdout, before oxlint's report.
+// `vp` prints its banner on stdout, before oxlint's report.
 const report = lint.stdout.slice(lint.stdout.indexOf("{"));
 
 const diagnostics = (() => {
@@ -52,8 +52,8 @@ const current = tally(
     const { filename, code } = recordOf(diagnostic);
 
     return {
-      filename: isString(filename) ? filename : "",
       code: isString(code) ? code : undefined,
+      filename: isString(filename) ? filename : "",
     };
   }),
 );

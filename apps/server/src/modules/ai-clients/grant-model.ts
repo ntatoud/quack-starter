@@ -28,52 +28,52 @@ const grantModel = setup({
     events: {
       /** The User approves the AI Client, which exchanges the code for tokens. */
       approve: types<undefined>(),
+      /** The Grant's 30 days pass. */
+      expire: types<undefined>(),
       refresh: types<undefined>(),
       /** The AI Client presents the refresh token it last traded. */
       replay: types<undefined>(),
       /** The User revokes the Grant in their settings. */
       revoke: types<undefined>(),
-      /** The Grant's 30 days pass. */
-      expire: types<undefined>(),
     },
   },
   // Once one state declares its context, a transition may target only the states declared here.
-  states: { new: {}, granted: holdsOldTradedToken, refreshed: {}, ended: holdsOldTradedToken },
+  states: { ended: holdsOldTradedToken, granted: holdsOldTradedToken, new: {}, refreshed: {} },
 }).createFSM({
-  initial: "new",
   context: { answer: null },
+  initial: "new",
   states: {
-    /** Never approved: the AI Client holds no token. */
-    new: {
-      on: { approve: { target: "granted", context: { holdsTradedToken: false, answer: "ok" } } },
+    /** The Grant is revoked or expired: its tokens open nothing. */
+    ended: {
+      on: {
+        approve: { context: { answer: "ok" }, target: "granted" },
+        refresh: { context: { answer: "refused" }, target: "ended" },
+        replay: { context: { answer: "refused" }, target: "ended" },
+      },
     },
     /** Its tokens are live, and it traded none of this approval's. */
     granted: {
       on: {
-        approve: { target: "granted", context: { answer: "ok" } },
-        refresh: { target: "refreshed", context: { answer: "ok" } },
-        replay: { target: "granted", context: { answer: "refused" } },
-        revoke: { target: "ended", context: { answer: "ok" } },
-        expire: { target: "ended", context: { answer: "ok" } },
+        approve: { context: { answer: "ok" }, target: "granted" },
+        expire: { context: { answer: "ok" }, target: "ended" },
+        refresh: { context: { answer: "ok" }, target: "refreshed" },
+        replay: { context: { answer: "refused" }, target: "granted" },
+        revoke: { context: { answer: "ok" }, target: "ended" },
       },
+    },
+    /** Never approved: the AI Client holds no token. */
+    new: {
+      on: { approve: { context: { answer: "ok", holdsTradedToken: false }, target: "granted" } },
     },
     /** Its tokens are live, and it traded one of this approval's: presenting it again shows a thief. */
     refreshed: {
       on: {
         // The Grant's earlier tokens are revoked: the one traded is unknown from then on.
-        approve: { target: "granted", context: { holdsTradedToken: true, answer: "ok" } },
-        refresh: { target: "refreshed", context: { answer: "ok" } },
-        replay: { target: "ended", context: { holdsTradedToken: true, answer: "refused" } },
-        revoke: { target: "ended", context: { holdsTradedToken: true, answer: "ok" } },
-        expire: { target: "ended", context: { holdsTradedToken: true, answer: "ok" } },
-      },
-    },
-    /** The Grant is revoked or expired: its tokens open nothing. */
-    ended: {
-      on: {
-        approve: { target: "granted", context: { answer: "ok" } },
-        refresh: { target: "ended", context: { answer: "refused" } },
-        replay: { target: "ended", context: { answer: "refused" } },
+        approve: { context: { answer: "ok", holdsTradedToken: true }, target: "granted" },
+        expire: { context: { answer: "ok", holdsTradedToken: true }, target: "ended" },
+        refresh: { context: { answer: "ok" }, target: "refreshed" },
+        replay: { context: { answer: "refused", holdsTradedToken: true }, target: "ended" },
+        revoke: { context: { answer: "ok", holdsTradedToken: true }, target: "ended" },
       },
     },
   },
@@ -82,10 +82,6 @@ const grantModel = setup({
 type GrantModelState = typeof grantModel.initialState;
 
 type GrantModelEvent = Parameters<typeof grantModel.transition>[1];
-
-/** The Grant holds: the settings list it, and the AI Client's last access token opens `/api/mcp`. */
-export const isLive = ({ value }: { readonly value: string }) =>
-  value === "granted" || value === "refreshed";
 
 // An FSM patches context and never drops a key on leaving a state: the key reads only what the state declares.
 const keyOf = (snapshot: GrantModelState) =>
@@ -99,6 +95,10 @@ const canSend = (snapshot: GrantModelState, event: GrantModelEvent) =>
   (event.type !== "replay" ||
     snapshot.value === "refreshed" ||
     (snapshot.value !== "new" && snapshot.context.holdsTradedToken));
+
+/** The Grant holds: the settings list it, and the AI Client's last access token opens `/api/mcp`. */
+export const isLive = ({ value }: { readonly value: string }): boolean =>
+  value === "granted" || value === "refreshed";
 
 export const grantModelWalks = coveringWalks(
   getAdjacencyMap(grantModel, {

@@ -125,8 +125,8 @@ const guardedLookup =
 const refusedLiteral = (request: HttpClientRequest.HttpClientRequest, address: string) =>
   new HttpClientError.HttpClientError({
     reason: new HttpClientError.TransportError({
-      request,
       description: `${address} is not a public address`,
+      request,
     }),
   });
 
@@ -137,7 +137,7 @@ const refusedLiteral = (request: HttpClientRequest.HttpClientRequest, address: s
  * loopback addresses are reachable too.
  */
 export const AiClientHttpClient = Layer.unwrap(
-  Effect.gen(function* () {
+  Effect.gen(function* AiClientHttpClient() {
     const isReachable = reachable(yield* ServerConfig.allowLoopbackHttpAiClients);
 
     return Layer.effect(

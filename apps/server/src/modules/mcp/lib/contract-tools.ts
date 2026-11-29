@@ -21,7 +21,7 @@ interface ClientEndpoints {
  * A client of the `Api` that calls its handlers in this fiber, with no network between: the McpCaller
  * of the MCP request reaches `Authentication` through the context.
  */
-const inProcessClient = Effect.gen(function* () {
+const inProcessClient = Effect.gen(function* inProcessClient() {
   // A router of its own: `HttpRouter.toHttpEffect` would reuse the server's, built already, and declare
   // every route of the `Api` twice.
   const router = yield* Layer.build(
@@ -47,8 +47,8 @@ const inProcessClient = Effect.gen(function* () {
   });
 
   const client = yield* HttpApiClient.makeWith(Api, {
-    httpClient,
     baseUrl: "http://in-process",
+    httpClient,
   }).pipe(
     // The caller travels in the context, so the request carries no credential.
     Effect.provide(
@@ -94,7 +94,7 @@ const visibleToCaller = (tools: readonly DerivedTool[]) => {
   const endpoints = endpointsByTool(tools);
 
   return McpServer.visibility(({ target }) =>
-    Effect.gen(function* () {
+    Effect.gen(function* runVisibleToCaller() {
       const endpoint = endpoints.get(target);
 
       if (endpoint === undefined) return false;
@@ -109,7 +109,7 @@ const visibleToCaller = (tools: readonly DerivedTool[]) => {
 const register = (
   tools: readonly DerivedTool[],
 ): Effect.Effect<void, never, McpServer.McpServer | Effect.Services<typeof inProcessClient>> =>
-  Effect.gen(function* () {
+  Effect.gen(function* runRegister() {
     const client = yield* inProcessClient;
     const toolkit = Toolkit.make(...tools.map(({ tool }) => tool));
 
@@ -123,5 +123,11 @@ const register = (
   });
 
 /** Each tool calls its endpoint as the McpCaller of the MCP request: a middleware outside must provide it. */
-export const contractTools = (tools: readonly DerivedTool[]) =>
-  Layer.effectDiscard(register(tools)).pipe(Layer.provide(visibleToCaller(tools).layer));
+export const contractTools = (
+  tools: readonly DerivedTool[],
+): Layer.Layer<
+  never,
+  never,
+  | Exclude<Effect.Services<ReturnType<typeof register>>, Scope.Scope>
+  | Layer.Services<ReturnType<typeof visibleToCaller>["layer"]>
+> => Layer.effectDiscard(register(tools)).pipe(Layer.provide(visibleToCaller(tools).layer));

@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { Schema } from "effect";
 
 import { schemaFormOptions } from "#/schema-form-options.ts";
@@ -19,7 +20,7 @@ export function NameForm({
   onSubmit?: () => void | Promise<void>;
   size?: "sm" | "md" | "lg";
   labelClassName?: string;
-}) {
+}): ReactElement {
   const form = useAppForm({ ...schemaFormOptions(Name, { name: "" }), onSubmit });
 
   return (

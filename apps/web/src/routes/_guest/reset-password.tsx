@@ -5,7 +5,7 @@ import { ResetPasswordPage, ResetPasswordSearch } from "#/features/identity/inde
 import { pageTitle } from "#/features/layout/index.ts";
 
 export const Route = createFileRoute("/_guest/reset-password")({
-  validateSearch: Schema.toStandardSchemaV1(ResetPasswordSearch),
-  head: () => ({ meta: [{ title: pageTitle("Choose a new password") }] }),
   component: ResetPasswordPage,
+  head: () => ({ meta: [{ title: pageTitle("Choose a new password") }] }),
+  validateSearch: Schema.toStandardSchemaV1(ResetPasswordSearch),
 });

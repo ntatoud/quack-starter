@@ -1,6 +1,6 @@
 "use client";
 
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, ReactElement, ReactNode } from "react";
 
 import {
   SelectContent as SelectContentPrimitive,
@@ -16,12 +16,10 @@ import type { VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 import { CheckIcon, ChevronDownIcon } from "lucide-react";
 
-export type WithClassName<Props> = Omit<Props, "className"> & { className?: string | undefined };
-
 function SelectValue({
   className,
   ...props
-}: WithClassName<ComponentProps<typeof SelectValuePrimitive>>) {
+}: WithClassName<ComponentProps<typeof SelectValuePrimitive>>): ReactElement {
   return (
     <SelectValuePrimitive
       className={cn("line-clamp-1 flex flex-1 items-center gap-1.5 text-left", className)}
@@ -32,14 +30,14 @@ function SelectValue({
 
 // The heights of the Input sizes, so a select lines up with the inputs of a form.
 const selectTriggerVariants = cva("", {
+  defaultVariants: { size: "md" },
   variants: {
     size: {
-      sm: "h-7 rounded-[min(var(--radius-md),10px)]",
-      md: "h-8",
       lg: "h-9",
+      md: "h-8",
+      sm: "h-7 rounded-[min(var(--radius-md),10px)]",
     },
   },
-  defaultVariants: { size: "md" },
 });
 
 function SelectTrigger({
@@ -50,7 +48,7 @@ function SelectTrigger({
 }: WithClassName<Omit<ComponentProps<typeof SelectTriggerPrimitive>, "children">> & {
   children?: ReactNode;
   size?: NonNullable<VariantProps<typeof selectTriggerVariants>["size"]>;
-}) {
+}): ReactElement {
   return (
     <SelectTriggerPrimitive
       data-size={size}
@@ -73,7 +71,7 @@ function SelectTrigger({
 function SelectContent({
   className,
   ...props
-}: WithClassName<ComponentProps<typeof SelectContentPrimitive>>) {
+}: WithClassName<ComponentProps<typeof SelectContentPrimitive>>): ReactElement {
   return (
     <SelectContentPrimitive
       className={cn(
@@ -88,7 +86,7 @@ function SelectContent({
 function SelectGroupLabel({
   className,
   ...props
-}: WithClassName<ComponentProps<typeof SelectGroupLabelPrimitive>>) {
+}: WithClassName<ComponentProps<typeof SelectGroupLabelPrimitive>>): ReactElement {
   return (
     <SelectGroupLabelPrimitive
       className={cn("px-1.5 py-1 text-xs text-muted-foreground", className)}
@@ -103,7 +101,7 @@ function SelectItem<T = string>({
   ...props
 }: WithClassName<Omit<ComponentProps<typeof SelectItemPrimitive<T>>, "children">> & {
   children?: ReactNode;
-}) {
+}): ReactElement {
   return (
     <SelectItemPrimitive
       className={cn(
@@ -123,7 +121,7 @@ function SelectItem<T = string>({
 function SelectSeparator({
   className,
   ...props
-}: WithClassName<ComponentProps<typeof SelectSeparatorPrimitive>>) {
+}: WithClassName<ComponentProps<typeof SelectSeparatorPrimitive>>): ReactElement {
   return (
     <SelectSeparatorPrimitive
       className={cn("pointer-events-none -mx-1 my-1 h-px bg-border", className)}
@@ -131,6 +129,8 @@ function SelectSeparator({
     />
   );
 }
+
+export type WithClassName<Props> = Omit<Props, "className"> & { className?: string | undefined };
 
 export { SelectContent, SelectGroupLabel, SelectItem, SelectSeparator, SelectTrigger, SelectValue };
 

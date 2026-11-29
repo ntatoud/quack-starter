@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { ExpiredLink } from "@quack/contracts/identity/identity-errors";
 import { Password } from "@quack/contracts/identity/user";
 import { schemaFormOptions } from "@quack/form/schema-form-options";
@@ -12,14 +13,13 @@ import { api } from "#/lib/api.ts";
 
 const NewPassword = Schema.Struct({ password: Password });
 
-/** Chooses the new password of a Password Reset. The token is checked on submit, not before. */
-export function ResetPasswordForm({
-  token,
-  onReset,
-}: {
+interface ResetPasswordFormProps {
   token: string;
   onReset: () => void | Promise<void>;
-}) {
+}
+
+/** Chooses the new password of a Password Reset. The token is checked on submit, not before. */
+export function ResetPasswordForm({ token, onReset }: ResetPasswordFormProps): ReactElement {
   const confirmPasswordReset = useMutation(
     api.passwordReset.confirmPasswordReset.mutationOptions(),
   );
@@ -32,9 +32,13 @@ export function ResetPasswordForm({
       const { password } = Schema.decodeSync(NewPassword)(value);
 
       try {
-        await confirmPasswordReset.mutateAsync({ payload: { token, password } });
+        await confirmPasswordReset.mutateAsync({ payload: { password, token } });
       } catch (error) {
-        if (Schema.is(ExpiredLink)(error)) return setExpired(true);
+        if (Schema.is(ExpiredLink)(error)) {
+          setExpired(true);
+
+          return;
+        }
 
         throw new SubmitFailedError("Could not set the password. Try again.", { cause: error });
       }
@@ -61,3 +65,5 @@ export function ResetPasswordForm({
     </form.AppForm>
   );
 }
+
+export type { ResetPasswordFormProps };

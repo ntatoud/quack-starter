@@ -10,9 +10,11 @@ import {
   HttpApiTest,
 } from "effect/http-api";
 import type { HttpApiClient } from "effect/http-api";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { makeHttpApiProcedures } from "#/http-api-procedures.ts";
+
+vi.setConfig({ testTimeout: 5000 });
 
 const ItemNotFound = Schema.TaggedStruct("ItemNotFound", { id: Schema.String });
 
@@ -22,9 +24,9 @@ const ItemsApi = HttpApiGroup.make("items")
   .add(
     HttpApiEndpoint.get("list", "/", { success: Schema.Array(Item) }),
     HttpApiEndpoint.get("get", "/:id", {
+      error: ItemNotFound.pipe(HttpApiSchema.status(404)),
       params: { id: Schema.String },
       success: Item,
-      error: ItemNotFound.pipe(HttpApiSchema.status(404)),
     }),
     HttpApiEndpoint.post("create", "/", {
       payload: Schema.Struct({ name: Schema.String }),
@@ -45,10 +47,10 @@ const items = [first];
 const Handlers = [
   HttpApiBuilder.group(testApi, "items", (handlers) =>
     handlers.handleAll({
-      list: () => Effect.succeed(items),
+      create: ({ payload }) => Effect.succeed({ id: "2", name: payload.name }),
       get: ({ params }) =>
         params.id === "1" ? Effect.succeed(first) : Effect.fail(ItemNotFound.make(params)),
-      create: ({ payload }) => Effect.succeed({ id: "2", name: payload.name }),
+      list: () => Effect.succeed(items),
     }),
   ),
   HttpApiBuilder.group(testApi, "system", (handlers) =>
@@ -76,6 +78,8 @@ const withClient = (client: Effect.Effect<never>) =>
 
 describe("makeHttpApiProcedures()", () => {
   it("runs queries and mutations through the typed client", async () => {
+    expect.hasAssertions();
+
     const queryClient = new QueryClient();
 
     await expect(queryClient.query(api.items.list.queryOptions())).resolves.toStrictEqual(items);
@@ -93,6 +97,8 @@ describe("makeHttpApiProcedures()", () => {
   });
 
   it("builds keys that narrow from the procedure to one input", () => {
+    expect.hasAssertions();
+
     const input = { params: { id: "1" } };
 
     expect(api.items.get.key()).toStrictEqual([["items", "get"]]);
@@ -102,7 +108,7 @@ describe("makeHttpApiProcedures()", () => {
     ]);
     expect(api.items.get.queryOptions({ input }).queryKey).toStrictEqual([
       ["items", "get"],
-      { type: "query", input },
+      { input, type: "query" },
     ]);
     expect(api.items.create.mutationOptions().mutationKey).toStrictEqual([
       ["items", "create"],
@@ -111,15 +117,21 @@ describe("makeHttpApiProcedures()", () => {
   });
 
   it("keeps the caller's overrides", () => {
+    expect.hasAssertions();
+
     expect(api.items.list.queryOptions({ staleTime: 1000 }).staleTime).toBe(1000);
   });
 
   it("puts the endpoints of a top-level group at the root", async () => {
+    expect.hasAssertions();
+
     expect(api.version.key()).toStrictEqual([["version"]]);
     await expect(new QueryClient().query(api.version.queryOptions())).resolves.toBe("1.0.0");
   });
 
   it("rejects with the endpoint's typed error", async () => {
+    expect.hasAssertions();
+
     const options = api.items.get.queryOptions({ input: { params: { id: "missing" } } });
 
     await expect(new QueryClient().query(options)).rejects.toStrictEqual(
@@ -128,6 +140,8 @@ describe("makeHttpApiProcedures()", () => {
   });
 
   it("rejects with the defect when the Effect dies", async () => {
+    expect.hasAssertions();
+
     const defect = new Error("unexpected");
 
     await expect(
@@ -136,6 +150,8 @@ describe("makeHttpApiProcedures()", () => {
   });
 
   it("interrupts the Effect when the query is cancelled", async () => {
+    expect.hasAssertions();
+
     let interrupted = false;
 
     const hangs = withClient(
@@ -159,6 +175,8 @@ describe("makeHttpApiProcedures()", () => {
   });
 
   it("invalidates a whole group, or one procedure", async () => {
+    expect.hasAssertions();
+
     const queryClient = new QueryClient();
     const list = api.items.list.queryOptions();
     const one = api.items.get.queryOptions({ input: { params: { id: "1" } } });
@@ -180,6 +198,8 @@ describe("makeHttpApiProcedures()", () => {
   });
 
   it("refuses an endpoint that would shadow the group key", () => {
+    expect.hasAssertions();
+
     const Shadowing = HttpApi.make("shadowing").add(
       HttpApiGroup.make("items").add(HttpApiEndpoint.get("key", "/key")),
     );

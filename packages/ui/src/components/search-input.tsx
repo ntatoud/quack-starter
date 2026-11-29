@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import type { ComponentProps, Ref } from "react";
+import type { ComponentProps, ReactElement, Ref } from "react";
 import { InputClear } from "@ui-sdk/react/input";
 import { SearchIcon, XIcon } from "lucide-react";
 
@@ -53,7 +53,7 @@ function SearchInput({
   delay?: number;
   size?: ComponentProps<typeof InputGroup>["size"];
   clearLabel?: string;
-}) {
+}): ReactElement {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const searched = useRef(defaultValue.trim());
   const [value, setValue] = useState(defaultValue);
@@ -100,7 +100,10 @@ function SearchInput({
           clearTimeout(timer.current);
 
           if (text.trim() === "") search(text);
-          else timer.current = setTimeout(() => search(text), delay);
+          else
+            timer.current = setTimeout(() => {
+              search(text);
+            }, delay);
         }}
         onKeyDown={(event) => {
           onKeyDown?.(event);

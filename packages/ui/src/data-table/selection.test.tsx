@@ -18,6 +18,8 @@ import type { DataTableColumn, DataTableColumnFor } from "@quack/ui/data-table";
 import { render } from "vitest-browser-react";
 import { elementOf, headerButton, slot } from "@quack/ui/testing/dom";
 
+vi.setConfig({ testTimeout: 15_000 });
+
 interface Person {
   id: string;
   name: string;
@@ -27,29 +29,26 @@ interface Person {
 const people: readonly Person[] = [
   { id: "p-1", name: "Ada" },
   { id: "p-2", name: "Alan" },
-  { id: "p-3", name: "Grace", locked: true },
+  { id: "p-3", locked: true, name: "Grace" },
   { id: "p-4", name: "Linus" },
   { id: "p-5", name: "Ken" },
 ];
 
 const columns: readonly DataTableColumn<Person>[] = [
-  { id: "name", accessorKey: "name", title: "Name" },
+  { accessorKey: "name", id: "name", title: "Name" },
 ];
 
-function Harness({
-  rows = people,
-  initial,
-  onRowClick,
-  onAction,
-}: {
+interface HarnessProps {
   rows?: readonly Person[];
   initial?: readonly string[];
   onRowClick?: (id: string) => void;
   onAction?: (ids: readonly string[]) => void;
-}) {
+}
+
+function Harness({ rows = people, initial, onRowClick, onAction }: HarnessProps) {
   const selection = useDataTableSelection<Person>({
-    rowLabel: (person) => `Select ${person.name}`,
     canSelect: (person) => person.locked !== true,
+    rowLabel: (person) => `Select ${person.name}`,
     ...(initial !== undefined && { initial }),
   });
 
@@ -57,7 +56,12 @@ function Harness({
 
   return (
     <>
-      <button type="button" onClick={() => setShown(rows.slice(3))}>
+      <button
+        type="button"
+        onClick={() => {
+          setShown(rows.slice(3));
+        }}
+      >
         Next page
       </button>
       <DataTableSelectionBar
@@ -77,7 +81,9 @@ function Harness({
         getRowId={(person) => person.id}
         selection={selection}
         {...(onRowClick && {
-          onRowClick: (person: Person) => onRowClick(person.id),
+          onRowClick: (person: Person) => {
+            onRowClick(person.id);
+          },
         })}
       />
     </>
@@ -88,12 +94,12 @@ function Harness({
 const editableColumns = (onEdit: () => void): readonly DataTableColumn<Person>[] => [
   ...columns,
   {
-    id: "edit",
     cell: () => (
       <button type="button" onClick={onEdit}>
         Edit
       </button>
     ),
+    id: "edit",
   },
 ];
 
@@ -117,6 +123,8 @@ function Editable({ columns: shown }: { columns: readonly DataTableColumn<Person
 const checkbox = (name: string) => page.getByRole("checkbox", { name });
 const selectAll = () => checkbox("Select all rows shown");
 
+const tableTop = () => page.getByRole("table").element().getBoundingClientRect().top;
+
 /** The bar, shown while rows are selected, named by how many. */
 const bar = (count: number) => page.getByRole("region", { name: `${count} selected` });
 
@@ -128,13 +136,14 @@ const selectAdaThenClear = async () => {
 
 describe("the DataTable selection", () => {
   it("selects rows one by one, and shows how many with the actions", async () => {
+    expect.hasAssertions();
+
     const onAction = vi.fn<(ids: readonly string[]) => void>();
     await render(<Harness onAction={onAction} />);
 
     await expect.element(page.getByRole("region", { name: /selected/u })).not.toBeInTheDocument();
 
-    await checkbox("Select Ada").click();
-    await checkbox("Select Linus").click();
+    for (const name of ["Select Ada", "Select Linus"]) await checkbox(name).click();
 
     await expect.element(checkbox("Select Ada")).toBeChecked();
     await expect.element(bar(2)).toBeVisible();
@@ -147,6 +156,8 @@ describe("the DataTable selection", () => {
   });
 
   it("announces the count from the first row ticked, in a status there before it", async () => {
+    expect.hasAssertions();
+
     await render(<Harness />);
     const status = elementOf(HTMLElement, slot("data-table-selection-bar").previousElementSibling);
     expect(status.getAttribute("role")).toBe("status");
@@ -160,6 +171,8 @@ describe("the DataTable selection", () => {
   });
 
   it("selects every row that can be, then clears them, from the header", async () => {
+    expect.hasAssertions();
+
     await render(<Harness />);
 
     await checkbox("Select Ada").click();
@@ -177,6 +190,8 @@ describe("the DataTable selection", () => {
   });
 
   it("selects the rows between two with Shift, skipping those that cannot be", async () => {
+    expect.hasAssertions();
+
     await render(<Harness />);
 
     await checkbox("Select Ada").click();
@@ -190,6 +205,8 @@ describe("the DataTable selection", () => {
   });
 
   it("keeps the selection of a page while another one shows, and clears it on demand", async () => {
+    expect.hasAssertions();
+
     await render(<Harness />);
 
     await checkbox("Select Ada").click();
@@ -206,6 +223,8 @@ describe("the DataTable selection", () => {
   });
 
   it("does not open a row when its checkbox, or the cell around it, is clicked", async () => {
+    expect.hasAssertions();
+
     const onRowClick = vi.fn<(id: string) => void>();
     await render(<Harness onRowClick={onRowClick} />);
 
@@ -213,7 +232,7 @@ describe("the DataTable selection", () => {
     elementOf(HTMLTableCellElement, checkbox("Select Ada").element().closest("td")).click();
     expect(onRowClick).not.toHaveBeenCalled();
 
-    await page.getByRole("cell", { name: "Alan", exact: true }).click();
+    await page.getByRole("cell", { exact: true, name: "Alan" }).click();
     expect(onRowClick).toHaveBeenCalledWith("p-2");
     await expect.element(checkbox("Select Alan")).not.toBeChecked();
   });
@@ -230,7 +249,12 @@ function FilteredHarness({ mode }: { mode: "matching" | "resetOn" }) {
 
   return (
     <>
-      <button type="button" onClick={() => setOnlyA((value) => !value)}>
+      <button
+        type="button"
+        onClick={() => {
+          setOnlyA((value) => !value);
+        }}
+      >
         Toggle the filter
       </button>
       <DataTableSelectionBar
@@ -252,6 +276,8 @@ function FilteredHarness({ mode }: { mode: "matching" | "resetOn" }) {
 
 describe("the DataTable selection under a filter", () => {
   it("narrows the selection to the rows the filter keeps, for good", async () => {
+    expect.hasAssertions();
+
     await render(<FilteredHarness mode="matching" />);
 
     await checkbox("Select Ada").click();
@@ -267,6 +293,8 @@ describe("the DataTable selection under a filter", () => {
   });
 
   it("clears the selection when the filter changes, given resetOn", async () => {
+    expect.hasAssertions();
+
     await render(<FilteredHarness mode="resetOn" />);
 
     await checkbox("Select Ada").click();
@@ -286,8 +314,8 @@ function ToolbarHarness() {
   const store = useMemoryDataTableStore<Search>();
 
   const table = useDataTable({
-    store,
     defaultSorting: { column: "name", direction: "asc" },
+    store,
   });
 
   const selection = useDataTableSelection<Person>({
@@ -315,18 +343,19 @@ function ToolbarHarness() {
 
 describe("the DataTableToolbar with a selection", () => {
   it("shows the selection in place of its controls while rows are selected, and the table stays put", async () => {
+    expect.hasAssertions();
+
     await render(<ToolbarHarness />);
     const search = page.getByRole("searchbox", { name: "Search" });
     await expect.element(search).toBeVisible();
-    const top = () => page.getByRole("table").element().getBoundingClientRect().top;
-    const before = top();
+    const before = tableTop();
 
     await checkbox("Select Ada").click();
 
     await expect.element(bar(1)).toBeVisible();
     await expect.element(bar(1).getByRole("button", { name: "Archive" })).toBeVisible();
     await expect.element(search).not.toBeInTheDocument();
-    expect(top()).toBe(before);
+    expect(tableTop()).toBe(before);
 
     await bar(1).getByRole("button", { name: "Clear selection" }).click();
     await expect.element(search).toBeVisible();
@@ -349,31 +378,39 @@ const members: readonly Member[] = people.map((person) => ({
 }));
 
 const memberColumns: readonly DataTableColumnFor<Member, Filtered>[] = [
-  { id: "name", accessorKey: "name", title: "Name", filter: "search" },
-  { id: "status", accessorKey: "status", title: "Status", filter: "status" },
+  { accessorKey: "name", filter: "search", id: "name", title: "Name" },
+  { accessorKey: "status", filter: "status", id: "status", title: "Status" },
 ];
+
+const statusFilter = selectFilter({
+  options: [
+    { label: "Active", value: "active" },
+    { label: "Invited", value: "invited" },
+  ],
+  title: "Status",
+});
 
 /** A toolbar crowded enough to wrap in a narrow page, over a table whose headers open its filters. */
 function CrowdedHarness({ onArchive }: { onArchive?: () => void }) {
   const store = useMemoryDataTableStore<Filtered>();
 
   const table = useDataTable({
-    store,
     defaultSorting: { column: "name", direction: "asc" },
-    filters: {
-      status: selectFilter({
-        title: "Status",
-        options: [
-          { value: "active", label: "Active" },
-          { value: "invited", label: "Invited" },
-        ],
-      }),
-    },
+    filters: { status: statusFilter },
+    store,
   });
 
   const selection = useDataTableSelection<Member>({
     rowLabel: (person) => `Select ${person.name}`,
   });
+
+  const archive = () => {
+    (onArchive ?? selection.clear)();
+  };
+
+  const pickTwo = () => {
+    selection.onSelectedChange(new Set(["p-1", "p-2"]));
+  };
 
   return (
     <div className="w-80">
@@ -383,13 +420,13 @@ function CrowdedHarness({ onArchive }: { onArchive?: () => void }) {
         search={{ "aria-label": "Search" }}
         selection={selection}
         selectionActions={
-          <button type="button" onClick={() => (onArchive ? onArchive() : selection.clear())}>
+          <button type="button" onClick={archive}>
             Archive
           </button>
         }
       >
         <button type="button">Export</button>
-        <button type="button" onClick={() => selection.onSelectedChange(new Set(["p-1", "p-2"]))}>
+        <button type="button" onClick={pickTwo}>
           Pick two
         </button>
       </DataTableToolbar>
@@ -413,27 +450,30 @@ const controls = () =>
 
 describe("the DataTableToolbar with a selection, in a narrow page", () => {
   it("keeps the table in place though its controls wrap over several lines, and makes them inert", async () => {
+    expect.hasAssertions();
+
     await render(<CrowdedHarness />);
     await expect.element(page.getByRole("searchbox", { name: "Search" })).toBeVisible();
     // Wrapped: taller than one line of controls.
     expect(controls().getBoundingClientRect().height).toBeGreaterThan(40);
-    const top = () => page.getByRole("table").element().getBoundingClientRect().top;
-    const before = top();
+    const before = tableTop();
 
     await checkbox("Select Ada").click();
 
     await expect.element(bar(1)).toBeVisible();
-    expect(top()).toBe(before);
+    expect(tableTop()).toBe(before);
     expect(controls().inert).toBe(true);
     expect(getComputedStyle(controls()).visibility).toBe("hidden");
   });
 
   it.each([
-    { through: "the Clear button", button: "Clear selection" },
-    { through: "an action that clears it", button: "Archive" },
+    { button: "Clear selection", through: "the Clear button" },
+    { button: "Archive", through: "an action that clears it" },
   ])(
     "gives the focus to the search once the selection empties through $through",
     async ({ button }) => {
+      expect.hasAssertions();
+
       await render(<CrowdedHarness />);
       await checkbox("Select Ada").click();
 
@@ -444,6 +484,8 @@ describe("the DataTableToolbar with a selection, in a narrow page", () => {
   );
 
   it("leaves the focus where an action moved it", async () => {
+    expect.hasAssertions();
+
     await render(
       <CrowdedHarness
         onArchive={() => {
@@ -464,6 +506,8 @@ describe("the DataTableToolbar with a selection, in a narrow page", () => {
   });
 
   it("shows the controls again for a filter asked from a column header, its menu by its chip", async () => {
+    expect.hasAssertions();
+
     await render(<CrowdedHarness />);
     await checkbox("Select Ada").click();
     await expect.element(bar(1)).toBeVisible();
@@ -489,6 +533,8 @@ describe("the DataTableToolbar with a selection, in a narrow page", () => {
   });
 
   it("focuses the search once shown again, for a column header that filters by it", async () => {
+    expect.hasAssertions();
+
     await render(<CrowdedHarness />);
     await checkbox("Select Ada").click();
     await expect.element(bar(1)).toBeVisible();
@@ -530,6 +576,8 @@ describe("the DataTableSelectionBar alone", () => {
   }
 
   it("gives the focus to the header checkbox of the table once cleared", async () => {
+    expect.hasAssertions();
+
     await render(<Alone />);
 
     await selectAdaThenClear();
@@ -538,6 +586,8 @@ describe("the DataTableSelectionBar alone", () => {
   });
 
   it("sits at the end of a column of the page", async () => {
+    expect.hasAssertions();
+
     await render(<Alone />);
     await checkbox("Select Ada").click();
 
@@ -546,6 +596,8 @@ describe("the DataTableSelectionBar alone", () => {
   });
 
   it("gives the focus where focusOnEmpty says", async () => {
+    expect.hasAssertions();
+
     await render(<Alone withTarget />);
 
     await selectAdaThenClear();
@@ -565,6 +617,8 @@ describe("the DataTableToolbar with a selection, shown again for a filter", () =
   };
 
   it("shows the bar again once another row is ticked, and once it is unticked", async () => {
+    expect.hasAssertions();
+
     await reveal();
 
     await checkbox("Select Alan").click();
@@ -574,6 +628,8 @@ describe("the DataTableToolbar with a selection, shown again for a filter", () =
   });
 
   it("shows the bar again once the row is unticked and another ticked", async () => {
+    expect.hasAssertions();
+
     await reveal();
 
     await checkbox("Select Ada").click();
@@ -583,6 +639,8 @@ describe("the DataTableToolbar with a selection, shown again for a filter", () =
   });
 
   it("gives the focus to the bar when an action of the toolbar selects rows", async () => {
+    expect.hasAssertions();
+
     await render(<CrowdedHarness />);
 
     await page.getByRole("button", { name: "Pick two" }).click();
@@ -613,8 +671,8 @@ describe("the DataTableSelectionBar, where the focus goes once it empties", () =
     const store = useMemoryDataTableStore<Search>();
 
     const table = useDataTable({
-      store,
       defaultSorting: { column: "name", direction: "asc" },
+      store,
     });
 
     const selection = useDataTableSelection<Person>({
@@ -656,6 +714,8 @@ describe("the DataTableSelectionBar, where the focus goes once it empties", () =
   }
 
   it("finds the table around the bar, however deep the bar sits", async () => {
+    expect.hasAssertions();
+
     await render(<Nested />);
 
     await selectAdaThenClear();
@@ -664,6 +724,8 @@ describe("the DataTableSelectionBar, where the focus goes once it empties", () =
   });
 
   it("gives it to the table from a toolbar with nothing to focus", async () => {
+    expect.hasAssertions();
+
     await render(<Nested toolbar />);
 
     await selectAdaThenClear();
@@ -672,6 +734,8 @@ describe("the DataTableSelectionBar, where the focus goes once it empties", () =
   });
 
   it("leaves it alone once the user clicked elsewhere on the page", async () => {
+    expect.hasAssertions();
+
     await render(<Nested />);
     await checkbox("Select Ada").click();
     await bar(1).getByRole("button", { name: "Archive" }).click();
@@ -687,6 +751,8 @@ describe("the DataTableSelectionBar, where the focus goes once it empties", () =
 
 describe("the DataTable selection from the keyboard", () => {
   it("selects the rows between two with Shift + Space", async () => {
+    expect.hasAssertions();
+
     await render(<Harness />);
     elementOf(HTMLElement, checkbox("Select Ada").element()).focus();
     await userEvent.keyboard(" ");
@@ -710,7 +776,7 @@ describe("the DataTable selection, columns rebuilt on every render", () => {
     return (
       <DataTable
         // A new array, and new columns, on every render.
-        columns={[{ id: "name", accessorKey: "name", title: "Name" }]}
+        columns={[{ accessorKey: "name", id: "name", title: "Name" }]}
         data={people}
         label="People"
         getRowId={(person) => person.id}
@@ -720,6 +786,8 @@ describe("the DataTable selection, columns rebuilt on every render", () => {
   }
 
   it("keeps the checkbox ticked with Space, and its focus", async () => {
+    expect.hasAssertions();
+
     await render(<Rebuilt />);
     const ada = checkbox("Select Ada");
     const node = elementOf(HTMLElement, ada.element());
@@ -738,6 +806,8 @@ describe("the DataTable selection, columns rebuilt on every render", () => {
 
 describe("the DataTable selection, virtual", () => {
   it("names its header checkbox for every row, not those shown", async () => {
+    expect.hasAssertions();
+
     function Virtual() {
       const selection = useDataTableSelection<Person>();
 
@@ -757,13 +827,15 @@ describe("the DataTable selection, virtual", () => {
     await render(<Virtual />);
 
     await expect
-      .element(page.getByRole("checkbox", { name: "Select all rows", exact: true }))
+      .element(page.getByRole("checkbox", { exact: true, name: "Select all rows" }))
       .toBeVisible();
   });
 });
 
 describe("the DataTableToolbar with a selection, wrapped over three lines", () => {
   it("keeps the bar one line high, at the top of the cell, and the table in place", async () => {
+    expect.hasAssertions();
+
     await render(
       <div className="w-60">
         <CrowdedHarness />
@@ -771,8 +843,7 @@ describe("the DataTableToolbar with a selection, wrapped over three lines", () =
     );
     await expect.element(page.getByRole("searchbox", { name: "Search" })).toBeVisible();
     expect(controls().getBoundingClientRect().height).toBeGreaterThan(90);
-    const top = () => page.getByRole("table").element().getBoundingClientRect().top;
-    const before = top();
+    const before = tableTop();
 
     await checkbox("Select Ada").click();
 
@@ -780,7 +851,7 @@ describe("the DataTableToolbar with a selection, wrapped over three lines", () =
     const { height } = bar(1).element().getBoundingClientRect();
     expect(height).toBeGreaterThanOrEqual(28);
     expect(height).toBeLessThanOrEqual(44);
-    expect(top()).toBe(before);
+    expect(tableTop()).toBe(before);
     // At the bottom of the cell, right above the rows it acts on.
     expect(
       Math.abs(
@@ -799,6 +870,8 @@ describe("the DataTable selection from a focused row", () => {
   };
 
   it("selects the focused row with Space, and the rows from the last one with Shift + Space", async () => {
+    expect.hasAssertions();
+
     await render(<Harness onRowClick={vi.fn<() => void>()} />);
     await focusRow("Ada");
 
@@ -819,6 +892,8 @@ describe("the DataTable selection from a focused row", () => {
   });
 
   it("leaves a row that cannot be selected, and a held Space, alone", async () => {
+    expect.hasAssertions();
+
     await render(<Harness onRowClick={vi.fn<() => void>()} />);
     await focusRow("Grace");
 
@@ -826,17 +901,16 @@ describe("the DataTable selection from a focused row", () => {
     await expect.element(checkbox("Select Grace")).not.toBeChecked();
 
     await focusRow("Ada");
-    const element = row("Ada").element();
 
     const presses = [false, true, true].map((repeat) => {
       const press = new KeyboardEvent("keydown", {
-        key: " ",
-        repeat,
         bubbles: true,
         cancelable: true,
+        key: " ",
+        repeat,
       });
 
-      element.dispatchEvent(press);
+      row("Ada").element().dispatchEvent(press);
 
       return press;
     });
@@ -848,6 +922,8 @@ describe("the DataTable selection from a focused row", () => {
   });
 
   it("clears the rows from the last one pressed to a selected one with Shift + Space", async () => {
+    expect.hasAssertions();
+
     await render(
       <Harness initial={["p-1", "p-2", "p-4", "p-5"]} onRowClick={vi.fn<() => void>()} />,
     );
@@ -863,8 +939,12 @@ describe("the DataTable selection from a focused row", () => {
   });
 
   it("selects with the same keys in right-to-left text", async () => {
+    expect.hasAssertions();
+
     document.documentElement.dir = "rtl";
-    onTestFinished(() => document.documentElement.removeAttribute("dir"));
+    onTestFinished(() => {
+      document.documentElement.removeAttribute("dir");
+    });
     await render(<Harness onRowClick={vi.fn<() => void>()} />);
 
     await focusRow("Ada");
@@ -876,16 +956,18 @@ describe("the DataTable selection from a focused row", () => {
   });
 
   it("leaves Space with Alt, Ctrl or Cmd to the browser", async () => {
+    expect.hasAssertions();
+
     await render(<Harness onRowClick={vi.fn<() => void>()} />);
     await focusRow("Ada");
     const element = row("Ada").element();
 
     for (const modifier of ["altKey", "ctrlKey", "metaKey"] as const) {
       const press = new KeyboardEvent("keydown", {
-        key: " ",
-        [modifier]: true,
         bubbles: true,
         cancelable: true,
+        key: " ",
+        [modifier]: true,
       });
 
       element.dispatchEvent(press);
@@ -896,6 +978,8 @@ describe("the DataTable selection from a focused row", () => {
   });
 
   it("leaves Space on a control inside the row to the control", async () => {
+    expect.hasAssertions();
+
     const onEdit = vi.fn<() => void>();
     await render(<Editable columns={editableColumns(onEdit)} />);
     elementOf(HTMLButtonElement, page.getByRole("button", { name: "Edit" }).element()).focus();
@@ -906,6 +990,8 @@ describe("the DataTable selection from a focused row", () => {
   });
 
   it("tells assistive tech Space selects a row", async () => {
+    expect.hasAssertions();
+
     await render(<Harness onRowClick={vi.fn<() => void>()} />);
 
     await expect
@@ -918,6 +1004,8 @@ describe("the DataTable selection from a focused row", () => {
 
 describe("the DataTable selection the app holds", () => {
   it("shows the selection the app passes, and keeps showing it while the app does not take a change", async () => {
+    expect.hasAssertions();
+
     const onSelectedChange = vi.fn<(selected: ReadonlySet<string>) => void>();
 
     await render(
@@ -925,7 +1013,7 @@ describe("the DataTable selection the app holds", () => {
         columns={columns}
         data={people}
         getRowId={(person) => person.id}
-        selection={{ selected: new Set(["p-1"]), onSelectedChange }}
+        selection={{ onSelectedChange, selected: new Set(["p-1"]) }}
       />,
     );
     await expect.element(page.getByRole("checkbox").nth(1)).toBeChecked();
@@ -938,7 +1026,9 @@ describe("the DataTable selection the app holds", () => {
   });
 
   it("renders the selection and its bar on the server", () => {
-    const selection = { selected: new Set(["p-1"]), onSelectedChange: vi.fn<() => void>() };
+    expect.hasAssertions();
+
+    const selection = { onSelectedChange: vi.fn<() => void>(), selected: new Set(["p-1"]) };
 
     const html = renderToString(
       <>

@@ -1,6 +1,7 @@
+import type { ReactElement } from "react";
 import { cn } from "cn";
 
-function Skeleton({ className, ...props }: React.ComponentProps<"div">) {
+function Skeleton({ className, ...props }: React.ComponentProps<"div">): ReactElement {
   return (
     <div
       data-slot="skeleton"

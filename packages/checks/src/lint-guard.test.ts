@@ -3,22 +3,24 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import Path from "node:path";
 
-import { describe, expect, it, onTestFinished } from "vite-plus/test";
+import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 
 import { findings } from "#/lint-guard.ts";
+
+vi.setConfig({ testTimeout: 5000 });
 
 // A config with no import, so it loads from a repo that has no node_modules.
 const viteConfig = (rules: Readonly<Record<string, string>>) =>
   `export default { lint: { rules: ${JSON.stringify(rules)} }, staged: { "*": ["vp lint"] } };\n`;
 
 const BASE = {
-  "vite.config.ts": viteConfig({ "eslint/no-console": "error" }),
   ".fallowrc.jsonc": `{ "rules": { "unused-files": "error" } }\n`,
+  "lint-baseline.json": `{ "src/app.ts eslint(no-console)": 2, "src/old.ts eslint(no-console)": 1 }\n`,
   "package.json": `{ "scripts": { "check": "node check.ts", "dev": "vp dev" } }\n`,
   "packages/oxlint-plugin/src/index.ts": `export const rules = {\n  a: 1,\n  b: 2,\n};\n`,
   "packages/oxlint-plugin/src/rules/a.ts": `export default 1;\n`,
   "src/app.ts": `export const x = 1;\n`,
-  "lint-baseline.json": `{ "src/app.ts eslint(no-console)": 2, "src/old.ts eslint(no-console)": 1 }\n`,
+  "vite.config.ts": viteConfig({ "eslint/no-console": "error" }),
 };
 
 /** A repo on `main` with the base files, then on a branch of its own. */
@@ -26,7 +28,7 @@ const repo = () => {
   const root = mkdtempSync(Path.join(tmpdir(), "lint-guard-test-"));
 
   onTestFinished(() => {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { force: true, recursive: true });
   });
 
   const git = (...args: readonly string[]) =>
@@ -59,22 +61,24 @@ const repo = () => {
   commit("base");
   git("checkout", "-q", "-b", "feature");
 
-  return { root, write, commit };
+  return { commit, root, write };
 };
 
 const summary = (root: string) => {
   const found = findings(root, "main");
 
-  return found.map(({ file, details, approvedBy }) => ({ file, details, approvedBy }));
+  return found.map(({ file, details, approvedBy }) => ({ approvedBy, details, file }));
 };
 
 describe("findings()", () => {
   it("finds nothing on a branch that changes no check", () => {
+    expect.hasAssertions();
+
     const { root, write, commit } = repo();
 
     write({
-      "src/app.ts": `export const x = 2;\n`,
       "package.json": BASE["package.json"].replace("vp dev", "vp"),
+      "src/app.ts": `export const x = 2;\n`,
     });
     commit("work");
 
@@ -82,53 +86,57 @@ describe("findings()", () => {
   });
 
   it("finds a looser config, an added suppression, a changed rule, an unregistered rule and a check script", () => {
+    expect.hasAssertions();
+
     const { root, write, commit } = repo();
 
     write({
-      "vite.config.ts": viteConfig({ "eslint/no-console": "off" }),
       ".fallowrc.jsonc": `{ "rules": { "unused-files": "warn" } }\n`,
       "package.json": `{ "scripts": { "check": "true", "dev": "vp dev" } }\n`,
       "packages/oxlint-plugin/src/index.ts": `export const rules = {\n  a: 1,\n};\n`,
       "packages/oxlint-plugin/src/rules/a.ts": `export default 2;\n`,
       "src/app.ts": `// oxlint-disable-next-line no-console -- debug\nexport const x = 1;\n`,
+      "vite.config.ts": viteConfig({ "eslint/no-console": "off" }),
     });
     commit("loosen");
 
     expect(summary(root)).toStrictEqual([
       {
-        file: "vite.config.ts",
+        approvedBy: undefined,
         details: ['lint.rules.eslint/no-console: "error" → "off"'],
-        approvedBy: undefined,
+        file: "vite.config.ts",
       },
       {
-        file: ".fallowrc.jsonc",
+        approvedBy: undefined,
         details: ['fallow.rules.unused-files: "error" → "warn"'],
-        approvedBy: undefined,
+        file: ".fallowrc.jsonc",
       },
       {
-        file: "package.json",
+        approvedBy: undefined,
         details: ['scripts.check: "node check.ts" → "true"'],
-        approvedBy: undefined,
+        file: "package.json",
       },
       {
-        file: "packages/oxlint-plugin/src/index.ts",
+        approvedBy: undefined,
         details: ["removes: b: 2,"],
-        approvedBy: undefined,
+        file: "packages/oxlint-plugin/src/index.ts",
       },
       {
-        file: "src/app.ts",
+        approvedBy: undefined,
         details: ["1: // oxlint-disable-next-line no-console -- debug"],
-        approvedBy: undefined,
+        file: "src/app.ts",
       },
       {
-        file: "packages/oxlint-plugin/src/rules/a.ts",
-        details: ["a rule, the guard or a hook, changed"],
         approvedBy: undefined,
+        details: ["a rule, the guard or a hook, changed"],
+        file: "packages/oxlint-plugin/src/rules/a.ts",
       },
     ]);
   });
 
   it("finds a change to the pre-commit hook's commands", () => {
+    expect.hasAssertions();
+
     const { root, write, commit } = repo();
 
     write({ "vite.config.ts": BASE["vite.config.ts"].replace(`["vp lint"]`, "[]") });
@@ -142,6 +150,8 @@ describe("findings()", () => {
   });
 
   it("takes the approval of the newest commit that changes the file", () => {
+    expect.hasAssertions();
+
     const { root, write, commit } = repo();
 
     write({ "vite.config.ts": viteConfig({ "eslint/no-console": "warn" }) });
@@ -160,6 +170,8 @@ describe("findings()", () => {
   });
 
   it("approves no change still uncommitted", () => {
+    expect.hasAssertions();
+
     const { root, write, commit } = repo();
 
     write({ "vite.config.ts": viteConfig({ "eslint/no-console": "warn" }) });
@@ -172,6 +184,8 @@ describe("findings()", () => {
   });
 
   it("lets a new rule pass, registered and all", () => {
+    expect.hasAssertions();
+
     const { root, write, commit } = repo();
 
     write({
@@ -184,6 +198,8 @@ describe("findings()", () => {
   });
 
   it("refuses an entry added to or grown in the lint baseline, and lets one removed or lowered pass", () => {
+    expect.hasAssertions();
+
     const { root, write, commit } = repo();
 
     write({
@@ -193,9 +209,9 @@ describe("findings()", () => {
 
     expect(summary(root)).toStrictEqual([
       {
-        file: "lint-baseline.json",
-        details: ["src/app.ts eslint(no-console): 2 → 3", "src/new.ts eslint(no-debugger): 0 → 1"],
         approvedBy: undefined,
+        details: ["src/app.ts eslint(no-console): 2 → 3", "src/new.ts eslint(no-debugger): 0 → 1"],
+        file: "lint-baseline.json",
       },
     ]);
 

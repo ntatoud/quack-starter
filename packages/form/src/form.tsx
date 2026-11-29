@@ -2,7 +2,7 @@ import { useSelector } from "@tanstack/react-form";
 import type { ValidationError } from "@tanstack/react-form";
 import { Effect } from "effect";
 import { useState } from "react";
-import type { ComponentProps, SubmitEvent } from "react";
+import type { ComponentProps, SubmitEvent, ReactElement } from "react";
 
 import { useFormContext } from "#/context.ts";
 import { ErrorMessages, ErrorText } from "#/field-control-error.tsx";
@@ -19,7 +19,7 @@ export function Form({
   children,
   className,
   id,
-}: Pick<ComponentProps<"form">, "children" | "className" | "id">) {
+}: Pick<ComponentProps<"form">, "children" | "className" | "id">): ReactElement {
   const form = useFormContext();
 
   const errors = useSelector(form.store, (state): ValidationError[] => state.errors).flatMap(
@@ -37,7 +37,9 @@ export function Form({
   // Filled a frame after the submit emptied it, so a screen reader sees a change and says the same text again.
   const announce = (messages: readonly (Message | undefined)[]) => {
     const text = messages.flatMap((issue) => issue?.message ?? []).join(". ");
-    requestAnimationFrame(() => setAnnouncement({ text, values: form.state.values }));
+    requestAnimationFrame(() => {
+      setAnnouncement({ text, values: form.state.values });
+    });
   };
 
   // As a server error of the field, which TanStack Form clears once the field holds a valid value again.

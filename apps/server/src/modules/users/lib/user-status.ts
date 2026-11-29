@@ -10,19 +10,19 @@ import { setup, types } from "xstate/fsm";
  */
 const userStatusMachine = setup({
   schemas: {
-    events: { suspend: types<undefined>(), reactivate: types<undefined>() },
+    events: { reactivate: types<undefined>(), suspend: types<undefined>() },
   },
 }).createFSM({
   // A User is read at the Status the store holds, never started from here: this only satisfies `createFSM`.
   initial: "active",
   states: {
     active: {
-      on: { suspend: { target: "suspended" }, reactivate: { target: "active" } },
-    },
-    suspended: {
       on: { reactivate: { target: "active" }, suspend: { target: "suspended" } },
     },
     invited: {},
+    suspended: {
+      on: { reactivate: { target: "active" }, suspend: { target: "suspended" } },
+    },
   },
 });
 

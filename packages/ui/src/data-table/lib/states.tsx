@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import type { CSSProperties, Key, ReactNode } from "react";
+import type { CSSProperties, Key, ReactElement, ReactNode } from "react";
 import { CircleAlertIcon, Loader2Icon, RefreshCwIcon, XIcon } from "lucide-react";
 
 import { Button } from "@quack/ui/components/button";
@@ -17,7 +17,7 @@ function noResultsMessage(searchTerm: string | undefined): string {
  * What the body of a table shows while its first rows load, in its `empty` slot: a few fading skeleton lines, the
  * header staying in place.
  */
-export function DataTableLoadingState({ rows = 3 }: { rows?: number }) {
+export function DataTableLoadingState({ rows = 3 }: { rows?: number }): ReactElement {
   return (
     <div className="flex flex-col">
       {/* Said by the table's own live region, already in place: one mounted with its text is often not read. */}
@@ -51,7 +51,7 @@ export function DataTableEmptyState({
   searchTerm?: string;
   filtered?: boolean;
   onReset?: () => void;
-}) {
+}): ReactElement {
   const narrowed = filtered || Boolean(searchTerm);
 
   return (
@@ -87,7 +87,7 @@ export function DataTableErrorState({
   retrying?: boolean;
   /** Changes with each failure: the alert is read again, the rest stays as it is. */
   failure?: Key;
-}) {
+}): ReactElement {
   return (
     <div className="flex flex-col items-center justify-center py-4 text-center">
       {/* Mounted anew for each failure, alone: an alert is read when it appears. */}
@@ -134,7 +134,7 @@ export function DataTableLoadMore({
   hasMore: boolean;
   loading?: boolean;
   onLoadMore: () => void;
-}) {
+}): ReactElement {
   const status = useRef<HTMLOutputElement>(null);
 
   // The last batch takes the button away: the focus it had goes to the count rather than to the page.

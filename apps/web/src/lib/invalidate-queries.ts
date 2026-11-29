@@ -1,4 +1,4 @@
-import type { MutationFunctionContext, QueryKey } from "@tanstack/react-query";
+import type { MutationFunctionContext, QueryKey, UseMutationOptions } from "@tanstack/react-query";
 
 const contextIndex = 4;
 
@@ -10,8 +10,12 @@ export type SettledArguments = [
   context: MutationFunctionContext,
 ];
 
+export type InvalidatingOptions = Required<
+  Pick<UseMutationOptions<unknown, unknown, unknown>, "onSettled">
+>;
+
 /** Settled or failed, what the mutation touched may have changed: its queries refetch. */
-export const invalidating = (queryKey: QueryKey) => ({
+export const invalidating = (queryKey: QueryKey): InvalidatingOptions => ({
   onSettled: async (...settled: SettledArguments) => {
     await settled[contextIndex].client.invalidateQueries({ queryKey });
   },

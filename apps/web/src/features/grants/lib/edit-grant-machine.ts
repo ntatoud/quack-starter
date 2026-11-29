@@ -7,12 +7,21 @@ import { toggled } from "#/lib/toggled.ts";
 type Step = "editing" | "reviewing";
 
 /** What confirming would change: `held` is what the Grant holds now. */
-export const permissionsChange = (held: readonly Permission[], ticked: ReadonlySet<Permission>) => {
+interface PermissionsChange {
+  readonly added: readonly Permission[];
+  readonly chosen: readonly Permission[];
+  readonly removed: readonly Permission[];
+}
+
+const permissionsChange = (
+  held: readonly Permission[],
+  ticked: ReadonlySet<Permission>,
+): PermissionsChange => {
   const chosen = grantablePermissions.filter((permission) => ticked.has(permission));
 
   return {
-    chosen,
     added: chosen.filter((permission) => !held.includes(permission)),
+    chosen,
     removed: held.filter((permission) => !ticked.has(permission)),
   };
 };
@@ -28,15 +37,15 @@ const canReview = (held: readonly Permission[], ticked: ReadonlySet<Permission>)
  * The dialog that edits the Permissions of a Grant: closed, then the User ticks them, then reviews the change before
  * confirming it. The request itself is the mutation's, not the machine's.
  */
-export const editGrantMachine = setup({
+const editGrantMachine = setup({
   schemas: {
     context: types<{ ticked: ReadonlySet<Permission> }>(),
     events: {
-      open: types<{ held: readonly Permission[] }>(),
-      toggle: types<{ permission: Permission; on: boolean }>(),
-      review: types<{ held: readonly Permission[] }>(),
       back: types<undefined>(),
       close: types<undefined>(),
+      open: types<{ held: readonly Permission[] }>(),
+      review: types<{ held: readonly Permission[] }>(),
+      toggle: types<{ permission: Permission; on: boolean }>(),
     },
   },
   // A target must be declared here. `closedOn` belongs to `closed`: the context of the other states has none, so
@@ -48,33 +57,37 @@ export const editGrantMachine = setup({
     reviewing: { schemas: { context: types<{ closedOn?: undefined }>() } },
   },
 }).createFSM({
+  context: { closedOn: "editing", ticked: new Set() },
   initial: "closed",
-  context: { ticked: new Set(), closedOn: "editing" },
   states: {
     closed: {
       on: {
         // Opens on what the Grant holds now, whatever was left unconfirmed before.
         open: ({ event }) => ({
+          context: { closedOn: undefined, ticked: new Set(event.held) },
           target: "editing",
-          context: { ticked: new Set(event.held), closedOn: undefined },
         }),
       },
     },
     editing: {
       on: {
+        close: { context: { closedOn: "editing" }, target: "closed" },
+        review: ({ context, event }) =>
+          canReview(event.held, context.ticked) ? { target: "reviewing" } : undefined,
         toggle: ({ context, event }) => ({
           context: { ticked: toggled(context.ticked, event.permission, event.on) },
         }),
-        review: ({ context, event }) =>
-          canReview(event.held, context.ticked) ? { target: "reviewing" } : undefined,
-        close: { target: "closed", context: { closedOn: "editing" } },
       },
     },
     reviewing: {
       on: {
         back: { target: "editing" },
-        close: { target: "closed", context: { closedOn: "reviewing" } },
+        close: { context: { closedOn: "reviewing" }, target: "closed" },
       },
     },
   },
 });
+
+export { editGrantMachine, permissionsChange };
+
+export type { PermissionsChange };

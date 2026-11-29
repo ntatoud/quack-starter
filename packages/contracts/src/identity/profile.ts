@@ -1,19 +1,7 @@
 import { Schema } from "effect";
 
-export const Team = Schema.Literals([
-  "engineering",
-  "design",
-  "product",
-  "sales",
-  "marketing",
-  "support",
-  "operations",
-]);
-
-export type Team = typeof Team.Type;
-
 /** ISO 3166-1 alpha-2: the codes assigned to a country or territory. */
-export const countryCodes = [
+const countryCodes = [
   "AD",
   "AE",
   "AF",
@@ -267,6 +255,18 @@ export const countryCodes = [
 
 const assignedCountryCodes = new Set<string>(countryCodes);
 
+export const Team = Schema.Literals([
+  "engineering",
+  "design",
+  "product",
+  "sales",
+  "marketing",
+  "support",
+  "operations",
+]);
+
+export type Team = typeof Team.Type;
+
 export const CountryCode = Schema.String.check(
   Schema.makeFilter((code) => assignedCountryCodes.has(code), {
     message: "Enter the ISO 3166-1 alpha-2 code of a country",
@@ -285,12 +285,14 @@ export const JobTitle = Schema.Trimmed.check(
 );
 
 export const Profile = Schema.Struct({
-  firstName: PersonName,
-  lastName: PersonName,
   avatarUrl: Schema.NullOr(Schema.String),
-  jobTitle: JobTitle,
-  team: Schema.NullOr(Team),
   country: Schema.NullOr(CountryCode),
+  firstName: PersonName,
+  jobTitle: JobTitle,
+  lastName: PersonName,
+  team: Schema.NullOr(Team),
 });
 
 export type Profile = typeof Profile.Type;
+
+export { countryCodes };

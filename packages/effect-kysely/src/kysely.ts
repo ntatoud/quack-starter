@@ -32,7 +32,9 @@ function compileOnlyDriver() {
  * Queries run by `executor` on the `SqlClient`, not by a driver of Kysely: so a query joins the transaction of its
  * fiber, fails with a `SqlError`, and is traced as any `sql` template.
  */
-export const postgres = <Database>(options: { readonly plugins?: readonly KyselyPlugin[] } = {}) =>
+export const postgres = <Database>(
+  options: { readonly plugins?: readonly KyselyPlugin[] } = {},
+): Kysely<Database> =>
   new Kysely<Database>({
     dialect: {
       createAdapter: () => new PostgresAdapter(),

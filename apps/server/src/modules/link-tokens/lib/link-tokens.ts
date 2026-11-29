@@ -12,40 +12,27 @@ import { db } from "#/database/db.ts";
 /** What a link sent by email lets its holder do, once. */
 const LinkPurpose = Schema.Literals(["password_reset", "email_change"]);
 
-export type LinkPurpose = typeof LinkPurpose.Type;
-
-/** How long a link works after it is issued. */
-export const linkLifetime: Record<LinkPurpose, Duration.Duration> = {
-  password_reset: Duration.hours(1),
-  email_change: Duration.hours(24),
-};
-
 const linkTokenBytes = 32;
 
 /** The token lives only in the email: a leaked table opens no link. */
 const LinkTokenRow = Schema.Struct({
-  /** SHA-256 of the token, in hex. */
-  tokenHash: Schema.String,
-  userId: UserId,
-  purpose: LinkPurpose,
   expiresAt: Schema.DateTimeUtcFromDate,
   /** The email an `email_change` link makes the User's; `null` for any other purpose. */
   newEmail: Schema.NullOr(Email),
+  purpose: LinkPurpose,
+  /** SHA-256 of the token, in hex. */
+  tokenHash: Schema.String,
+  userId: UserId,
 });
 
 type LinkTokenRow = typeof LinkTokenRow.Type;
 
 const OfUser = LinkTokenRow.mapFields(Struct.pick(["userId", "purpose"]));
 
-export interface Link {
-  readonly userId: UserId;
-  readonly newEmail: Email | null;
-}
-
 const linkOf = (row: LinkTokenRow, now: DateTime.Utc): Option.Option<Link> =>
   DateTime.isGreaterThanOrEqualTo(now, row.expiresAt)
     ? Option.none()
-    : Option.some({ userId: row.userId, newEmail: row.newEmail });
+    : Option.some({ newEmail: row.newEmail, userId: row.userId });
 
 const linkNow = Effect.fnUntraced(function* linkNow(row: Option.Option<LinkTokenRow>) {
   const now = yield* DateTime.now;
@@ -57,6 +44,19 @@ const linkNow = Effect.fnUntraced(function* linkNow(row: Option.Option<LinkToken
 type LinkRequest =
   | { readonly purpose: "password_reset"; readonly newEmail?: never }
   | { readonly purpose: "email_change"; readonly newEmail: Email };
+
+export type LinkPurpose = typeof LinkPurpose.Type;
+
+/** How long a link works after it is issued. */
+export const linkLifetime: Record<LinkPurpose, Duration.Duration> = {
+  email_change: Duration.hours(24),
+  password_reset: Duration.hours(1),
+};
+
+export interface Link {
+  readonly userId: UserId;
+  readonly newEmail: Email | null;
+}
 
 export class LinkTokens extends Context.Service<
   LinkTokens,
@@ -78,7 +78,7 @@ export class LinkTokens extends Context.Service<
 >()("@quack/server/link-tokens/LinkTokens") {
   public static readonly layer = Layer.effect(
     LinkTokens,
-    Effect.gen(function* () {
+    Effect.gen(function* layer() {
       const random = yield* SecureRandom.SecureRandom;
       const digest = yield* Digest.Digest;
       const execute = yield* executor;
@@ -96,9 +96,9 @@ export class LinkTokens extends Context.Service<
               .values(link)
               .onConflict((conflict) =>
                 conflict.constraint("linkTokens_user_id_purpose_key").doUpdateSet((eb) => ({
-                  tokenHash: eb.ref("excluded.tokenHash"),
                   expiresAt: eb.ref("excluded.expiresAt"),
                   newEmail: eb.ref("excluded.newEmail"),
+                  tokenHash: eb.ref("excluded.tokenHash"),
                 })),
               ),
           ),
@@ -140,17 +140,20 @@ export class LinkTokens extends Context.Service<
       });
 
       return LinkTokens.of({
-        issue: Effect.fn("LinkTokens.issue")(function* (userId, link, pathname) {
+        cancel: Effect.fn("LinkTokens.cancel")((userId, purpose) =>
+          removeOf({ purpose, userId }).pipe(Effect.orDie),
+        ),
+        issue: Effect.fn("LinkTokens.issue")(function* issue(userId, link, pathname) {
           // Read when a link is made, not with the Layer: the seed, which makes none, runs without PUBLIC_URL.
           const publicOrigin = yield* Effect.orDie(ServerConfig.publicOrigin);
           const token = Base64Url.encode(yield* random.randomBytes(linkTokenBytes));
 
           yield* upsert({
-            tokenHash: yield* sha256Hex(token),
-            userId,
-            purpose: link.purpose,
             expiresAt: DateTime.addDuration(yield* DateTime.now, linkLifetime[link.purpose]),
             newEmail: link.newEmail ?? null,
+            purpose: link.purpose,
+            tokenHash: yield* sha256Hex(token),
+            userId,
           }).pipe(Effect.orDie);
 
           const url = new URL(pathname, publicOrigin);
@@ -158,20 +161,17 @@ export class LinkTokens extends Context.Service<
 
           return url.href;
         }),
-        redeem: Effect.fn("LinkTokens.redeem")(function* (token, purpose) {
+        pending: Effect.fn("LinkTokens.pending")(function* pending(userId, purpose) {
+          const row = yield* findOf({ purpose, userId }).pipe(Effect.orDie);
+
+          return yield* linkNow(row);
+        }),
+        redeem: Effect.fn("LinkTokens.redeem")(function* redeem(token, purpose) {
           const tokenHash = yield* sha256Hex(token);
-          const row = yield* take({ tokenHash, purpose }).pipe(Effect.orDie);
+          const row = yield* take({ purpose, tokenHash }).pipe(Effect.orDie);
 
           return yield* linkNow(row);
         }),
-        pending: Effect.fn("LinkTokens.pending")(function* (userId, purpose) {
-          const row = yield* findOf({ userId, purpose }).pipe(Effect.orDie);
-
-          return yield* linkNow(row);
-        }),
-        cancel: Effect.fn("LinkTokens.cancel")((userId, purpose) =>
-          removeOf({ userId, purpose }).pipe(Effect.orDie),
-        ),
       });
     }),
   ).pipe(Layer.provide([NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]));

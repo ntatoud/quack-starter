@@ -4,6 +4,6 @@ import { PasswordResetRequestPage } from "#/features/identity/index.ts";
 import { pageTitle } from "#/features/layout/index.ts";
 
 export const Route = createFileRoute("/_guest/forgot-password")({
-  head: () => ({ meta: [{ title: pageTitle("Reset your password") }] }),
   component: PasswordResetRequestPage,
+  head: () => ({ meta: [{ title: pageTitle("Reset your password") }] }),
 });

@@ -14,11 +14,11 @@ export const TodoTitle = Schema.Trimmed.check(
 export type TodoTitle = typeof TodoTitle.Type;
 
 export const Todo = Schema.Struct({
+  completed: Schema.Boolean,
+  createdAt: Schema.DateTimeUtcFromString,
   id: TodoId,
   ownerId: UserId,
   title: TodoTitle,
-  completed: Schema.Boolean,
-  createdAt: Schema.DateTimeUtcFromString,
 });
 
 export type Todo = typeof Todo.Type;

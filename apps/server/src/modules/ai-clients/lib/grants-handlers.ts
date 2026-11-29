@@ -11,36 +11,36 @@ import { isLoopback } from "#/modules/ai-clients/lib/redirect-uri.ts";
 
 const grantOf = (grant: StoredGrant) =>
   Grant.make({
-    id: GrantId.make(grant.id),
     aiClient: {
-      id: grant.aiClientId,
       host: new URL(grant.aiClientId).hostname,
+      id: grant.aiClientId,
       name: grant.aiClientName,
     },
+    expiresAt: grant.expiresAt,
+    id: GrantId.make(grant.id),
+    lastUsedAt: grant.lastUsedAt,
     loopbackOnly: isLoopback(new URL(grant.redirectUri)),
     permissions: grant.permissions,
-    lastUsedAt: grant.lastUsedAt,
-    expiresAt: grant.expiresAt,
   });
 
 export const GrantsHandlers = HttpApiBuilder.group(
   Api,
   "grants",
-  Effect.fn(function* (handlers) {
+  Effect.fn(function* GrantsHandlers(handlers) {
     const grants = yield* Grants;
 
     return handlers.handleAll({
-      list: Effect.fn(function* () {
-        const user = yield* CurrentUser;
-
-        return (yield* grants.listOf(user.id)).map((grant) => grantOf(grant));
-      }),
-      changePermissions: Effect.fn(function* ({ params, payload }) {
+      changePermissions: Effect.fn(function* changePermissions({ params, payload }) {
         const user = yield* CurrentUser;
 
         return grantOf(yield* grants.changePermissions(user.id, params.id, payload.permissions));
       }),
-      revoke: Effect.fn(function* ({ params }) {
+      list: Effect.fn(function* list() {
+        const user = yield* CurrentUser;
+
+        return (yield* grants.listOf(user.id)).map((grant) => grantOf(grant));
+      }),
+      revoke: Effect.fn(function* revoke({ params }) {
         const user = yield* CurrentUser;
 
         yield* grants.revoke(user.id, params.id);

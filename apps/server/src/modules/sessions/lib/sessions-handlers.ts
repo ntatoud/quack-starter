@@ -13,20 +13,19 @@ import { Sessions } from "#/modules/sessions/lib/sessions.ts";
 export const SessionsHandlers = HttpApiBuilder.group(
   Api,
   "sessions",
-  Effect.fn(function* (handlers) {
+  Effect.fn(function* SessionsHandlers(handlers) {
     const sessions = yield* Sessions;
     const cookie = yield* SessionCookie;
     const pendingEmail = yield* PendingEmail;
 
     return handlers.handleAll({
-      signUp: Effect.fn(function* ({ payload }) {
-        const { user, session } = yield* sessions.signUp(payload, yield* clientIp);
+      me: Effect.fn(function* me() {
+        const currentUser = yield* CurrentUser;
+        const pending = yield* pendingEmail.of(currentUser.id);
 
-        yield* cookie.set(session);
-
-        return user;
+        return Me.make(Struct.assign(currentUser, { pendingEmail: Option.getOrNull(pending) }));
       }),
-      signIn: Effect.fn(function* ({ payload }) {
+      signIn: Effect.fn(function* signIn({ payload }) {
         const { user, session } = yield* sessions.signIn(
           payload.email,
           payload.password,
@@ -38,15 +37,16 @@ export const SessionsHandlers = HttpApiBuilder.group(
         return user;
       }),
       // Not behind `Authentication`, which would refuse a request with no Session.
-      signOut: Effect.fn(function* () {
+      signOut: Effect.fn(function* signOut() {
         yield* sessions.signOut(yield* HttpApiBuilder.securityDecode(sessionCookie));
         yield* cookie.clear;
       }),
-      me: Effect.fn(function* () {
-        const currentUser = yield* CurrentUser;
-        const pending = yield* pendingEmail.of(currentUser.id);
+      signUp: Effect.fn(function* signUp({ payload }) {
+        const { user, session } = yield* sessions.signUp(payload, yield* clientIp);
 
-        return Me.make(Struct.assign(currentUser, { pendingEmail: Option.getOrNull(pending) }));
+        yield* cookie.set(session);
+
+        return user;
       }),
     });
   }),
