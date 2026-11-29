@@ -18,20 +18,6 @@ export const grantableOf = (names: Iterable<string>): Option.Option<ReadonlyArra
     : Option.none();
 };
 
-/**
- * What an AI Client asks its User for to get `missing` too (RFC 6750 s3.1, step-up): what it `held` as well,
- * since approving sets the Grant to exactly what is approved. None when no Grant may hold `missing`.
- */
-export const stepUpScope = (
-  held: ReadonlySet<Permission>,
-  missing: Permission,
-): Option.Option<ReadonlyArray<Permission>> =>
-  grantablePermissions.some((grantable) => grantable === missing)
-    ? Option.some(
-        Permission.literals.filter((permission) => permission === missing || held.has(permission)),
-      )
-    : Option.none();
-
 /** What an AI Client asks for when nothing says what it needs: the least that lets it do anything. */
 export const basicPermissions = ["todos:list"] as const;
 

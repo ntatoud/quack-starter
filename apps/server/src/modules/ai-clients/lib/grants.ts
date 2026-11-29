@@ -28,9 +28,9 @@ import {
   type AttemptCounter,
   type ClientIp,
   makeAttemptLimiter,
-  type McpCaller,
 } from "#/modules/sessions/index.ts";
-import { rolePermissions, Users } from "#/modules/users/index.ts";
+import { type Caller, grantCaller } from "#/modules/permissions/index.ts";
+import { Users } from "#/modules/users/index.ts";
 
 const refused = (error: TokenRequestRefused["error"], error_description: string) =>
   new TokenRequestRefused({ error, error_description });
@@ -101,9 +101,7 @@ export class Grants extends Context.Service<
      * Who an access token acts for: the User of its active Grant, with the token's Permissions that the
      * Grant and the User's Role still give. Only a token whose audience is the MCP endpoint opens it.
      */
-    authenticate(
-      token: Redacted.Redacted<string>,
-    ): Effect.Effect<McpCaller["Service"], Unauthenticated>;
+    authenticate(token: Redacted.Redacted<string>): Effect.Effect<Caller, Unauthenticated>;
     /** The User's Grants that have not expired, last used first. */
     listOf(userId: UserId): Effect.Effect<ReadonlyArray<Grant>>;
     /**
@@ -343,12 +341,10 @@ export class Grants extends Context.Service<
             yield* grants.markUsed(grant.id, now);
           }
 
-          const ofRole = [...rolePermissions(user.value.role)];
-
-          return {
-            user: user.value,
-            permissions: new Set(held(accessToken.permissions, grant.permissions, ofRole)),
-          };
+          return grantCaller(user.value, {
+            grant: grant.permissions,
+            token: accessToken.permissions,
+          });
         }),
         listOf: Effect.fn("Grants.listOf")(function* (userId) {
           return yield* activeGrantsOf(userId);

@@ -10,11 +10,7 @@ export {
   makeAttemptLimiter,
 } from "#/modules/sessions/lib/attempt-limits.ts";
 
-export { authorize } from "#/modules/sessions/lib/authorize.ts";
-
 export { clientIp } from "#/modules/sessions/lib/client-ip.ts";
-
-export { McpCaller } from "#/modules/sessions/lib/mcp-caller.ts";
 
 export { PendingEmail } from "#/modules/sessions/lib/pending-email.ts";
 

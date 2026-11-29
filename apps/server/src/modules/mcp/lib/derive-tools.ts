@@ -11,7 +11,7 @@ import {
   OpenApi,
 } from "effect/http-api";
 
-import { McpCaller } from "#/modules/sessions/index.ts";
+import { McpCaller } from "#/modules/permissions/index.ts";
 
 /** The endpoint each tool calls, by the tool's name. */
 export const endpointsByTool = (tools: ReadonlyArray<DerivedTool>) =>

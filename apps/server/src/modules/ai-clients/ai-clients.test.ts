@@ -1,5 +1,4 @@
 import { assert, it } from "@effect/vitest";
-import { Api } from "@quack/contracts/api";
 import { GrantId } from "@quack/contracts/grants/grant";
 import type { AuthorizationRequestParams } from "@quack/contracts/oauth/authorization-request";
 import type { AuthorizationErrorCode } from "@quack/contracts/oauth/oauth-errors";
@@ -20,7 +19,7 @@ import { HttpClient, type HttpClientRequest, HttpClientResponse } from "effect/h
 import { TestClock } from "effect/testing";
 
 import { grantModelWalks, isLive } from "#/modules/ai-clients/grant-model.ts";
-import { accessTo, Grants } from "#/modules/ai-clients/index.ts";
+import { Grants } from "#/modules/ai-clients/index.ts";
 import { aUser, setGrantsExpiry, setStatus, signedIn, TestApi } from "#/modules/testing/index.ts";
 
 const publicOrigin = "https://quack.test";
@@ -1309,30 +1308,6 @@ it.effect(
       assert.isTrue(yield* opens(other.access_token));
       assert.isTrue(yield* opens((yield* token(refreshing(other))).access_token));
     }).pipe(withApi()),
-);
-
-it.effect(
-  "a token's next call of a tool steps up, asking for the Permission it lacks and those it holds, in order",
-  () =>
-    Effect.gen(function* () {
-      assert.deepStrictEqual(
-        yield* accessTo(Api.groups.todos.endpoints.create, new Set(["todos:delete", "todos:list"])),
-        { _tag: "StepUp", scope: ["todos:list", "todos:write", "todos:delete"] },
-      );
-      assert.deepStrictEqual(
-        yield* accessTo(Api.groups.todos.endpoints.create, new Set(["todos:write"])),
-        { _tag: "Allowed" },
-      );
-    }),
-);
-
-it.effect("a call no Grant may make is refused, not stepped up: asking again would loop", () =>
-  Effect.gen(function* () {
-    assert.deepStrictEqual(
-      yield* accessTo(Api.groups.users.endpoints.list, new Set(["todos:list"])),
-      { _tag: "Refused" },
-    );
-  }),
 );
 
 it.effect("a refresh racing the revocation of its Grant leaves no token that opens", () =>

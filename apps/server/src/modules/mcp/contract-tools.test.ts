@@ -6,7 +6,7 @@ import { McpProtocol, McpServer, McpTest } from "effect/ai";
 
 import { contractTools } from "#/modules/mcp/lib/contract-tools.ts";
 import { deriveTools } from "#/modules/mcp/lib/derive-tools.ts";
-import { McpCaller } from "#/modules/sessions/index.ts";
+import { accessTo, McpCaller } from "#/modules/permissions/index.ts";
 import { aUser, TestApi } from "#/modules/testing/index.ts";
 
 const everyTodosPermission: ReadonlyArray<Permission> = [
@@ -175,6 +175,21 @@ layer(TestApi())("ContractTools", (it) => {
         message: "The Permission todos:write is required",
       });
       assert.deepStrictEqual(listed.structuredContent, { items: [] });
+    }),
+  );
+
+  // No tool stands for such an endpoint today: every tool is of the Todos, whose Permissions a Grant may all hold.
+  it.effect("refuses, not steps up, a call no Grant may make: asking again would loop", () =>
+    Effect.gen(function* () {
+      const user = yield* aUser();
+
+      assert.deepStrictEqual(
+        yield* accessTo(Api.groups.users.endpoints.list, {
+          user,
+          permissions: new Set(["todos:list"]),
+        }),
+        { _tag: "Refused" },
+      );
     }),
   );
 });

@@ -5,11 +5,40 @@ import { type Permission, RequiredPermission } from "@quack/contracts/permission
 import { Context, Effect, Option } from "effect";
 import type { HttpApiEndpoint } from "effect/http-api";
 
+import { rolePermissions } from "#/modules/permissions/lib/role-permissions.ts";
+
 /** Who makes a request: the Current User, with the Permissions of their Role or of their Grant. */
 export interface Caller {
   readonly user: User;
   readonly permissions: ReadonlySet<Permission>;
 }
+
+/** The caller of a Session: the User, with every Permission of their Role. */
+export const sessionCaller = (user: User): Caller => ({
+  user,
+  permissions: rolePermissions(user.role),
+});
+
+/**
+ * The caller of an access token: the Grant's User, with the Permissions the token, the Grant, and the User's Role
+ * all still give, in the order of the token's. A Permission removed from the Grant or the Role is gone at once.
+ */
+export const grantCaller = (
+  user: User,
+  {
+    grant,
+    token,
+  }: { readonly grant: ReadonlyArray<Permission>; readonly token: ReadonlyArray<Permission> },
+): Caller => {
+  const ofRole = rolePermissions(user.role);
+
+  return {
+    user,
+    permissions: new Set(
+      token.filter((permission) => grant.includes(permission) && ofRole.has(permission)),
+    ),
+  };
+};
 
 /** Fails closed: an endpoint that declares no `RequiredPermission` is refused to every caller. */
 export const authorize = (endpoint: HttpApiEndpoint.Top, permissions: ReadonlySet<Permission>) =>
