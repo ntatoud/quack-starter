@@ -1,9 +1,13 @@
 import type { AuthorizationRequest } from "@quack/contracts/oauth/authorization-request";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
+import type { Locator } from "vite-plus/test/browser";
 
+import type { ReadonlyRequest } from "#/lib/readonly-request.ts";
+import { createOverrides, failed } from "#/testing/overrides.ts";
+import type { Overrides } from "#/testing/overrides.ts";
 import { renderApp, testUser } from "#/testing/render-app.tsx";
-import type { ApiHandler } from "#/testing/render-app.tsx";
+import type { ApiHandler, RenderedApp } from "#/testing/render-app.tsx";
 
 vi.setConfig({ testTimeout: 15_000 });
 
@@ -19,7 +23,9 @@ const params = {
 
 const url = `/oauth/authorize?${new URLSearchParams(params)}`;
 
-function checked(fields: Partial<typeof AuthorizationRequest.Encoded> = {}) {
+function checked(
+  fields: Partial<typeof AuthorizationRequest.Encoded> = {},
+): typeof AuthorizationRequest.Encoded {
   return {
     aiClient: { host: "claude.ai", id: clientId, name: "Claude" },
     consentRemembered: false,
@@ -42,20 +48,25 @@ const endpoints = {
 
 type Endpoint = (typeof endpoints)[keyof typeof endpoints];
 
-function endpointOf(request: Request): Endpoint | undefined {
-  return Object.entries(endpoints).find(([path]) => path === new URL(request.url).pathname)?.[1];
+function endpointOf(request: ReadonlyRequest): Endpoint | undefined {
+  return new Map(Object.entries(endpoints)).get(new URL(request.url).pathname);
+}
+
+interface OauthApi extends Overrides<Endpoint> {
+  readonly handler: ApiHandler;
+  readonly sent: (endpoint: Endpoint) => readonly unknown[];
 }
 
 /**
  * The API of the consent page: the check answers `request`, and a decision goes back to `returnUrl` (a hash on the
  * test's own page, since the browser cannot be sent to the AI Client's site). A test replaces how one endpoint
- * answers in `overrides`, and reads what the page sent with `sent`.
+ * answers with `override`, and reads what the page sent with `sent`.
  */
-function oauthApi(request: ReturnType<typeof checked> = checked()) {
+function oauthApi(request: typeof AuthorizationRequest.Encoded = checked()): OauthApi {
   const requests: { readonly endpoint: Endpoint; readonly body: unknown }[] = [];
-  const overrides: Partial<Record<Endpoint, ApiHandler>> = {};
+  const overrides = createOverrides<Endpoint>();
 
-  function returnUrl(outcome: string) {
+  function returnUrl(outcome: string): string {
     return `${location.origin}${location.pathname}${location.search}#${outcome}`;
   }
 
@@ -66,54 +77,48 @@ function oauthApi(request: ReturnType<typeof checked> = checked()) {
     signOut: () => new Response(null, { status: 204 }),
   };
 
-  async function handler(incoming: Request): Promise<Response> {
+  async function handler(incoming: ReadonlyRequest): Promise<Response> {
     const endpoint = endpointOf(incoming);
 
     if (endpoint === undefined) return new Response(null, { status: 404 });
 
-    const body = incoming.method === "POST" ? await incoming.clone().text() : "";
+    const body = await incoming.clone().text();
     requests.push({ body: body === "" ? undefined : JSON.parse(body), endpoint });
 
-    return await (overrides[endpoint] ?? answer[endpoint])(incoming);
+    return await (overrides.answerOf(endpoint) ?? answer[endpoint])(incoming);
   }
 
-  function sent(endpoint: Endpoint) {
+  function sent(endpoint: Endpoint): readonly unknown[] {
     return requests.flatMap((entry) => (entry.endpoint === endpoint ? [entry.body] : []));
   }
 
-  return { handler, overrides, sent };
+  return { ...overrides, handler, sent };
 }
 
-type OauthApi = ReturnType<typeof oauthApi>;
-
-async function visit(api: OauthApi, at = url) {
+async function visit(api: OauthApi, at = url): Promise<RenderedApp> {
   // The decisions of an earlier test left their hash on the page of the browser.
   history.replaceState(null, "", `${location.pathname}${location.search}`);
 
   return await renderApp(at, { api: api.handler, currentUser: ada });
 }
 
-function failed(): Response {
-  return new Response(null, { status: 500 });
-}
-
-function permission(name: string) {
+function permission(name: string): Locator {
   return page.getByRole("checkbox", { exact: true, name });
 }
 
-function approve() {
+function approve(): Locator {
   return page.getByRole("button", { name: "Approve" });
 }
 
-function deny() {
+function deny(): Locator {
   return page.getByRole("button", { name: "Deny" });
 }
 
-function sentence() {
+function sentence(): Locator {
   return page.getByRole("heading", { level: 1 });
 }
 
-function alert() {
+function alert(): Locator {
   return page.getByRole("alert").filter({ hasText: /\S/u });
 }
 
@@ -319,7 +324,7 @@ describe("the authorization page", () => {
     expect.hasAssertions();
 
     const api = oauthApi();
-    api.overrides.approve = async () => await Promise.withResolvers<Response>().promise;
+    api.override("approve", async () => await Promise.withResolvers<Response>().promise);
 
     await visit(api);
 
@@ -355,7 +360,7 @@ describe("the authorization page", () => {
     expect.hasAssertions();
 
     const api = oauthApi(checked({ permissions: ["todos:list"] }));
-    api.overrides.approve = failed;
+    api.override("approve", failed);
     await visit(api);
 
     await approve().click();
@@ -369,7 +374,7 @@ describe("the authorization page", () => {
     expect.hasAssertions();
 
     const api = oauthApi(checked({ permissions: ["todos:list"] }));
-    api.overrides.approve = failed;
+    api.override("approve", failed);
     await visit(api);
 
     await approve().click();
@@ -400,7 +405,7 @@ describe("the authorization page", () => {
     expect.hasAssertions();
 
     const api = oauthApi();
-    api.overrides.check = () =>
+    api.override("check", () =>
       Response.json(
         {
           _tag: "AuthorizationRequestRefused",
@@ -408,7 +413,8 @@ describe("the authorization page", () => {
           error_description: "redirect_uri is not one of the AI Client's",
         },
         { status: 400 },
-      );
+      ),
+    );
     await visit(api);
 
     await expect
@@ -423,8 +429,9 @@ describe("the authorization page", () => {
     expect.hasAssertions();
 
     const api = oauthApi();
-    api.overrides.check = () =>
-      Response.json({ _tag: "TooManyAttempts", retryAfter: 600 }, { status: 429 });
+    api.override("check", () =>
+      Response.json({ _tag: "TooManyAttempts", retryAfter: 600 }, { status: 429 }),
+    );
     await visit(api);
 
     await expect
@@ -437,11 +444,11 @@ describe("the authorization page", () => {
     expect.hasAssertions();
 
     const api = oauthApi();
-    api.overrides.check = failed;
+    api.override("check", failed);
     await visit(api);
 
     await expect.element(alert()).toMatchTextContent(/^Could not load the request/u);
-    delete api.overrides.check;
+    api.restore("check");
     await page.getByRole("button", { name: "Try again" }).click();
 
     await expect.element(approve()).toBeVisible();
@@ -461,8 +468,9 @@ describe("the authorization page, when Quack remembers the consent", () => {
     );
 
     // The router follows a redirect to its own origin inside the app, where it is a page of its own.
-    api.overrides.approve = () =>
-      Response.json({ redirectTo: `${location.origin}/auth_callback?code=abc` });
+    api.override("approve", () =>
+      Response.json({ redirectTo: `${location.origin}/auth_callback?code=abc` }),
+    );
     const { router } = await visit(api);
 
     await expect.poll(() => router.state.location.pathname).toBe("/auth_callback");
@@ -487,7 +495,7 @@ describe("the authorization page, when Quack remembers the consent", () => {
     expect.hasAssertions();
 
     const api = oauthApi(checked({ consentRemembered: true }));
-    api.overrides.approve = failed;
+    api.override("approve", failed);
     await visit(api);
 
     await expect.element(approve()).toBeVisible();

@@ -2,15 +2,13 @@ import type { ReactElement } from "react";
 import { Schema } from "effect";
 import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
+import type { Locator } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
-
 import { FieldRefusedError } from "#/field-refused.ts";
 import { schemaFormOptions } from "#/schema-form-options.ts";
 import { SubmitFailedError } from "#/submit-failed.ts";
-import { ColorForm, OptionalColorForm } from "#/testing/color-form.tsx";
 import { NameForm } from "#/testing/name-form.tsx";
 import { PasswordsForm } from "#/testing/passwords-form.tsx";
-import { ToggleForm } from "#/testing/toggle-form.tsx";
 import { useAppForm } from "#/use-app-form.ts";
 import type { FieldComponents } from "#/use-app-form.ts";
 
@@ -20,7 +18,7 @@ const Name = Schema.Struct({
   name: Schema.String.check(Schema.isNonEmpty({ message: "Name is required" })),
 });
 
-function height(element: Element) {
+function height(element: Element): number {
   return element.getBoundingClientRect().height;
 }
 
@@ -34,7 +32,7 @@ function renderDescribedName(field: FieldComponents): ReactElement {
   );
 }
 
-function DescribedForm() {
+function DescribedForm(): ReactElement {
   const form = useAppForm(schemaFormOptions(Name, { name: "" }));
 
   return (
@@ -49,7 +47,7 @@ function DescribedForm() {
 
 const Search = Schema.Struct({ query: Schema.String });
 
-function SearchForm() {
+function SearchForm(): ReactElement {
   const form = useAppForm(schemaFormOptions(Search, { query: "" }));
 
   return (
@@ -70,7 +68,7 @@ function renderNewPassword(field: FieldComponents): ReactElement {
   );
 }
 
-function PasswordForm() {
+function PasswordForm(): ReactElement {
   const form = useAppForm(schemaFormOptions(Credentials, { password: "" }));
 
   return (
@@ -83,11 +81,11 @@ function PasswordForm() {
   );
 }
 
-function passwordInput() {
+function passwordInput(): Locator {
   return page.getByLabelText("Password", { exact: true });
 }
 
-function announcements() {
+function announcements(): string[] {
   const region = page.getByRole("status").element();
   const texts: string[] = [];
   new MutationObserver(() => {
@@ -101,12 +99,14 @@ function announcements() {
   return texts;
 }
 
-function shown(text: string) {
+function shown(text: string): Element[] {
   return page
     .getByText(text)
     .elements()
     .filter((element) => element.tagName !== "OUTPUT");
 }
+
+const nameInput = page.getByRole("textbox", { name: "Name" });
 
 describe("field.Root", () => {
   it.for([
@@ -159,8 +159,6 @@ describe("field.Description", () => {
     await expect.element(input).toHaveAccessibleDescription("As others see it. Name is required");
   });
 });
-
-const nameInput = page.getByRole("textbox", { name: "Name" });
 
 describe("field.Text", () => {
   it("is described by its error after a submit that fails, until it is valid again", async () => {
@@ -254,219 +252,6 @@ describe("field.Password", () => {
     await expect.element(input).toHaveFocus();
     await expect.element(input).toBeInvalid();
     await expect.element(input).toHaveAccessibleDescription("Password is required");
-  });
-});
-
-describe("field.Select", () => {
-  it("opens a list as wide as its control, not as the page", async () => {
-    expect.hasAssertions();
-
-    await page.viewport(1280, 800);
-    await render(<ColorForm control="Select" />);
-    const select = page.getByRole("combobox", { name: "Color" });
-
-    await select.click();
-    const listbox = page.getByRole("listbox");
-    await expect.element(listbox).toBeVisible();
-
-    // Polled: the list grows from 95% of its width as it opens.
-    await expect
-      .poll(() => listbox.element().getBoundingClientRect().width)
-      .toBe(select.element().getBoundingClientRect().width);
-  });
-
-  it("is named by its label, and focused and described by its error after a submit that fails", async () => {
-    expect.hasAssertions();
-
-    const submitted: string[] = [];
-    await render(
-      <ColorForm
-        control="Select"
-        onSubmit={(color) => {
-          submitted.push(color);
-        }}
-      />,
-    );
-    const select = page.getByRole("combobox", { name: "Color" });
-
-    await page.getByRole("button", { name: "Save" }).click();
-
-    await expect.element(select).toHaveFocus();
-    await expect.element(select).toHaveAttribute("aria-invalid", "true");
-    // `ui-sdk`'s Field puts the error of a control it does not own ahead of the description: both are said.
-    await expect.element(select).toHaveAccessibleDescription(/Your favorite\./u);
-    await expect.element(select).toHaveAccessibleDescription(/Choose a color/u);
-    expect(submitted).toStrictEqual([]);
-
-    await select.click();
-    await page.getByRole("option", { name: "Blue" }).click();
-
-    await expect.poll(() => select.element().textContent).toContain("Blue");
-    await expect.element(select).toBeValid();
-    await page.getByRole("button", { name: "Save" }).click();
-    await expect.poll(() => submitted).toEqual(["blue"]);
-  });
-
-  it("stays quiet when its list is closed without a choice, before any submit", async () => {
-    expect.hasAssertions();
-
-    await render(<ColorForm control="Select" />);
-    const select = page.getByRole("combobox", { name: "Color" });
-
-    await select.click();
-    await userEvent.keyboard("{Escape}");
-
-    await expect.element(select).not.toHaveAttribute("aria-invalid", "true");
-    await expect.element(select).toHaveAccessibleDescription("Your favorite.");
-  });
-
-  it("empties a field that may stay empty with its none option", async () => {
-    expect.hasAssertions();
-
-    const submitted: (string | null)[] = [];
-    await render(
-      <OptionalColorForm
-        control="Select"
-        initial="blue"
-        onSubmit={(color) => {
-          submitted.push(color);
-        }}
-      />,
-    );
-    const select = page.getByRole("combobox", { name: "Color" });
-
-    await select.click();
-    await page.getByRole("option", { name: "No color" }).click();
-    await page.getByRole("button", { name: "Save" }).click();
-
-    await expect.poll(() => submitted).toEqual([null]);
-  });
-});
-
-describe("field.Combobox", () => {
-  it("opens a list about as wide as its control, not as the page", async () => {
-    expect.hasAssertions();
-
-    await page.viewport(1280, 800);
-    await render(<ColorForm control="Combobox" />);
-    const input = page.getByRole("combobox", { name: "Color" });
-
-    await input.click();
-    const listbox = page.getByRole("listbox");
-    await expect.element(listbox).toBeVisible();
-
-    // Polled: the list grows from 95% of its width as it opens.
-    await expect
-      .poll(() => listbox.element().getBoundingClientRect().width)
-      .toBeGreaterThanOrEqual(input.element().getBoundingClientRect().width);
-    expect(listbox.element().getBoundingClientRect().width).toBeLessThan(window.innerWidth / 2);
-  });
-
-  it("picks an option found by its label", async () => {
-    expect.hasAssertions();
-
-    const submitted: string[] = [];
-    await render(
-      <ColorForm
-        control="Combobox"
-        onSubmit={(color) => {
-          submitted.push(color);
-        }}
-      />,
-    );
-    const input = page.getByRole("combobox", { name: "Color" });
-
-    await input.fill("gre");
-    await expect.element(page.getByRole("option", { name: "Red" })).not.toBeInTheDocument();
-    await page.getByRole("option", { name: "Green" }).click();
-
-    await expect.element(input).toHaveValue("Green");
-    await page.getByRole("button", { name: "Save" }).click();
-    await expect.poll(() => submitted).toEqual(["green"]);
-  });
-
-  it("is focused and described by its error after a submit that fails", async () => {
-    expect.hasAssertions();
-
-    await render(<ColorForm control="Combobox" />);
-    const input = page.getByRole("combobox", { name: "Color" });
-
-    await page.getByRole("button", { name: "Save" }).click();
-
-    await expect.element(input).toHaveFocus();
-    await expect.element(input).toBeInvalid();
-    await expect.element(input).toHaveAccessibleDescription("Your favorite. Choose a color");
-
-    await userEvent.keyboard("Blu");
-    await page.getByRole("option", { name: "Blue" }).click();
-
-    await expect.element(input).toBeValid();
-  });
-
-  it("empties a field that may stay empty with its Clear button", async () => {
-    expect.hasAssertions();
-
-    const submitted: (string | null)[] = [];
-    await render(
-      <OptionalColorForm
-        control="Combobox"
-        initial="green"
-        onSubmit={(color) => {
-          submitted.push(color);
-        }}
-      />,
-    );
-
-    await expect.element(page.getByRole("combobox", { name: "Color" })).toHaveValue("Green");
-    await page.getByRole("button", { name: "Clear" }).click();
-    await page.getByRole("button", { name: "Save" }).click();
-
-    await expect.poll(() => submitted).toEqual([null]);
-    await expect.element(page.getByRole("combobox", { name: "Color" })).toHaveValue("");
-  });
-});
-
-describe("field.Switch", () => {
-  it("is a switch named by its label and described by its description, in its state", async () => {
-    expect.hasAssertions();
-
-    await render(<ToggleForm initial onChange={vi.fn<() => void>()} />);
-    const toggle = page.getByRole("switch", { name: "Newsletter" });
-
-    await expect.element(toggle).toBeChecked();
-    await expect.element(toggle).toHaveAccessibleDescription("Once a month.");
-  });
-
-  it("turns on and off with a click or the keyboard", async () => {
-    expect.hasAssertions();
-
-    const changes: boolean[] = [];
-    await render(
-      <ToggleForm
-        initial={false}
-        onChange={(value) => {
-          changes.push(value);
-        }}
-      />,
-    );
-    const toggle = page.getByRole("switch", { name: "Newsletter" });
-
-    await toggle.click();
-    await expect.element(toggle).toBeChecked();
-    await userEvent.keyboard(" ");
-
-    await expect.element(toggle).not.toBeChecked();
-    expect(changes).toStrictEqual([true, false]);
-  });
-
-  it("turns on from a click on its label", async () => {
-    expect.hasAssertions();
-
-    await render(<ToggleForm initial={false} onChange={vi.fn<() => void>()} />);
-
-    await page.getByText("Newsletter", { exact: true }).click();
-
-    await expect.element(page.getByRole("switch", { name: "Newsletter" })).toBeChecked();
   });
 });
 

@@ -2,7 +2,9 @@ import type { ReactElement } from "react";
 import { checkPattern } from "@ui-sdk/core/testing";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
+import type { Mock } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
+import type { Locator } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
 import {
@@ -20,7 +22,7 @@ import { Button } from "@quack/ui/components/button";
 
 vi.setConfig({ testTimeout: 15_000 });
 
-function DeleteUser(props: { onDelete: () => void }) {
+function DeleteUser(props: Readonly<{ onDelete: () => void }>): ReactElement {
   const [open, setOpen] = useState(false);
 
   function header(): ReactElement {
@@ -61,15 +63,15 @@ function DeleteUser(props: { onDelete: () => void }) {
   );
 }
 
-function trigger() {
+function trigger(): Locator {
   return page.getByRole("button", { name: "Delete user" });
 }
 
-function dialog() {
+function dialog(): Locator {
   return page.getByRole("alertdialog", { name: "Delete Ada?" });
 }
 
-async function openDialog() {
+async function openDialog(): Promise<Mock<() => void>> {
   const onDelete = vi.fn<() => void>();
   await render(<DeleteUser onDelete={onDelete} />);
   await trigger().click();

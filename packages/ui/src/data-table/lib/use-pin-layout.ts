@@ -35,17 +35,23 @@ export function usePinLayout({
   hasStickyEnd: boolean;
 }): PinLayout {
   // The columns held at the start: the checkbox column with the pinned ones, then the pinned ones in order.
-  const pinChain = selectable && pinned.length > 0 ? [selectColumnId, ...pinned] : pinned;
+  function pinChainOf(): readonly string[] {
+    if (selectable && pinned.length > 0) return [selectColumnId, ...pinned];
+
+    return pinned;
+  }
+
+  const pinChain = pinChainOf();
 
   const pinHeads = useRef(new Map<string, HTMLTableCellElement>());
   const [pinOffsets, setPinOffsets] = useState<Readonly<Record<string, number>>>({});
-  const [heldEdges, setHeldEdges] = useState({ end: 0, start: 0 });
+  const [heldEdges, setHeldEdges] = useState<PinLayout["heldEdges"]>({ end: 0, start: 0 });
   useLayoutEffect(() => {
-    function endHead() {
+    function endHead(): HTMLElement | null | undefined {
       return head.current?.querySelector<HTMLElement>("th[data-sticky=end]");
     }
 
-    function measure() {
+    function measure(): void {
       let start = 0;
       const next: Record<string, number> = {};
 
@@ -54,13 +60,17 @@ export function usePinLayout({
         start += pinHeads.current.get(id)?.offsetWidth ?? 0;
       }
 
-      setPinOffsets((current) =>
-        JSON.stringify(current) === JSON.stringify(next) ? current : next,
-      );
+      setPinOffsets((current) => {
+        if (JSON.stringify(current) === JSON.stringify(next)) return current;
+
+        return next;
+      });
       const end = endHead()?.offsetWidth ?? 0;
-      setHeldEdges((current) =>
-        current.start === start && current.end === end ? current : { end, start },
-      );
+      setHeldEdges((current) => {
+        if (current.start === start && current.end === end) return current;
+
+        return { end, start };
+      });
     }
 
     measure();
@@ -76,7 +86,7 @@ export function usePinLayout({
 
     if (end !== null && end !== undefined) observer.observe(end);
 
-    return () => {
+    return (): void => {
       observer.disconnect();
     };
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the sticky end cell comes and goes with hasStickyEnd, and is a new node to measure.
@@ -85,10 +95,12 @@ export function usePinLayout({
   function pinOf(id: string): Pin | undefined {
     const at = pinChain.indexOf(id);
 
-    return at === -1 ? undefined : { edge: at === pinChain.length - 1, start: pinOffsets[id] ?? 0 };
+    if (at === -1) return undefined;
+
+    return { edge: at === pinChain.length - 1, start: pinOffsets[id] ?? 0 };
   }
 
-  function pinHead(id: string) {
+  function pinHead(id: string): RefCallback<HTMLTableCellElement> {
     return (cell: HTMLTableCellElement | null) => {
       if (cell === null) pinHeads.current.delete(id);
       else pinHeads.current.set(id, cell);

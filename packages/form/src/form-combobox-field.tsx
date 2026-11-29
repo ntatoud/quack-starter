@@ -6,18 +6,25 @@ import { FieldControlError } from "#/field-control-error.tsx";
 import { FormComboboxOptions } from "#/form-combobox-options.tsx";
 import { useFieldControl } from "#/use-field-control.ts";
 
+// `ui-sdk` calls `null` the value of nothing chosen, which the field holds as `""`.
+function selectedOf(value: string): string | null {
+  if (value === "") return null;
+
+  return value;
+}
+
 export function FormComboboxField({
   options,
   placeholder,
   empty = "Nothing found.",
   clearable = false,
-}: {
+}: Readonly<{
   options: readonly FieldOption[];
   placeholder?: string;
   empty?: string;
   /** Shows a button that empties the field, for a field that may stay empty. */
   clearable?: boolean;
-}): ReactElement {
+}>): ReactElement {
   const control = useFieldControl();
   const { field, id, size, invalid, describedBy } = control;
 
@@ -28,8 +35,7 @@ export function FormComboboxField({
       <Combobox
         // The list is closed until opened: the input still shows the label of the value.
         itemToLabel={(value) => labels.get(value) ?? value}
-        // `ui-sdk` calls `null` the value of nothing chosen, which the field holds as `""`.
-        value={field.state.value === "" ? null : field.state.value}
+        value={selectedOf(field.state.value)}
         onValueChange={(value) => {
           field.handleChange(value ?? "");
         }}

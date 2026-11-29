@@ -6,6 +6,8 @@ export { TestDatabase, testDatabaseUrl } from "#/modules/testing/lib/test-databa
 
 export { testApi } from "#/modules/testing/lib/test-api.ts";
 
+export type { TestApi, WithTestApi } from "#/modules/testing/lib/test-api.ts";
+
 export {
   aUser,
   aVisitor,

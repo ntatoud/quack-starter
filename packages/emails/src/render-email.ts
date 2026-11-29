@@ -7,7 +7,10 @@ export interface RenderedEmail {
   readonly text: string;
 }
 
-export async function renderEmail(subject: string, email: ReactElement): Promise<RenderedEmail> {
+export async function renderEmail(
+  subject: string,
+  email: Readonly<ReactElement>,
+): Promise<RenderedEmail> {
   return {
     html: await render(email),
     subject,

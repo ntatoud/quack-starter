@@ -3,6 +3,12 @@ import { Checkbox as CheckboxPrimitive, CheckboxIndicator } from "@ui-sdk/react/
 import { cn } from "cn";
 import { CheckIcon, MinusIcon } from "lucide-react";
 
+function indicatorIcon(indeterminate: boolean): ReactElement {
+  if (indeterminate) return <MinusIcon aria-hidden="true" />;
+
+  return <CheckIcon aria-hidden="true" />;
+}
+
 function Checkbox({
   className,
   ...props
@@ -18,9 +24,7 @@ function Checkbox({
       {...props}
     >
       <CheckboxIndicator className="grid place-content-center text-current transition-none [&>svg]:size-3.5">
-        {(state) =>
-          state.indeterminate ? <MinusIcon aria-hidden="true" /> : <CheckIcon aria-hidden="true" />
-        }
+        {(state) => indicatorIcon(state.indeterminate)}
       </CheckboxIndicator>
     </CheckboxPrimitive>
   );

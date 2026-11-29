@@ -9,7 +9,7 @@ import { HttpApiBuilder, HttpApiClient, HttpApiMiddleware } from "effect/http-ap
 import { accessTo, McpCaller } from "#/modules/permissions/index.ts";
 import { endpointsByTool } from "#/modules/mcp/lib/derive-tools.ts";
 import { failureMessage } from "#/modules/mcp/lib/failure-message.ts";
-import type { DerivedTool, EndpointRequest } from "#/modules/mcp/lib/derive-tools.ts";
+import type { DerivedTool, EndpointRequest, ToolSuccess } from "#/modules/mcp/lib/derive-tools.ts";
 
 type Endpoint = (request: EndpointRequest) => Effect.Effect<Schema.Json, unknown>;
 
@@ -24,7 +24,9 @@ function endpointOf(client: object, group: string, endpoint: string): Endpoint |
   if (typeof members !== "object" || members === null) return undefined;
   const found: unknown = Reflect.get(members, endpoint);
 
-  return isEndpoint(found) ? found : undefined;
+  if (!isEndpoint(found)) return undefined;
+
+  return found;
 }
 
 /**
@@ -83,14 +85,18 @@ function callEndpoint(
 
   // The toolkit decodes the arguments against the tool's parameters before it calls a handler, which its
   // types, built at runtime, cannot say.
-  return (args: unknown) =>
+  return (
+    args: unknown,
+  ): Effect.Effect<ToolSuccess, { readonly _tag: string; readonly message: string }> =>
     Effect.fromNullishOr(found).pipe(
       Effect.orDie,
-      Effect.flatMap((call) =>
-        isToolInput(args)
-          ? call(toRequest(args))
-          : Effect.die("A tool was called with arguments that are no record."),
-      ),
+      Effect.flatMap((call) => {
+        if (!isToolInput(args)) {
+          return Effect.die("A tool was called with arguments that are no record.");
+        }
+
+        return call(toRequest(args));
+      }),
       // Every error an endpoint declares, its middleware's included, is a `Schema.TaggedStruct`.
       Effect.matchEffect({
         onFailure: (failure) => {
@@ -107,7 +113,13 @@ function callEndpoint(
  * Lists a tool the caller's Grant opens, or could open once the User approves more: an AI Client calls only
  * the tools it sees, and the 403 of a call it lacks the Permission for is what leads it to step up.
  */
-function visibleToCaller(tools: readonly DerivedTool[]) {
+function visibleToCaller(tools: readonly DerivedTool[]): McpServer.Middleware<{
+  provides: never;
+  error: never;
+  requires: McpCaller;
+  layerError: never;
+  layerRequires: never;
+}> {
   const endpoints = endpointsByTool(tools);
 
   return McpServer.visibility(({ target }) =>

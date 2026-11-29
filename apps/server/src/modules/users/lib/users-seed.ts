@@ -36,6 +36,17 @@ interface Identity {
   readonly lastName: string;
 }
 
+// Onboarded minutes after signing up, by a constant: a draw of faker would change every User after it.
+function onboardedAtOf(
+  createdAt: DateTime.Utc,
+  profile: Profile | null,
+  lastSignInAt: DateTime.Utc | null,
+): DateTime.Utc | null {
+  if (profile === null || lastSignInAt === null) return null;
+
+  return DateTime.add(createdAt, { minutes: 5 });
+}
+
 function randomUsers(faker: Faker, count: number): readonly User[] {
   const emails = new Set<string>();
   const users: User[] = [];
@@ -48,11 +59,38 @@ function randomUsers(faker: Faker, count: number): readonly User[] {
     return { email, firstName, lastName };
   }
 
+  function drawLastSignIn(status: UserStatus, createdAt: DateTime.Utc): DateTime.Utc | null {
+    if (status === "invited") return null;
+
+    return DateTime.fromDateUnsafe(
+      faker.date.between({ from: DateTime.toDateUtc(createdAt), to: DateTime.toDateUtc(seedDate) }),
+    );
+  }
+
+  function drawAvatarUrl(): string | null {
+    if (!faker.datatype.boolean({ probability: 0.6 })) return null;
+
+    return faker.image.personPortrait({ size: 128 });
+  }
+
+  function drawProfile({ firstName, lastName }: Identity): Profile | null {
+    if (faker.datatype.boolean({ probability: 0.1 })) return null;
+
+    return Profile.make({
+      avatarUrl: drawAvatarUrl(),
+      country: CountryCode.make(faker.location.countryCode("alpha-2")),
+      firstName,
+      jobTitle: faker.person.jobTitle(),
+      lastName,
+      team: faker.helpers.arrayElement(Team.literals),
+    });
+  }
+
   while (users.length < count) {
     let identity = drawIdentity();
 
     while (emails.has(identity.email)) identity = drawIdentity();
-    const { email, firstName, lastName } = identity;
+    const { email } = identity;
 
     emails.add(email);
 
@@ -62,41 +100,22 @@ function randomUsers(faker: Faker, count: number): readonly User[] {
       { value: "suspended", weight: 8 },
     ]);
 
-    const createdAt = faker.date.past({ refDate: DateTime.toDateUtc(seedDate), years: 2 });
-    const createdAtTime = DateTime.fromDateUnsafe(createdAt);
+    const createdAt = DateTime.fromDateUnsafe(
+      faker.date.past({ refDate: DateTime.toDateUtc(seedDate), years: 2 }),
+    );
+
     const id = UserId.make(faker.string.uuid());
 
-    const lastSignInAt =
-      status === "invited"
-        ? null
-        : DateTime.fromDateUnsafe(
-            faker.date.between({ from: createdAt, to: DateTime.toDateUtc(seedDate) }),
-          );
-
-    const profile = faker.datatype.boolean({ probability: 0.1 })
-      ? null
-      : Profile.make({
-          avatarUrl: faker.datatype.boolean({ probability: 0.6 })
-            ? faker.image.personPortrait({ size: 128 })
-            : null,
-          country: CountryCode.make(faker.location.countryCode("alpha-2")),
-          firstName,
-          jobTitle: faker.person.jobTitle(),
-          lastName,
-          team: faker.helpers.arrayElement(Team.literals),
-        });
+    const lastSignInAt = drawLastSignIn(status, createdAt);
+    const profile = drawProfile(identity);
 
     users.push(
       User.make({
-        createdAt: createdAtTime,
+        createdAt,
         email: Email.make(email),
         id,
         lastSignInAt,
-        // Onboarded minutes after signing up, by a constant: a draw of faker would change every User after it.
-        onboardedAt:
-          profile === null || lastSignInAt === null
-            ? null
-            : DateTime.add(createdAtTime, { minutes: 5 }),
+        onboardedAt: onboardedAtOf(createdAt, profile, lastSignInAt),
         profile,
         role: "user",
         status,
@@ -109,7 +128,7 @@ function randomUsers(faker: Faker, count: number): readonly User[] {
   return users;
 }
 
-function seededFaker() {
+function seededFaker(): Faker {
   const faker = new Faker({ locale: [en, base] });
   faker.seed(1);
 

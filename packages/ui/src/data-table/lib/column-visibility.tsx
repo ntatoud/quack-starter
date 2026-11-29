@@ -1,10 +1,11 @@
+import { cn } from "cn";
 import type { ReactElement } from "react";
 import { Fragment, useRef } from "react";
 import type { RowData } from "@tanstack/react-table";
 import { Columns3Icon, PinIcon } from "lucide-react";
 
 import { Button } from "@quack/ui/components/button";
-import type { DataTableColumn } from "#/data-table/lib/data-table.tsx";
+import type { DataTableColumn } from "#/data-table/lib/columns.tsx";
 import {
   Menu,
   MenuCheckboxItem,
@@ -22,17 +23,26 @@ interface Toggle {
 }
 
 // A column with no `title` has no name to list it by: it always shows.
+// Named by its whole path, nested groups included: two columns of one name in two groups stay apart.
+function pathOf(parent: string | undefined, title: string): string {
+  if (parent === undefined) return title;
+
+  return `${parent} · ${title}`;
+}
+
+// A URL that hides every column hides none, as the table shows it.
+function hiddenOf(toggles: readonly Toggle[], hiddenColumns: readonly string[]): readonly string[] {
+  if (toggles.every((toggle) => hiddenColumns.includes(toggle.id))) return [];
+
+  return hiddenColumns;
+}
+
 function togglesOf<TData extends RowData>(
   columns: readonly DataTableColumn<TData>[],
   group?: string,
 ): readonly Toggle[] {
   return columns.flatMap((column): readonly Toggle[] => {
-    if (column.columns !== undefined)
-      // Named by its whole path, nested groups included: two columns of one name in two groups stay apart.
-      return togglesOf(
-        column.columns,
-        group === undefined ? column.title : `${group} · ${column.title}`,
-      );
+    if (column.columns !== undefined) return togglesOf(column.columns, pathOf(group, column.title));
 
     if (column.title === undefined) return [];
 
@@ -40,7 +50,7 @@ function togglesOf<TData extends RowData>(
       {
         id: column.id,
         pinnable: group === undefined,
-        title: group === undefined ? column.title : `${group} · ${column.title}`,
+        title: pathOf(group, column.title),
       },
     ];
   });
@@ -71,7 +81,7 @@ function groupLabel(): ReactElement {
 export function DataTableColumnVisibility<TData extends RowData>({
   table,
   columns,
-}: {
+}: Readonly<{
   table: {
     readonly hiddenColumns: readonly string[];
     readonly setColumnVisible: (id: string, visible: boolean) => void;
@@ -79,19 +89,16 @@ export function DataTableColumnVisibility<TData extends RowData>({
     readonly setColumnPinned?: (id: string, pinned: boolean) => void;
   };
   columns: readonly DataTableColumn<TData>[];
-}): ReactElement {
+}>): ReactElement {
   const toggles = togglesOf(columns);
 
-  // A URL that hides every column hides none, as the table shows it.
-  const hidden = toggles.every((toggle) => table.hiddenColumns.includes(toggle.id))
-    ? []
-    : table.hiddenColumns;
+  const hidden = hiddenOf(toggles, table.hiddenColumns);
 
   const shown = toggles.filter((toggle) => !hidden.includes(toggle.id));
   // The ticks sent and not back yet in `hiddenColumns` (a slow store): a quick tick acts on them, not on this render.
   const sent = useRef({ from: "", visible: new Map<string, boolean>() });
 
-  function pendingVisibility() {
+  function pendingVisibility(): Map<string, boolean> {
     const from = table.hiddenColumns.join("\n");
 
     if (sent.current.from !== from) sent.current = { from, visible: new Map() };
@@ -114,7 +121,7 @@ export function DataTableColumnVisibility<TData extends RowData>({
         onCheckedChange={() => {
           const pending = pendingVisibility();
 
-          function isShown(id: string) {
+          function isShown(id: string): boolean {
             return pending.get(id) ?? !hidden.includes(id);
           }
 
@@ -151,7 +158,9 @@ export function DataTableColumnVisibility<TData extends RowData>({
             setPinned(toggle.id, next);
           }}
         >
-          <PinIcon className={pinned ? "fill-current text-foreground" : "text-muted-foreground"} />
+          <PinIcon
+            className={cn("text-muted-foreground", pinned && "fill-current text-foreground")}
+          />
         </MenuCheckboxItem>
       );
     }

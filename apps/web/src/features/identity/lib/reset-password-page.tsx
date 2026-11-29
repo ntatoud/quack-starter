@@ -9,15 +9,15 @@ import { ResetPasswordForm } from "#/features/identity/lib/reset-password-form.t
 export function ResetPasswordPage(): ReactElement {
   const navigate = useNavigate();
   const { token } = useSearch({ from: "/_guest/reset-password" });
+  const expired = token === undefined;
 
   return (
     <GuestCard
       title="Choose a new password"
       description="It replaces the old one, and signs you out on every device."
     >
-      {token === undefined ? (
-        <ExpiredResetLink />
-      ) : (
+      {expired && <ExpiredResetLink />}
+      {!expired && (
         <ResetPasswordForm
           token={token}
           onReset={async () => {

@@ -5,7 +5,7 @@ import { releaseFocusTo } from "#/data-table/lib/use-row-focus.ts";
 
 // The message of an empty slot, as its state marks it, or its text but that of its controls (a "Clear filters" button
 // is no part of "No results").
-function messageOf(slot: HTMLElement) {
+function messageOf(slot: HTMLElement): string {
   const marked = slot.querySelectorAll("[data-slot=data-table-state-message]");
 
   if (marked.length > 0) return [...marked].map((node) => node.textContent.trim()).join(" ");
@@ -39,11 +39,16 @@ export function useEmptySlot({ viewport, rowCount, empty }: EmptySlotOptions): E
   const lastText = useRef("");
   const [message, setMessage] = useState("");
   useLayoutEffect(() => {
-    function read() {
+    function shownText(): string {
       const slot = slotRef.current;
 
-      const text =
-        rowCount > 0 || slot === null || slot.querySelector("[role=alert]") ? "" : messageOf(slot);
+      if (rowCount > 0 || slot === null || slot.querySelector("[role=alert]")) return "";
+
+      return messageOf(slot);
+    }
+
+    function read(): void {
+      const text = shownText();
 
       if (text === lastText.current) return;
       lastText.current = text;
@@ -60,7 +65,7 @@ export function useEmptySlot({ viewport, rowCount, empty }: EmptySlotOptions): E
       observer.observe(slot, { characterData: true, childList: true, subtree: true });
     }
 
-    return () => {
+    return (): void => {
       observer.disconnect();
     };
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a new empty slot is a new node to read and observe.

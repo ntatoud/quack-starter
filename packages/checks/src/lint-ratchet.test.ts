@@ -1,10 +1,13 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { ratchet, tally } from "#/lint-ratchet.ts";
+import type { Diagnostic } from "#/lint-ratchet.ts";
 
 vi.setConfig({ testTimeout: 5000 });
 
-const diagnostic = (filename: string, code?: string) => ({ code, filename });
+function diagnostic(filename: string, code?: string): Diagnostic {
+  return { code, filename };
+}
 
 describe("tally()", () => {
   it("counts the errors of each file and rule, a diagnostic with no rule under oxlint(unnamed)", () => {

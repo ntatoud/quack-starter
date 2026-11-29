@@ -1,7 +1,8 @@
 import { PgliteClient } from "@effect/sql-pglite";
 import { assert, it, vi } from "@effect/vitest";
-import { Duration, Effect, Layer, String, Tracer } from "effect";
+import { Duration, Effect, Layer, Schema, String, Tracer } from "effect";
 import { SqlClient } from "effect/sql";
+import type { SqlError } from "effect/sql/SqlError";
 import { CamelCasePlugin } from "kysely";
 import { expect, expectTypeOf } from "vite-plus/test";
 
@@ -9,8 +10,16 @@ import { executor, postgres } from "#/kysely.ts";
 
 vi.setConfig({ testTimeout: 5000 });
 
+const NoteId = Schema.String.pipe(Schema.brand("NoteId"));
+
+type NoteId = typeof NoteId.Type;
+
+function aNoteId(): NoteId {
+  return NoteId.make(crypto.randomUUID());
+}
+
 interface Database {
-  readonly notes: { readonly id: string; readonly bodyText: string };
+  readonly notes: { readonly id: NoteId; readonly bodyText: string };
 }
 
 const db = postgres<Database>({ plugins: [new CamelCasePlugin()] });
@@ -32,7 +41,10 @@ const Postgres = Layer.effectDiscard(
   Layer.orDie,
 );
 
-function insert(bodyText: string, id = crypto.randomUUID()) {
+function insert(
+  bodyText: string,
+  id = aNoteId(),
+): Effect.Effect<NoteId, SqlError, SqlClient.SqlClient> {
   return Effect.gen(function* insertNote() {
     const execute = yield* executor;
     yield* execute(db.insertInto("notes").values({ bodyText, id }));
@@ -41,7 +53,9 @@ function insert(bodyText: string, id = crypto.randomUUID()) {
   });
 }
 
-function find(id: string) {
+function find(
+  id: NoteId,
+): Effect.Effect<readonly Database["notes"][], SqlError, SqlClient.SqlClient> {
   return executor.pipe(
     Effect.flatMap((execute) => execute(db.selectFrom("notes").selectAll().where("id", "=", id))),
   );
@@ -69,7 +83,7 @@ it.layer(Postgres, { timeout: Duration.seconds(30) })("execute", (database) => {
   database.effect("joins the transaction of its fiber", () =>
     Effect.gen(function* joinsTransaction() {
       const sql = yield* SqlClient.SqlClient;
-      const id = crypto.randomUUID();
+      const id = aNoteId();
 
       const failsHalfway = insert("dropped with the transaction", id).pipe(
         Effect.andThen(Effect.fail("halfway")),
@@ -91,7 +105,7 @@ it.layer(Postgres, { timeout: Duration.seconds(30) })("execute", (database) => {
           const span = tracer.span(options);
           const attribute = span.attribute.bind(span);
 
-          span.attribute = (key, value) => {
+          span.attribute = (key, value): void => {
             if (key === "db.query.text") queryTexts.push(value);
             attribute(key, value);
           };
@@ -100,7 +114,7 @@ it.layer(Postgres, { timeout: Duration.seconds(30) })("execute", (database) => {
         },
       });
 
-      yield* find(crypto.randomUUID()).pipe(Effect.withTracer(recording));
+      yield* find(aNoteId()).pipe(Effect.withTracer(recording));
 
       assert.deepStrictEqual(queryTexts, ['select * from "notes" where "id" = $1']);
     }),
@@ -109,7 +123,7 @@ it.layer(Postgres, { timeout: Duration.seconds(30) })("execute", (database) => {
   database.effect("types a write without returning as one that returns no rows", () =>
     Effect.gen(function* typesWriteWithoutReturning() {
       const execute = yield* executor;
-      const rows = yield* execute(db.deleteFrom("notes").where("id", "=", crypto.randomUUID()));
+      const rows = yield* execute(db.deleteFrom("notes").where("id", "=", aNoteId()));
 
       expectTypeOf(rows).toEqualTypeOf<readonly never[]>();
       assert.deepStrictEqual(rows, []);

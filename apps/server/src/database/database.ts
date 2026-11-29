@@ -30,38 +30,40 @@ const DatabaseUnreachable = Schema.TaggedStruct("DatabaseUnreachable", {
   url: Schema.String,
 });
 
-function refusesConnection(error: SqlError) {
+function refusesConnection(error: SqlError): boolean {
   return error.reason._tag === "ConnectionError" || error.reason._tag === "AuthenticationError";
 }
 
-function unreachable(url: Redacted.Redacted, cause: SqlError) {
-  return refusesConnection(cause)
-    ? DatabaseUnreachable.make({ cause, url: withoutPassword(Redacted.value(url)) })
-    : cause;
+function unreachable(url: Redacted.Redacted, cause: SqlError): SqlError | DatabaseUnreachable {
+  if (!refusesConnection(cause)) return cause;
+
+  return DatabaseUnreachable.make({ cause, url: withoutPassword(Redacted.value(url)) });
 }
 
-function connectionTo({ url, maxConnections }: DatabaseSettings) {
-  return {
-    client: PgClient.layer({
-      maxConnections,
-      transformQueryNames: String.camelToSnake,
-      transformResultNames: String.snakeToCamel,
-      url,
-    }),
+function postgresAt({
+  url,
+  maxConnections,
+}: DatabaseSettings): Layer.Layer<PgClient.PgClient | SqlClient.SqlClient, SqlError> {
+  return PgClient.layer({
+    maxConnections,
+    transformQueryNames: String.camelToSnake,
+    transformResultNames: String.snakeToCamel,
     url,
-  };
+  });
 }
-
-const connection = DatabaseConfig.pipe(Effect.map(connectionTo));
 
 const Migrations = PgMigrator.layer({ loader: PgMigrator.fromFileSystem(migrationsDirectory) });
+
+function reasonOf(cause: unknown): string {
+  if (cause instanceof Error) return cause.message;
+
+  return "no reason given";
+}
 
 export type DatabaseUnreachable = typeof DatabaseUnreachable.Type;
 
 export function databaseUnreachableMessage(error: DatabaseUnreachable): string {
-  const reason = error.cause instanceof Error ? error.cause.message : "no reason given";
-
-  return `The server cannot connect to Postgres at ${error.url}: ${reason}`;
+  return `The server cannot connect to Postgres at ${error.url}: ${reasonOf(error.cause)}`;
 }
 
 export function databaseAt(
@@ -70,17 +72,15 @@ export function databaseAt(
   PgClient.PgClient | SqlClient.SqlClient,
   MigrationError | SqlError | DatabaseUnreachable
 > {
-  const { url, client } = connectionTo(config);
-
   return Migrations.pipe(
-    Layer.provideMerge(client),
+    Layer.provideMerge(postgresAt(config)),
     // A failing Layer that provides the client's services, as `catchTag` keeps only what both provide.
     Layer.catchTag("SqlError", (cause) =>
       Layer.effectContext<
         PgClient.PgClient | SqlClient.SqlClient,
         DatabaseUnreachable | SqlError,
         never
-      >(Effect.fail(unreachable(url, cause))),
+      >(Effect.fail(unreachable(config.url, cause))),
     ),
     Layer.provide(NodeServices.layer),
   );
@@ -95,11 +95,15 @@ export function withDatabase<Success, Failure, Requirements>(
   Failure | Config.ConfigError | SqlError | DatabaseUnreachable,
   Exclude<Requirements, PgClient.PgClient | SqlClient.SqlClient>
 > {
-  return connection.pipe(
-    Effect.flatMap(({ url, client }) =>
+  return DatabaseConfig.pipe(
+    Effect.flatMap((config) =>
       effect.pipe(
-        Effect.provide(client),
-        Effect.mapError((failure) => (isSqlError(failure) ? unreachable(url, failure) : failure)),
+        Effect.provide(postgresAt(config)),
+        Effect.mapError((failure) => {
+          if (!isSqlError(failure)) return failure;
+
+          return unreachable(config.url, failure);
+        }),
       ),
     ),
   );

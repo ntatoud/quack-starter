@@ -22,11 +22,17 @@ const decodeProfileDraft = Schema.decodeSync(ProfileDraft);
 const encodeUser = Schema.encodeSync(User);
 const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
 
-const countryOptions = countryCodes
-  .map((code) => ({ label: regionNames.of(code) ?? code, value: code }))
-  .toSorted((first, second) => first.label.localeCompare(second.label, "en"));
+function countryName(code: string): string {
+  return regionNames.of(code) ?? code;
+}
 
-export function ProfileForm({ currentUser }: { currentUser: typeof User.Encoded }): ReactElement {
+const countryOptions = countryCodes
+  .toSorted((first, second) => countryName(first).localeCompare(countryName(second), "en"))
+  .map((code) => ({ label: countryName(code), value: code }));
+
+export function ProfileForm({
+  currentUser,
+}: Readonly<{ currentUser: typeof User.Encoded }>): ReactElement {
   const updateCurrentUser = useUpdateCurrentUser();
   const updateProfile = useMutation(api.users.updateProfile.mutationOptions());
 

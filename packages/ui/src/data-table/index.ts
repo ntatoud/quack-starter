@@ -3,12 +3,13 @@
  * app provides (memory, or the URL through a router) and answers what the parts take: the screen composes `DataTable`
  * with the toolbar, the pagination, the column visibility, the states, and the selection bar it needs.
  */
-export {
-  DataTable,
-  type DataTableColumn,
-  type DataTableColumnFor,
-  type DataTableHeaders,
-} from "#/data-table/lib/data-table.tsx";
+export { DataTable } from "#/data-table/lib/data-table.tsx";
+
+export type {
+  DataTableColumn,
+  DataTableColumnFor,
+  DataTableHeaders,
+} from "#/data-table/lib/columns.tsx";
 
 export type { RowLinkProps } from "#/data-table/lib/row-link.ts";
 

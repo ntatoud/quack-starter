@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
+import type { Locator } from "vite-plus/test/browser";
 
 import { renderApp } from "#/testing/render-app.tsx";
-import type { RenderAppOptions } from "#/testing/render-app.tsx";
+import type { RenderAppOptions, RenderedApp } from "#/testing/render-app.tsx";
 
 vi.setConfig({ testTimeout: 15_000 });
 
@@ -10,15 +11,15 @@ function api(): Response {
   return new Response(null, { status: 404 });
 }
 
-async function visit(options: Omit<RenderAppOptions, "api"> = {}) {
+async function visit(options: Omit<RenderAppOptions, "api"> = {}): Promise<RenderedApp> {
   return await renderApp("/app/settings/preferences", { api, ...options });
 }
 
-function theme() {
+function theme(): Locator {
   return page.getByRole("radiogroup", { name: "Theme" });
 }
 
-function sidebar() {
+function sidebar(): Locator {
   return page.getByRole("radiogroup", { name: "Sidebar" });
 }
 

@@ -86,13 +86,16 @@ const emailChangeModel = setup({
       on: {
         cancel: { context: { ...noLongerPending, answer: "ok" }, target: "idle" },
         // A refused link stays spent: the User asks again.
-        confirm: ({ context }) =>
-          context.newEmailTaken
-            ? { context: { ...noLongerPending, answer: "EmailAlreadyTaken" }, target: "idle" }
-            : {
-                context: { ...noLongerPending, answer: "ok", hasFormerEmail: true },
-                target: "idle",
-              },
+        confirm: ({ context }) => {
+          if (context.newEmailTaken) {
+            return { context: { ...noLongerPending, answer: "EmailAlreadyTaken" }, target: "idle" };
+          }
+
+          return {
+            context: { ...noLongerPending, answer: "ok", hasFormerEmail: true },
+            target: "idle",
+          };
+        },
         confirmReplacedLink: { context: { answer: "refused" }, target: "pending" },
         // Asking again makes the earlier link useless.
         request: {
@@ -111,11 +114,11 @@ const emailChangeModel = setup({
   },
 });
 
-type EmailChangeModelState = typeof emailChangeModel.initialState;
+type EmailChangeModelState = Readonly<typeof emailChangeModel.initialState>;
 
-type EmailChangeModelEvent = Parameters<typeof emailChangeModel.transition>[1];
+type EmailChangeModelEvent = Readonly<Parameters<typeof emailChangeModel.transition>[1]>;
 
-function keyOf({ value, context: { answer: _answer, ...context } }: EmailChangeModelState) {
+function keyOf({ value, context: { answer: _answer, ...context } }: EmailChangeModelState): string {
   return JSON.stringify([value, context]);
 }
 
@@ -123,7 +126,10 @@ function keyOf({ value, context: { answer: _answer, ...context } }: EmailChangeM
  * The User presents only a link or an email they hold, and another User takes the new email only once, while it is
  * pending: otherwise it changes nothing the model tells apart.
  */
-function holds({ value, context }: EmailChangeModelState, { type }: EmailChangeModelEvent) {
+function holds(
+  { value, context }: EmailChangeModelState,
+  { type }: EmailChangeModelEvent,
+): boolean {
   const held: Record<EmailChangeModelEvent["type"], boolean> = {
     cancel: true,
     confirm: context.holdsLink,
@@ -140,7 +146,7 @@ function holds({ value, context }: EmailChangeModelState, { type }: EmailChangeM
   return held[type];
 }
 
-function canSend(snapshot: EmailChangeModelState, event: EmailChangeModelEvent) {
+function canSend(snapshot: EmailChangeModelState, event: EmailChangeModelEvent): boolean {
   return takesEvent(emailChangeModel, snapshot, event) && holds(snapshot, event);
 }
 

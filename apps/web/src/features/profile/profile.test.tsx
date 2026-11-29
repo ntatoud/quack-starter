@@ -1,10 +1,15 @@
 import type { User } from "@quack/contracts/identity/user";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
+import type { Locator } from "vite-plus/test/browser";
 
+import type { ReadonlyRequest } from "#/lib/readonly-request.ts";
 import { currentUserQueryOptions } from "#/features/identity/index.ts";
+import { createOverrides, failed } from "#/testing/overrides.ts";
+import type { Overrides } from "#/testing/overrides.ts";
 import { renderApp, testUser } from "#/testing/render-app.tsx";
-import type { ApiHandler } from "#/testing/render-app.tsx";
+import type { ApiHandler, RenderedApp } from "#/testing/render-app.tsx";
+import { said } from "#/testing/said.ts";
 
 vi.setConfig({ testTimeout: 15_000 });
 
@@ -22,31 +27,55 @@ const adaProfile = {
 const ada = testUser({ email: "ada@quack.dev", id: "user-ada" });
 const adaWithProfile = { ...ada, profile: adaProfile };
 
-/** The Profile of the Current User, kept in memory: a test replaces how it answers in `overrides`. */
-function profileApi(user: EncodedUser) {
-  const requests: { readonly method: string; readonly url: URL; readonly body: unknown }[] = [];
+interface SentRequest {
+  readonly method: string;
+  readonly url: Readonly<URL>;
+  readonly body: unknown;
+}
 
-  const overrides: Partial<Record<"update", ApiHandler>> = {};
+interface ProfileApi extends Overrides<"update"> {
+  readonly handler: ApiHandler;
+  readonly sent: () => readonly SentRequest[];
+}
 
-  async function handler(request: Request): Promise<Response> {
+interface ProfilePage extends RenderedApp {
+  readonly api: ProfileApi;
+  readonly avatarUrl: Locator;
+  readonly country: Locator;
+  readonly firstName: Locator;
+  readonly jobTitle: Locator;
+  readonly lastName: Locator;
+  readonly save: Locator;
+  readonly team: Locator;
+}
+
+/** The Profile of the Current User, kept in memory: a test replaces how it answers with `override`. */
+function profileApi(user: EncodedUser): ProfileApi {
+  const requests: SentRequest[] = [];
+
+  const overrides = createOverrides<"update">();
+
+  async function handler(request: ReadonlyRequest): Promise<Response> {
     const url = new URL(request.url);
     requests.push({ body: await request.clone().json(), method: request.method, url });
 
-    if (overrides.update !== undefined) return await overrides.update(request);
+    const answered = overrides.answerOf("update");
+
+    if (answered !== undefined) return await answered(request);
 
     const profile: unknown = await request.json();
 
     return Response.json({ ...user, profile });
   }
 
-  function sent() {
+  function sent(): readonly SentRequest[] {
     return requests.filter((request) => request.url.pathname === "/api/me/profile");
   }
 
-  return { handler, overrides, sent };
+  return { ...overrides, handler, sent };
 }
 
-async function open(user: EncodedUser) {
+async function open(user: EncodedUser): Promise<ProfilePage> {
   const api = profileApi(user);
   const app = await renderApp("/app/settings/profile", { api: api.handler, currentUser: user });
 
@@ -62,13 +91,6 @@ async function open(user: EncodedUser) {
     save: page.getByRole("button", { name: "Save" }).first(),
     team: page.getByRole("combobox", { name: "Team" }),
   };
-}
-
-function said() {
-  return page
-    .getByRole("status")
-    .elements()
-    .map((status) => status.textContent);
 }
 
 describe("the Profile settings page", () => {
@@ -158,7 +180,7 @@ describe("the Profile settings page", () => {
     expect.hasAssertions();
 
     const form = await open(adaWithProfile);
-    form.api.overrides.update = () => new Response(null, { status: 500 });
+    form.api.override("update", failed);
 
     await form.firstName.fill("Augusta");
     await form.save.click();

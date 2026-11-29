@@ -5,19 +5,23 @@ const ID = /^(?:id|.+Id)$/u;
 
 const BARE = { TSNumberKeyword: "number", TSStringKeyword: "string" } as const;
 
-const bareTypeOf = (annotation: ESTree.TSTypeAnnotation | null | undefined) => {
+function bareTypeOf(
+  annotation: ESTree.TSTypeAnnotation | null | undefined,
+): (typeof BARE)[keyof typeof BARE] | undefined {
   const type = annotation?.typeAnnotation.type;
 
-  return type === "TSNumberKeyword" || type === "TSStringKeyword" ? BARE[type] : undefined;
-};
+  if (type === "TSNumberKeyword" || type === "TSStringKeyword") return BARE[type];
+
+  return undefined;
+}
 
 export const brandedIds = defineRule({
   create(context) {
-    const check = (
+    function check(
       node: ESTree.Node,
       name: string,
       annotation: ESTree.TSTypeAnnotation | null | undefined,
-    ) => {
+    ): void {
       const type = bareTypeOf(annotation);
 
       if (type === undefined || !ID.test(name)) return;
@@ -25,16 +29,16 @@ export const brandedIds = defineRule({
         message: `'${name}' is an ID typed as a bare ${type}. Give it a branded type.`,
         node,
       });
-    };
+    }
 
     return {
-      Identifier: (node) => {
+      Identifier: (node): void => {
         check(node, node.name, node.typeAnnotation);
       },
-      PropertyDefinition: (node) => {
+      PropertyDefinition: (node): void => {
         if (node.key.type === "Identifier") check(node, node.key.name, node.typeAnnotation);
       },
-      TSPropertySignature: (node) => {
+      TSPropertySignature: (node): void => {
         if (node.key.type === "Identifier") check(node, node.key.name, node.typeAnnotation);
       },
     };

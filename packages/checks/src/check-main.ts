@@ -13,11 +13,17 @@ const STEPS = [
 const failed = STEPS.flatMap(([name, command, args]) => {
   process.stdout.write(`\n▶ ${name}\n`);
 
-  return spawnSync(command, args, { stdio: "inherit" }).status === 0 ? [] : [name];
+  if (spawnSync(command, args, { stdio: "inherit" }).status === 0) return [];
+
+  return [name];
 });
 
-process.stdout.write(
-  `${failed.length === 0 ? "\nRESULT: PASS" : `\nRESULT: FAIL (${failed.join(", ")})`}\n`,
-);
+function result(failures: readonly string[]): string {
+  if (failures.length === 0) return "RESULT: PASS";
 
-process.exitCode = failed.length === 0 ? 0 : 1;
+  return `RESULT: FAIL (${failures.join(", ")})`;
+}
+
+process.stdout.write(`\n${result(failed)}\n`);
+
+process.exitCode = Number(failed.length > 0);

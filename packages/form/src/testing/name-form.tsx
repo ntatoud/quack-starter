@@ -17,11 +17,11 @@ export function NameForm({
   onSubmit = ignore,
   size = "md",
   labelClassName,
-}: {
+}: Readonly<{
   onSubmit?: () => void | Promise<void>;
   size?: "sm" | "md" | "lg";
   labelClassName?: string;
-}): ReactElement {
+}>): ReactElement {
   const form = useAppForm({ ...schemaFormOptions(Name, { name: "" }), onSubmit });
 
   function renderName(field: FieldComponents): ReactElement {

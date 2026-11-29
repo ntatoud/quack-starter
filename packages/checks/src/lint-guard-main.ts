@@ -8,10 +8,20 @@ const root = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "
 const found = findings(root, values.base);
 const refused = found.filter((finding) => finding.approvedBy === undefined);
 
+function verdict(approvedBy: string | undefined): string {
+  if (approvedBy === undefined) return "NOT APPROVED";
+
+  return `approved by ${approvedBy}`;
+}
+
+function result(files: readonly string[]): string {
+  if (files.length === 0) return "RESULT: PASS";
+
+  return `RESULT: FAIL (${files.join(", ")})`;
+}
+
 for (const { file, details, approvedBy } of found) {
-  process.stdout.write(
-    `${file}: ${approvedBy === undefined ? "NOT APPROVED" : `approved by ${approvedBy}`}\n`,
-  );
+  process.stdout.write(`${file}: ${verdict(approvedBy)}\n`);
 
   for (const detail of details) process.stdout.write(`  ${detail}\n`);
 }
@@ -22,12 +32,6 @@ if (refused.length > 0) {
   );
 }
 
-process.stdout.write(
-  `${
-    refused.length === 0
-      ? "RESULT: PASS"
-      : `RESULT: FAIL (${refused.map((finding) => finding.file).join(", ")})`
-  }\n`,
-);
+process.stdout.write(`${result(refused.map((finding) => finding.file))}\n`);
 
-process.exitCode = refused.length === 0 ? 0 : 1;
+process.exitCode = Number(refused.length > 0);

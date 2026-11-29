@@ -7,11 +7,11 @@ interface SelectionBarState {
 
 export interface SelectionBarOptions {
   /** How many rows are selected. */
-  count?: number;
+  readonly count?: number;
   /** Clears the selection: what an agent's `clear` calls. */
-  onClear?: () => void;
+  readonly onClear?: () => void;
   /** Where the focus goes from the bar once nothing is selected and it hides. */
-  focusOnEmpty?: () => HTMLElement | null | undefined;
+  readonly focusOnEmpty?: () => HTMLElement | null | undefined;
 }
 
 /**
@@ -24,9 +24,11 @@ export const selectionBar = definePrimitive({
   agent: { actions: ["clear"], shown: (state) => state.count > 0 },
   // Typed here: `api` sorts before `state`, which would otherwise infer the options and the state first.
   api: (context: PrimitiveContext<SelectionBarOptions, SelectionBarState, string>) => ({
-    clear: () => context.options().onClear?.(),
+    clear: (): void => {
+      context.options().onClear?.();
+    },
     /** Moves the focus the bar held to where `focusOnEmpty` says. */
-    handOffFocus: (bar: HTMLElement) => {
+    handOffFocus: (bar: HTMLElement): void => {
       const active = document.activeElement;
 
       // The focus moved on by itself (a dialog the action opened): it stays there.
@@ -51,16 +53,16 @@ export const selectionBar = definePrimitive({
     bar: slot({
       attrs: (state) => ({
         "aria-label": `${state.count} selected`,
-        hidden: state.count === 0 ? "" : undefined,
+        ...(state.count === 0 && { hidden: "" }),
       }),
       bind: (el, part) => {
         let hadFocus = false;
 
-        function focused() {
+        function focused(): void {
           hadFocus = true;
         }
 
-        function left() {
+        function left(): void {
           // Hidden with the focus inside, the bar loses it to nothing: that blur is the one to act on. Any other (a
           // click on the page) lets the focus go for good.
           if (el.hidden === false) hadFocus = false;
@@ -77,7 +79,7 @@ export const selectionBar = definePrimitive({
         el.addEventListener("focusout", left);
         hiding.observe(el, { attributeFilter: ["hidden"], attributes: true });
 
-        return () => {
+        return (): void => {
           el.removeEventListener("focusin", focused);
           el.removeEventListener("focusout", left);
           hiding.disconnect();

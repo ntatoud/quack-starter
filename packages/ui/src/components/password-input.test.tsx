@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
+import type { Locator } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
+import type { RenderResult } from "vitest-browser-react";
 
 import {
   PasswordInput,
@@ -12,7 +14,7 @@ import { EyeIcon } from "lucide-react";
 
 vi.setConfig({ testTimeout: 15_000 });
 
-async function setup() {
+async function setup(): Promise<RenderResult> {
   return await render(
     <PasswordInput>
       <PasswordInputControl aria-label="Password" />
@@ -23,11 +25,11 @@ async function setup() {
   );
 }
 
-function input() {
+function input(): Locator {
   return page.getByLabelText("Password", { exact: true });
 }
 
-function toggle() {
+function toggle(): Locator {
   return page.getByRole("button", { name: "Show password" });
 }
 

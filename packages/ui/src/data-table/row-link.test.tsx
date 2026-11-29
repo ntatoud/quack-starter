@@ -1,6 +1,9 @@
 import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
+import type { ReactElement } from "react";
+import type { Mock } from "vite-plus/test";
+import type { Locator } from "vite-plus/test/browser";
 
 import {
   DataTable,
@@ -32,9 +35,11 @@ const people: readonly Person[] = [
   { city: "Wilmslow", id: "p-2", name: "Alan Turing" },
 ];
 
+type OnAction = (id: string) => void;
+
 const wide = "inline-block w-80";
 
-function columnsWith(onAction: (id: string) => void): readonly DataTableColumnFor<Person, State>[] {
+function columnsWith(onAction: OnAction): readonly DataTableColumnFor<Person, State>[] {
   return [
     {
       accessorKey: "name",
@@ -66,7 +71,7 @@ function columnsWith(onAction: (id: string) => void): readonly DataTableColumnFo
   ];
 }
 
-function linkOf(person: Person, props: RowLinkProps) {
+function linkOf(person: Person, props: RowLinkProps): ReactElement {
   return <a href={`#${person.id}`} aria-label={person.name} {...props} />;
 }
 
@@ -74,12 +79,12 @@ function People({
   onAction,
   pinned,
   selectable = false,
-}: {
-  onAction: (id: string) => void;
+}: Readonly<{
+  onAction: OnAction;
   pinned?: readonly string[];
   selectable?: boolean;
-}) {
-  const store = useMemoryDataTableStore<State>(pinned === undefined ? {} : { pinned });
+}>): ReactElement {
+  const store = useMemoryDataTableStore<State>({ ...(pinned && { pinned }) });
   const table = useDataTable({ defaultSorting: { column: "name", direction: "asc" }, store });
   const selection = useDataTableSelection<Person>();
 
@@ -98,8 +103,10 @@ function People({
   );
 }
 
-async function setup(props: { pinned?: readonly string[]; selectable?: boolean } = {}) {
-  const onAction = vi.fn<(id: string) => void>();
+async function setup(
+  props: Readonly<{ pinned?: readonly string[]; selectable?: boolean }> = {},
+): Promise<Mock<OnAction>> {
+  const onAction = vi.fn<OnAction>();
   const { pathname, search } = location;
   onTestFinished(() => {
     history.replaceState(null, "", pathname + search);
@@ -107,17 +114,17 @@ async function setup(props: { pinned?: readonly string[]; selectable?: boolean }
   await render(<People onAction={onAction} {...props} />);
   await expect.element(page.getByText("Alan Turing", { exact: true })).toBeVisible();
 
-  return { onAction };
+  return onAction;
 }
 
 /** What a click at the center of `element` lands on. */
-function centerOf(element: Element) {
+function centerOf(element: Element): Element | null {
   const box = element.getBoundingClientRect();
 
   return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
 }
 
-function rowOf(name: string) {
+function rowOf(name: string): Locator {
   return page.getByRole("row").filter({ hasText: name });
 }
 
@@ -165,7 +172,7 @@ describe("the DataTable with rowLink", () => {
   it("leaves the controls of a row to their own action", async () => {
     expect.hasAssertions();
 
-    const { onAction } = await setup();
+    const onAction = await setup();
 
     await page.getByRole("button", { name: "Edit Ada Lovelace" }).click();
 
@@ -180,7 +187,7 @@ describe("the DataTable with rowLink", () => {
     const name = elementOf(HTMLElement, rowOf("Ada Lovelace").getByRole("cell").nth(1).element());
     const checkbox = page.getByRole("checkbox", { name: "Select row" }).first();
 
-    function city() {
+    function city(): DOMRect {
       return rowOf("Ada Lovelace").getByText("London").element().getBoundingClientRect();
     }
 

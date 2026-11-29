@@ -23,11 +23,11 @@ export function EmailLayout({
   preview,
   reason,
   children,
-}: {
+}: Readonly<{
   preview: string;
   reason: string;
   children: ReactNode;
-}): ReactElement {
+}>): ReactElement {
   const body = (
     <Body className="bg-muted m-0 px-3 py-10 font-sans">
       <Container className="mx-auto max-w-[480px]">

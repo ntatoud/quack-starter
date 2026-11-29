@@ -31,7 +31,7 @@ function PageControl({
   className,
   children,
   ...props
-}: PageControlProps) {
+}: Readonly<PageControlProps>): ReactElement {
   if (link === undefined)
     return (
       <Button
@@ -69,21 +69,24 @@ function PageControl({
   );
 }
 
+// The size of the state stays offered, though the list lacks it: the select shows what the table shows.
+function offeredSizes(pageSizes: readonly number[], pageSize: number): readonly number[] {
+  if (pageSizes.includes(pageSize)) return pageSizes;
+
+  return [...pageSizes, pageSize].sort((first, second) => first - second);
+}
+
 function PageSizeSelect({
   pageSize,
   pageSizes,
   onPageSizeChange,
-}: {
+}: Readonly<{
   pageSize: number;
   pageSizes: readonly number[];
   onPageSizeChange: (size: number) => void;
-}) {
+}>): ReactElement {
   const id = useId();
-
-  // The size of the state stays offered, though the list lacks it: the select shows what the table shows.
-  const sizes = pageSizes.includes(pageSize)
-    ? pageSizes
-    : [...pageSizes, pageSize].sort((first, second) => first - second);
+  const sizes = offeredSizes(pageSizes, pageSize);
 
   return (
     <div className="flex items-center gap-2">
@@ -103,7 +106,9 @@ function PageSizeSelect({
 
 /** How many pages `total` rows fill: one at least, and one for a count that is not a number (an API that lacks it). */
 export function pageCount(total: number, pageSize: number): number {
-  return Number.isFinite(total) && total > 0 && pageSize > 0 ? Math.ceil(total / pageSize) : 1;
+  if (Number.isFinite(total) && total > 0 && pageSize > 0) return Math.ceil(total / pageSize);
+
+  return 1;
 }
 
 /** The first page, the last, the current one and `siblings` on each side of it, with a gap where pages are left out. */
@@ -122,13 +127,16 @@ export function pagesAround(
     .sort((first, second) => first - second);
 
   return shown.flatMap((pageNumber, index) => {
-    const gap = index === 0 ? 0 : pageNumber - (shown[index - 1] ?? pageNumber) - 1;
+    // The first page follows no gap.
+    const gap = pageNumber - (shown[index - 1] ?? pageNumber - 1) - 1;
 
     if (gap === 0) return [pageNumber];
 
     if (gap === 1) return [pageNumber - 1, pageNumber];
 
-    return [pageNumber <= page ? ("gap-before" as const) : ("gap-after" as const), pageNumber];
+    if (pageNumber <= page) return ["gap-before" as const, pageNumber];
+
+    return ["gap-after" as const, pageNumber];
   });
 }
 
@@ -179,11 +187,16 @@ export function DataTablePagination({
   busy = false,
   "aria-label": label,
   ...count
-}: PaginationProps): ReactElement {
-  const pages =
-    count.total === undefined
-      ? Math.max(1, Number.isFinite(count.pages) ? count.pages : 1)
-      : pageCount(count.total, pageSize);
+}: Readonly<PaginationProps>): ReactElement {
+  function lastPage(): number {
+    if (count.total !== undefined) return pageCount(count.total, pageSize);
+
+    if (Number.isFinite(count.pages)) return Math.max(1, count.pages);
+
+    return 1;
+  }
+
+  const pages = lastPage();
 
   // The current page shows in two lists, one for narrow footers: the one shown takes the focus.
   const currentLinks = useRef(new Set<HTMLAnchorElement | HTMLButtonElement>());
@@ -219,7 +232,10 @@ export function DataTablePagination({
     if (!busy && page > pages) clamp(pages);
   }, [busy, page, pages]);
 
-  function to(target: number, keepFocus = false) {
+  function to(
+    target: number,
+    keepFocus = false,
+  ): Pick<PageControlProps, "link" | "onActivate" | "onGo"> {
     return {
       link: pageLink(target),
       onActivate: (event: MouseEvent) => {
@@ -240,27 +256,45 @@ export function DataTablePagination({
   const previous = Math.min(page - 1, pages);
   const next = page + 1;
 
-  function pageList(siblings: number, className: string) {
+  function currentPage(): ReactElement {
+    return (
+      <PageControl
+        {...to(page)}
+        ref={currentLink}
+        aria-current="page"
+        variant="secondary"
+        size="number"
+        aria-label={`Page ${page}`}
+      >
+        {page}
+      </PageControl>
+    );
+  }
+
+  function pageControl(pageNumber: number): ReactElement {
+    if (pageNumber === page) return currentPage();
+
+    return (
+      <PageControl
+        {...to(pageNumber)}
+        variant="ghost"
+        size="number"
+        aria-label={`Page ${pageNumber}`}
+      >
+        {pageNumber}
+      </PageControl>
+    );
+  }
+
+  function pageList(siblings: number, className: string): ReactElement {
     return (
       <ul className={className}>
-        {pagesAround(page, pages, siblings).map((pageNumber) =>
-          pageNumber === "gap-before" || pageNumber === "gap-after" ? (
-            <PageGap key={pageNumber} />
-          ) : (
-            <li key={pageNumber}>
-              <PageControl
-                {...to(pageNumber)}
-                ref={pageNumber === page ? currentLink : undefined}
-                aria-current={pageNumber === page ? "page" : undefined}
-                variant={pageNumber === page ? "secondary" : "ghost"}
-                size="number"
-                aria-label={`Page ${pageNumber}`}
-              >
-                {pageNumber}
-              </PageControl>
-            </li>
-          ),
-        )}
+        {pagesAround(page, pages, siblings).map((pageNumber) => {
+          if (pageNumber === "gap-before" || pageNumber === "gap-after")
+            return <PageGap key={pageNumber} />;
+
+          return <li key={pageNumber}>{pageControl(pageNumber)}</li>;
+        })}
       </ul>
     );
   }
@@ -292,20 +326,7 @@ export function DataTablePagination({
   // A narrow footer keeps the first, current and last pages only; the narrowest, the current one, the count
   // beside it telling how many there are.
   function currentPageOnly(): ReactElement {
-    return (
-      <span className="flex @xs:hidden">
-        <PageControl
-          {...to(page)}
-          ref={currentLink}
-          aria-current="page"
-          variant="secondary"
-          size="number"
-          aria-label={`Page ${page}`}
-        >
-          {page}
-        </PageControl>
-      </span>
-    );
+    return <span className="flex @xs:hidden">{currentPage()}</span>;
   }
 
   return (
@@ -315,9 +336,8 @@ export function DataTablePagination({
       className="flex flex-wrap items-center justify-between gap-2"
     >
       <p aria-live="polite" className="shrink-0 text-muted-foreground">
-        {results === undefined
-          ? `Page ${page} of ${pages}`
-          : `Page ${page} of ${pages}, ${results}`}
+        {`Page ${page} of ${pages}`}
+        {results !== undefined && `, ${results}`}
       </p>
       <div className="ms-auto flex max-w-full flex-wrap items-center justify-end gap-x-4 gap-y-2">
         {pageSizes !== undefined && setPageSize !== undefined && (

@@ -4,27 +4,44 @@ import { Duration, Effect, Exit, Redacted } from "effect";
 import { TestClock } from "effect/testing";
 
 import { makeBrowser, testApi } from "#/modules/testing/index.ts";
+import type { WithTestApi } from "#/modules/testing/index.ts";
 
 /** The email as typed, not normalized: the server must normalize it. */
-function asTyped(email: string) {
+function asTyped(email: string): Email {
   return Email.make(email);
 }
 
 const wrongPassword = Redacted.make("not the password of anyone");
 
 /** A fresh database and fresh counters, with the limits of `env` over those of an unset config. */
-function withLimits(env: Record<string, string> = {}) {
+function withLimits(env: Readonly<Record<string, string>> = {}): WithTestApi {
   return Effect.provide(testApi({ env }));
 }
 
-function refusal(error: { readonly _tag: string; readonly retryAfter?: number } | undefined) {
+interface Refusal {
+  readonly _tag: string | undefined;
+  readonly retryAfter: number | undefined;
+}
+
+function refusal(
+  error: { readonly _tag: string; readonly retryAfter?: number } | undefined,
+): Refusal {
   return {
     _tag: error?._tag,
     retryAfter: error?.retryAfter,
   };
 }
 
-function failSignIn(browser: Effect.Success<typeof makeBrowser>, email: string, times: number) {
+type Browser = Readonly<Effect.Success<typeof makeBrowser>>;
+
+function failSignIn(
+  browser: Browser,
+  email: string,
+  times: number,
+): Effect.Effect<
+  Effect.Error<ReturnType<Browser["signIn"]>>[],
+  Effect.Success<ReturnType<Browser["signIn"]>>
+> {
   return Effect.forEach(Array.from({ length: times }), () =>
     Effect.flip(browser.signIn(asTyped(email), wrongPassword)),
   );

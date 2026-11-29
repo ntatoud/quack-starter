@@ -55,10 +55,9 @@ function fromQuery<Loaded, Failure>(
 
   if (result.isLoadingError) return UiState.error(result.error);
 
-  return UiState.success(
-    result.data,
-    result.isRefetchError ? Option.some(result.error) : Option.none(),
-  );
+  if (result.isRefetchError) return UiState.success(result.data, Option.some(result.error));
+
+  return UiState.success(result.data);
 }
 
 export type AnyUiState = UiState<unknown, unknown>;

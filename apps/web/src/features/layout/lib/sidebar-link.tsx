@@ -10,11 +10,11 @@ export function SidebarLink({
   to,
   icon,
   label,
-}: {
+}: Readonly<{
   to: LinkTarget;
   icon: ReactNode;
   label: string;
-}): ReactElement {
+}>): ReactElement {
   const matchRoute = useMatchRoute();
   const { setOpenMobile } = useSidebar();
 
@@ -44,11 +44,11 @@ export function SidebarExternalLink({
   href,
   icon,
   label,
-}: {
+}: Readonly<{
   href: string;
   icon: ReactNode;
   label: string;
-}): ReactElement {
+}>): ReactElement {
   const name = `${label}, opens in a new tab`;
 
   return (

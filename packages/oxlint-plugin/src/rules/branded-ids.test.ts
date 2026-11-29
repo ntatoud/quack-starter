@@ -7,9 +7,11 @@ const ConfiguredRuleTester = Object.assign(RuleTester, { describe, it });
 
 const filename = "/repo/apps/server/src/modules/todos/todos.ts";
 
-const bare = (name: string, type: string) => ({
-  message: `'${name}' is an ID typed as a bare ${type}. Give it a branded type.`,
-});
+function bare(name: string, type: string): RuleTester.Error {
+  return {
+    message: `'${name}' is an ID typed as a bare ${type}. Give it a branded type.`,
+  };
+}
 
 new ConfiguredRuleTester().run("branded-ids", rule, {
   invalid: [

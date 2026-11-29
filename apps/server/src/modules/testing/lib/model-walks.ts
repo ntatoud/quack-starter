@@ -33,7 +33,7 @@ export function coveringWalks<TSnapshot, TEvent>(
 ): readonly (readonly ModelStep<TSnapshot, TEvent>[])[] {
   const nodes = new Map<string, AdjacencyValue<TSnapshot, TEvent>>(Object.entries(adjacency));
 
-  function transitionsOf(key: string) {
+  function transitionsOf(key: string): (readonly [string, ModelStep<TSnapshot, TEvent>])[] {
     return Object.entries(nodes.get(key)?.transitions ?? {});
   }
 
@@ -44,7 +44,7 @@ export function coveringWalks<TSnapshot, TEvent>(
   );
 
   /** The steps from `from` to, and through, the nearest transition not taken yet. */
-  function routeToUntaken(from: string) {
+  function routeToUntaken(from: string): Option.Option<ModelStep<TSnapshot, TEvent>[]> {
     const routes = new Map<string, readonly ModelStep<TSnapshot, TEvent>[]>([[from, []]]);
     const queue = [from];
 
@@ -102,10 +102,12 @@ export function answerOf<Success, Failure extends { readonly _tag: string }, Req
 ): Effect.Effect<string, never, Requirements> {
   return request.pipe(
     Effect.match({
-      onFailure: (failure) =>
-        failure._tag === "InvalidCredentials" || failure._tag === "ExpiredLink"
-          ? "refused"
-          : failure._tag,
+      onFailure: (failure) => {
+        if (failure._tag === "InvalidCredentials" || failure._tag === "ExpiredLink")
+          return "refused";
+
+        return failure._tag;
+      },
       onSuccess: () => "ok",
     }),
   );

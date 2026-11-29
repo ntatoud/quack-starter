@@ -1,6 +1,7 @@
 import { NodeServices } from "@effect/platform-node";
 import { Effect, Layer, Redacted } from "effect";
 import { SecureRandom } from "effect/crypto";
+import type { SqlError } from "effect/sql/SqlError";
 
 import { databaseAt } from "#/database/database.ts";
 import { serverUrl, startPostgres } from "#/dev/dev-database.ts";
@@ -8,7 +9,7 @@ import { environment } from "#/dev/environment.ts";
 import { databaseUrl, onServer, testServerKey } from "#/modules/testing/lib/test-server.ts";
 import type { TestServer } from "#/modules/testing/lib/test-server.ts";
 
-function reachable(url: string) {
+function reachable(url: string): Effect.Effect<boolean> {
   return onServer(url, (sql) => sql`SELECT 1`).pipe(
     Effect.as(true),
     Effect.orElseSucceed(() => false),
@@ -42,7 +43,7 @@ const migrateTemplate = Effect.gen(function* migrateTemplate() {
 });
 
 // The clones a test left behind, if its run was cut short, go with the template.
-function dropAll({ url, template }: TestServer) {
+function dropAll({ url, template }: TestServer): Effect.Effect<void, SqlError> {
   return onServer(url, (sql) =>
     Effect.gen(function* runDropAll() {
       const databases = yield* sql<{ readonly datname: string }>`
@@ -56,7 +57,7 @@ function dropAll({ url, template }: TestServer) {
 }
 
 export async function setup(project: {
-  provide: (key: string, value: TestServer) => void;
+  readonly provide: (key: string, value: TestServer) => void;
 }): Promise<() => Promise<void>> {
   const testServer = await Effect.runPromise(
     migrateTemplate.pipe(Effect.provide(NodeServices.layer)),

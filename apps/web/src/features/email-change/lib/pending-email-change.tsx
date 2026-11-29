@@ -6,7 +6,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "#/lib/api.ts";
 
 /** An Email Change waiting for its link: where to look for it, and a way to make it stop working. */
-export function PendingEmailChange({ pendingEmail }: { pendingEmail: string }): ReactElement {
+export function PendingEmailChange({
+  pendingEmail,
+}: Readonly<{ pendingEmail: string }>): ReactElement {
   const queryClient = useQueryClient();
 
   const cancelEmailChange = useMutation({

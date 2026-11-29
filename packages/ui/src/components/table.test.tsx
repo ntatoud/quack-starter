@@ -32,7 +32,7 @@ describe("the TableCell", () => {
     const plain = page.getByRole("cell", { name: "Plain" });
     await expect.element(plain).toBeVisible();
 
-    function style(name: string) {
+    function style(name: string): CSSStyleDeclaration {
       return getComputedStyle(page.getByRole("cell", { name }).element());
     }
 

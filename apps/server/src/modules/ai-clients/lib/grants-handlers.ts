@@ -9,7 +9,7 @@ import type { Grant as StoredGrant } from "#/modules/ai-clients/lib/grant.ts";
 import { Grants } from "#/modules/ai-clients/lib/grants.ts";
 import { isLoopback } from "#/modules/ai-clients/lib/redirect-uri.ts";
 
-function grantOf(grant: StoredGrant) {
+function grantOf(grant: StoredGrant): Grant {
   return Grant.make({
     aiClient: {
       host: new URL(grant.aiClientId).hostname,

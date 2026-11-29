@@ -20,10 +20,10 @@ function renderNewsletter(field: FieldComponents): ReactElement {
 export function ToggleForm({
   initial,
   onChange,
-}: {
+}: Readonly<{
   initial: boolean;
   onChange: (newsletter: boolean) => void;
-}): ReactElement {
+}>): ReactElement {
   const form = useAppForm({
     ...schemaFormOptions(Newsletter, { newsletter: initial }),
     listeners: {

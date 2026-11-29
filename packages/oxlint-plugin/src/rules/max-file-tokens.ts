@@ -1,19 +1,18 @@
 import { defineRule } from "vite-plus/lint/plugins";
 
-type Options = readonly { readonly max: number }[];
+import { configOf, isNumber } from "#/rule-config.ts";
 
 // A rough count: the linter has no tokenizer of a model.
 const CHARS_PER_TOKEN = 4;
 
 export const maxFileTokens = defineRule({
   create(context) {
-    // The linter checks the options against `schema` before the rule runs.
-    const max = (context.options as Options)[0]?.max;
+    const max = configOf(context.options, "max");
 
-    if (max === undefined) return {};
+    if (!isNumber(max)) return {};
 
     return {
-      Program: () => {
+      Program: (): void => {
         const tokens = Math.ceil(context.sourceCode.text.length / CHARS_PER_TOKEN);
 
         if (tokens <= max) return;

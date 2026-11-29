@@ -27,7 +27,7 @@ import { timeAgo } from "#/lib/time-ago.ts";
 const invalidateGrants = invalidating(api.grants.key());
 
 /** Asks before revoking, and stays open until it succeeds: a failure is said in the dialog, which can be retried. */
-function RevokeGrant({ grant }: { grant: Grant }) {
+function RevokeGrant({ grant }: Readonly<{ grant: Grant }>): ReactElement {
   const [open, setOpen] = useState(false);
   const revoke = useMutation(api.grants.revoke.mutationOptions(invalidateGrants));
   const { name } = grant.aiClient;
@@ -55,7 +55,7 @@ function RevokeGrant({ grant }: { grant: Grant }) {
           <AlertDialogDescription>{consequence}</AlertDialogDescription>
         </AlertDialogHeader>
         <p role="alert" className="text-sm text-destructive empty:hidden">
-          {revoke.isError ? `Could not revoke ${name}. Try again.` : ""}
+          {revoke.isError && `Could not revoke ${name}. Try again.`}
         </p>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={revoke.isPending}>Keep access</AlertDialogCancel>
@@ -83,9 +83,9 @@ function RevokeGrant({ grant }: { grant: Grant }) {
 }
 
 interface GrantEntryProps {
-  grant: Grant;
-  attention: readonly string[];
-  now: Date;
+  readonly grant: Grant;
+  readonly attention: readonly string[];
+  readonly now: Date;
 }
 
 export function GrantEntry({ grant, attention, now }: GrantEntryProps): ReactElement {
@@ -99,9 +99,8 @@ export function GrantEntry({ grant, attention, now }: GrantEntryProps): ReactEle
           <span className="text-muted-foreground">from {grant.aiClient.host}</span>
         </p>
         <p className="text-sm text-muted-foreground">
-          {grant.lastUsedAt === null ? (
-            "Never used yet"
-          ) : (
+          {grant.lastUsedAt === null && "Never used yet"}
+          {grant.lastUsedAt !== null && (
             <time dateTime={DateTime.formatIso(grant.lastUsedAt)}>
               Used {timeAgo(DateTime.toDateUtc(grant.lastUsedAt), now)}
             </time>

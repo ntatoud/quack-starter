@@ -7,9 +7,11 @@ const ConfiguredRuleTester = Object.assign(RuleTester, { describe, it });
 
 const filename = "/repo/apps/web/src/features/todos/queries.ts";
 
-const error = (specifier: string) => ({
-  message: `Relative import "${specifier}". Use the package alias instead: "#/..." maps to this package's src folder.`,
-});
+function error(specifier: string): RuleTester.Error {
+  return {
+    message: `Relative import "${specifier}". Use the package alias instead: "#/..." maps to this package's src folder.`,
+  };
+}
 
 new ConfiguredRuleTester().run("no-relative-imports", rule, {
   invalid: [

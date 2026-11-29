@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
@@ -21,12 +22,12 @@ function Pages({
   busy: initiallyBusy = false,
   ...count
 }: {
-  initial?: State;
-  width?: "tiny" | "tight" | "narrow" | "wide";
-  busy?: boolean;
-  results?: string;
-  pageSizes?: readonly number[];
-} & ({ pages: number } | { total: number })) {
+  readonly initial?: State;
+  readonly width?: "tiny" | "tight" | "narrow" | "wide";
+  readonly busy?: boolean;
+  readonly results?: string;
+  readonly pageSizes?: readonly number[];
+} & ({ readonly pages: number } | { readonly total: number })): ReactElement {
   const store = useMemoryDataTableStore<State>(initial);
   const [busy, setBusy] = useState(initiallyBusy);
 
@@ -56,7 +57,7 @@ function Pages({
   );
 }
 
-function shownPages() {
+function shownPages(): string[] {
   return page
     .getByRole("button", { name: /^Page \d+$/u })
     .elements()
@@ -64,14 +65,12 @@ function shownPages() {
 }
 
 /** The pages of the list a wide footer shows, in order, with "…" for a gap. */
-function pageList() {
+function pageList(): string[] {
   const list = [
     ...page.getByRole("navigation", { name: "Pages" }).element().querySelectorAll("ul"),
   ].find((element) => getComputedStyle(element).display !== "none");
 
-  return [...(list?.children ?? [])].map((item) =>
-    item.querySelector("button") === null ? "…" : item.textContent,
-  );
+  return [...(list?.children ?? [])].map((li) => li.querySelector("button")?.textContent ?? "…");
 }
 
 const baseTable = {
@@ -225,7 +224,7 @@ describe("the DataTablePagination in a wide footer", () => {
     { current: 1, pages: 6, shown: ["1", "2", "…", "6"] },
     { current: 5, pages: 10, shown: ["1", "…", "4", "5", "6", "…", "10"] },
     { current: 6, pages: 6, shown: ["1", "…", "5", "6"] },
-  ])(
+  ] as const)(
     "shows the first page, the last, and the neighbours of page $current of $pages, with a gap between",
     async ({ current, pages, shown }) => {
       expect.hasAssertions();
@@ -239,7 +238,7 @@ describe("the DataTablePagination in a wide footer", () => {
   it.each([
     { pages: 8, shown: ["1", "2", "3", "4", "5", "…", "8"] },
     { pages: 7, shown: ["1", "2", "3", "4", "5", "6", "7"] },
-  ])(
+  ] as const)(
     "shows a single hidden page rather than a gap in its place, of $pages",
     async ({ pages, shown }) => {
       expect.hasAssertions();
@@ -256,7 +255,7 @@ describe("the DataTablePagination in a wide footer", () => {
     { pages: 4, total: 40 },
     { pages: 1, total: 0 },
     { pages: 1, total: Number.NaN },
-  ])(
+  ] as const)(
     "counts the pages of $total rows: $pages, the last one maybe not full",
     async ({ total, pages }) => {
       expect.hasAssertions();

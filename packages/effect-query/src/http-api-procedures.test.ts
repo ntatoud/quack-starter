@@ -50,8 +50,11 @@ const Handlers = [
   HttpApiBuilder.group(testApi, "items", (handlers) =>
     handlers.handleAll({
       create: ({ payload }) => Effect.succeed({ id: "2", name: payload.name }),
-      get: ({ params }) =>
-        params.id === "1" ? Effect.succeed(first) : Effect.fail(ItemNotFound.make(params)),
+      get: ({ params }) => {
+        if (params.id === "1") return Effect.succeed(first);
+
+        return Effect.fail(ItemNotFound.make(params));
+      },
       list: () => Effect.succeed(items),
     }),
   ),
@@ -75,7 +78,7 @@ const api = makeHttpApiProcedures(testApi, { client: Effect.service(TestClient),
 const emptyRuntime = ManagedRuntime.make(Layer.empty);
 
 /** Procedures whose client is the given Effect, for what the API cannot make it do: die, or hang. */
-function withClient(client: Effect.Effect<never>) {
+function withClient(client: Effect.Effect<never>): typeof api {
   return makeHttpApiProcedures(testApi, { client, runtime: emptyRuntime });
 }
 
@@ -188,7 +191,7 @@ describe("makeHttpApiProcedures()", () => {
     await queryClient.query(one);
     await queryClient.query(version);
 
-    function stale() {
+    function stale(): (boolean | undefined)[] {
       return [list.queryKey, one.queryKey, version.queryKey].map(
         (queryKey) => queryClient.getQueryState(queryKey)?.isInvalidated,
       );

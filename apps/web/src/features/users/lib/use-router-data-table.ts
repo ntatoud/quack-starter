@@ -21,17 +21,17 @@ export function useRouterDataTable<
 >({
   search,
   ...options
-}: {
+}: Readonly<{
   search: State;
   defaultSorting: DataTableSorting<NonNullable<State["orderBy"]>>;
   defaultPageSize?: number;
   filters?: Filters & Record<Exclude<keyof Filters, DataTableFilterKey<State>>, never>;
-}): DataTableController<State, Filters> {
+}>): DataTableController<State, Filters> {
   const router = useRouter();
   const navigate = useNavigate();
 
   // The router types a search by route; this store keeps the route it is on, whose search is `State`.
-  function to(next: (state: State) => State, replace?: boolean) {
+  function to(next: (state: State) => State, replace?: boolean): never {
     return {
       replace,
       resetScroll: false,

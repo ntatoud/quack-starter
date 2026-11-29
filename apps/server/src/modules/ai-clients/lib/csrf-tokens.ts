@@ -30,9 +30,9 @@ export class CsrfTokens extends Context.Service<
         Effect.flatMap((request) => {
           const session = request.cookies[sessionCookie.key];
 
-          return session === undefined
-            ? Effect.fail(InvalidCsrfToken.make({}))
-            : digest.digest(Digest.sha256, new TextEncoder().encode(`csrf:${session}`));
+          if (session === undefined) return Effect.fail(InvalidCsrfToken.make({}));
+
+          return digest.digest(Digest.sha256, new TextEncoder().encode(`csrf:${session}`));
         }),
       );
 

@@ -3,6 +3,7 @@ import { setPlatform } from "@ui-sdk/core/testing";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
+import type { RenderResult } from "vitest-browser-react";
 
 import {
   Sidebar,
@@ -15,7 +16,7 @@ vi.setConfig({ testTimeout: 15_000 });
 
 async function renderSidebar(
   props: Pick<React.ComponentProps<typeof Sidebar>, "side" | "collapsible">,
-) {
+): Promise<RenderResult> {
   function sidebarContent(): ReactElement {
     return (
       <SidebarContent>
@@ -32,7 +33,7 @@ async function renderSidebar(
   );
 }
 
-function sidebar() {
+function sidebar(): HTMLElement | null {
   return document.querySelector<HTMLElement>("[data-slot=sidebar][data-state]");
 }
 

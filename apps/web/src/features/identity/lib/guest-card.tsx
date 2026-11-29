@@ -12,11 +12,11 @@ export function GuestCard({
   title,
   description,
   children,
-}: {
+}: Readonly<{
   title: string;
   description: string;
   children: ReactNode;
-}): ReactElement {
+}>): ReactElement {
   return (
     <Card className="[--card-spacing:--spacing(6)]">
       <CardHeader>

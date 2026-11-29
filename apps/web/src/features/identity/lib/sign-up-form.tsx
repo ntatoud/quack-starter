@@ -10,7 +10,7 @@ import { tooManyAttemptsMessage } from "#/features/identity/lib/too-many-attempt
 import { browserTimeZone } from "#/features/identity/lib/browser-time-zone.ts";
 import { api } from "#/lib/api.ts";
 
-function submitFailure(cause: unknown) {
+function submitFailure(cause: unknown): string {
   if (Schema.is(EmailAlreadyTaken)(cause)) return "A user already signed up with this email.";
 
   if (Schema.is(TooManyAttempts)(cause)) return tooManyAttemptsMessage(cause.retryAfter);
@@ -20,9 +20,9 @@ function submitFailure(cause: unknown) {
 
 export function SignUpForm({
   onSignedUp,
-}: {
+}: Readonly<{
   onSignedUp: (user: User) => void | Promise<void>;
-}): ReactElement {
+}>): ReactElement {
   const signUp = useMutation(api.sessions.signUp.mutationOptions());
 
   return (

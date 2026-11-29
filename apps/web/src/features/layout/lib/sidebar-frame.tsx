@@ -18,7 +18,7 @@ const SidebarFrameContext = createContext<SidebarFrameProps | null>(null);
 function SidebarFrame({
   children,
   ...frame
-}: SidebarFrameProps & { children: ReactNode }): ReactElement {
+}: SidebarFrameProps & { readonly children: ReactNode }): ReactElement {
   return <SidebarFrameContext value={frame}>{children}</SidebarFrameContext>;
 }
 

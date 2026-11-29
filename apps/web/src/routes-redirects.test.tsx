@@ -1,5 +1,6 @@
-import type { Role } from "@quack/contracts/identity/user";
+import type { Role, User } from "@quack/contracts/identity/user";
 import { createMemoryHistory, createRouter } from "@tanstack/react-router";
+import type { ParsedLocation } from "@tanstack/react-router";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { currentUserQueryOptions } from "#/features/identity/index.ts";
@@ -8,24 +9,25 @@ import { testProviders } from "#/testing/test-providers.tsx";
 
 vi.setConfig({ testTimeout: 15_000 });
 
-async function routerAt(path: string, who: Role | "visitor") {
+function currentUserOf(who: Role | "visitor"): typeof User.Encoded | null {
+  if (who === "visitor") return null;
+
+  return {
+    createdAt: "2026-01-01T00:00:00.000Z",
+    email: "someone@quack.dev",
+    id: "user-1",
+    lastSignInAt: null,
+    onboardedAt: "2026-01-01T00:00:00.000Z",
+    profile: null,
+    role: who,
+    status: "active",
+    timeZone: "Europe/Paris",
+  };
+}
+
+async function routerAt(path: string, who: Role | "visitor"): Promise<ParsedLocation> {
   const { queryClient } = testProviders();
-  queryClient.setQueryData(
-    currentUserQueryOptions.queryKey,
-    who === "visitor"
-      ? null
-      : {
-          createdAt: "2026-01-01T00:00:00.000Z",
-          email: "someone@quack.dev",
-          id: "user-1",
-          lastSignInAt: null,
-          onboardedAt: "2026-01-01T00:00:00.000Z",
-          profile: null,
-          role: who,
-          status: "active",
-          timeZone: "Europe/Paris",
-        },
-  );
+  queryClient.setQueryData(currentUserQueryOptions.queryKey, currentUserOf(who));
 
   const router = createRouter({
     context: { queryClient },
@@ -38,7 +40,7 @@ async function routerAt(path: string, who: Role | "visitor") {
   return router.state.location;
 }
 
-async function landingOf(path: string, who: Role | "visitor") {
+async function landingOf(path: string, who: Role | "visitor"): Promise<string> {
   const { pathname } = await routerAt(path, who);
 
   return pathname;
@@ -62,7 +64,7 @@ describe("the roots of the app", () => {
   });
 });
 
-function paramsOf(search: string) {
+function paramsOf(search: string): [string, string][] {
   return [...new URLSearchParams(search)];
 }
 

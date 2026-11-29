@@ -18,7 +18,7 @@ export function testProviders(values: Partial<PreferenceValues> = {}): TestProvi
 
   if (values.sidebarSide !== undefined) preferences.sidebarSide.set(values.sidebarSide);
 
-  function Providers({ children }: { children: ReactNode }) {
+  function Providers({ children }: Readonly<{ children: ReactNode }>): ReactElement {
     return (
       <QueryClientProvider client={queryClient}>
         <PreferencesContext value={preferences}>{children}</PreferencesContext>

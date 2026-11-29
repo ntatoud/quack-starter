@@ -2,9 +2,11 @@ import { PgClient } from "@effect/sql-pg";
 import { Effect, Path, Redacted, Schema, String } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { SqlClient } from "effect/sql/SqlClient";
+import type { SqlError } from "effect/sql/SqlError";
 
 import { migrationFileNames, migrationsDirectory } from "#/database/migration-files.ts";
 import { appliedMigrations, migrationsTableExists } from "#/database/rollback.ts";
+import type { AppliedMigration } from "#/database/rollback.ts";
 import { seedDatabase } from "#/database/seed.ts";
 import { checkRecorded, databaseFor, Divergence, sharedDatabase } from "#/dev/database-choice.ts";
 
@@ -32,6 +34,14 @@ const MigrationsDiverged = Schema.TaggedStruct("MigrationsDiverged", {
 
 type MigrationsDiverged = typeof MigrationsDiverged.Type;
 
+function wayOut(database: string): string {
+  if (database === sharedDatabase) {
+    return "renumber the branch's migrations after those of the default branch, or set DEV_DATABASE=own";
+  }
+
+  return `drop the database ${database}, which the launcher then creates again empty`;
+}
+
 function migrationsDivergedMessage(error: MigrationsDiverged): string {
   const clashes = error.divergences
     .map(
@@ -40,13 +50,25 @@ function migrationsDivergedMessage(error: MigrationsDiverged): string {
     )
     .join("; ");
 
-  const way =
-    error.database === sharedDatabase
-      ? "renumber the branch's migrations after those of the default branch, or set DEV_DATABASE=own"
-      : `drop the database ${error.database}, which the launcher then creates again empty`;
-
-  return `The database ${error.database} and this branch have diverged: ${clashes}. To start, ${way}.`;
+  return `The database ${error.database} and this branch have diverged: ${clashes}. To start, ${wayOut(error.database)}.`;
 }
+
+function usingDatabaseMessage(name: string): string {
+  if (name === sharedDatabase) return `Using the shared database ${name}`;
+
+  return `Using the database ${name} of this worktree: its branch adds migrations, or DEV_DATABASE=own`;
+}
+
+// A database no migration ran on has no migrations table yet.
+const recordedMigrations: Effect.Effect<
+  readonly AppliedMigration[],
+  SqlError | Schema.SchemaError,
+  SqlClient
+> = Effect.gen(function* recordedMigrations() {
+  if (!(yield* migrationsTableExists)) return [];
+
+  return yield* appliedMigrations;
+});
 
 const repoRoot = Path.Path.pipe(
   Effect.map((path) => path.resolve(import.meta.dirname, "../../../..")),
@@ -63,14 +85,17 @@ const composeUp = Effect.fn("composeUp")(function* composeUpCommand(
   const composeFile = path.join(yield* repoRoot, "compose.yaml");
   const { PORTLESS } = env;
 
-  return ChildProcess.make(
-    PORTLESS === "0" ? "docker" : "portless",
-    ["compose", "-f", composeFile, "up", "-d", "--wait"],
-    { stderr: "inherit", stdout: "inherit" },
-  );
+  const args = ["compose", "-f", composeFile, "up", "-d", "--wait"];
+  const options = { stderr: "inherit", stdout: "inherit" } as const;
+
+  if (PORTLESS === "0") return ChildProcess.make("docker", args, options);
+
+  return ChildProcess.make("portless", args, options);
 });
 
-function git(args: readonly string[]) {
+function git(
+  args: readonly string[],
+): Effect.Effect<readonly string[], never, ChildProcessSpawner.ChildProcessSpawner | Path.Path> {
   return Effect.gen(function* gitLines() {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const root = yield* repoRoot;
@@ -79,7 +104,7 @@ function git(args: readonly string[]) {
       ChildProcess.make("git", ["-C", root, ...args], { stderr: "ignore" }),
     );
   }).pipe(
-    Effect.map((lines) => lines.filter((line) => line !== "")),
+    Effect.map((lines: readonly string[]) => lines.filter((line) => line !== "")),
     Effect.orElseSucceed((): readonly string[] => []),
   );
 }
@@ -126,16 +151,20 @@ const chooseDatabase = Effect.fn("chooseDatabase")(function* chooseDatabase(
     migrations,
   });
 
-  yield* Effect.logInfo(
-    name === sharedDatabase
-      ? `Using the shared database ${name}`
-      : `Using the database ${name} of this worktree: its branch adds migrations, or DEV_DATABASE=own`,
-  );
+  yield* Effect.logInfo(usingDatabaseMessage(name));
 
   return { migrations, name };
 });
 
-function onServer(database: string) {
+function onServer(
+  database: string,
+): <Success, Failure, Requirements>(
+  effect: Effect.Effect<Success, Failure, Requirements>,
+) => Effect.Effect<
+  Success,
+  Failure | SqlError,
+  Exclude<Requirements, SqlClient | PgClient.PgClient>
+> {
   return Effect.provide(
     PgClient.layer({
       transformResultNames: String.snakeToCamel,
@@ -146,7 +175,7 @@ function onServer(database: string) {
 
 const checkMigrationsRecorded = Effect.fn("checkMigrationsRecorded")(
   function* checkMigrationsRecorded(database: string, migrations: readonly string[]) {
-    const recorded = (yield* migrationsTableExists) ? yield* appliedMigrations : [];
+    const recorded = yield* recordedMigrations;
     const { behind, diverged } = checkRecorded({ migrations, recorded });
 
     if (diverged.length > 0) {
@@ -166,15 +195,17 @@ const checkMigrationsRecorded = Effect.fn("checkMigrationsRecorded")(
   (effect, database) => effect.pipe(onServer(database), Effect.scoped),
 );
 
-function recordsNoMigration(database: string) {
-  return Effect.gen(function* runRecordsNoMigration() {
-    if (!(yield* migrationsTableExists)) return true;
-
-    return (yield* appliedMigrations).length === 0;
-  }).pipe(onServer(database), Effect.scoped);
+function recordsNoMigration(
+  database: string,
+): Effect.Effect<boolean, SqlError | Schema.SchemaError> {
+  return recordedMigrations.pipe(
+    Effect.map((recorded) => recorded.length === 0),
+    onServer(database),
+    Effect.scoped,
+  );
 }
 
-function createDatabaseIfMissing(name: string) {
+function createDatabaseIfMissing(name: string): Effect.Effect<void, SqlError> {
   return Effect.gen(function* runCreateDatabaseIfMissing() {
     const sql = yield* SqlClient;
 
@@ -187,7 +218,12 @@ function createDatabaseIfMissing(name: string) {
     // Another worktree may create it at the same moment: then it exists, and that is enough.
     yield* sql`CREATE DATABASE ${sql(name)}`.pipe(
       Effect.catch((error) =>
-        exists.pipe(Effect.flatMap((created) => (created ? Effect.void : Effect.fail(error)))),
+        exists.pipe(
+          Effect.filterOrFail(
+            (created) => created,
+            () => error,
+          ),
+        ),
       ),
     );
   }).pipe(onServer("postgres"), Effect.scoped);

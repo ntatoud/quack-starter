@@ -13,14 +13,27 @@ const ToolFailure = Schema.Struct({ _tag: Schema.String, message: Schema.String 
 
 type Fields = Readonly<Record<string, Schema.Top>>;
 
+/** The input fields of an endpoint by the part of the request they go in, and why it cannot be a tool. */
+interface RequestFields {
+  readonly parts: Partial<Record<"params" | "query" | "payload", Fields>>;
+  readonly problems: string[];
+}
+
+interface ToolBehavior {
+  readonly destructive: boolean;
+  readonly idempotent: boolean;
+  readonly readOnly: boolean;
+}
+
 // MCP wants an object as structured content.
 const successWrappers = {
   items: {
-    schema: (success: Schema.Top) => Schema.Struct({ items: success }),
-    toResult: (items: Schema.Json) => ({ items }),
+    schema: (success: Schema.Top): Schema.Struct<{ readonly items: Schema.Top }> =>
+      Schema.Struct({ items: success }),
+    toResult: (items: Schema.Json): Schema.Json => ({ items }),
   },
-  none: { schema: (_success: Schema.Top) => Schema.Void, toResult: constUndefined },
-  object: { schema: (success: Schema.Top) => success, toResult: identity },
+  none: { schema: (_success: Schema.Top): Schema.Void => Schema.Void, toResult: constUndefined },
+  object: { schema: (success: Schema.Top): Schema.Top => success, toResult: identity },
 };
 
 type SuccessWrapper = (typeof successWrappers)[keyof typeof successWrappers];
@@ -43,9 +56,9 @@ function successWrapper(schemas: readonly Schema.Top[]): Option.Option<SuccessWr
 // An endpoint keeps its params, query, and payload as the codecs of the wire (`Schema.toCodecStringTree`,
 // `Schema.toCodecJson`), which keep the schema they were derived from as `schema`.
 function withoutWireCodecs(schema: Schema.Top): Schema.Top {
-  return "schema" in schema && Schema.isSchema(schema.schema)
-    ? withoutWireCodecs(schema.schema)
-    : schema;
+  if ("schema" in schema && Schema.isSchema(schema.schema)) return withoutWireCodecs(schema.schema);
+
+  return schema;
 }
 
 function fieldsOf(value: unknown): Fields | undefined {
@@ -64,24 +77,28 @@ function fieldsOf(value: unknown): Fields | undefined {
 function structFields(schema: Schema.Top): Fields | undefined {
   const struct = withoutWireCodecs(schema);
 
-  return SchemaAST.isObjects(struct.ast) && "fields" in struct
-    ? fieldsOf(struct.fields)
-    : undefined;
+  if (!SchemaAST.isObjects(struct.ast) || !("fields" in struct)) return undefined;
+
+  return fieldsOf(struct.fields);
 }
 
 function jsonPayloadFields(endpoint: HttpApiEndpoint.Top): Fields | undefined {
   const [payload, ...others] = endpoint.payload.values();
 
-  return payload !== undefined &&
-    others.length === 0 &&
-    payload.encoding._tag === "Json" &&
-    payload.schemas.length === 1
-    ? structFields(payload.schemas[0])
-    : undefined;
+  if (
+    payload === undefined ||
+    others.length > 0 ||
+    payload.encoding._tag !== "Json" ||
+    payload.schemas.length !== 1
+  ) {
+    return undefined;
+  }
+
+  return structFields(payload.schemas[0]);
 }
 
 /** The fields of each part of the request the endpoint reads, or why a tool cannot take them as input. */
-function requestFields(name: string, endpoint: HttpApiEndpoint.Top) {
+function requestFields(name: string, endpoint: HttpApiEndpoint.Top): RequestFields {
   const parts: Partial<Record<keyof EndpointRequest, Fields>> = {};
   const problems: string[] = [];
 
@@ -115,7 +132,7 @@ function requestFields(name: string, endpoint: HttpApiEndpoint.Top) {
 }
 
 /** An endpoint's hints refine its group's, rather than replace them; the method gives what neither says. */
-function toolBehavior(group: HttpApiGroup.Top, endpoint: HttpApiEndpoint.Top) {
+function toolBehavior(group: HttpApiGroup.Top, endpoint: HttpApiEndpoint.Top): ToolBehavior {
   const hints = {
     ...Option.getOrUndefined(Context.getOption(group.annotations, McpTool)),
     ...Option.getOrUndefined(Context.getOption(endpoint.annotations, McpTool)),
@@ -135,15 +152,26 @@ function requestOf(
   args: ToolInput,
 ): EndpointRequest {
   return Object.fromEntries(
-    Object.entries(parts).map(([part, fields]) => [
+    Object.entries(parts).map(([part, fields]: readonly [string, Fields]) => [
       part,
       Object.fromEntries(
-        Object.keys(fields).flatMap((field) =>
-          args[field] === undefined ? [] : [[field, args[field]]],
-        ),
+        Object.keys(fields).flatMap((field) => {
+          const value = args[field];
+
+          if (value === undefined) return [];
+
+          return [[field, value]];
+        }),
       ),
     ]),
   );
+}
+
+// An empty Struct accepts arrays too, so its JSON Schema has no object root.
+function parametersOf(input: Fields): typeof Tool.EmptyParams | Schema.Struct<Fields> {
+  if (Object.keys(input).length === 0) return Tool.EmptyParams;
+
+  return Schema.Struct(input);
 }
 
 function deriveTool(options: {
@@ -160,7 +188,9 @@ function deriveTool(options: {
   const wrapper = successWrapper(successSchemas);
   const { parts, problems } = requestFields(name, endpoint);
 
-  if (![...options.middleware].some(({ key }) => key === Authentication.key)) {
+  if (
+    ![...options.middleware].some(({ key }: { readonly key: string }) => key === Authentication.key)
+  ) {
     problems.push(`${name} is not behind Authentication`);
   }
 
@@ -195,8 +225,7 @@ function deriveTool(options: {
       dependencies: [McpCaller],
       description: description.value,
       failure: ToolFailure,
-      // An empty Struct accepts arrays too, so its JSON Schema has no object root.
-      parameters: Object.keys(input).length === 0 ? Tool.EmptyParams : Schema.Struct(input),
+      parameters: parametersOf(input),
       success: wrapper.value.schema(successSchemas[0]),
     })
       .annotate(Tool.Readonly, behavior.readOnly)
@@ -257,9 +286,11 @@ export function deriveTools<Id extends string, Groups extends HttpApiGroup.Const
       },
     });
 
-    return problems.length === 0
-      ? Effect.succeed(tools)
-      : Effect.die(new Error(`No MCP tool can stand for:\n${problems.join("\n")}`));
+    if (problems.length > 0) {
+      return Effect.die(new Error(`No MCP tool can stand for:\n${problems.join("\n")}`));
+    }
+
+    return Effect.succeed(tools);
   });
 }
 

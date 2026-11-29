@@ -1,5 +1,7 @@
+import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
+import type { Locator } from "vite-plus/test/browser";
 
 import {
   booleanFilter,
@@ -16,7 +18,7 @@ type State = {
   readonly onboarded?: boolean | undefined;
 };
 
-function Toolbar({ initial }: { initial: State }) {
+function Toolbar({ initial }: Readonly<{ initial: State }>): ReactElement {
   const store = useMemoryDataTableStore<State>(initial);
 
   const table = useDataTable({
@@ -33,7 +35,7 @@ function Toolbar({ initial }: { initial: State }) {
   );
 }
 
-function chip() {
+function chip(): Locator {
   return page.getByRole("group", { name: "Onboarded filter" }).getByRole("button").first();
 }
 

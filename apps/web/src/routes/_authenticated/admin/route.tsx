@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { ArrowLeftIcon, BookOpenIcon, UsersIcon } from "lucide-react";
 
@@ -10,7 +11,7 @@ import {
 } from "#/features/layout/index.ts";
 import { redirectNow } from "#/lib/redirect-now.ts";
 
-function AdminLayout() {
+function AdminLayout(): ReactElement {
   return (
     <SidebarLayout
       home="/admin"

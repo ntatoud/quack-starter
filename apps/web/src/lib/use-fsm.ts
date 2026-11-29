@@ -31,7 +31,7 @@ export function useFsm<TSnapshot, TEvent>(machine: {
     [machine],
   );
 
-  function can(event: TEvent) {
+  function can(event: TEvent): boolean {
     return machine.transition(snapshot, event)[0] !== snapshot;
   }
 

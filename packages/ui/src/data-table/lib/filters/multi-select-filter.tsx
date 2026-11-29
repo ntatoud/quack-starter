@@ -17,7 +17,7 @@ import { Menu, MenuCheckboxItem, MenuContent, MenuTrigger } from "@quack/ui/comp
 
 const namedLabels = 2;
 
-function SelectedCount({ count }: { count: number }) {
+function SelectedCount({ count }: Readonly<{ count: number }>): string {
   return `${count} selected`;
 }
 
@@ -74,20 +74,22 @@ export function multiSelectFilter<const Value extends string>({
   options,
   placeholder,
   ...status
-}: {
-  title: string;
-  options: readonly DataTableFilterOption<Value>[];
-  placeholder?: string;
-} & DataTableOptionsStatus): DataTableFilter<readonly string[], Value[]> {
+}: Readonly<
+  {
+    title: string;
+    options: readonly DataTableFilterOption<Value>[];
+    placeholder?: string;
+  } & DataTableOptionsStatus
+>): DataTableFilter<readonly string[], Value[]> {
   const known = new Set<string>(options.map((option) => option.value));
 
   // Once each, though the URL may repeat them.
-  function unknownOf(values: readonly string[]) {
+  function unknownOf(values: readonly string[]): string[] {
     return [...new Set(values.filter((value) => !known.has(value)))];
   }
 
   // A value the options lack came from the field, so it is one of the field's values.
-  function ordered(values: readonly string[]) {
+  function ordered(values: readonly string[]): Value[] {
     return [
       ...options.map((option) => option.value).filter((value) => values.includes(value)),
       ...unknownOf(values),
@@ -95,11 +97,9 @@ export function multiSelectFilter<const Value extends string>({
   }
 
   function toggledIn(current: readonly string[], toggled: string): Value[] {
-    return ordered(
-      current.includes(toggled)
-        ? current.filter((other) => other !== toggled)
-        : [...current, toggled],
-    );
+    if (current.includes(toggled)) return ordered(current.filter((other) => other !== toggled));
+
+    return ordered([...current, toggled]);
   }
 
   return {

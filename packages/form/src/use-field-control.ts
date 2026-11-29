@@ -7,10 +7,18 @@ import { toMessage } from "#/messages.ts";
 import type { Message } from "#/messages.ts";
 import type { Size } from "#/size.ts";
 
+function describedByOf(ids: readonly (string | false)[]): string | undefined {
+  const shown = ids.filter((id) => id !== false);
+
+  if (shown.length === 0) return undefined;
+
+  return shown.join(" ");
+}
+
 export interface FieldControl<Value> {
   readonly describedBy: string | undefined;
   readonly errorId: string;
-  readonly errors: (Message | undefined)[];
+  readonly errors: readonly (Message | undefined)[];
   readonly field: ReturnType<typeof useFieldContext<Value>>;
   readonly id: string;
   readonly invalid: boolean;
@@ -32,13 +40,11 @@ export function useFieldControl<Value = string>(): FieldControl<Value> {
   const errorId = `${id}-error`;
   const invalid = meta.isTouched && !meta.isValid;
 
-  const describedBy = [
-    layout?.hasDescription === true ? layout.descriptionId : null,
-    invalid ? errorId : null,
-  ].filter((part) => part !== null);
-
   return {
-    describedBy: describedBy.length === 0 ? undefined : describedBy.join(" "),
+    describedBy: describedByOf([
+      layout?.hasDescription === true && layout.descriptionId,
+      invalid && errorId,
+    ]),
     errorId,
     errors: meta.errors.map(toMessage),
     field,

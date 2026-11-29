@@ -7,9 +7,11 @@ const ConfiguredRuleTester = Object.assign(RuleTester, { describe, it });
 
 const filename = "/repo/apps/web/src/features/todos/queries.ts";
 
-const error = (name: string, utility: string) => ({
-  message: `Write \`interface ${name} extends ${utility}<…> { … }\` instead of an intersection: in an interface a member that clashes with a picked key is a compile error, where an intersection quietly makes it \`never\`.`,
-});
+function error(name: string, utility: string): RuleTester.Error {
+  return {
+    message: `Write \`interface ${name} extends ${utility}<…> { … }\` instead of an intersection: in an interface a member that clashes with a picked key is a compile error, where an intersection quietly makes it \`never\`.`,
+  };
+}
 
 new ConfiguredRuleTester().run("no-pick-intersections", rule, {
   invalid: [

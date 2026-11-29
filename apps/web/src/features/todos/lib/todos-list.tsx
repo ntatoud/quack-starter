@@ -9,7 +9,7 @@ import { Button } from "@quack/ui/components/button";
 import { Skeleton } from "@quack/ui/components/skeleton";
 import { matchQuery } from "@quack/ui-state/ui-state";
 import { useQuery } from "@tanstack/react-query";
-import { Option } from "effect";
+import { Array as Arr, Option } from "effect";
 import { ListTodoIcon } from "lucide-react";
 
 import { LoadFailed } from "#/components/load-failed.tsx";
@@ -59,7 +59,7 @@ export function TodosList(): React.JSX.Element {
             </Button>
           </p>
         )}
-        {data.length === 0 ? (
+        {Arr.isReadonlyArrayEmpty(data) && (
           <Empty className="border border-dashed">
             <EmptyHeader>
               <EmptyMedia variant="icon">
@@ -69,7 +69,8 @@ export function TodosList(): React.JSX.Element {
               <EmptyDescription>Add your first one above.</EmptyDescription>
             </EmptyHeader>
           </Empty>
-        ) : (
+        )}
+        {Arr.isReadonlyArrayNonEmpty(data) && (
           <ul className="divide-y rounded-xl border">
             {data.map((todo) => (
               <TodoItem key={todo.id} todo={todo} />

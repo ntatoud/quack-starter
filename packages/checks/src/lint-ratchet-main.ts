@@ -4,6 +4,7 @@ import Path from "node:path";
 import { parseArgs } from "node:util";
 
 import { isArray, isString, parseJsonc, recordOf } from "#/jsonc.ts";
+import type { Json } from "#/jsonc.ts";
 import { BASELINE, countsOf, ratchet, tally } from "#/lint-ratchet.ts";
 
 const { values, positionals } = parseArgs({
@@ -14,6 +15,18 @@ const { values, positionals } = parseArgs({
 function fail(message: string): never {
   process.stderr.write(`${message}\n`);
   process.exit(1);
+}
+
+function stringOf(value: Json | undefined): string | undefined {
+  if (isString(value)) return value;
+
+  return undefined;
+}
+
+function result(failures: readonly string[]): string {
+  if (failures.length === 0) return "RESULT: PASS";
+
+  return `RESULT: FAIL (${failures.length})`;
 }
 
 if (values.write && positionals.length > 0) fail("--write lints the whole repo: give it no files.");
@@ -33,7 +46,7 @@ const lint = spawnSync(
 // `vp` prints its banner on stdout, before oxlint's report.
 const report = lint.stdout.slice(lint.stdout.indexOf("{"));
 
-const diagnostics = (() => {
+const diagnostics = ((): Json | undefined => {
   try {
     const { diagnostics: parsed } = recordOf(parseJsonc(report));
 
@@ -52,8 +65,8 @@ const current = tally(
     const { filename, code } = recordOf(diagnostic);
 
     return {
-      code: isString(code) ? code : undefined,
-      filename: isString(filename) ? filename : "",
+      code: stringOf(code),
+      filename: stringOf(filename) ?? "",
     };
   }),
 );
@@ -76,8 +89,6 @@ const failures = ratchet({ baseline, current, ...(files.length > 0 && { files })
 
 for (const failure of failures) process.stderr.write(`${failure}\n`);
 
-process.stdout.write(
-  `${failures.length === 0 ? "RESULT: PASS" : `RESULT: FAIL (${failures.length})`}\n`,
-);
+process.stdout.write(`${result(failures)}\n`);
 
 process.exitCode = Number(failures.length > 0);

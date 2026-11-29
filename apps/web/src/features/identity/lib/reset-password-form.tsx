@@ -14,8 +14,8 @@ import { api } from "#/lib/api.ts";
 const NewPassword = Schema.Struct({ password: Password });
 
 interface ResetPasswordFormProps {
-  token: string;
-  onReset: () => void | Promise<void>;
+  readonly token: string;
+  readonly onReset: () => void | Promise<void>;
 }
 
 /** Chooses the new password of a Password Reset. The token is checked on submit, not before. */

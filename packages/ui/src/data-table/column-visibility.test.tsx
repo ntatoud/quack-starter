@@ -1,6 +1,8 @@
 import { useRef, useState } from "react";
+import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
+import type { Locator } from "vite-plus/test/browser";
 
 import { DataTable, DataTableColumnVisibility, useDataTable } from "@quack/ui/data-table";
 import type { DataTableColumnFor } from "@quack/ui/data-table";
@@ -40,11 +42,11 @@ const secondPage: State = { page: 2 };
 function Products({
   initial = secondPage,
   held = false,
-}: {
+}: Readonly<{
   initial?: State;
   /** A slow store: the changes wait for "Land the changes". */
   held?: boolean;
-}) {
+}>): ReactElement {
   const [state, setState] = useState<State>(initial);
   const waiting = useRef<((state: State) => State)[]>([]);
 
@@ -80,16 +82,16 @@ function Products({
   );
 }
 
-function header(name: string) {
+function header(name: string): Locator {
   return page.getByRole("columnheader", { exact: true, name });
 }
 
-function toggle(name: string) {
+function toggle(name: string): Locator {
   return page.getByRole("menuitemcheckbox", { exact: true, name });
 }
 
 /** The state the table wrote, as the harness shows it. */
-async function expectState(state: State) {
+async function expectState(state: State): Promise<void> {
   await expect
     .element(page.getByRole("status", { name: "State" }))
     .toHaveTextContent(JSON.stringify(state));
@@ -107,7 +109,7 @@ const people: readonly DataTableColumnFor<Person, State>[] = [
   { cell: () => "Edit", header: () => "Actions", id: "actions" },
 ];
 
-function People() {
+function People(): ReactElement {
   const [state, setState] = useState<State>({ hidden: ["name", "role"] });
 
   const table = useDataTable({
@@ -152,7 +154,7 @@ const billing: readonly DataTableColumnFor<Invoice, State>[] = [
   },
 ];
 
-function Invoices() {
+function Invoices(): ReactElement {
   const [state, setState] = useState<State>({ hidden: ["q2-amount"] });
 
   const table = useDataTable({
@@ -249,7 +251,7 @@ describe("the DataTableColumnVisibility", () => {
     await expect.element(q1).toBeChecked();
     await expect.element(q2).not.toBeChecked();
 
-    function box(item: typeof q1) {
+    function box(item: typeof q1): HTMLElement {
       return checkboxBox(item.element());
     }
 

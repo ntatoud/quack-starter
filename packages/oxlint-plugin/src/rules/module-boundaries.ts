@@ -13,13 +13,19 @@ interface Location {
   readonly rest: string;
 }
 
-const srcOf = (path: string) => {
+function srcOf(path: string): string | undefined {
   const { src } = /^(?<src>.*\/src)\//u.exec(path)?.groups ?? {};
 
   return src;
-};
+}
 
-const locate = (path: string): Location | undefined => {
+function areaOf(name: string | undefined): Area {
+  if (name === "features") return "features";
+
+  return "modules";
+}
+
+function locate(path: string): Location | undefined {
   const match = /^.*\/src\/(?<area>modules|features)\/(?<module>[^/]+)\/(?<rest>.+)$/u.exec(path);
 
   if (match === null) return undefined;
@@ -27,27 +33,27 @@ const locate = (path: string): Location | undefined => {
 
   if (module === undefined || rest === undefined) return undefined;
 
-  return { area: area === "features" ? "features" : "modules", module, rest };
-};
+  return { area: areaOf(area), module, rest };
+}
 
 /** Undefined for a specifier that leaves the package. */
-const resolve = (specifier: string, filename: string, src: string): string | undefined => {
+function resolve(specifier: string, filename: string, src: string): string | undefined {
   if (specifier.startsWith("#/")) return join(src, specifier.slice(2));
 
   if (isRelative(specifier)) return join(dirname(filename), specifier);
 
   return undefined;
-};
+}
 
 /** Only the testing module reaches into another module's lib/, to make state no interface can make. */
-const isAllowed = (from: Location | undefined, to: Location) => {
+function isAllowed(from: Location | undefined, to: Location): boolean {
   if (/^index(?:\.tsx?)?$/u.test(to.rest)) return true;
   const sameArea = from?.area === to.area;
 
   if (sameArea && from.module === to.module) return true;
 
   return sameArea && from.module === "testing" && to.rest.startsWith("lib/");
-};
+}
 
 export const moduleBoundaries = defineRule({
   create(context) {
@@ -59,7 +65,9 @@ export const moduleBoundaries = defineRule({
 
     return forEachImport((specifier, node) => {
       const target = resolve(specifier, filename, src);
-      const to = target === undefined ? undefined : locate(target);
+
+      if (target === undefined) return;
+      const to = locate(target);
 
       if (to === undefined || isAllowed(from, to)) return;
 

@@ -1,9 +1,14 @@
 import { brand } from "@quack/brand/brand";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
+import type { Locator } from "vite-plus/test/browser";
 
+import type { ReadonlyRequest } from "#/lib/readonly-request.ts";
+import { createOverrides, failed } from "#/testing/overrides.ts";
+import type { Overrides } from "#/testing/overrides.ts";
 import { renderApp, testUser } from "#/testing/render-app.tsx";
 import type { ApiHandler } from "#/testing/render-app.tsx";
+import { said } from "#/testing/said.ts";
 
 vi.setConfig({ testTimeout: 15_000 });
 
@@ -29,18 +34,25 @@ const endpoints = {
 
 type Endpoint = (typeof endpoints)[keyof typeof endpoints];
 
+interface SentRequest {
+  readonly endpoint: Endpoint;
+  readonly method: string;
+  readonly body: unknown;
+}
+
+interface OnboardingApi extends Overrides<Endpoint> {
+  readonly handler: ApiHandler;
+  readonly sent: (endpoint: Endpoint) => readonly SentRequest[];
+}
+
 /**
  * The API of the page: the Current User has no todos, and onboarding gives back the User with their Profile. A test
- * replaces how one endpoint answers in `overrides`, and reads what was sent with `sent`.
+ * replaces how one endpoint answers with `override`, and reads what was sent with `sent`.
  */
-function onboardingApi() {
-  const requests: {
-    readonly endpoint: Endpoint;
-    readonly method: string;
-    readonly body: unknown;
-  }[] = [];
+function onboardingApi(): OnboardingApi {
+  const requests: SentRequest[] = [];
 
-  const overrides: Partial<Record<Endpoint, ApiHandler>> = {};
+  const overrides = createOverrides<Endpoint>();
 
   const answer: Record<Endpoint, ApiHandler> = {
     onboard: () => Response.json({ ...newcomer, onboardedAt: "2026-01-01T00:05:00.000Z", profile }),
@@ -48,51 +60,44 @@ function onboardingApi() {
     todos: () => Response.json([]),
   };
 
-  async function handler(request: Request): Promise<Response> {
+  async function handler(request: ReadonlyRequest): Promise<Response> {
     const path = new URL(request.url).pathname;
-    const endpoint = Object.entries(endpoints).find(([known]) => known === path)?.[1];
+    const endpoint = new Map(Object.entries(endpoints)).get(path);
 
     if (endpoint === undefined) return new Response(null, { status: 404 });
 
-    const body = request.method === "POST" ? await request.clone().text() : "";
+    const body = await request.clone().text();
     requests.push({
       body: body === "" ? undefined : JSON.parse(body),
       endpoint,
       method: request.method,
     });
 
-    return await (overrides[endpoint] ?? answer[endpoint])(request);
+    return await (overrides.answerOf(endpoint) ?? answer[endpoint])(request);
   }
 
-  function sent(endpoint: Endpoint) {
+  function sent(endpoint: Endpoint): readonly SentRequest[] {
     return requests.filter((request) => request.endpoint === endpoint);
   }
 
-  return { handler, overrides, sent };
+  return { ...overrides, handler, sent };
 }
 
 const api = onboardingApi().handler;
 
-function said() {
-  return page
-    .getByRole("status")
-    .elements()
-    .map((status) => status.textContent);
-}
-
-function firstName() {
+function firstName(): Locator {
   return page.getByRole("textbox", { name: "First name" });
 }
 
-function lastName() {
+function lastName(): Locator {
   return page.getByRole("textbox", { name: "Last name" });
 }
 
-function getStarted() {
+function getStarted(): Locator {
   return page.getByRole("button", { name: "Get started" });
 }
 
-function todosPage() {
+function todosPage(): Locator {
   return page.getByRole("textbox", { name: "New todo" });
 }
 
@@ -229,7 +234,7 @@ describe("the onboarding", () => {
     expect.hasAssertions();
 
     const onboarding = onboardingApi();
-    onboarding.overrides.onboard = () => new Response(null, { status: 500 });
+    onboarding.override("onboard", failed);
     await renderApp("/app", { api: onboarding.handler, currentUser: newcomer });
 
     await firstName().fill("Ada");

@@ -4,7 +4,7 @@ import { createMemoryHistory, HeadContent, RouterProvider } from "@tanstack/reac
 import { vi } from "vite-plus/test";
 import type { Mock } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
-import type { ReactNode } from "react";
+import type { ReactNode, ReactElement } from "react";
 import { render } from "vitest-browser-react";
 
 import { currentUserQueryOptions } from "#/features/identity/index.ts";
@@ -12,10 +12,11 @@ import { RootBody } from "#/features/layout/index.ts";
 import { createPreferences, usePreferences } from "#/features/preferences/index.ts";
 import type { PreferenceValues, Preferences } from "#/features/preferences/index.ts";
 import { getRouter } from "#/router.tsx";
+import type { ReadonlyRequest } from "#/lib/readonly-request.ts";
 import type { AppRouter } from "#/router.tsx";
 import { routeTree } from "#/routeTree.gen.ts";
 
-type ApiHandler = (request: Request) => Response | Promise<Response>;
+type ApiHandler = (request: ReadonlyRequest) => Response | Promise<Response>;
 
 function unset(): never {
   throw new Error("renderApp sets how the API answers.");
@@ -30,7 +31,7 @@ const fetch = vi.fn<typeof globalThis.fetch>(
 
 vi.stubGlobal("fetch", fetch);
 
-function Body({ children }: { children: ReactNode }) {
+function Body({ children }: Readonly<{ children: ReactNode }>): ReactElement {
   return (
     <RootBody preferences={Object.values(usePreferences())}>
       {/* React puts the title of the page, which the routes' `head` names, in the `<head>` of the test's page. */}

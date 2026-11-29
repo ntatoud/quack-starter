@@ -15,8 +15,8 @@ export function pageTitle(...segments: readonly string[]): string {
  * the browser.
  */
 export function usePageTitle(title: string | undefined, ...parents: readonly string[]): void {
-  const full = title === undefined ? undefined : pageTitle(title, ...parents);
+  const full = pageTitle(title ?? "", ...parents);
   useEffect(() => {
-    if (full !== undefined) document.title = full;
-  }, [full]);
+    if (title !== undefined) document.title = full;
+  }, [title, full]);
 }

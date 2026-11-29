@@ -17,7 +17,7 @@ export function CredentialsForm({
   submitLabel,
   passwordAction,
   onDone,
-}: {
+}: Readonly<{
   schema: typeof Credentials;
   submit: (payload: typeof Credentials.Type) => Promise<User>;
   failureMessage: (cause: unknown) => string;
@@ -25,7 +25,7 @@ export function CredentialsForm({
   submitLabel: string;
   passwordAction?: ReactNode;
   onDone: (user: User) => void | Promise<void>;
-}): ReactElement {
+}>): ReactElement {
   async function submitted(payload: typeof Credentials.Type): Promise<User> {
     try {
       return await submit(payload);

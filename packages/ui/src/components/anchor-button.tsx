@@ -1,4 +1,4 @@
-import type { ComponentProps, MouseEvent, ReactElement } from "react";
+import type { ComponentProps, MouseEvent, MouseEventHandler, ReactElement } from "react";
 import type { VariantProps } from "class-variance-authority";
 
 import { cn } from "cn";
@@ -11,6 +11,22 @@ import { buttonVariants } from "@quack/ui/components/button";
  * assistive tech announces a link. A disabled one has no `href` and does nothing on a click, and keeps the role of a
  * link through `role`.
  */
+function linkProps(
+  disabled: boolean,
+  href: string | undefined,
+  onClick: MouseEventHandler<HTMLAnchorElement> | undefined,
+): ComponentProps<"a"> {
+  if (!disabled) return { href, onClick };
+
+  return {
+    "aria-disabled": true,
+    onClick: (event: MouseEvent<HTMLAnchorElement>) => {
+      event.preventDefault();
+    },
+    role: "link",
+  };
+}
+
 export function AnchorButton({
   className,
   variant,
@@ -27,15 +43,7 @@ export function AnchorButton({
       data-slot="button"
       className={cn(buttonVariants({ size, variant }), className)}
       {...props}
-      {...(disabled
-        ? {
-            "aria-disabled": true,
-            onClick: (event: MouseEvent<HTMLAnchorElement>) => {
-              event.preventDefault();
-            },
-            role: "link",
-          }
-        : { href, onClick })}
+      {...linkProps(disabled, href, onClick)}
     >
       <span className="flex min-w-0 flex-1 items-center justify-center">{children}</span>
     </a>

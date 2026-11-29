@@ -38,8 +38,14 @@ import { useFsm } from "#/lib/use-fsm.ts";
 
 // Stable, so React calls it once, as the sentence mounts: read first by a screen reader, and the place Tab
 // starts from, Approve coming next.
-function focusOnMount(element: HTMLElement | null) {
-  return element?.focus();
+function focusOnMount(element: HTMLElement | null): void {
+  element?.focus();
+}
+
+function grantedLabel(granted: boolean): string {
+  if (granted) return "Already given";
+
+  return "New";
 }
 
 function ConsentQuestion({
@@ -48,7 +54,7 @@ function ConsentQuestion({
   currentUser,
   onRedirect,
   onSwitchAccount,
-}: ConsentPromptProps & { readonly request: AuthorizationRequest }) {
+}: ConsentPromptProps & { readonly request: AuthorizationRequest }): ReactElement {
   const { aiClient, grantedPermissions } = request;
 
   // Unticking what the Grant holds takes it away, so it starts ticked as what the AI Client asks for.
@@ -70,7 +76,7 @@ function ConsentQuestion({
     },
   };
 
-  function onSuccess({ redirectTo }: { readonly redirectTo: string }) {
+  function onSuccess({ redirectTo }: { readonly redirectTo: string }): void {
     onRedirect(redirectTo);
   }
 
@@ -79,8 +85,12 @@ function ConsentQuestion({
   const ask = consentAsk(request);
 
   const settled = {
-    onError: () => send({ type: "failed" }),
-    onSuccess: () => send({ type: "succeeded" }),
+    onError: (): void => {
+      send({ type: "failed" });
+    },
+    onSuccess: (): void => {
+      send({ type: "succeeded" });
+    },
   };
 
   if (state.value === "leaving") {
@@ -132,7 +142,7 @@ function ConsentQuestion({
               </FieldLabel>
               {grantedPermissions !== null && (
                 <FieldDescription className="text-xs">
-                  {grantedPermissions.includes(permission) ? "Already given" : "New"}
+                  {grantedLabel(grantedPermissions.includes(permission))}
                 </FieldDescription>
               )}
             </FieldContent>
@@ -207,22 +217,27 @@ export function ConsentPrompt({
   const check = useQuery(authorizationCheckOptions(params));
 
   return matchQuery(check, {
-    Error: ({ error }) =>
-      error._tag === "AuthorizationRequestRefused" ? (
-        <div role="alert" className="flex flex-col gap-2 text-center">
-          <h1 className="text-xl font-semibold tracking-tight">This request cannot be approved</h1>
-          <p className="text-sm text-muted-foreground">{error.error_description}</p>
-        </div>
-      ) : (
+    Error: ({ error }) => {
+      if (error._tag === "AuthorizationRequestRefused") {
+        return (
+          <div role="alert" className="flex flex-col gap-2 text-center">
+            <h1 className="text-xl font-semibold tracking-tight">
+              This request cannot be approved
+            </h1>
+            <p className="text-sm text-muted-foreground">{error.error_description}</p>
+          </div>
+        );
+      }
+
+      return (
         <Empty>
           <EmptyHeader role="alert">
             <EmptyTitle>
               <h1>Could not load the request</h1>
             </EmptyTitle>
             <EmptyDescription>
-              {error._tag === "TooManyAttempts"
-                ? tooManyAttemptsMessage(error.retryAfter)
-                : "Check your connection and try again."}
+              {error._tag === "TooManyAttempts" && tooManyAttemptsMessage(error.retryAfter)}
+              {error._tag !== "TooManyAttempts" && "Check your connection and try again."}
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
@@ -238,7 +253,8 @@ export function ConsentPrompt({
             </Button>
           </EmptyContent>
         </Empty>
-      ),
+      );
+    },
     Pending: () => (
       <div className="flex flex-col gap-4">
         <output className="sr-only">Checking the request…</output>

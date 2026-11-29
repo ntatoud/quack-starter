@@ -18,10 +18,11 @@ const lint = {
     "quack/test-placement": ["error", { allow: ["a/*.test.ts"] }],
   },
   settings: { shadcn: { themeImports: ["^@quack/ui/"] } },
-};
+} as const;
 
-const changed = (change: (config: typeof lint) => Json) =>
-  lintLoosenings(lint, change(structuredClone(lint)));
+function changed(change: (config: typeof lint) => Json): readonly string[] {
+  return lintLoosenings(lint, change(structuredClone(lint)));
+}
 
 describe("lintLoosenings()", () => {
   it("passes the same config", () => {

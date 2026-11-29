@@ -8,7 +8,9 @@ import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "
 
 import { deriveTools } from "#/modules/mcp/lib/derive-tools.ts";
 
-function offered(endpoint: HttpApiEndpoint.Constraint) {
+function offered(
+  endpoint: HttpApiEndpoint.Constraint,
+): HttpApi.HttpApi<"probe", HttpApiGroup.HttpApiGroup<"probe">> {
   return HttpApi.make("probe").add(
     HttpApiGroup.make("probe").add(endpoint).middleware(Authentication).annotate(McpTool, {}),
   );
@@ -16,12 +18,14 @@ function offered(endpoint: HttpApiEndpoint.Constraint) {
 
 function defectOf<Id extends string, Groups extends HttpApiGroup.Constraint>(
   api: HttpApi.HttpApi<Id, Groups>,
-) {
+): Effect.Effect<string> {
   return Effect.gen(function* runDefectOf() {
     const exit = yield* Effect.exit(deriveTools(api));
     assert.isTrue(Exit.isFailure(exit));
 
-    return Exit.isFailure(exit) ? Cause.pretty(exit.cause) : "";
+    if (Exit.isSuccess(exit)) return "";
+
+    return Cause.pretty(exit.cause);
   });
 }
 

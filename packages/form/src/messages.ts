@@ -11,7 +11,7 @@ function isMessage(error: ValidationError): error is Message {
 }
 
 export interface Message {
-  message?: string;
+  readonly message?: string;
 }
 
 export type IssuesByPath = Readonly<Record<string, readonly Message[]>>;
@@ -25,5 +25,7 @@ export function isIssuesByPath(error: ValidationError): error is IssuesByPath {
 export function toMessage(error: ValidationError): Message | undefined {
   if (isText(error)) return { message: error };
 
-  return isMessage(error) ? error : undefined;
+  if (isMessage(error)) return error;
+
+  return undefined;
 }

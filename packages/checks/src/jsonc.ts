@@ -1,11 +1,30 @@
+/** Where `search` starts, searched from `from`; the end of the text when it is missing. */
+function indexOrEnd(text: string, search: string, from: number): number {
+  const found = text.indexOf(search, from);
+
+  if (found === -1) return text.length;
+
+  return found;
+}
+
+function isJson(value: unknown): value is Json {
+  if (Array.isArray(value)) return value.every((entry) => isJson(entry));
+
+  if (typeof value === "object")
+    return value === null || Object.values(value).every((entry) => isJson(entry));
+
+  return ["boolean", "number", "string"].includes(typeof value);
+}
+
 export type Json = string | number | boolean | null | readonly Json[] | JsonRecord;
 
 export interface JsonRecord {
   readonly [key: string]: Json;
 }
 
-export const isRecord = (value: Json | undefined): value is JsonRecord =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
+export function isRecord(value: Json | undefined): value is JsonRecord {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 
 // `Array.isArray` loses the JSON type of the items: it narrows to `any[]`.
 export function isArray(value: Json | undefined): value is readonly Json[] {
@@ -16,10 +35,14 @@ export function isString(value: Json | undefined): value is string {
   return typeof value === "string";
 }
 
-export const recordOf = (value: Json | undefined): JsonRecord => (isRecord(value) ? value : {});
+export function recordOf(value: Json | undefined): JsonRecord {
+  if (isRecord(value)) return value;
+
+  return {};
+}
 
 /** JSON with comments and trailing commas, as `.fallowrc.jsonc` is written. */
-export const parseJsonc = (text: string): Json => {
+export function parseJsonc(text: string): Json {
   let json = "";
   let index = 0;
 
@@ -35,19 +58,19 @@ export const parseJsonc = (text: string): Json => {
       json += string;
       index += string.length;
     } else if (text.startsWith("//", index)) {
-      const newline = text.indexOf("\n", index);
-
-      index = newline === -1 ? text.length : newline;
+      index = indexOrEnd(text, "\n", index);
     } else if (text.startsWith("/*", index)) {
-      const close = text.indexOf("*/", index + 2);
-
-      index = close === -1 ? text.length : close + 2;
+      index = Math.min(indexOrEnd(text, "*/", index + 2) + 2, text.length);
     } else {
       json += char;
       index += 1;
     }
   }
 
-  // JSON.parse gives JSON, whatever its declared type.
-  return JSON.parse(json.replaceAll(/,(?<closing>\s*[}\]])/gu, "$<closing>")) as Json;
-};
+  const parsed: unknown = JSON.parse(json.replaceAll(/,(?<closing>\s*[}\]])/gu, "$<closing>"));
+
+  // JSON.parse gives JSON, though it declares `any`.
+  if (!isJson(parsed)) throw new SyntaxError("JSON.parse gave a value JSON cannot hold.");
+
+  return parsed;
+}

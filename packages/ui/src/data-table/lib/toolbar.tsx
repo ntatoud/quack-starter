@@ -26,6 +26,13 @@ function useSelecting(count: number, revealRequests: number): boolean {
   return count > 0 && !(reveal.active && reveal.count === count);
 }
 
+// A bar that counts no row hides: it gives way to the toolbar.
+function barCount(selecting: boolean, count: number): number {
+  if (selecting) return count;
+
+  return 0;
+}
+
 /**
  * Above a table: its search (when `search` is given), its filters, a reset once anything narrows the rows, and
  * `children`, the app's own actions, at the end of the row. While rows are selected, `selection` takes its place: how
@@ -67,7 +74,7 @@ export function DataTableToolbar({
   useLayoutEffect(() => {
     onSearchShown(searchShown);
 
-    return () => {
+    return (): void => {
       onSearchShown(false);
     };
   }, [onSearchShown, searchShown]);
@@ -75,7 +82,7 @@ export function DataTableToolbar({
   const root = useRef<HTMLDivElement>(null);
   const controls = useRef<HTMLDivElement>(null);
 
-  function focusOnEmpty() {
+  function focusOnEmpty(): HTMLElement | null | undefined {
     return controls.current?.querySelector<HTMLElement>(
       "input:not(:disabled), button:not(:disabled)",
     );
@@ -132,7 +139,7 @@ export function DataTableToolbar({
     >
       {selection !== undefined && (
         <DataTableSelectionBar
-          count={selecting ? selection.count : 0}
+          count={barCount(selecting, selection.count)}
           onClear={() => {
             selection.clear();
           }}

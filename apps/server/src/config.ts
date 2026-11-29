@@ -2,7 +2,11 @@ import { Config, Duration, Schema } from "effect";
 
 const PositiveInt = Schema.Int.check(Schema.isGreaterThan(0));
 
-function attemptLimit(name: string, limit: number, window: Duration.Duration) {
+function attemptLimit(
+  name: string,
+  limit: number,
+  window: Duration.Duration,
+): Config.Config<{ limit: number; window: Duration.Duration }> {
   return Config.all({
     limit: Config.schema(PositiveInt, name).pipe(Config.withDefault(limit)),
     window: Config.Duration(`${name}_WINDOW`).pipe(Config.withDefault(window)),
@@ -41,7 +45,7 @@ export const ServerConfig = {
   port: Config.Port("PORT").pipe(Config.withDefault(3001)),
   // The origin AI Clients reach Quack at, the web app's: the OAuth issuer and the MCP resource are named
   // from it, never from `Host`, which the client chooses.
-  publicOrigin: Config.URL("PUBLIC_URL").pipe(Config.map((url) => url.origin)),
+  publicOrigin: Config.URL("PUBLIC_URL").pipe(Config.map((url: Readonly<URL>) => url.origin)),
   // Off, the User is asked on every authorization request. On, an AI Client whose active Grant already holds
   // what it asks for, for the same resource and redirect URI, gets its code without the consent page.
   rememberConsent: Config.Boolean("OAUTH_REMEMBER_CONSENT").pipe(Config.withDefault(false)),

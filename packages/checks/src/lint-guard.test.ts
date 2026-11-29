@@ -6,12 +6,14 @@ import Path from "node:path";
 import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 
 import { findings } from "#/lint-guard.ts";
+import type { Finding } from "#/lint-guard.ts";
 
 vi.setConfig({ testTimeout: 5000 });
 
 // A config with no import, so it loads from a repo that has no node_modules.
-const viteConfig = (rules: Readonly<Record<string, string>>) =>
-  `export default { lint: { rules: ${JSON.stringify(rules)} }, staged: { "*": ["vp lint"] } };\n`;
+function viteConfig(rules: Readonly<Record<string, string>>): string {
+  return `export default { lint: { rules: ${JSON.stringify(rules)} }, staged: { "*": ["vp lint"] } };\n`;
+}
 
 const BASE = {
   ".fallowrc.jsonc": `{ "rules": { "unused-files": "error" } }\n`,
@@ -23,25 +25,32 @@ const BASE = {
   "vite.config.ts": viteConfig({ "eslint/no-console": "error" }),
 };
 
+interface Repo {
+  readonly commit: (message: string) => void;
+  readonly root: string;
+  readonly write: (files: Readonly<Record<string, string>>) => void;
+}
+
 /** A repo on `main` with the base files, then on a branch of its own. */
-const repo = () => {
+function repo(): Repo {
   const root = mkdtempSync(Path.join(tmpdir(), "lint-guard-test-"));
 
   onTestFinished(() => {
     rmSync(root, { force: true, recursive: true });
   });
 
-  const git = (...args: readonly string[]) =>
-    execFileSync("git", args, { cwd: root, encoding: "utf8" });
+  function git(...args: readonly string[]): string {
+    return execFileSync("git", args, { cwd: root, encoding: "utf8" });
+  }
 
-  const write = (files: Readonly<Record<string, string>>) => {
+  function write(files: Readonly<Record<string, string>>): void {
     for (const [file, text] of Object.entries(files)) {
       mkdirSync(Path.dirname(Path.join(root, file)), { recursive: true });
       writeFileSync(Path.join(root, file), text);
     }
-  };
+  }
 
-  const commit = (message: string) => {
+  function commit(message: string): void {
     git("add", "-A");
     git(
       "-c",
@@ -54,7 +63,7 @@ const repo = () => {
       "-m",
       message,
     );
-  };
+  }
 
   git("init", "-q", "-b", "main");
   write(BASE);
@@ -62,13 +71,13 @@ const repo = () => {
   git("checkout", "-q", "-b", "feature");
 
   return { commit, root, write };
-};
+}
 
-const summary = (root: string) => {
+function summary(root: string): Finding[] {
   const found = findings(root, "main");
 
   return found.map(({ file, details, approvedBy }) => ({ approvedBy, details, file }));
-};
+}
 
 describe("findings()", () => {
   it("finds nothing on a branch that changes no check", () => {

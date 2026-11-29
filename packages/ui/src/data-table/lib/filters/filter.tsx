@@ -10,14 +10,14 @@ import { Popover, PopoverContent, PopoverTrigger } from "@quack/ui/components/po
 /**
  * `open`, held back one frame after mount: a popup rendered open takes no focus, and a filter just added mounts open.
  */
-function useOpenOnceMounted(open: boolean) {
+function useOpenOnceMounted(open: boolean): boolean {
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
       setMounted(true);
     });
 
-    return () => {
+    return (): void => {
       cancelAnimationFrame(frame);
     };
   }, []);
@@ -91,10 +91,12 @@ export function DataTableFilterPopover({
   onOpenChange,
   className,
   children,
-}: Pick<DataTableFilterEditorProps<unknown>, "trigger" | "title" | "open" | "onOpenChange"> & {
-  className?: string;
-  children: ReactNode;
-}): ReactElement {
+}: Readonly<
+  Pick<DataTableFilterEditorProps<unknown>, "trigger" | "title" | "open" | "onOpenChange"> & {
+    className?: string;
+    children: ReactNode;
+  }
+>): ReactElement {
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger {...trigger} />
@@ -113,7 +115,7 @@ export function DataTableFilterChip<Read extends DataTableValue, Write>({
   open,
   onOpenChange,
   onRemove,
-}: {
+}: Readonly<{
   filter: DataTableFilter<Read, Write>;
   value: Read | undefined;
   onValueChange: (value?: DataTableFilterValueChange<Read, Write>) => void;
@@ -121,7 +123,7 @@ export function DataTableFilterChip<Read extends DataTableValue, Write>({
   onOpenChange: (open: boolean) => void;
   /** The button goes away with the filter: give the focus another place. */
   onRemove: () => void;
-}): ReactElement {
+}>): ReactElement {
   const editorOpen = useOpenOnceMounted(open);
   const root = useRef<HTMLFieldSetElement>(null);
   // A menu opened by code takes no focus, and a filter just added from a header opens that way, with the focus
@@ -130,6 +132,22 @@ export function DataTableFilterChip<Read extends DataTableValue, Write>({
     if (editorOpen && root.current?.contains(document.activeElement) === false)
       root.current.querySelector<HTMLElement>("button")?.focus();
   }, [editorOpen]);
+
+  function summary(): ReactElement {
+    if (value === undefined || isFilterEmpty(filter, value))
+      return (
+        <span data-slot="data-table-filter-summary" className="text-muted-foreground">
+          {filter.placeholder ?? "Select"}
+        </span>
+      );
+
+    // One line, cut short: the whole value stays in the button's name.
+    return (
+      <span data-slot="data-table-filter-summary" className="truncate font-medium">
+        {filter.summary(value)}
+      </span>
+    );
+  }
 
   return (
     <fieldset
@@ -152,16 +170,7 @@ export function DataTableFilterChip<Read extends DataTableValue, Write>({
               >
                 {`${filter.title}:`}
               </span>
-              {value === undefined || isFilterEmpty(filter, value) ? (
-                <span data-slot="data-table-filter-summary" className="text-muted-foreground">
-                  {filter.placeholder ?? "Select"}
-                </span>
-              ) : (
-                // One line, cut short: the whole value stays in the button's name.
-                <span data-slot="data-table-filter-summary" className="truncate font-medium">
-                  {filter.summary(value)}
-                </span>
-              )}
+              {summary()}
             </>
           ),
           className: triggerClassName,

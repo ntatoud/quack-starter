@@ -7,8 +7,14 @@ import { MenuItem, MenuSeparator } from "@quack/ui/components/menu";
  * Whether the options are still to come: loading with none yet, or after an error. A refetch of options already
  * there, in the background, holds nothing back.
  */
-function awaited(status: DataTableOptionsStatus, count: number) {
+function awaited(status: DataTableOptionsStatus, count: number): boolean {
   return status.loading === true && (count === 0 || status.error !== undefined);
+}
+
+function countSaid(count: number): string {
+  if (count === 1) return "1 option";
+
+  return `${count} options`;
 }
 
 function phaseOf(status: DataTableOptionsStatus, count: number): "failed" | "loaded" | "loading" {
@@ -16,7 +22,31 @@ function phaseOf(status: DataTableOptionsStatus, count: number): "failed" | "loa
     return "loading";
   }
 
-  return status.error === undefined ? "loaded" : "failed";
+  if (status.error !== undefined) return "failed";
+
+  return "loaded";
+}
+
+function retryAction(loading: boolean | undefined, retry: () => void): ReactElement {
+  if (loading === true)
+    return (
+      <MenuItem disabled>
+        <LoaderCircleIcon className="animate-spin text-muted-foreground motion-reduce:animate-none" />
+        Trying again…
+      </MenuItem>
+    );
+
+  return (
+    <MenuItem
+      closeOnSelect={false}
+      onSelect={() => {
+        retry();
+      }}
+    >
+      <RotateCwIcon className="text-muted-foreground" />
+      Try again
+    </MenuItem>
+  );
 }
 
 export interface DataTableFilterOption<Value extends string> {
@@ -49,12 +79,12 @@ export function UnknownValue({
   value,
   status,
   count,
-}: {
+}: Readonly<{
   value: string;
   status: DataTableOptionsStatus;
   /** How many options there are. */
   count: number;
-}): ReactNode {
+}>): ReactNode {
   const reason = {
     failed: "could not load",
     loaded: "not an option",
@@ -69,14 +99,14 @@ export function UnknownValue({
   );
 }
 
-export function OptionCount({ count }: { count: number | undefined }): ReactNode {
-  return count === undefined ? null : (
-    <span className="ms-auto ps-3 text-xs text-muted-foreground tabular-nums">{count}</span>
-  );
+export function OptionCount({ count }: Readonly<{ count: number | undefined }>): ReactNode {
+  if (count === undefined) return null;
+
+  return <span className="ms-auto ps-3 text-xs text-muted-foreground tabular-nums">{count}</span>;
 }
 
 /** The item that clears a filter of options, below them. */
-export function ClearOptionsItem({ onClear }: { onClear: () => void }): ReactElement {
+export function ClearOptionsItem({ onClear }: Readonly<{ onClear: () => void }>): ReactElement {
   return (
     <>
       <MenuSeparator />
@@ -89,11 +119,11 @@ export function ClearOptionsItem({ onClear }: { onClear: () => void }): ReactEle
 export function OptionsStatusItems({
   status,
   count,
-}: {
+}: Readonly<{
   status: DataTableOptionsStatus;
   /** How many options there are. */
   count: number;
-}): ReactNode {
+}>): ReactNode {
   const empty = count === 0;
   const { error } = status;
 
@@ -101,22 +131,7 @@ export function OptionsStatusItems({
     return (
       <>
         <MenuItem disabled>Could not load the options</MenuItem>
-        {status.loading === true ? (
-          <MenuItem disabled>
-            <LoaderCircleIcon className="animate-spin text-muted-foreground motion-reduce:animate-none" />
-            Trying again…
-          </MenuItem>
-        ) : (
-          <MenuItem
-            closeOnSelect={false}
-            onSelect={() => {
-              error.retry();
-            }}
-          >
-            <RotateCwIcon className="text-muted-foreground" />
-            Try again
-          </MenuItem>
-        )}
+        {retryAction(status.loading, error.retry)}
         {!empty && <MenuSeparator />}
       </>
     );
@@ -142,20 +157,20 @@ export function OptionsAnnouncement({
   status,
   count,
   open,
-}: {
+}: Readonly<{
   status: DataTableOptionsStatus;
   count: number;
   /** Whether the menu is open: a closed one has nothing to say. */
   open: boolean;
-}): ReactElement {
+}>): ReactElement {
   const announcement = {
     failed: "Could not load the options",
-    loaded: `${count} option${count === 1 ? "" : "s"}`,
+    loaded: countSaid(count),
     loading: "Loading the options",
   }[phaseOf(status, count)];
 
   return (
     // Mounted while closed too, empty: a live region already in place is the one screen readers follow.
-    <output className="sr-only">{open ? announcement : ""}</output>
+    <output className="sr-only">{open && announcement}</output>
   );
 }

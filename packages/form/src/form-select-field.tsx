@@ -11,29 +11,40 @@ import { useFieldControl } from "#/use-field-control.ts";
 // Hoisted: the trigger already sits two levels deep in the field.
 const selectedValue = <SelectValue />;
 
+function itemsOf(options: readonly FieldOption[], noneLabel: string | undefined): FieldOption[] {
+  if (noneLabel === undefined) return [...options];
+
+  return [{ label: noneLabel, value: "" }, ...options];
+}
+
+// `ui-sdk` calls `null` the value of nothing chosen. With a none option the field's `""` is that option's value.
+function selectedOf(value: string, noneLabel: string | undefined): string | null {
+  if (value === "" && noneLabel === undefined) return null;
+
+  return value;
+}
+
 /** Over a dozen options, prefer `field.Combobox`, which searches them. */
 export function FormSelectField({
   options,
   placeholder = "",
   noneLabel,
-}: {
+}: Readonly<{
   options: readonly FieldOption[];
   placeholder?: string;
   /** The option that chooses nothing, for a field that may stay empty. */
   noneLabel?: string;
-}): ReactElement {
+}>): ReactElement {
   const control = useFieldControl();
   const { field, id, size, invalid, describedBy } = control;
 
-  const items =
-    noneLabel === undefined ? [...options] : [{ label: noneLabel, value: "" }, ...options];
+  const items = itemsOf(options, noneLabel);
 
   return (
     <>
       <Select
         items={items}
-        // `ui-sdk` calls `null` the value of nothing chosen. With a none option the field's `""` is that option's value.
-        value={field.state.value === "" && noneLabel === undefined ? null : field.state.value}
+        value={selectedOf(field.state.value, noneLabel)}
         onValueChange={(value) => {
           field.handleChange(value ?? "");
         }}

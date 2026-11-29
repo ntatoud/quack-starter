@@ -13,20 +13,26 @@ import {
 // A radio item holds text, so each boolean goes through the text of its item.
 const valueOf = { false: false, true: true } as const;
 
+function textOf(value: boolean | undefined): keyof typeof valueOf | null {
+  if (value === undefined) return null;
+
+  return `${value}`;
+}
+
 /** A filter that holds `true` or `false`, each under its label: "Yes" and "No" by default. */
 export function booleanFilter({
   title,
   labels = { false: "No", true: "Yes" },
-}: {
+}: Readonly<{
   title: string;
   labels?: { readonly true: string; readonly false: string };
-}): DataTableFilter<boolean> {
+}>): DataTableFilter<boolean> {
   return {
     editor: ({ trigger, value, onValueChange, open, onOpenChange }) => {
       function choices(): ReactElement {
         return (
           <MenuRadioGroup
-            value={value === undefined ? null : `${value}`}
+            value={textOf(value)}
             onValueChange={(next: keyof typeof valueOf) => {
               onValueChange(valueOf[next]);
             }}

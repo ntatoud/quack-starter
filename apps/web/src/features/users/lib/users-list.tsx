@@ -23,7 +23,19 @@ import { usersPageSizes } from "#/features/users/lib/users-search.ts";
 import type { UsersTable } from "#/features/users/lib/users-table.ts";
 import { inBackground } from "#/lib/in-background.ts";
 
-function userLink(user: User, props: RowLinkProps) {
+function usersCount(total: number): string {
+  if (total === 1) return "1 user";
+
+  return `${total} users`;
+}
+
+function resultsLabel(total: number, filtered: boolean): string {
+  if (filtered) return `${usersCount(total)} found`;
+
+  return usersCount(total);
+}
+
+function userLink(user: User, props: RowLinkProps): ReactElement {
   return (
     <Link
       to="/admin/users/$id"
@@ -48,7 +60,7 @@ function UsersRows({
   refreshFailed = false,
   refreshing,
   onRefresh,
-}: {
+}: Readonly<{
   table: UsersTable;
   columns: ReturnType<typeof usersColumns>;
   data: readonly User[];
@@ -58,7 +70,7 @@ function UsersRows({
   refreshFailed?: boolean;
   refreshing: boolean;
   onRefresh: () => void;
-}) {
+}>): ReactElement {
   return (
     <>
       {refreshFailed && (
@@ -89,7 +101,7 @@ function UsersRows({
             <DataTablePagination
               table={table}
               total={total}
-              results={`${total} ${total === 1 ? "user" : "users"}${table.isFiltered ? " found" : ""}`}
+              results={resultsLabel(total, table.isFiltered)}
               pageSizes={usersPageSizes}
               busy={busy}
               aria-label="Pages of users"
@@ -104,13 +116,13 @@ function UsersRows({
 function UsersTableOf({
   table,
   columns,
-}: {
+}: Readonly<{
   table: UsersTable;
   columns: ReturnType<typeof usersColumns>;
-}) {
+}>): ReactElement {
   const users = useQuery(usersQueryOptions(table));
 
-  function retry() {
+  function retry(): void {
     inBackground(users.refetch());
   }
 
@@ -172,7 +184,7 @@ function UsersTableOf({
   });
 }
 
-export function UsersList({ table }: { table: UsersTable }): ReactElement {
+export function UsersList({ table }: Readonly<{ table: UsersTable }>): ReactElement {
   const users = useQuery(usersQueryOptions(table));
   // Relative dates count from when the page was fetched: the render stays pure, and they read the same until the next fetch.
   const columns = usersColumns(new Date(users.dataUpdatedAt));

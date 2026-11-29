@@ -15,9 +15,9 @@ export function grantableOf(names: Iterable<string>): Option.Option<readonly Per
   const named = new Set(names);
   const grantable: ReadonlySet<string> = new Set(grantablePermissions);
 
-  return named.size > 0 && [...named].every((name) => grantable.has(name))
-    ? Option.some(grantablePermissions.filter((permission) => named.has(permission)))
-    : Option.none();
+  if (named.size === 0 || ![...named].every((name) => grantable.has(name))) return Option.none();
+
+  return Option.some(grantablePermissions.filter((permission) => named.has(permission)));
 }
 
 /** What an AI Client asks for when nothing says what it needs: the least that lets it do anything. */

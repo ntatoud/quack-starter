@@ -14,22 +14,31 @@ const AiClientDocumentUnavailable = Schema.TaggedStruct("AiClientDocumentUnavail
   reason: Schema.String,
 });
 
-function unavailable(reason: string) {
+type AiClientDocumentUnavailable = typeof AiClientDocumentUnavailable.Type;
+
+interface FetchedDocument {
+  readonly document: Schema.Json;
+  readonly freshness: Duration.Duration;
+}
+
+function unavailable(reason: string): AiClientDocumentUnavailable {
   return AiClientDocumentUnavailable.make({ reason });
 }
 
-function secondsIn(directives: readonly string[], name: string) {
+function secondsIn(directives: readonly string[], name: string): number | undefined {
   const directive = directives.find((candidate) => candidate.startsWith(`${name}=`));
   const seconds = Number(directive?.slice(name.length + 1));
 
-  return directive !== undefined && Number.isInteger(seconds) ? seconds : undefined;
+  if (directive === undefined || !Number.isInteger(seconds)) return undefined;
+
+  return seconds;
 }
 
 /** The lifetime `Expires` gives, counted from the response's `Date`, or from now without one. */
 function secondsUntilExpires(
   headers: HttpClientResponse.HttpClientResponse["headers"],
   nowMillis: number,
-) {
+): number {
   const { date: dateHeader, expires: expiresHeader } = headers;
   const expires = Option.flatMap(Option.fromNullishOr(expiresHeader), DateTime.make);
   const date = Option.flatMap(Option.fromNullishOr(dateHeader), DateTime.make);
@@ -47,7 +56,10 @@ function secondsUntilExpires(
  * How long the document may be reused (RFC 9111 s4.2): its lifetime by `s-maxage`, `max-age`, or
  * `Expires`, less its `Age`. Zero when the headers give none: no heuristic freshness.
  */
-function freshnessOf(response: HttpClientResponse.HttpClientResponse, nowMillis: number) {
+function freshnessOf(
+  response: HttpClientResponse.HttpClientResponse,
+  nowMillis: number,
+): Duration.Duration {
   const { headers } = response;
   const { age } = headers;
 
@@ -67,25 +79,37 @@ function freshnessOf(response: HttpClientResponse.HttpClientResponse, nowMillis:
 
   const remaining = lifetime - (Number(age) || 0);
 
-  return remaining > 0
-    ? Duration.min(Duration.seconds(remaining), longestFreshness)
-    : Duration.zero;
+  if (remaining <= 0) return Duration.zero;
+
+  return Duration.min(Duration.seconds(remaining), longestFreshness);
 }
 
-function bodyOf(response: HttpClientResponse.HttpClientResponse) {
+// A failed fetch is not kept: the next request fetches again.
+function timeToLiveOf(exit: Exit.Exit<FetchedDocument, unknown>): Duration.Duration {
+  if (Exit.isFailure(exit)) return Duration.zero;
+
+  return exit.value.freshness;
+}
+
+function bodyOf(
+  response: HttpClientResponse.HttpClientResponse,
+): Effect.Effect<Uint8Array<ArrayBuffer>, AiClientDocumentUnavailable> {
   return Stream.runFoldEffect(
     response.stream,
     () => new Uint8Array(0),
-    (body, chunk) =>
-      body.length + chunk.length > maxBytes
-        ? Effect.fail(unavailable(`it is larger than ${maxBytes} bytes`))
-        : Effect.succeed(new Uint8Array([...body, ...chunk])),
+    (body, chunk) => {
+      if (body.length + chunk.length > maxBytes) {
+        return Effect.fail(unavailable(`it is larger than ${maxBytes} bytes`));
+      }
+
+      return Effect.succeed(new Uint8Array([...body, ...chunk]));
+    },
   ).pipe(
-    Effect.mapError((failure) =>
-      failure._tag === "AiClientDocumentUnavailable"
-        ? failure
-        : unavailable("its body could not be read"),
-    ),
+    Effect.mapError((failure) => {
+      if (failure._tag === "AiClientDocumentUnavailable") return failure;
+
+      return unavailable("its body could not be read");
+    }),
   );
 }
 
@@ -128,16 +152,19 @@ export const makeAiClientDocuments = Effect.gen(function* makeAiClientDocuments(
 
   const cache = yield* Cache.makeWith(fetchDocument, {
     capacity: cachedDocuments,
-    timeToLive: (exit) => (Exit.isSuccess(exit) ? exit.value.freshness : Duration.zero),
+    timeToLive: timeToLiveOf,
   });
 
   return {
     /** The document while it is still fresh from an earlier fetch, without fetching it. */
-    cached: (url: URL) =>
+    cached: (url: Readonly<URL>): Effect.Effect<Option.Option<Schema.Json>> =>
       Effect.map(
         Cache.getSuccess(cache, url.href),
-        Option.map(({ document }) => document),
+        Option.map(({ document }: FetchedDocument) => document),
       ),
-    fetch: (url: URL) => Effect.map(Cache.get(cache, url.href), ({ document }) => document),
+    fetch: (url: Readonly<URL>): Effect.Effect<Schema.Json, AiClientDocumentUnavailable> =>
+      Effect.map(Cache.get(cache, url.href), ({ document }: FetchedDocument) => document),
   };
 });
+
+export type { AiClientDocumentUnavailable };

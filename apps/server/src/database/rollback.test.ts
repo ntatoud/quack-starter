@@ -2,15 +2,16 @@ import { Effect, Result } from "effect";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { MigrationId } from "#/database/migration-files.ts";
+import type { MigrationFile } from "#/database/migration-files.ts";
 import { rollbackPlan } from "#/database/rollback.ts";
 
 vi.setConfig({ testTimeout: 5000 });
 
-function downOf(name: string) {
+function downOf(name: string): Effect.Effect<void> {
   return Effect.log(`down of ${name}`);
 }
 
-function file(name: string) {
+function file(name: string): MigrationFile {
   return {
     exports: { default: Effect.void, down: downOf(name) },
     name,
@@ -29,7 +30,7 @@ const applied = [
   { id: MigrationId.make(3), name: "create_todos" },
 ];
 
-function reverted(plan: ReturnType<typeof rollbackPlan>) {
+function reverted(plan: ReturnType<typeof rollbackPlan>): Result.Result<string[], string> {
   return plan.pipe(Result.map((steps) => steps.map(({ id, name }) => `${id}_${name}`)));
 }
 

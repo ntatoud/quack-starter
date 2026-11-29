@@ -1,5 +1,7 @@
-function orDefault(value: string | undefined, fallback: string) {
-  return value === undefined || value === "" ? fallback : value;
+function orDefault(value: string | undefined, fallback: string): string {
+  if (value === undefined || value === "") return fallback;
+
+  return value;
 }
 
 export function devMailEnv(

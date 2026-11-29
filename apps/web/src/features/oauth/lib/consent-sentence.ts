@@ -21,7 +21,9 @@ export function consentAsk({
   if (grantedPermissions === null) return { _tag: "First" };
   const added = permissions.filter((permission) => !grantedPermissions.includes(permission));
 
-  return added.length > 0 ? { _tag: "More", added } : { _tag: "Again" };
+  if (added.length > 0) return { _tag: "More", added };
+
+  return { _tag: "Again" };
 }
 
 /**
@@ -35,7 +37,7 @@ export function consentSentence(
 ): string {
   const from = `${aiClient.name}, from ${aiClient.host},`;
 
-  return ask._tag === "More"
-    ? `${from} now also wants ${listOf(ask.added)}`
-    : `${from} wants ${listOf(permissions)}`;
+  if (ask._tag === "More") return `${from} now also wants ${listOf(ask.added)}`;
+
+  return `${from} wants ${listOf(permissions)}`;
 }

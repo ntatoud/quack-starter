@@ -10,8 +10,14 @@ import { useMobileHeader } from "#/features/layout/lib/sidebar-layout.tsx";
 import type { LinkTarget } from "#/features/layout/lib/sidebar-link.tsx";
 import { inBackground } from "#/lib/in-background.ts";
 
+function fallbackOf(back: true | { readonly fallback: LinkTarget }): LinkTarget {
+  if (back === true) return "/app";
+
+  return back.fallback;
+}
+
 /** Back to the page before, or to `fallback` when the app was opened on this one. */
-function BackButton({ fallback }: { fallback: LinkTarget }) {
+function BackButton({ fallback }: Readonly<{ fallback: LinkTarget }>): ReactElement {
   const router = useRouter();
   const navigate = useNavigate();
   const canGoBack = useCanGoBack();
@@ -44,19 +50,19 @@ export function PageHeader({
   trail,
   back = false,
   children,
-}: {
+}: Readonly<{
   title: string;
   trail?: readonly Crumb[];
   back?: boolean | { readonly fallback: LinkTarget };
   children?: ReactNode;
-}): ReactElement {
+}>): ReactElement {
   const mobileHeader = useMobileHeader();
 
   return (
     <header className="sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-b bg-background px-4 md:px-6">
       {/* Pulled out by their padding, so the icon, not the button, lines up with what the page shows. */}
       {mobileHeader === null && <SidebarTrigger className="-ml-1.5 md:hidden" />}
-      {back !== false && <BackButton fallback={back === true ? "/app" : back.fallback} />}
+      {back !== false && <BackButton fallback={fallbackOf(back)} />}
       <AppBreadcrumb title={title} trail={trail} />
       {children}
       {mobileHeader !== null && Boolean(mobileHeader.actions) && (

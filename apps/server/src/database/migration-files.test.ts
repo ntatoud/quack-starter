@@ -8,10 +8,11 @@ import {
   migrationProblems,
   migrationsDirectory,
 } from "#/database/migration-files.ts";
+import type { MigrationFile } from "#/database/migration-files.ts";
 
 vi.setConfig({ testTimeout: 5000 });
 
-function migration(name: string) {
+function migration(name: string): MigrationFile {
   return {
     exports: { default: Effect.void, down: Effect.void },
     name,

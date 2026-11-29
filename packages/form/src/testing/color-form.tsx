@@ -18,7 +18,11 @@ const NullableText = Schema.NullOr(Schema.String);
 const NullableColor = Schema.NullOr(ColorLiteral);
 
 const emptyAsNull = SchemaTransformation.transform<string | null, string>({
-  decode: (color) => (color === "" ? null : color),
+  decode: (color) => {
+    if (color === "") return null;
+
+    return color;
+  },
   encode: (color) => color ?? "",
 });
 
@@ -44,10 +48,10 @@ function ignore(): void {
 export function ColorForm({
   control,
   onSubmit = ignore,
-}: {
+}: Readonly<{
   control: "Select" | "Combobox";
   onSubmit?: (color: string) => void;
-}): ReactElement {
+}>): ReactElement {
   const form = useAppForm({
     ...schemaFormOptions(Color, { color: "" }),
     onSubmit: ({ value }) => {
@@ -60,11 +64,8 @@ export function ColorForm({
       <field.Root>
         <field.Label>Color</field.Label>
         <field.Description>Your favorite.</field.Description>
-        {control === "Select" ? (
-          <field.Select options={colors} placeholder="Choose a color" />
-        ) : (
-          <field.Combobox options={colors} placeholder="Search a color" />
-        )}
+        {control === "Select" && <field.Select options={colors} placeholder="Choose a color" />}
+        {control === "Combobox" && <field.Combobox options={colors} placeholder="Search a color" />}
       </field.Root>
     );
   }
@@ -84,11 +85,11 @@ export function OptionalColorForm({
   control,
   initial = "",
   onSubmit,
-}: {
+}: Readonly<{
   control: "Select" | "Combobox";
   initial?: string;
   onSubmit: (color: string | null) => void;
-}): ReactElement {
+}>): ReactElement {
   const form = useAppForm({
     ...schemaFormOptions(OptionalColor, { color: initial }),
     onSubmit: ({ value }) => {
@@ -100,9 +101,10 @@ export function OptionalColorForm({
     return (
       <field.Root>
         <field.Label>Color</field.Label>
-        {control === "Select" ? (
+        {control === "Select" && (
           <field.Select options={colors} placeholder="Choose a color" noneLabel="No color" />
-        ) : (
+        )}
+        {control === "Combobox" && (
           <field.Combobox options={colors} placeholder="Search a color" clearable />
         )}
       </field.Root>

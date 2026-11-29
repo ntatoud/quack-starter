@@ -5,17 +5,21 @@ import type { ESTree } from "vite-plus/lint/plugins";
 
 import { isRelative } from "#/imports.ts";
 
-const srcOf = (path: string) => /^(?<src>.*\/src)\//u.exec(path)?.groups?.["src"];
+function srcOf(path: string): string | undefined {
+  return /^(?<src>.*\/src)\//u.exec(path)?.groups?.["src"];
+}
 
 /** The specifier an `export ... from` forwards, if the statement is one. */
-const forwardedOf = (node: ESTree.Node): string | undefined => {
+function forwardedOf(node: ESTree.Node): string | undefined {
   if (node.type !== "ExportAllDeclaration" && node.type !== "ExportNamedDeclaration") {
     return undefined;
   }
   const value = node.source?.value;
 
-  return typeof value === "string" ? value : undefined;
-};
+  if (typeof value === "string") return value;
+
+  return undefined;
+}
 
 export const noPassThrough = defineRule({
   create(context) {
@@ -23,7 +27,7 @@ export const noPassThrough = defineRule({
     const src = srcOf(filename);
 
     // A file reaches its own folder by `./`, or by `#/` from the `src` it sits in.
-    const isOwn = (specifier: string) => {
+    function isOwn(specifier: string): boolean {
       if (isRelative(specifier)) return !specifier.startsWith("..");
 
       return (
@@ -31,10 +35,10 @@ export const noPassThrough = defineRule({
         specifier.startsWith("#/") &&
         join(src, specifier.slice(2)).startsWith(`${dirname(filename)}/`)
       );
-    };
+    }
 
     return {
-      Program: (program) => {
+      Program: (program): void => {
         const { body } = program;
 
         if (body.length === 0) return;

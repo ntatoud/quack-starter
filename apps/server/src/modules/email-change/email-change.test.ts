@@ -2,10 +2,12 @@ import { assert, it } from "@effect/vitest";
 import { Email } from "@quack/contracts/identity/user";
 import { Duration, Effect, Redacted } from "effect";
 import { SecureRandom } from "effect/crypto";
+import type { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
 import { emailChangeModelWalks } from "#/modules/email-change/email-change-model.ts";
 import { LinkTokens } from "#/modules/link-tokens/index.ts";
+import type { SentMails } from "#/modules/mail/index.ts";
 import {
   aUser,
   aVisitor,
@@ -17,20 +19,21 @@ import {
   signedIn,
   testApi,
 } from "#/modules/testing/index.ts";
+import type { WithTestApi } from "#/modules/testing/index.ts";
 
 /** A fresh database and fresh counters, with the limits of `env` over those of an unset config. */
-function withApi(env: Record<string, string> = {}) {
+function withApi(env: Readonly<Record<string, string>> = {}): WithTestApi {
   return Effect.provide(testApi({ env: { PUBLIC_URL: "https://quack.test/ignored", ...env } }));
 }
 
 const wrongPassword = Redacted.make("not the password of anyone");
 
 /** An email no User of the test has: tests run shuffled, on databases of their own, but share no mails. */
-function anEmail() {
+function anEmail(): Email {
   return Email.make(`${SecureRandom.uuidV4Unsafe()}@example.com`);
 }
 
-function tokenOf(email: string, nth = 1) {
+function tokenOf(email: string, nth = 1): Effect.Effect<string, never, SentMails> {
   return mailedTokenOf(email, "/confirm-email", nth);
 }
 
@@ -43,28 +46,44 @@ const aSignedInUser = Effect.gen(function* aSignedInUser() {
 
 type Client = Effect.Success<typeof aSignedInUser>["client"];
 
-function requestChange(client: Client, newEmail: Email, password = knownPassword) {
+type SessionsCallError = Effect.Error<ReturnType<Client["sessions"]["me"]>>;
+
+function requestChange(
+  client: Client,
+  newEmail: Email,
+  password = knownPassword,
+): ReturnType<Client["emailChange"]["requestEmailChange"]> {
   return client.emailChange.requestEmailChange({ payload: { newEmail, password } });
 }
 
-function confirmChange(client: Client, token: string) {
+function confirmChange(
+  client: Client,
+  token: string,
+): ReturnType<Client["emailChange"]["confirmEmailChange"]> {
   return client.emailChange.confirmEmailChange({ payload: { token } });
 }
 
-function emailOf(client: Client) {
+function emailOf(client: Client): Effect.Effect<Email, SessionsCallError> {
   return Effect.map(client.sessions.me(), (me) => me.email);
 }
 
-function pendingEmailOf(client: Client) {
+function pendingEmailOf(client: Client): Effect.Effect<Email | null, SessionsCallError> {
   return Effect.map(client.sessions.me(), (me) => me.pendingEmail);
 }
 
-function signIn(client: Client, email: Email) {
+function signIn(client: Client, email: Email): ReturnType<Client["sessions"]["signIn"]> {
   return client.sessions.signIn({ payload: { email, password: knownPassword } });
 }
 
+/** The email a state of the model awaits the confirmation of, as `me` answers it. */
+function pendingIn(value: string, newEmail: Email | undefined): Email | null | undefined {
+  if (value !== "pending") return null;
+
+  return newEmail;
+}
+
 /** The email as typed, not normalized: the server must normalize it. */
-function asTyped(email: string) {
+function asTyped(email: string): Email {
   return Email.make(email);
 }
 
@@ -345,16 +364,22 @@ it.effect(
         });
 
         const steps = {
-          cancel: () => answerOf(client.emailChange.cancelEmailChange()),
-          confirm: () => answerOf(confirm),
-          confirmReplacedLink: () => answerOf(confirmChange(client, links.at(-2) ?? "")),
-          request: () => answerOf(request),
-          requestTakenEmail: () => answerOf(requestChange(client, other.email)),
-          requestWithWrongPassword: () => answerOf(requestChange(client, anEmail(), wrongPassword)),
-          signIn: () => answerOf(signIn(client, emails.at(-1) ?? other.email)),
-          signInWithFormerEmail: () => answerOf(signIn(client, emails.at(-2) ?? other.email)),
-          takeNewEmail: () => answerOf(aUser({ email: newEmails.at(-1) ?? other.email })),
-          waitADay: () => answerOf(TestClock.adjust("24 hours")),
+          cancel: (): Effect.Effect<string> => answerOf(client.emailChange.cancelEmailChange()),
+          confirm: (): Effect.Effect<string> => answerOf(confirm),
+          confirmReplacedLink: (): Effect.Effect<string> =>
+            answerOf(confirmChange(client, links.at(-2) ?? "")),
+          request: (): Effect.Effect<string, never, SentMails> => answerOf(request),
+          requestTakenEmail: (): Effect.Effect<string> =>
+            answerOf(requestChange(client, other.email)),
+          requestWithWrongPassword: (): Effect.Effect<string> =>
+            answerOf(requestChange(client, anEmail(), wrongPassword)),
+          signIn: (): Effect.Effect<string> =>
+            answerOf(signIn(client, emails.at(-1) ?? other.email)),
+          signInWithFormerEmail: (): Effect.Effect<string> =>
+            answerOf(signIn(client, emails.at(-2) ?? other.email)),
+          takeNewEmail: (): Effect.Effect<string, never, SqlClient.SqlClient> =>
+            answerOf(aUser({ email: newEmails.at(-1) ?? other.email })),
+          waitADay: (): Effect.Effect<string> => answerOf(TestClock.adjust("24 hours")),
         };
 
         for (const { event, state } of walk) {
@@ -370,7 +395,7 @@ it.effect(
             {
               answer: state.context.answer,
               email: emails.at(-1),
-              pendingEmail: state.value === "pending" ? newEmails.at(-1) : null,
+              pendingEmail: pendingIn(state.value, newEmails.at(-1)),
             },
             taken.join(" → "),
           );

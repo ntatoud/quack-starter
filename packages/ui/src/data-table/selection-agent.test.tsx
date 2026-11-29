@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { createAgent } from "@ui-sdk/react/agent";
 import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
@@ -9,9 +10,9 @@ import type { DataTableColumn } from "@quack/ui/data-table";
 vi.setConfig({ testTimeout: 15_000 });
 
 interface Person {
-  id: string;
-  name: string;
-  locked?: boolean;
+  readonly id: string;
+  readonly name: string;
+  readonly locked?: boolean;
 }
 
 const people: readonly Person[] = [
@@ -25,7 +26,7 @@ const columns: readonly DataTableColumn<Person>[] = [
   { accessorKey: "name", id: "name", title: "Name" },
 ];
 
-function People() {
+function People(): ReactElement {
   const selection = useDataTableSelection<Person>({
     canSelect: (person) => person.locked !== true,
     rowLabel: (person) => `Select ${person.name}`,
@@ -58,14 +59,16 @@ async function renderPeople(): Promise<void> {
   await render(<People />);
 }
 
-function entry(label: string) {
+type Entry = ReturnType<typeof agent.snapshot>[number];
+
+function entry(label: string): Entry | undefined {
   return agent.snapshot().find((component) => component.label === label);
 }
 
 type Step = Parameters<typeof agent.act>[0]["steps"][number];
 
 /** Runs the steps, and fails the test with the agent's reason when it could not. */
-async function act(...steps: Step[]) {
+async function act(...steps: Step[]): Promise<void> {
   const result = await agent.act({ steps });
   expect(result.error?.message).toBeUndefined();
 }

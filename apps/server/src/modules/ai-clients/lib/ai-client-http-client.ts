@@ -8,8 +8,10 @@ import type { HttpClientRequest } from "effect/http";
 
 import { ServerConfig } from "#/config.ts";
 
-function familyOf(address: string) {
-  return isIP(address) === 6 ? "ipv6" : "ipv4";
+function familyOf(address: string): "ipv6" | "ipv4" {
+  if (isIP(address) === 6) return "ipv6";
+
+  return "ipv4";
 }
 
 // The private, loopback, and special-use ranges of the IANA registries (RFC 6890 and its updates):
@@ -64,7 +66,7 @@ loopback.addSubnet("127.0.0.0", 8, "ipv4");
 loopback.addAddress("::1", "ipv6");
 
 function reachable(allowLoopback: boolean) {
-  return (address: string) => {
+  return (address: string): boolean => {
     const family = familyOf(address);
 
     return (
@@ -127,7 +129,10 @@ function guardedLookup(
   };
 }
 
-function refusedLiteral(request: HttpClientRequest.HttpClientRequest, address: string) {
+function refusedLiteral(
+  request: HttpClientRequest.HttpClientRequest,
+  address: string,
+): HttpClientError.HttpClientError {
   return new HttpClientError.HttpClientError({
     reason: new HttpClientError.TransportError({
       description: `${address} is not a public address`,
@@ -161,9 +166,11 @@ export const AiClientHttpClient = Layer.unwrap(
               "$<literal>",
             );
 
-            return isIP(address) !== 0 && !isReachable(address)
-              ? Effect.fail(refusedLiteral(request, address))
-              : Effect.succeed(request);
+            if (isIP(address) !== 0 && !isReachable(address)) {
+              return Effect.fail(refusedLiteral(request, address));
+            }
+
+            return Effect.succeed(request);
           }),
         ),
       ),

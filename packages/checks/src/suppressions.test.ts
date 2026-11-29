@@ -4,14 +4,15 @@ import { addedSuppressions } from "#/suppressions.ts";
 
 vi.setConfig({ testTimeout: 5000 });
 
-const diffOf = (file: string, start: number, lines: readonly string[]) =>
-  [
+function diffOf(file: string, start: number, lines: readonly string[]): string {
+  return [
     `diff --git ${file} ${file}`,
     `--- ${file}`,
     `+++ ${file}`,
     `@@ -${start},0 +${start},${lines.length} @@`,
     ...lines,
   ].join("\n");
+}
 
 describe("addedSuppressions()", () => {
   it("finds each kind of suppression an added line opens, on its line of the new file", () => {

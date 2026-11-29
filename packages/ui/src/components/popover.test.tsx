@@ -2,6 +2,7 @@ import type { ReactElement } from "react";
 import { checkPattern } from "@ui-sdk/core/testing";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
+import type { Locator } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
 import { Button } from "@quack/ui/components/button";
@@ -17,15 +18,15 @@ import {
 
 vi.setConfig({ testTimeout: 15_000 });
 
-function trigger() {
+function trigger(): Locator {
   return page.getByRole("button", { name: "Share" });
 }
 
-function popover() {
+function popover(): Locator {
   return page.getByRole("dialog", { name: "Share the board" });
 }
 
-async function open() {
+async function open(): Promise<void> {
   function header(): ReactElement {
     return (
       <PopoverHeader>

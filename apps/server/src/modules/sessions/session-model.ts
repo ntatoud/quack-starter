@@ -56,13 +56,15 @@ const sessionModel = setup({
         changePassword: { context: { answer: "ok", hasFormerPassword: true }, target: "signedIn" },
         confirmReplacedLink: { context: { answer: "refused" }, target: "signedIn" },
         // A new password ends every Session of the User.
-        confirmReset: ({ context }) =>
-          context.link === "live"
-            ? {
-                context: { answer: "ok", hasFormerPassword: true, link: "dead" },
-                target: "signedOut",
-              }
-            : { context: { answer: "refused" }, target: "signedIn" },
+        confirmReset: ({ context }) => {
+          if (context.link !== "live")
+            return { context: { answer: "refused" }, target: "signedIn" };
+
+          return {
+            context: { answer: "ok", hasFormerPassword: true, link: "dead" },
+            target: "signedOut",
+          };
+        },
         requestReset: ({ context }) => ({
           context: { answer: "mailed", holdsReplacedLink: context.link !== "none", link: "live" },
           target: "signedIn",
@@ -79,13 +81,15 @@ const sessionModel = setup({
       on: {
         changePassword: { context: { answer: "Unauthenticated" }, target: "signedOut" },
         confirmReplacedLink: { context: { answer: "refused" }, target: "signedOut" },
-        confirmReset: ({ context }) =>
-          context.link === "live"
-            ? {
-                context: { answer: "ok", hasFormerPassword: true, link: "dead" },
-                target: "signedOut",
-              }
-            : { context: { answer: "refused" }, target: "signedOut" },
+        confirmReset: ({ context }) => {
+          if (context.link !== "live")
+            return { context: { answer: "refused" }, target: "signedOut" };
+
+          return {
+            context: { answer: "ok", hasFormerPassword: true, link: "dead" },
+            target: "signedOut",
+          };
+        },
         // Asking again makes the earlier link useless.
         requestReset: ({ context }) => ({
           context: { answer: "mailed", holdsReplacedLink: context.link !== "none", link: "live" },
@@ -113,11 +117,11 @@ const sessionModel = setup({
   },
 });
 
-type SessionModelState = typeof sessionModel.initialState;
+type SessionModelState = Readonly<typeof sessionModel.initialState>;
 
-type SessionModelEvent = Parameters<typeof sessionModel.transition>[1];
+type SessionModelEvent = Readonly<Parameters<typeof sessionModel.transition>[1]>;
 
-function keyOf({ value, context: { answer: _answer, ...context } }: SessionModelState) {
+function keyOf({ value, context: { answer: _answer, ...context } }: SessionModelState): string {
   return JSON.stringify([value, context]);
 }
 
@@ -125,7 +129,7 @@ function keyOf({ value, context: { answer: _answer, ...context } }: SessionModel
  * The User presents only a link or a password they hold, and an hour passes only while a link is live: otherwise it
  * changes nothing the model tells apart.
  */
-function holds({ context }: SessionModelState, { type }: SessionModelEvent) {
+function holds({ context }: SessionModelState, { type }: SessionModelEvent): boolean {
   const held: Record<SessionModelEvent["type"], boolean> = {
     changePassword: true,
     confirmReplacedLink: context.holdsReplacedLink,
@@ -142,7 +146,7 @@ function holds({ context }: SessionModelState, { type }: SessionModelEvent) {
   return held[type];
 }
 
-function canSend(snapshot: SessionModelState, event: SessionModelEvent) {
+function canSend(snapshot: SessionModelState, event: SessionModelEvent): boolean {
   return takesEvent(sessionModel, snapshot, event) && holds(snapshot, event);
 }
 

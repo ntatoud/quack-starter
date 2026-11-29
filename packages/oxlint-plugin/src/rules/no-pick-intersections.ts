@@ -3,16 +3,27 @@ import type { ESTree } from "vite-plus/lint/plugins";
 
 const utilities = new Set(["Pick", "Omit"]);
 
-const isUtility = (member: ESTree.TSType): member is ESTree.TSTypeReference =>
-  member.type === "TSTypeReference" &&
-  member.typeName.type === "Identifier" &&
-  utilities.has(member.typeName.name) &&
-  member.typeArguments != null;
+/** A `Pick` or an `Omit`, named by an identifier. */
+interface UtilityReference extends ESTree.TSTypeReference {
+  readonly typeName: ESTree.IdentifierReference;
+}
 
-const declarationOf = (statement: ESTree.Node) =>
-  statement.type === "ExportNamedDeclaration" ? statement.declaration : statement;
+function isUtility(member: ESTree.TSType): member is UtilityReference {
+  return (
+    member.type === "TSTypeReference" &&
+    member.typeName.type === "Identifier" &&
+    utilities.has(member.typeName.name) &&
+    member.typeArguments != null
+  );
+}
 
-const unionAliases = (program: ESTree.Program) => {
+function declarationOf(statement: ESTree.Node): ESTree.Node | null {
+  if (statement.type === "ExportNamedDeclaration") return statement.declaration;
+
+  return statement;
+}
+
+function unionAliases(program: ESTree.Program): Set<string> {
   const names = new Set<string>();
 
   for (const statement of program.body) {
@@ -27,9 +38,9 @@ const unionAliases = (program: ESTree.Program) => {
   }
 
   return names;
-};
+}
 
-const typeParameterNames = (node: ESTree.Node) => {
+function typeParameterNames(node: ESTree.Node): Set<string> {
   const names = new Set<string>();
 
   for (let scope: ESTree.Node | null | undefined = node; scope; scope = scope.parent) {
@@ -39,10 +50,10 @@ const typeParameterNames = (node: ESTree.Node) => {
   }
 
   return names;
-};
+}
 
 // A union or a type parameter has no interface to extend.
-const isConcrete = (pick: ESTree.TSTypeReference, open: ReadonlySet<string>) => {
+function isConcrete(pick: ESTree.TSTypeReference, open: ReadonlySet<string>): boolean {
   const [base] = pick.typeArguments?.params ?? [];
 
   return (
@@ -50,17 +61,17 @@ const isConcrete = (pick: ESTree.TSTypeReference, open: ReadonlySet<string>) => 
     base.typeArguments == null &&
     !(base.typeName.type === "Identifier" && open.has(base.typeName.name))
   );
-};
+}
 
 export const noPickIntersections = defineRule({
   create: (context) => {
     let unions = new Set<string>();
 
     return {
-      Program: (program) => {
+      Program: (program): void => {
         unions = unionAliases(program);
       },
-      TSTypeAliasDeclaration: (node) => {
+      TSTypeAliasDeclaration: (node): void => {
         if (node.typeAnnotation.type !== "TSIntersectionType") return;
 
         const { types } = node.typeAnnotation;
@@ -70,10 +81,8 @@ export const noPickIntersections = defineRule({
         const [first] = picks;
 
         if (first && ownMembers && picks.every((pick) => isConcrete(pick, open))) {
-          const utility = first.typeName.type === "Identifier" ? first.typeName.name : "Pick";
-
           context.report({
-            message: `Write \`interface ${node.id.name} extends ${utility}<…> { … }\` instead of an intersection: in an interface a member that clashes with a picked key is a compile error, where an intersection quietly makes it \`never\`.`,
+            message: `Write \`interface ${node.id.name} extends ${first.typeName.name}<…> { … }\` instead of an intersection: in an interface a member that clashes with a picked key is a compile error, where an intersection quietly makes it \`never\`.`,
             node,
           });
         }

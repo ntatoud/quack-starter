@@ -5,11 +5,13 @@ import type { ComponentProps, ReactElement } from "react";
 
 const avatarColors = ["#7c3aed", "#ddd6fe"];
 
-export type UserAvatarProps = {
-  user: Pick<typeof User.Encoded, "id"> & {
-    readonly profile: { readonly avatarUrl: string | null } | null;
-  };
-} & Pick<ComponentProps<typeof Avatar>, "className" | "size">;
+export type UserAvatarProps = Readonly<
+  {
+    user: Pick<typeof User.Encoded, "id"> & {
+      readonly profile: { readonly avatarUrl: string | null } | null;
+    };
+  } & Pick<ComponentProps<typeof Avatar>, "className" | "size">
+>;
 
 export function UserAvatar({ user, className, size = "default" }: UserAvatarProps): ReactElement {
   const avatarUrl = user.profile?.avatarUrl ?? "";

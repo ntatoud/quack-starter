@@ -4,11 +4,11 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { MigrationId, loadMigrationFiles } from "#/database/migration-files.ts";
 import type { MigrationFile } from "#/database/migration-files.ts";
 
-function label({ id, name }: AppliedMigration) {
+function label({ id, name }: AppliedMigration): string {
   return `${id}_${name}`;
 }
 
-function fileName({ id, name }: AppliedMigration) {
+function fileName({ id, name }: AppliedMigration): string {
   return `${String(id).padStart(4, "0")}_${name}.ts`;
 }
 
@@ -34,10 +34,22 @@ function step(
   return Result.succeed({ ...migration, down });
 }
 
-function reason(cause: Cause.Cause<unknown>) {
+function reason(cause: Cause.Cause<unknown>): string {
   const error = Cause.squash(cause);
 
-  return error instanceof Error ? error.message : String(error);
+  if (error instanceof Error) return error.message;
+
+  return String(error);
+}
+
+// With no target, the latest migration alone.
+function revertedOf(
+  latestFirst: readonly AppliedMigration[],
+  to: number | undefined,
+): readonly AppliedMigration[] {
+  if (to === undefined) return latestFirst.slice(0, 1);
+
+  return latestFirst.filter(({ id }) => id > to);
 }
 
 const AppliedRow = Schema.Struct({ migrationId: MigrationId, name: Schema.String });
@@ -66,10 +78,7 @@ export function rollbackPlan({
 }): Result.Result<readonly RollbackStep[], string> {
   const latestFirst = [...applied].sort((first, second) => second.id - first.id);
 
-  const reverted =
-    to === undefined ? latestFirst.slice(0, 1) : latestFirst.filter(({ id }) => id > to);
-
-  return Result.all(reverted.map((migration) => step(migration, files)));
+  return Result.all(revertedOf(latestFirst, to).map((migration) => step(migration, files)));
 }
 
 export const migrationsTableExists = Effect.gen(function* migrationsTableExists() {

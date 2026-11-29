@@ -43,6 +43,15 @@ function expiryFrom(now: DateTime.Utc): DateTime.Utc {
   return DateTime.addDuration(now, sessionLifetime);
 }
 
+/** The new end of a Session that ends at `expiresAt`, if a request at `now` extends it. */
+function extensionOf(now: DateTime.Utc, expiresAt: DateTime.Utc): Option.Option<DateTime.Utc> {
+  if (!Duration.isLessThan(DateTime.distance(now, expiresAt), sessionExtensionThreshold)) {
+    return Option.none();
+  }
+
+  return Option.some(expiryFrom(now));
+}
+
 export interface OpenedSession {
   readonly token: Redacted.Redacted;
   readonly expiresAt: DateTime.Utc;
@@ -135,7 +144,7 @@ export class Sessions extends Context.Service<
           ),
       });
 
-      function hashOf(token: Redacted.Redacted) {
+      function hashOf(token: Redacted.Redacted): Effect.Effect<string> {
         return digest.digestHex(Digest.sha256, new TextEncoder().encode(Redacted.value(token)));
       }
 
@@ -150,7 +159,7 @@ export class Sessions extends Context.Service<
         return { expiresAt, token } satisfies OpenedSession;
       });
 
-      function end(tokenHash: string) {
+      function end(tokenHash: string): Effect.Effect<void> {
         return remove(tokenHash).pipe(Effect.orDie);
       }
 
@@ -180,12 +189,7 @@ export class Sessions extends Context.Service<
             return yield* Effect.fail(Unauthenticated.make({}));
           }
 
-          const extendedUntil = Duration.isLessThan(
-            DateTime.distance(now, session.value.expiresAt),
-            sessionExtensionThreshold,
-          )
-            ? Option.some(expiryFrom(now))
-            : Option.none();
+          const extendedUntil = extensionOf(now, session.value.expiresAt);
 
           if (Option.isSome(extendedUntil)) {
             yield* extend({ expiresAt: extendedUntil.value, tokenHash }).pipe(Effect.orDie);

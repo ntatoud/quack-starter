@@ -22,10 +22,10 @@ import { SidebarContentWithMenu } from "#/features/layout/lib/sidebar-menu.tsx";
 export function Sidebar({
   home,
   children,
-}: {
+}: Readonly<{
   home: LinkTarget;
   children: ReactNode;
-}): ReactElement {
+}>): ReactElement {
   const { state, isMobile, setOpenMobile } = useSidebar();
   const { side, footer } = useSidebarFrame();
   const collapsed = state === "collapsed" && !isMobile;
@@ -57,11 +57,11 @@ export function SidebarSection({
   label,
   className,
   children,
-}: {
+}: Readonly<{
   label?: string;
   className?: string;
   children: ReactNode;
-}): ReactElement {
+}>): ReactElement {
   return (
     <SidebarGroup className={className}>
       {label !== undefined && <SidebarGroupLabel>{label}</SidebarGroupLabel>}

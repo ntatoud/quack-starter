@@ -9,11 +9,13 @@ import { fetchCurrentUser } from "#/features/identity/lib/fetch-current-user.ser
 
 vi.setConfig({ testTimeout: 5000 });
 
+type Reply = (response: ServerResponse) => void;
+
 function json(
   status: number,
   body: Readonly<Record<string, string | null>>,
-  headers: Record<string, string | string[]> = {},
-) {
+  headers: Readonly<Record<string, string>> = {},
+): Reply {
   return (response: ServerResponse) => {
     response.writeHead(status, { "content-type": "application/json", ...headers });
     response.end(JSON.stringify(body));

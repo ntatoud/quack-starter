@@ -12,10 +12,10 @@ import { useState } from "react";
 import { tooManyAttemptsMessage } from "#/features/identity/lib/too-many-attempts-message.ts";
 import { api } from "#/lib/api.ts";
 
-function failureMessage(cause: unknown) {
-  return Schema.is(TooManyAttempts)(cause)
-    ? tooManyAttemptsMessage(cause.retryAfter)
-    : "Could not send the link. Try again.";
+function failureMessage(cause: unknown): string {
+  if (Schema.is(TooManyAttempts)(cause)) return tooManyAttemptsMessage(cause.retryAfter);
+
+  return "Could not send the link. Try again.";
 }
 
 /** What it says once sent is the same whether a User has the email or not. */

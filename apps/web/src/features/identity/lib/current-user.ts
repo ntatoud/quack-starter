@@ -11,6 +11,12 @@ import { serverEnv } from "#/env/server.ts";
 
 const encodeUser = Schema.encodeSync(User);
 
+function encodedOrNull(user: User | null): typeof User.Encoded | null {
+  if (user === null) return null;
+
+  return encodeUser(user);
+}
+
 const getCurrentUser = createServerFn({ method: "GET" }).handler(async () => {
   const { user, setCookie } = await fetchCurrentUser({
     apiUrl: serverEnv.API_URL,
@@ -21,7 +27,7 @@ const getCurrentUser = createServerFn({ method: "GET" }).handler(async () => {
   // Appended, not set: setting the header would replace the cookies already on the response.
   if (setCookie.length > 0) appendResponseHeader("set-cookie", setCookie);
 
-  return user === null ? null : encodeUser(user);
+  return encodedOrNull(user);
 });
 
 export const currentUserQueryOptions = queryOptions({
@@ -45,7 +51,7 @@ export function useSetCurrentUser(): (user: User | null) => Promise<void> {
   const router = useRouter();
 
   return async (user: User | null) => {
-    setCurrentUserData(queryClient, user === null ? null : encodeUser(user));
+    setCurrentUserData(queryClient, encodedOrNull(user));
     await router.invalidate();
   };
 }

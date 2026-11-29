@@ -1,13 +1,15 @@
 import { Option } from "effect";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
+import type { Locator } from "vite-plus/test/browser";
 
+import type { ReadonlyRequest } from "#/lib/readonly-request.ts";
 import { renderApp } from "#/testing/render-app.tsx";
-import type { RenderAppOptions } from "#/testing/render-app.tsx";
+import type { RenderAppOptions, RenderedApp } from "#/testing/render-app.tsx";
 
 vi.setConfig({ testTimeout: 15_000 });
 
-function api(request: Request): Response {
+function api(request: ReadonlyRequest): Response {
   const { pathname } = new URL(request.url);
 
   if (pathname === "/api/grants") return Response.json([]);
@@ -17,23 +19,26 @@ function api(request: Request): Response {
   return new Response(null, { status: 404 });
 }
 
-async function visit(url: string, options: Omit<RenderAppOptions, "api"> = {}) {
+async function visit(
+  url: string,
+  options: Omit<RenderAppOptions, "api"> = {},
+): Promise<RenderedApp> {
   return await renderApp(url, { api, ...options });
 }
 
-function heading() {
+function heading(): Locator {
   return page.getByRole("heading", { level: 1 });
 }
 
-function menu() {
+function menu(): Locator {
   return page.getByRole("navigation", { name: "Settings" });
 }
 
-function link(name: string) {
+function link(name: string): Locator {
   return menu().getByRole("link", { name });
 }
 
-function themeChoice() {
+function themeChoice(): Locator {
   return page.getByRole("radiogroup", { name: "Theme" });
 }
 

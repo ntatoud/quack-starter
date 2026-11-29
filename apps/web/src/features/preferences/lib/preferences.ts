@@ -8,8 +8,14 @@ import { createContext, use } from "react";
 
 type StorageOf = (name: string) => ValueStorage;
 
-function storageOption(storageOf: StorageOf | undefined, name: string) {
-  return storageOf === undefined ? {} : { storage: storageOf(name) };
+interface WithStorage {
+  readonly storage?: ValueStorage;
+}
+
+function storageOption(storageOf: StorageOf | undefined, name: string): WithStorage {
+  if (storageOf === undefined) return {};
+
+  return { storage: storageOf(name) };
 }
 
 /** Without a storage, a choice lasts until the page closes, as in a test. */

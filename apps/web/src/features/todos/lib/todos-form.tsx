@@ -29,11 +29,13 @@ export function TodosForm(): ReactElement {
         createTodo.mutateAsync({ payload: decodeTodoDraft(value) }),
         "Could not add the todo. Try again.",
       );
+
       // What was typed meanwhile becomes the value, not the new default.
-      const typedMeanwhile = !Equal.equals(formApi.state.values, value);
-      formApi.reset(typedMeanwhile ? formApi.state.values : emptyTodoDraft, {
-        keepDefaultValues: true,
-      });
+      if (Equal.equals(formApi.state.values, value)) {
+        formApi.reset(emptyTodoDraft, { keepDefaultValues: true });
+      } else {
+        formApi.reset(formApi.state.values, { keepDefaultValues: true });
+      }
     },
   });
 
