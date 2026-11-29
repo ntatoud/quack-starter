@@ -7,3 +7,6 @@
 /packages/checks/ @ntatoud
 /.vite-hooks/ @ntatoud
 /.github/ @ntatoud
+/package.json @ntatoud
+/apps/*/vite.config.ts @ntatoud
+/packages/*/vite.config.ts @ntatoud

@@ -61,6 +61,22 @@ describe("addedSuppressions", () => {
     ]);
   });
 
+  it("reads an added line that starts with ++ as content", () => {
+    const diff = diffOf("src/a.ts", 1, ["+++ counter", "+// @ts-ignore"]);
+
+    expect(addedSuppressions(diff)).toEqual([{ file: "src/a.ts", line: 2, text: "// @ts-ignore" }]);
+  });
+
+  it("skips docs, generated files and vendored skills, which quote directives", () => {
+    const diff = [
+      diffOf("docs/lint.md", 1, ["+// oxlint-disable-next-line x -- y"]),
+      diffOf("apps/web/src/routeTree.gen.ts", 1, ["+/* eslint-disable */"]),
+      diffOf(".agents/skills/x/example.ts", 1, ["+// @ts-ignore"]),
+    ].join("\n");
+
+    expect(addedSuppressions(diff)).toEqual([]);
+  });
+
   it("lets the tests of the rules write directives as their input", () => {
     const diff = diffOf("packages/oxlint-plugin/src/rules/x.test.ts", 1, [
       "+  code: `// oxlint-disable-next-line no-console`,",

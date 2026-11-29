@@ -13,40 +13,64 @@ const SUPPRESSION =
 // A type test expects a compile error on purpose; anywhere else `@ts-expect-error` hides one.
 const TYPE_TEST = /\.test\.tsx?$/;
 
-// The tests of the rules and of this guard write directives as the input they judge.
-const EXEMPT = ["packages/oxlint-plugin/src/rules/*.test.ts", "packages/checks/src/*.test.ts"];
+// Only code runs a directive; docs and skills quote them.
+const CODE = /\.[cm]?[jt]sx?$/;
+
+// The tests of the rules and of this guard write directives as the input they judge. Generated files and vendored
+// skills are rewritten whole by their tools, and lint ignores them.
+const EXEMPT = [
+  "packages/oxlint-plugin/src/rules/*.test.ts",
+  "packages/checks/src/*.test.ts",
+  "**/*.gen.ts",
+  ".agents/skills/**",
+];
 
 const exempt = (file: string, text: string) =>
+  !CODE.test(file) ||
   EXEMPT.some((glob) => Path.matchesGlob(file, glob)) ||
   (TYPE_TEST.test(file) && !text.replace(/@ts-expect-error\b/g, "").match(SUPPRESSION));
 
-/** The suppressions a unified diff (`git diff --unified=0 --no-prefix`) adds, each on its line of the new file. */
-export const addedSuppressions = (diff: string): ReadonlyArray<Suppression> => {
-  const added: Array<Suppression> = [];
-  let file: string | undefined;
+/** The file a header names, from its `+++ new` line; none for a deleted file. */
+const fileOf = (header: ReadonlyArray<string>) => {
+  const target = header.find((row) => row.startsWith("+++ "));
+
+  return target === undefined || target === "+++ /dev/null" ? undefined : target.slice(4);
+};
+
+/** The added lines of a file's hunks, each with its line in the new file. */
+const addedLines = (hunks: ReadonlyArray<string>) => {
+  const lines: Array<{ readonly line: number; readonly text: string }> = [];
   let line = 0;
 
-  for (const row of diff.split("\n")) {
-    if (row.startsWith("+++ ")) {
-      file = row === "+++ /dev/null" ? undefined : row.slice(4);
-      continue;
-    }
-
+  for (const row of hunks) {
     const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(row);
 
-    if (hunk !== null) {
-      line = Number(hunk[1]);
-      continue;
+    if (hunk !== null) line = Number(hunk[1]);
+    else if (row.startsWith("+")) {
+      lines.push({ line, text: row.slice(1) });
+      line += 1;
     }
-
-    if (file === undefined || !row.startsWith("+")) continue;
-
-    const text = row.slice(1);
-
-    if (SUPPRESSION.test(text) && !exempt(file, text))
-      added.push({ file, line, text: text.trim() });
-    line += 1;
   }
 
-  return added;
+  return lines;
 };
+
+/** One file's part of the diff: its header (`--- old`, `+++ new`) up to its first hunk, then its hunks. */
+const suppressionsOfFile = (part: string): ReadonlyArray<Suppression> => {
+  const rows = part.split("\n");
+  const firstHunk = rows.findIndex((row) => row.startsWith("@@"));
+  const file = firstHunk === -1 ? undefined : fileOf(rows.slice(0, firstHunk));
+
+  if (file === undefined) return [];
+
+  return addedLines(rows.slice(firstHunk)).flatMap(({ line, text }) =>
+    SUPPRESSION.test(text) && !exempt(file, text) ? [{ file, line, text: text.trim() }] : [],
+  );
+};
+
+/**
+ * The suppressions a unified diff (`git diff --unified=0 --no-prefix`) adds, each on its line of the new file. An
+ * added line may start with `++ ` too: only a file's header names it.
+ */
+export const addedSuppressions = (diff: string): ReadonlyArray<Suppression> =>
+  diff.split(/^(?=diff )/m).flatMap(suppressionsOfFile);

@@ -14,13 +14,16 @@ Agents write most of the code, and a check that fails can be passed two ways: fi
   - a looser `lint` block of `vite.config.ts`, which it imports at both commits as the linter does: a rule or a category turned down, a rule removed or added below `error`, rule options that add an entry or change in a way it cannot judge, a plugin removed, an override added or widened that turns a rule down, any other setting that gains an entry or changes;
   - a looser `.fallowrc.jsonc`: a rule turned down, an entry, ignore, or other setting added or changed;
   - an added suppression: `oxlint-disable`, `eslint-disable`, `@ts-ignore`, `@ts-nocheck`, `fallow-ignore`, `@expected-unused`, and `@ts-expect-error` outside a test, where a type test expects the error on purpose;
-  - a change to an existing rule of `@quack/oxlint-plugin`, or to the guard itself. A new rule passes.
+  - a change to an existing rule of `@quack/oxlint-plugin`, a line gone from its `index.ts`, which registers the rules, or a change to the guard itself. A new rule passes;
+  - a change to what runs the checks: the root scripts `check`, `lint`, `lint-guard`, `fallow`, `test`, `typecheck`, `typecheck:ci` and `fmt:check`, the `staged` block of `vite.config.ts`, or a hook in `.vite-hooks/`.
+
+  It reads suppressions in code files only (`.js`, `.ts` and their kinds), not in docs, generated files or vendored skills, which quote them. A directive may name a core rule with or without `eslint/`, and the `never` list holds either way.
 
   What tightens passes. What it cannot tell tightens counts as a loosening.
 
-- **Approval is a commit trailer.** A file's findings pass when a non-merge commit since the base that changes the file carries `Lint-approved-by: <who, and where>`. Only the human who approved writes it; an agent asks for it in its PR.
+- **Approval is a commit trailer.** A file's findings pass when the newest non-merge commit since the base that changes the file carries `Lint-approved-by: <who, and where>`, and the file has no change left uncommitted: a later change asks again. Only the human who approved writes it; an agent asks for it in its PR.
 - **`pnpm check` runs everything.** The guard, `vp check`, typecheck, fallow and the tests, every one even after a failure, then `RESULT: PASS` or `RESULT: FAIL (<steps>)`. The pre-push hook runs the guard too, and CI runs it on every PR in the Lint job.
-- **GitHub backs it.** CODEOWNERS names the owner of the configs, the lint plugin, the guard, the hooks and the workflows; the ruleset on `main` requires CI to pass and the code owner's review.
+- **GitHub backs it.** CODEOWNERS names the owner of the configs, the root `package.json`, each package's `vite.config.ts`, the lint plugin, the guard, the hooks and the workflows; the ruleset on `main` requires CI to pass and the code owner's review.
 
 ## Considered options
 

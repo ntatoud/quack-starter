@@ -3,12 +3,7 @@
  * guard asks approval for it rather than guess.
  */
 
-import type { Json, JsonRecord } from "#/jsonc.ts";
-
-const isRecord = (value: Json | undefined): value is JsonRecord =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-const recordOf = (value: Json | undefined): JsonRecord => (isRecord(value) ? value : {});
+import { isRecord, type Json, type JsonRecord, recordOf } from "#/jsonc.ts";
 
 const arrayOf = (value: Json | undefined): ReadonlyArray<Json> =>
   Array.isArray(value) ? value : [];
@@ -130,13 +125,21 @@ const removals = (path: string, base: Json | undefined, head: Json | undefined) 
 
 const OVERRIDE_KEYS = new Set(["files", "rules"]);
 
-const overridesOf = (value: Json | undefined) =>
-  new Map(
-    arrayOf(value).map((override) => [
-      JSON.stringify(recordOf(override)["files"]),
-      recordOf(override),
-    ]),
+/** Keyed by their files and, as two overrides may share them, by which of those they are. */
+const overridesOf = (value: Json | undefined) => {
+  const seen = new Map<string, number>();
+
+  return new Map(
+    arrayOf(value).map((override) => {
+      const files = JSON.stringify(recordOf(override)["files"]);
+      const occurrence = seen.get(files) ?? 0;
+
+      seen.set(files, occurrence + 1);
+
+      return [occurrence === 0 ? files : `${files}#${occurrence + 1}`, recordOf(override)] as const;
+    }),
   );
+};
 
 const overrideChanges = (base: Json | undefined, head: Json | undefined, baseRules: JsonRecord) => {
   const before = overridesOf(base);

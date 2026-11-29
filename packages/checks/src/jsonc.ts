@@ -4,6 +4,11 @@ export interface JsonRecord {
   readonly [key: string]: Json;
 }
 
+export const isRecord = (value: Json | undefined): value is JsonRecord =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+export const recordOf = (value: Json | undefined): JsonRecord => (isRecord(value) ? value : {});
+
 /** JSON with comments and trailing commas, as `.fallowrc.jsonc` is written. */
 export const parseJsonc = (text: string): Json => {
   let json = "";

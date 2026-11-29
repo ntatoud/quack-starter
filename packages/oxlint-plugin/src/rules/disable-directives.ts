@@ -4,6 +4,9 @@ const DIRECTIVE = /^\s*(?:oxlint|eslint)-(disable|enable)(-next-line|-line)?(?=\
 
 type Options = ReadonlyArray<{ readonly never: string[] }>;
 
+// oxlint takes a core rule with or without its `eslint/` prefix.
+const core = (rule: string) => rule.replace(/^eslint\//, "");
+
 const complaintAbout = (
   [, verb, scope, rest]: RegExpExecArray,
   never: ReadonlyArray<string>,
@@ -27,7 +30,7 @@ const complaintAbout = (
     return "Say why after ` -- `: the reason is what a reviewer judges.";
   }
 
-  const forbidden = rules.filter((rule) => never.includes(rule));
+  const forbidden = rules.filter((rule) => never.some((name) => core(name) === core(rule)));
 
   if (forbidden.length > 0) {
     return `${forbidden.join(", ")} cannot be disabled: change the code, or the rule's options in vite.config.ts.`;

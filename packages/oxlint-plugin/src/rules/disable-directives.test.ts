@@ -9,7 +9,11 @@ RuleTester.it = it;
 
 const filename = "/repo/packages/ui/src/button.tsx";
 
-const options = [{ never: ["quack/module-boundaries", "quack/disable-directives"] }];
+const options = [
+  {
+    never: ["quack/module-boundaries", "quack/disable-directives", "eslint/no-restricted-imports"],
+  },
+];
 
 const ONE_LINE = {
   message:
@@ -91,6 +95,12 @@ new RuleTester().run("disable-directives", rule, {
       options,
       code: `const x = 1; // oxlint-disable-line no-console, quack/disable-directives -- quiet`,
       errors: [forbidden("quack/disable-directives")],
+    },
+    {
+      filename,
+      options,
+      code: `// oxlint-disable-next-line no-restricted-imports -- needed\nimport x from "a";`,
+      errors: [forbidden("no-restricted-imports")],
     },
   ],
 });
