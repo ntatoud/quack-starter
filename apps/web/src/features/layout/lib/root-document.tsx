@@ -42,6 +42,7 @@ export function RootDocument({
     // `Preferences` keeps the attribute current in the browser; the server render, which runs no effect, writes it here.
     <html lang="en" data-color-scheme={colorScheme}>
       <head>
+        <meta charSet="utf-8" />
         <HeadContent />
       </head>
       <body>

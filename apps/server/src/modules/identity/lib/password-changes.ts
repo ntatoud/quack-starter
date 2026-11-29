@@ -1,12 +1,14 @@
 import type { TooManyAttempts, WrongPassword } from "@quack/contracts/identity/identity-errors";
 import type { Password, UserId } from "@quack/contracts/identity/user";
-import { Context, Effect, Layer, type Redacted } from "effect";
+import { Context, Effect, Layer } from "effect";
+import type { Redacted } from "effect";
 import { SqlClient } from "effect/sql";
 import { isSqlError } from "effect/sql/SqlError";
 
 import { ServerConfig } from "#/config.ts";
 import { Mailer, sendTemplate } from "#/modules/mail/index.ts";
-import { type AttemptCounter, makeAttemptLimiter, Sessions } from "#/modules/sessions/index.ts";
+import { makeAttemptLimiter, Sessions } from "#/modules/sessions/index.ts";
+import type { AttemptCounter } from "#/modules/sessions/index.ts";
 import { Users } from "#/modules/users/index.ts";
 
 export class PasswordChanges extends Context.Service<

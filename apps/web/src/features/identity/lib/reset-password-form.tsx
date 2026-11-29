@@ -1,7 +1,7 @@
 import { ExpiredLink } from "@quack/contracts/identity/identity-errors";
 import { Password } from "@quack/contracts/identity/user";
 import { schemaFormOptions } from "@quack/form/schema-form-options";
-import { SubmitFailed } from "@quack/form/submit-failed";
+import { SubmitFailedError } from "@quack/form/submit-failed";
 import { useAppForm } from "@quack/form/use-app-form";
 import { useMutation } from "@tanstack/react-query";
 import { Schema } from "effect";
@@ -36,7 +36,7 @@ export function ResetPasswordForm({
       } catch (cause) {
         if (cause instanceof ExpiredLink) return setExpired(true);
 
-        throw new SubmitFailed("Could not set the password. Try again.", { cause });
+        throw new SubmitFailedError("Could not set the password. Try again.", { cause });
       }
 
       await onReset();

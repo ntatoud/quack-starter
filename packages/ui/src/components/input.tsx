@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Input as InputPrimitive } from "@ui-sdk/react/input";
-import { cva, type VariantProps } from "class-variance-authority";
+import { cva } from "class-variance-authority";
+import type { VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 
 const inputVariants = cva(

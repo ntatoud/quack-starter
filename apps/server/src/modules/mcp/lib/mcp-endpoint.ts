@@ -2,12 +2,14 @@ import { brand } from "@quack/brand/brand";
 import { Api, MCP_PATH } from "@quack/contracts/api";
 import { Effect, Layer, Option, Redacted } from "effect";
 import { McpProtocol, McpSchema, McpServer } from "effect/ai";
-import { type Headers, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import type { Headers } from "effect/http";
 import type { HttpApiEndpoint } from "effect/http-api";
 
 import { ServerConfig } from "#/config.ts";
 import { Grants } from "#/modules/ai-clients/index.ts";
-import { accessTo, type Caller, McpCaller } from "#/modules/permissions/index.ts";
+import { accessTo, McpCaller } from "#/modules/permissions/index.ts";
+import type { Caller } from "#/modules/permissions/index.ts";
 import { contractTools } from "#/modules/mcp/lib/contract-tools.ts";
 import { deriveTools, endpointsByTool } from "#/modules/mcp/lib/derive-tools.ts";
 
@@ -55,7 +57,7 @@ const stepUpOf = (
 const accessToken = (publicOrigin: string, endpoints: ReadonlyMap<string, HttpApiEndpoint.Top>) => {
   const resourceMetadata = `resource_metadata="${publicOrigin}/.well-known/oauth-protected-resource${MCP_PATH}"`;
 
-  const challenge = (status: 401 | 403, ...params: ReadonlyArray<string>) =>
+  const challenge = (status: 401 | 403, ...params: readonly string[]) =>
     HttpServerResponse.empty({
       status,
       headers: { "www-authenticate": `Bearer ${[...params, resourceMetadata].join(", ")}` },
@@ -102,11 +104,11 @@ const asGrantCaller = McpServer.middleware<{ provides: McpCaller }>()(
     const grants = yield* Grants;
 
     return (effect, { headers }) =>
+      // The token passed `accessToken` an instant ago: only a Grant that ended since finds no caller.
       Effect.flatMap(callerOf(grants, headers.authorization), (caller) =>
         Option.isSome(caller)
           ? Effect.provideService(effect, McpCaller, caller.value)
-          : // The token passed `accessToken` an instant ago: only a Grant that ended since leads here.
-            Effect.fail(
+          : Effect.fail(
               new McpSchema.InvalidRequest({ message: "The access token opens no Grant." }),
             ),
       );

@@ -1,11 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
-import {
-  createPreferences,
-  type PreferenceValues,
-  PreferencesContext,
-} from "#/features/preferences/index.ts";
+import { createPreferences, PreferencesContext } from "#/features/preferences/index.ts";
+import type { PreferenceValues } from "#/features/preferences/index.ts";
 
 export const testProviders = (values: Partial<PreferenceValues> = {}) => {
   const queryClient = new QueryClient();

@@ -15,11 +15,7 @@ import {
 
 const fruits = ["Apple", "Banana", "Cherry"];
 
-function Fruit(props: {
-  showClear?: boolean;
-  disabled?: boolean;
-  options?: ReadonlyArray<string>;
-}) {
+function Fruit(props: { showClear?: boolean; disabled?: boolean; options?: readonly string[] }) {
   const [value, setValue] = useState<string | null>(null);
 
   return (

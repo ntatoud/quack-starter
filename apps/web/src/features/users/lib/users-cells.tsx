@@ -47,9 +47,14 @@ export function RoleBadge({ role }: { role: Role }) {
 
 const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
 
+// U+1F1E6, the regional indicator symbol A, less U+0041, the letter A.
+const indicatorOffset = 127_397;
+
 // A flag is two regional indicator symbols, one per letter of the code.
 const flagOf = (code: string) =>
-  String.fromCodePoint(...Array.from(code, (letter) => 0x1f1a5 + letter.charCodeAt(0)));
+  String.fromCodePoint(
+    ...Array.from(code, (letter) => indicatorOffset + (letter.codePointAt(0) ?? 0)),
+  );
 
 export function CountryCell({ code }: { code: string }) {
   return (

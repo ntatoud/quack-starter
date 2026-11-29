@@ -18,6 +18,6 @@ export const Paginated = <Item extends Schema.Top>(item: Item) =>
   Schema.Struct({ items: Schema.Array(item), total: Schema.Int });
 
 export interface Paginated<A> {
-  readonly items: ReadonlyArray<A>;
+  readonly items: readonly A[];
   readonly total: number;
 }

@@ -14,7 +14,7 @@ import { labelOf } from "#/features/users/lib/users-filters.ts";
 import type { UsersSearch } from "#/features/users/lib/users-search.ts";
 
 /** `now` is what a relative date counts from. */
-export const usersColumns = (now: Date): ReadonlyArray<DataTableColumnFor<User, UsersSearch>> => [
+export const usersColumns = (now: Date): readonly DataTableColumnFor<User, UsersSearch>[] => [
   {
     id: "name",
     title: "Name",
@@ -42,8 +42,11 @@ export const usersColumns = (now: Date): ReadonlyArray<DataTableColumnFor<User, 
     title: "Team",
     sortable: true,
     filter: "team",
-    cell: ({ row: { original } }) =>
-      original.profile?.team == null ? null : labelOf("team", original.profile.team),
+    cell: ({ row: { original } }) => {
+      const team = original.profile?.team ?? null;
+
+      return team === null ? null : labelOf("team", team);
+    },
   },
   {
     id: "jobTitle",
@@ -59,8 +62,11 @@ export const usersColumns = (now: Date): ReadonlyArray<DataTableColumnFor<User, 
     id: "country",
     title: "Country",
     sortable: true,
-    cell: ({ row: { original } }) =>
-      original.profile?.country == null ? null : <CountryCell code={original.profile.country} />,
+    cell: ({ row: { original } }) => {
+      const country = original.profile?.country ?? null;
+
+      return country === null ? null : <CountryCell code={country} />;
+    },
   },
   {
     id: "onboardedAt",

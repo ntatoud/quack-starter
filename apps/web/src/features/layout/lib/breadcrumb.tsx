@@ -6,7 +6,8 @@ import {
   BreadcrumbSeparator,
 } from "@quack/ui/components/breadcrumb";
 import { cn } from "cn";
-import { Link, type LinkProps } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
+import type { LinkProps } from "@tanstack/react-router";
 import { Fragment } from "react";
 
 export type Crumb = { readonly label: string; readonly to?: LinkProps["to"] };
@@ -20,7 +21,7 @@ export function AppBreadcrumb({
   trail,
 }: {
   title: string;
-  trail?: ReadonlyArray<Crumb> | undefined;
+  trail?: readonly Crumb[] | undefined;
 }) {
   if (trail === undefined || trail.length === 0) return <h1 className={titleClassName}>{title}</h1>;
 

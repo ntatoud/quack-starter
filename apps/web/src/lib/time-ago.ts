@@ -1,6 +1,6 @@
 const relativeFormat = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 
-const units: ReadonlyArray<[Intl.RelativeTimeFormatUnit, number]> = [
+const units: readonly [Intl.RelativeTimeFormatUnit, number][] = [
   ["year", 365 * 24 * 60 * 60],
   ["month", 30 * 24 * 60 * 60],
   ["week", 7 * 24 * 60 * 60],

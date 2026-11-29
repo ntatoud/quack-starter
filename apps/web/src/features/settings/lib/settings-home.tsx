@@ -14,7 +14,7 @@ export function SettingsHome() {
 
   // Read in an effect, not with `useIsMobile`: the server render, which knows no width, would take every screen for a wide one.
   useEffect(() => {
-    if (window.matchMedia("(min-width: 768px)").matches) {
+    if (globalThis.matchMedia("(min-width: 768px)").matches) {
       void navigate({ to: "/app/settings/profile", replace: true });
     }
   }, [navigate]);

@@ -10,7 +10,7 @@ export function DataTableAddFilter<Key extends string>({
   onAdd,
   ref,
 }: {
-  filters: ReadonlyArray<{ readonly key: Key; readonly title: string }>;
+  filters: readonly { readonly key: Key; readonly title: string }[];
   /** Called once the menu has closed, so the filter it adds can take the focus. */
   onAdd: (key: Key) => void;
   ref?: React.Ref<HTMLButtonElement>;

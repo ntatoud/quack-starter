@@ -8,7 +8,7 @@ export interface RollbackArgs {
   readonly to: number | undefined;
 }
 
-export const rollbackArgs = (args: ReadonlyArray<string>): Result.Result<RollbackArgs, string> => {
+export const rollbackArgs = (args: readonly string[]): Result.Result<RollbackArgs, string> => {
   const parsed = Result.try({
     try: () => parseArgs({ args: [...args], options: { to: { type: "string" } }, strict: true }),
     catch: (error) => (error instanceof Error ? error.message : String(error)),

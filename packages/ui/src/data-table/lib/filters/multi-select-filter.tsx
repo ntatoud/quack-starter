@@ -3,13 +3,15 @@ import type * as React from "react";
 import type { DataTableFilter } from "#/data-table/lib/filters/filter.tsx";
 import {
   ClearOptionsItem,
-  type DataTableFilterOption,
-  type DataTableOptionsStatus,
   labelOf,
   OptionCount,
   OptionsAnnouncement,
   OptionsStatusItems,
   UnknownValue,
+} from "#/data-table/lib/filters/options.tsx";
+import type {
+  DataTableFilterOption,
+  DataTableOptionsStatus,
 } from "#/data-table/lib/filters/options.tsx";
 import { Menu, MenuCheckboxItem, MenuContent, MenuTrigger } from "@quack/ui/components/menu";
 
@@ -30,18 +32,18 @@ export const multiSelectFilter = <const Value extends string>({
   ...status
 }: {
   title: string;
-  options: ReadonlyArray<DataTableFilterOption<Value>>;
+  options: readonly DataTableFilterOption<Value>[];
   placeholder?: string;
-} & DataTableOptionsStatus): DataTableFilter<ReadonlyArray<string>, Value[]> => {
+} & DataTableOptionsStatus): DataTableFilter<readonly string[], Value[]> => {
   const known = new Set<string>(options.map((option) => option.value));
 
   // Once each, though the URL may repeat them.
-  const unknownOf = (values: ReadonlyArray<string>) => [
+  const unknownOf = (values: readonly string[]) => [
     ...new Set(values.filter((value) => !known.has(value))),
   ];
 
   // A value the options lack came from the field, so it is one of the field's values.
-  const ordered = (values: ReadonlyArray<string>) =>
+  const ordered = (values: readonly string[]) =>
     [
       ...options.map((option) => option.value).filter((value) => values.includes(value)),
       ...unknownOf(values),

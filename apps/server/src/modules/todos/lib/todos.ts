@@ -1,5 +1,6 @@
 import { UserId } from "@quack/contracts/identity/user";
-import { Todo, TodoId, type TodoTitle } from "@quack/contracts/todos/todo";
+import { Todo, TodoId } from "@quack/contracts/todos/todo";
+import type { TodoTitle } from "@quack/contracts/todos/todo";
 import { TodoNotFound } from "@quack/contracts/todos/todo-errors";
 import { executor } from "@quack/effect-kysely/kysely";
 import { Context, DateTime, Effect, Layer, Option, Schema, SchemaTransformation } from "effect";
@@ -27,7 +28,7 @@ const OwnedTodo = Schema.Struct({ ownerId: UserId, id: TodoId });
 export class Todos extends Context.Service<
   Todos,
   {
-    readonly list: (ownerId: UserId) => Effect.Effect<ReadonlyArray<Todo>>;
+    readonly list: (ownerId: UserId) => Effect.Effect<readonly Todo[]>;
     readonly create: (ownerId: UserId, title: TodoTitle) => Effect.Effect<Todo>;
     readonly complete: (ownerId: UserId, id: TodoId) => Effect.Effect<Todo, TodoNotFound>;
     readonly remove: (ownerId: UserId, id: TodoId) => Effect.Effect<void, TodoNotFound>;

@@ -1,4 +1,5 @@
-import { ExpiredLink, type TooManyAttempts } from "@quack/contracts/identity/identity-errors";
+import { ExpiredLink } from "@quack/contracts/identity/identity-errors";
+import type { TooManyAttempts } from "@quack/contracts/identity/identity-errors";
 import type { Email, Password } from "@quack/contracts/identity/user";
 import { Context, Effect, Layer, Option } from "effect";
 import { SqlClient } from "effect/sql";
@@ -6,7 +7,8 @@ import { isSqlError } from "effect/sql/SqlError";
 
 import { linkLifetime, LinkTokens } from "#/modules/link-tokens/index.ts";
 import { Mailer, sendTemplate } from "#/modules/mail/index.ts";
-import { type ClientIp, makeAttemptLimiter, Sessions } from "#/modules/sessions/index.ts";
+import { makeAttemptLimiter, Sessions } from "#/modules/sessions/index.ts";
+import type { ClientIp } from "#/modules/sessions/index.ts";
 import { Users } from "#/modules/users/index.ts";
 
 export class PasswordResets extends Context.Service<

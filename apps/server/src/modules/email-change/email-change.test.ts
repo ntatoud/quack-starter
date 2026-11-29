@@ -313,10 +313,10 @@ it.effect(
         const { user, client } = yield* aSignedInUser;
         const other = yield* aUser();
 
-        let emails: ReadonlyArray<Email> = [user.email];
-        let newEmails: ReadonlyArray<Email> = [];
-        let links: ReadonlyArray<string> = [];
-        const taken: Array<string> = [];
+        let emails: readonly Email[] = [user.email];
+        let newEmails: readonly Email[] = [];
+        let links: readonly string[] = [];
+        const taken: string[] = [];
 
         const request = Effect.gen(function* () {
           const newEmail = anEmail();

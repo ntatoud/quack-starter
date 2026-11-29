@@ -117,7 +117,7 @@ function UsersRows({
 }: {
   table: UsersTable;
   columns: ReturnType<typeof usersColumns>;
-  data: ReadonlyArray<User>;
+  data: readonly User[];
   empty: ReactNode;
   total?: number;
   busy: boolean;

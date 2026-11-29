@@ -22,10 +22,10 @@ type Toggle = {
 
 // A column with no `title` has no name to list it by: it always shows.
 const togglesOf = (
-  columns: ReadonlyArray<DataTableColumn<RowData>>,
+  columns: readonly DataTableColumn<RowData>[],
   group?: string,
-): ReadonlyArray<Toggle> =>
-  columns.flatMap((column): ReadonlyArray<Toggle> => {
+): readonly Toggle[] =>
+  columns.flatMap((column): readonly Toggle[] => {
     if (column.columns !== undefined)
       // Named by its whole path, nested groups included: two columns of one name in two groups stay apart.
       return togglesOf(
@@ -54,14 +54,14 @@ export function DataTableColumnVisibility<TData extends RowData>({
   columns,
 }: {
   table: {
-    readonly hiddenColumns: ReadonlyArray<string>;
+    readonly hiddenColumns: readonly string[];
     readonly setColumnVisible: (id: string, visible: boolean) => void;
-    readonly pinnedColumns?: ReadonlyArray<string>;
+    readonly pinnedColumns?: readonly string[];
     readonly setColumnPinned?: (id: string, pinned: boolean) => void;
   };
-  columns: ReadonlyArray<DataTableColumn<TData>>;
+  columns: readonly DataTableColumn<TData>[];
 }) {
-  const toggles = togglesOf(columns as ReadonlyArray<DataTableColumn<RowData>>);
+  const toggles = togglesOf(columns as readonly DataTableColumn<RowData>[]);
 
   // A URL that hides every column hides none, as the table shows it.
   const hidden = toggles.every((toggle) => table.hiddenColumns.includes(toggle.id))

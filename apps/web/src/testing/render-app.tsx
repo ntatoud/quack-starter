@@ -7,11 +7,8 @@ import { render } from "vitest-browser-react";
 
 import { currentUserQueryOptions } from "#/features/identity/index.ts";
 import { RootBody } from "#/features/layout/index.ts";
-import {
-  createPreferences,
-  type PreferenceValues,
-  usePreferences,
-} from "#/features/preferences/index.ts";
+import { createPreferences, usePreferences } from "#/features/preferences/index.ts";
+import type { PreferenceValues } from "#/features/preferences/index.ts";
 import { getRouter } from "#/router.tsx";
 import { routeTree } from "#/routeTree.gen.ts";
 
@@ -22,8 +19,12 @@ let handle: ApiHandler = () => {
 };
 
 // The API client keeps the `fetch` it first saw, so one stub serves every test and each render sets its handler.
-const fetch = vi.fn<typeof globalThis.fetch>(async (input: RequestInfo | URL, init?: RequestInit) =>
-  handle(new Request(input, init)),
+const fetch = vi.fn<typeof globalThis.fetch>(
+  async (input: RequestInfo | URL, init?: RequestInit) => {
+    const response = await handle(new Request(input, init));
+
+    return response;
+  },
 );
 
 vi.stubGlobal("fetch", fetch);

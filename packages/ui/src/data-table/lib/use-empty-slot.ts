@@ -9,7 +9,7 @@ const messageOf = (slot: HTMLElement) => {
 
   if (marked.length > 0)
     return [...marked].map((node) => (node.textContent ?? "").trim()).join(" ");
-  const parts: Array<string> = [];
+  const parts: string[] = [];
   const walker = document.createTreeWalker(slot, NodeFilter.SHOW_TEXT);
 
   for (let node = walker.nextNode(); node !== null; node = walker.nextNode())

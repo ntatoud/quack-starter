@@ -2,7 +2,12 @@ import { Effect } from "effect";
 
 import { SentMails } from "#/modules/mail/index.ts";
 
-const realPause = Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 10)));
+const realPause = Effect.promise(
+  () =>
+    new Promise((resolve) => {
+      setTimeout(resolve, 10);
+    }),
+);
 
 /**
  * The mails sent to `email`, once there are `count` of them, or after a second: a request may answer before its
@@ -24,7 +29,7 @@ export const mailsTo = Effect.fn("mailsTo")(function* (email: string, count: num
 export const mailedTokenOf = Effect.fn("mailedTokenOf")(function* (
   email: string,
   pathname: "/reset-password" | "/confirm-email",
-  nth = 1,
+  nth: number,
 ) {
   const mails = yield* mailsTo(email, nth);
 

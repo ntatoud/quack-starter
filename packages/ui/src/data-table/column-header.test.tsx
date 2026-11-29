@@ -1,14 +1,15 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
-import { DataTable, type DataTableColumn, type DataTableHeaders } from "@quack/ui/data-table";
+import { DataTable } from "@quack/ui/data-table";
+import type { DataTableColumn, DataTableHeaders } from "@quack/ui/data-table";
 
 import { render } from "vitest-browser-react";
 import { elementOf, headerButton } from "@quack/ui/testing/dom";
 
 type Row = { readonly email: string; readonly tags: string; readonly amount: number };
 
-const data: ReadonlyArray<Row> = [{ email: "ada@example.com", tags: "vip", amount: 3 }];
+const data: readonly Row[] = [{ email: "ada@example.com", tags: "vip", amount: 3 }];
 
 /** A table whose headers sort by `sorted`, and open their filter through `openFilter`. */
 const headers = ({
@@ -28,7 +29,7 @@ const headers = ({
   openFilter,
 });
 
-const renderTable = (table: DataTableHeaders, columns: ReadonlyArray<DataTableColumn<Row>>) =>
+const renderTable = (table: DataTableHeaders, columns: readonly DataTableColumn<Row>[]) =>
   render(
     <>
       <DataTable table={table} columns={columns} data={data} />
@@ -48,7 +49,7 @@ const setup = async () => {
   const onSort = vi.fn<(column: string, direction: "asc" | "desc") => void>();
 
   const openFilter = vi.fn<(key: string) => void>(() =>
-    elementOf(HTMLInputElement, document.getElementById("filter")).focus(),
+    elementOf(HTMLInputElement, document.querySelector("#filter")).focus(),
   );
 
   await renderTable(headers({ sorted: "asc", onSort, openFilter }), [email]);

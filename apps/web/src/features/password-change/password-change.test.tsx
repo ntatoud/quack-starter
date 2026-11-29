@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
-import { type ApiHandler, renderApp } from "#/testing/render-app.tsx";
+import { renderApp } from "#/testing/render-app.tsx";
+import type { ApiHandler } from "#/testing/render-app.tsx";
 
 const current = "correct horse battery staple";
 
@@ -9,7 +10,7 @@ const chosen = "a brand new password, chosen";
 
 /** The API of a Password Change, answering a change with `answer` and keeping what each one sent. */
 const passwordApi = (answer: () => Response = () => new Response(null, { status: 204 })) => {
-  const requests: Array<{ readonly url: string; readonly body: unknown }> = [];
+  const requests: { readonly url: string; readonly body: unknown }[] = [];
 
   const handler: ApiHandler = async (request) => {
     requests.push({ url: new URL(request.url).pathname, body: await request.json() });

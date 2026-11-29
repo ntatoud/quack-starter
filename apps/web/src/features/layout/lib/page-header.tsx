@@ -4,7 +4,8 @@ import { useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
 import { ArrowLeftIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { AppBreadcrumb, type Crumb } from "#/features/layout/lib/breadcrumb.tsx";
+import { AppBreadcrumb } from "#/features/layout/lib/breadcrumb.tsx";
+import type { Crumb } from "#/features/layout/lib/breadcrumb.tsx";
 import { useMobileHeader } from "#/features/layout/lib/sidebar-layout.tsx";
 import type { LinkTarget } from "#/features/layout/lib/sidebar-link.tsx";
 
@@ -19,7 +20,7 @@ export function PageHeader({
   children,
 }: {
   title: string;
-  trail?: ReadonlyArray<Crumb>;
+  trail?: readonly Crumb[];
   back?: boolean | { readonly fallback: LinkTarget };
   children?: ReactNode;
 }) {

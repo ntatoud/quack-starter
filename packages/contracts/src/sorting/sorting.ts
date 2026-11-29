@@ -6,7 +6,7 @@ export type SortDirection = typeof SortDirection.Type;
 
 /** The fields of a query that sorts a list: `orderBy`, one of `fields`, and `dir`, ascending by default. */
 export const sortingFields = <const Field extends string>(
-  fields: readonly [Field, ...ReadonlyArray<Field>],
+  fields: readonly [Field, ...(readonly Field[])],
   defaultField: NoInfer<Field>,
 ) => ({
   orderBy: Schema.Literals(fields).pipe(

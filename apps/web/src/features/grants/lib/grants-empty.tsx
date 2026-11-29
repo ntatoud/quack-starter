@@ -12,7 +12,7 @@ import { BotIcon } from "lucide-react";
 /** How an AI Client gets access, for a User who gave none any. */
 export function GrantsEmpty() {
   // The browser and AI Clients see one origin, the page's: the web app relays `/api` to the server.
-  const mcpUrl = `${window.location.origin}${MCP_PATH}`;
+  const mcpUrl = `${globalThis.location.origin}${MCP_PATH}`;
 
   return (
     <Empty className="border border-dashed">

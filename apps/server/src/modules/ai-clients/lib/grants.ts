@@ -2,7 +2,8 @@ import { MCP_PATH } from "@quack/contracts/api";
 import { GrantNotFound, PermissionNotGrantable } from "@quack/contracts/grants/grant-errors";
 import { grantablePermissions } from "@quack/contracts/grants/grant";
 import type { GrantId } from "@quack/contracts/grants/grant";
-import { type TooManyAttempts, Unauthenticated } from "@quack/contracts/identity/identity-errors";
+import { Unauthenticated } from "@quack/contracts/identity/identity-errors";
+import type { TooManyAttempts } from "@quack/contracts/identity/identity-errors";
 import type { UserId } from "@quack/contracts/identity/user";
 import { TokenRequestRefused } from "@quack/contracts/oauth/oauth-errors";
 import type { TokenRequestParams, TokenResponse } from "@quack/contracts/oauth/token-request";
@@ -17,19 +18,16 @@ import { authorizationCodeQueries } from "#/modules/ai-clients/lib/authorization
 import {
   accessTokenBytes,
   accessTokenLifetime,
-  type Grant,
   grantLifetime,
   lastUseResolution,
   refreshTokenBytes,
-  type TokenTerms,
 } from "#/modules/ai-clients/lib/grant.ts";
+import type { Grant, TokenTerms } from "#/modules/ai-clients/lib/grant.ts";
 import { grantQueries } from "#/modules/ai-clients/lib/grant-queries.ts";
-import {
-  type AttemptCounter,
-  type ClientIp,
-  makeAttemptLimiter,
-} from "#/modules/sessions/index.ts";
-import { type Caller, grantCaller } from "#/modules/permissions/index.ts";
+import { makeAttemptLimiter } from "#/modules/sessions/index.ts";
+import type { AttemptCounter, ClientIp } from "#/modules/sessions/index.ts";
+import { grantCaller } from "#/modules/permissions/index.ts";
+import type { Caller } from "#/modules/permissions/index.ts";
 import { Users } from "#/modules/users/index.ts";
 
 const refused = (error: TokenRequestRefused["error"], error_description: string) =>
@@ -80,10 +78,8 @@ const isCountedFailure = (exit: Exit.Exit<unknown, TokenRequestRefused>) =>
   Option.exists(Exit.findErrorOption(exit), ({ error }) => error === "invalid_grant");
 
 /** The Permissions in every one of `sets`, in the order of the first. */
-const held = (
-  first: ReadonlyArray<Permission>,
-  ...others: ReadonlyArray<ReadonlyArray<Permission>>
-) => first.filter((permission) => others.every((set) => set.includes(permission)));
+const held = (first: readonly Permission[], ...others: readonly (readonly Permission[])[]) =>
+  first.filter((permission) => others.every((set) => set.includes(permission)));
 
 export class Grants extends Context.Service<
   Grants,
@@ -105,7 +101,7 @@ export class Grants extends Context.Service<
       token: Redacted.Redacted<string>,
     ) => Effect.Effect<Caller, Unauthenticated>;
     /** The User's Grants that have not expired, last used first. */
-    readonly listOf: (userId: UserId) => Effect.Effect<ReadonlyArray<Grant>>;
+    readonly listOf: (userId: UserId) => Effect.Effect<readonly Grant[]>;
     /**
      * Sets the Permissions of the User's active Grant, fewer or more, as the User approves them in their settings:
      * its tokens hold them from their next use, and so do those of a refresh. Only the User who gave it may.
@@ -113,7 +109,7 @@ export class Grants extends Context.Service<
     readonly changePermissions: (
       userId: UserId,
       grantId: GrantId,
-      permissions: ReadonlyArray<Permission>,
+      permissions: readonly Permission[],
     ) => Effect.Effect<Grant, GrantNotFound | PermissionNotGrantable>;
     /** Only the User who gave it may. */
     readonly revoke: (userId: UserId, grantId: GrantId) => Effect.Effect<void, GrantNotFound>;

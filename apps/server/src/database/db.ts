@@ -4,8 +4,9 @@ import { CamelCasePlugin } from "kysely";
 
 import type { DB } from "#/database/db.gen.ts";
 
-export type ReadonlyArrays<Value> =
-  Value extends ReadonlyArray<infer Element> ? ReadonlyArray<Element> : Value;
+export type ReadonlyArrays<Value> = Value extends readonly (infer Element)[]
+  ? readonly Element[]
+  : Value;
 
 // The tables kysely-codegen generates, an array column readonly, as the contracts' arrays are: Kysely writes both alike.
 export type Tables = {

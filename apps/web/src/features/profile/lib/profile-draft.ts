@@ -1,10 +1,5 @@
-import {
-  CountryCode,
-  JobTitle,
-  PersonName,
-  type Profile,
-  Team,
-} from "@quack/contracts/identity/profile";
+import { CountryCode, JobTitle, PersonName, Team } from "@quack/contracts/identity/profile";
+import type { Profile } from "@quack/contracts/identity/profile";
 import { Schema, SchemaTransformation } from "effect";
 
 const EmptyAsNull = Schema.String.pipe(

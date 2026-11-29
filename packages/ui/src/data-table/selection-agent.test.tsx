@@ -3,23 +3,19 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 import { cleanup, render } from "vitest-browser-react";
 
-import {
-  DataTable,
-  type DataTableColumn,
-  DataTableSelectionBar,
-  useDataTableSelection,
-} from "@quack/ui/data-table";
+import { DataTable, DataTableSelectionBar, useDataTableSelection } from "@quack/ui/data-table";
+import type { DataTableColumn } from "@quack/ui/data-table";
 
 type Person = { id: string; name: string; locked?: boolean };
 
-const people: ReadonlyArray<Person> = [
+const people: readonly Person[] = [
   { id: "p-1", name: "Ada" },
   { id: "p-2", name: "Alan" },
   { id: "p-3", name: "Grace", locked: true },
   { id: "p-4", name: "Linus" },
 ];
 
-const columns: ReadonlyArray<DataTableColumn<Person>> = [
+const columns: readonly DataTableColumn<Person>[] = [
   { id: "name", accessorKey: "name", title: "Name" },
 ];
 
@@ -53,7 +49,7 @@ const entry = (label: string) => agent.snapshot().find((component) => component.
 type Step = Parameters<typeof agent.act>[0]["steps"][number];
 
 /** Runs the steps, and fails the test with the agent's reason when it could not. */
-const act = async (...steps: Array<Step>) => {
+const act = async (...steps: Step[]) => {
   const result = await agent.act({ steps });
   expect(result.ok, result.error?.message).toBe(true);
 };

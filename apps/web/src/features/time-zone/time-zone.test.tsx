@@ -3,14 +3,14 @@ import { describe, expect, it } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { currentUserQueryOptions } from "#/features/identity/index.ts";
-import { type ApiHandler, renderApp, testUser } from "#/testing/render-app.tsx";
+import { renderApp, testUser } from "#/testing/render-app.tsx";
+import type { ApiHandler } from "#/testing/render-app.tsx";
 
 const ada = testUser({ id: "user-ada", email: "ada@quack.dev", timeZone: "Europe/Paris" });
 
 /** The time zone of the Current User, kept in memory: a test replaces how it answers in `overrides`. */
 const timeZoneApi = (user: typeof User.Encoded) => {
-  const requests: Array<{ readonly method: string; readonly url: URL; readonly body: unknown }> =
-    [];
+  const requests: { readonly method: string; readonly url: URL; readonly body: unknown }[] = [];
 
   const overrides: Partial<Record<"update", ApiHandler>> = {};
 

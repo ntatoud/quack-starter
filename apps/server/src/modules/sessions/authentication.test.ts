@@ -101,7 +101,7 @@ layer(TestLayer)("AuthenticationMiddleware", (it) => {
           profile: null,
         });
 
-        const as = (permissions: ReadonlyArray<"todos:list" | "todos:write">) =>
+        const as = (permissions: readonly ("todos:list" | "todos:write")[]) =>
           Effect.provideService(McpCaller, { user, permissions: new Set(permissions) });
 
         const allowed = yield* probe.probe

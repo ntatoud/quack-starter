@@ -26,7 +26,8 @@ import type { ReactNode } from "react";
 
 import { ButtonLink } from "#/components/button-link.tsx";
 import { useDeleteUser } from "#/features/users/lib/use-delete-user.ts";
-import { type Confirmed, userActionsMachine } from "#/features/users/lib/user-actions-machine.ts";
+import { userActionsMachine } from "#/features/users/lib/user-actions-machine.ts";
+import type { Confirmed } from "#/features/users/lib/user-actions-machine.ts";
 import { userQueryOptions } from "#/features/users/lib/users-query.ts";
 import {
   CountryCell,

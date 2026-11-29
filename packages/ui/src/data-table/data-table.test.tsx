@@ -5,22 +5,22 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { Card } from "@quack/ui/components/card";
 import {
   DataTable,
-  type DataTableColumn,
-  type DataTableColumnFor,
   DataTableEmptyState,
   DataTableErrorState,
-  type DataTableHeaders,
   DataTableLoadingState,
   DataTablePagination,
   DataTableToolbar,
   useDataTable,
   useMemoryDataTableStore,
 } from "@quack/ui/data-table";
+import type { DataTableColumn, DataTableColumnFor, DataTableHeaders } from "@quack/ui/data-table";
 
 import { render } from "vitest-browser-react";
 import { elementOf, headerButton, slot } from "@quack/ui/testing/dom";
 
-const columnsOf = (count: number, size?: number): ReadonlyArray<DataTableColumn<{ id: string }>> =>
+const nextTask = 0;
+
+const columnsOf = (count: number, size?: number): readonly DataTableColumn<{ id: string }>[] =>
   Array.from({ length: count }, (_, i) => {
     const column = { id: `column-${i}`, header: `A rather long header ${i}`, cell: () => "value" };
 
@@ -106,8 +106,20 @@ describe("the DataTable", () => {
       viewport.scrollLeft = viewport.scrollWidth;
     };
 
-    await expect.poll(() => (toEnd(), shown("start"))).toBe("1");
-    await expect.poll(() => (toEnd(), shown("end"))).toBe("0");
+    await expect
+      .poll(() => {
+        toEnd();
+
+        return shown("start");
+      })
+      .toBe("1");
+    await expect
+      .poll(() => {
+        toEnd();
+
+        return shown("end");
+      })
+      .toBe("0");
   });
 
   it("shades no edge when every column fits", async () => {
@@ -314,7 +326,7 @@ type People = {
 
 // Checked by the compiler, never run: each `@ts-expect-error` fails the typecheck once its line compiles.
 export const columnTyping = (table: DataTableHeaders<"name", "role">) => {
-  const columns: ReadonlyArray<DataTableColumnFor<Person, People, "role">> = [
+  const columns: readonly DataTableColumnFor<Person, People, "role">[] = [
     {
       id: "name",
       accessorKey: "name",
@@ -354,7 +366,7 @@ export const columnTyping = (table: DataTableHeaders<"name", "role">) => {
 describe("the DataTable with onRowClick", () => {
   type Clickable = { id: string; name: string };
 
-  const people: ReadonlyArray<Clickable> = [
+  const people: readonly Clickable[] = [
     { id: "p-1", name: "Ada" },
     { id: "p-2", name: "Alan" },
   ];
@@ -363,7 +375,7 @@ describe("the DataTable with onRowClick", () => {
     const onRowClick = vi.fn<(id: string) => void>();
     const onAction = vi.fn<(id: string) => void>();
 
-    const columns: ReadonlyArray<DataTableColumn<Clickable>> = [
+    const columns: readonly DataTableColumn<Clickable>[] = [
       { id: "name", accessorKey: "name", title: "Name" },
       {
         id: "actions",
@@ -474,8 +486,20 @@ describe("the DataTable right to left", () => {
       viewport.scrollLeft = -viewport.scrollWidth;
     };
 
-    await expect.poll(() => (toEnd(), shown("start"))).toBe("1");
-    await expect.poll(() => (toEnd(), shown("end"))).toBe("0");
+    await expect
+      .poll(() => {
+        toEnd();
+
+        return shown("start");
+      })
+      .toBe("1");
+    await expect
+      .poll(() => {
+        toEnd();
+
+        return shown("end");
+      })
+      .toBe("0");
     expect(pastEdge(root, "start")).toBe(true);
     expect(pastEdge(root, "end")).toBe(false);
   });
@@ -782,7 +806,9 @@ describe("the DataTable details", () => {
     );
 
     expect(
-      Number.parseFloat(getComputedStyle(elementOf(HTMLElement, scrollbar)).paddingInlineEnd),
+      Number(
+        getComputedStyle(elementOf(HTMLElement, scrollbar)).paddingInlineEnd.replace(/px$/u, ""),
+      ),
     ).toBeCloseTo(held.width, 0);
   });
 
@@ -873,7 +899,7 @@ describe("the DataTable virtual rows from the keyboard", () => {
 describe("the DataTable rows under its sticky header", () => {
   type Item = { id: string; name: string };
 
-  const items = (count: number): ReadonlyArray<Item> =>
+  const items = (count: number): readonly Item[] =>
     Array.from({ length: count }, (_, i) => ({
       id: String(i),
       name: `Row ${i}`,
@@ -1231,7 +1257,7 @@ describe("the DataTable scroll on other rows", () => {
     viewport.scrollTop = 300;
     await expect.poll(() => viewport.scrollTop).toBeGreaterThan(0);
     // Read as soon as the new rows are in the page, before any later effect or frame.
-    const seen: Array<number> = [];
+    const seen: number[] = [];
     const observer = new MutationObserver(() => seen.push(viewport.scrollTop));
     observer.observe(elementOf(HTMLTableSectionElement, document.querySelector("tbody")), {
       subtree: true,
@@ -1241,7 +1267,7 @@ describe("the DataTable scroll on other rows", () => {
     onTestFinished(() => observer.disconnect());
 
     // Not from a click, whose effects React runs at once: from a fetch, a timer.
-    setTimeout(() => api.goToPage(2));
+    setTimeout(() => api.goToPage(2), nextTask);
 
     await expect.element(page.getByText("Row 2.0", { exact: true })).toBeVisible();
     expect(seen.length).toBeGreaterThan(0);
@@ -1343,7 +1369,7 @@ describe("the DataTable live region", () => {
   });
 
   it("offers the search from a column header from the first paint", async () => {
-    const seen: Array<boolean> = [];
+    const seen: boolean[] = [];
 
     // Reads the header before the browser paints the first frame.
     function FirstFrame() {
@@ -1494,7 +1520,7 @@ describe("the DataTable live region, exactly", () => {
 
 describe("the DataTable focus on rows that go", () => {
   it("gives the focus to the scroll area when the focused row is removed", async () => {
-    const table = (names: ReadonlyArray<string>) => (
+    const table = (names: readonly string[]) => (
       <DataTable
         columns={[{ id: "name", accessorKey: "name", title: "Name" }]}
         data={names.map((name) => ({ name }))}
@@ -1514,7 +1540,7 @@ describe("the DataTable focus on rows that go", () => {
   });
 
   it("gives the focus to the scroll area when the row of a focused action is removed, rows that open nothing too", async () => {
-    const table = (names: ReadonlyArray<string>) => (
+    const table = (names: readonly string[]) => (
       <DataTable
         columns={[
           { id: "name", accessorKey: "name", title: "Name" },
@@ -1619,7 +1645,7 @@ describe("the DataTable live region, sorting and loading", () => {
     await expect.poll(sortSaid).toBe("Sorted by Name, descending");
     await expect.poll(emptySaid).toBe("Loading…");
     // From here, the sorting is emptySaid once: its region is not written again.
-    const writes: Array<MutationRecord> = [];
+    const writes: MutationRecord[] = [];
     const observer = new MutationObserver((records) => writes.push(...records));
     observer.observe(regions().sorting, {
       subtree: true,

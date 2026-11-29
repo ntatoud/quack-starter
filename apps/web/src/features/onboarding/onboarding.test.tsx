@@ -2,7 +2,8 @@ import { brand } from "@quack/brand/brand";
 import { describe, expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
-import { type ApiHandler, renderApp, testUser } from "#/testing/render-app.tsx";
+import { renderApp, testUser } from "#/testing/render-app.tsx";
+import type { ApiHandler } from "#/testing/render-app.tsx";
 
 const profile = {
   firstName: "Ada",
@@ -31,11 +32,11 @@ type Endpoint = (typeof endpoints)[keyof typeof endpoints];
  * replaces how one endpoint answers in `overrides`, and reads what was sent with `sent`.
  */
 const onboardingApi = () => {
-  const requests: Array<{
+  const requests: {
     readonly endpoint: Endpoint;
     readonly method: string;
     readonly body: unknown;
-  }> = [];
+  }[] = [];
 
   const overrides: Partial<Record<Endpoint, ApiHandler>> = {};
 

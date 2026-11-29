@@ -1,5 +1,6 @@
 import type { UserId } from "@quack/contracts/identity/user";
-import { type DateTime, Duration } from "effect";
+import { Duration } from "effect";
+import type { DateTime } from "effect";
 
 import type { GrantTerms } from "#/modules/ai-clients/lib/grant.ts";
 

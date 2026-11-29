@@ -123,18 +123,20 @@ const keyOf = ({ value, context: { answer: _, ...context } }: EmailChangeModelSt
  * pending: otherwise it changes nothing the model tells apart.
  */
 const holds = ({ value, context }: EmailChangeModelState, { type }: EmailChangeModelEvent) => {
-  switch (type) {
-    case "confirm":
-      return context.holdsLink;
-    case "confirmReplacedLink":
-      return context.holdsReplacedLink;
-    case "signInWithFormerEmail":
-      return context.hasFormerEmail;
-    case "takeNewEmail":
-      return value === "pending" && !context.newEmailTaken;
-    default:
-      return true;
-  }
+  const held: Record<EmailChangeModelEvent["type"], boolean> = {
+    cancel: true,
+    confirm: context.holdsLink,
+    confirmReplacedLink: context.holdsReplacedLink,
+    request: true,
+    requestTakenEmail: true,
+    requestWithWrongPassword: true,
+    signIn: true,
+    signInWithFormerEmail: context.hasFormerEmail,
+    takeNewEmail: value === "pending" && !context.newEmailTaken,
+    waitADay: true,
+  };
+
+  return held[type];
 };
 
 const canSend = (snapshot: EmailChangeModelState, event: EmailChangeModelEvent) =>

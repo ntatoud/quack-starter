@@ -6,6 +6,7 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@quack/ui/components/empty";
+import type { QueryObserverResult } from "@tanstack/react-query";
 
 export function LoadFailed({
   title,
@@ -14,7 +15,8 @@ export function LoadFailed({
 }: {
   title: string;
   retrying: boolean;
-  onRetry: () => void;
+  // A query's `refetch`, whose promise never rejects: the query shows a failure itself.
+  onRetry: () => Promise<QueryObserverResult<unknown, unknown>>;
 }) {
   return (
     <Empty className="border border-dashed">

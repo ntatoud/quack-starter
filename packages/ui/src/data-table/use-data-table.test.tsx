@@ -3,12 +3,12 @@ import { page } from "vite-plus/test/browser";
 
 import {
   DataTablePagination,
-  type DataTableStore,
   DataTableToolbar,
   selectFilter,
   useDataTable,
   useMemoryDataTableStore,
 } from "@quack/ui/data-table";
+import type { DataTableStore } from "@quack/ui/data-table";
 
 import { render } from "vitest-browser-react";
 
@@ -60,13 +60,12 @@ describe("useDataTable with a store that has no addresses", () => {
 // Checked by the compiler, never run: each `@ts-expect-error` fails the typecheck once its line compiles.
 export const typing = (
   store: DataTableStore<State & { readonly role?: "admin" | "user" | undefined }>,
+  anyRole: string,
 ) => {
   const admin = selectFilter({
     title: "Role",
     options: [{ value: "admin", label: "Admin" }],
   });
-
-  const anyRole: string = "admin";
 
   const loose = selectFilter({
     title: "Role",

@@ -2,7 +2,8 @@ import type { Todo } from "@quack/contracts/todos/todo";
 import { describe, expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
-import { type ApiHandler, renderApp } from "#/testing/render-app.tsx";
+import { renderApp } from "#/testing/render-app.tsx";
+import type { ApiHandler } from "#/testing/render-app.tsx";
 
 const todo = (id: string, title: string, completed = false): typeof Todo.Encoded => ({
   id,
@@ -34,10 +35,10 @@ const idOf = (request: Request) =>
  * The Todos of the API, kept in memory. A test replaces how one endpoint answers in `overrides`, at any time, and
  * reaches the usual answer through `answer`.
  */
-const todosApi = (...initial: ReadonlyArray<typeof Todo.Encoded>) => {
+const todosApi = (...initial: readonly (typeof Todo.Encoded)[]) => {
   let todos = [...initial];
   let lastId = todos.length;
-  const requests: Array<{ readonly endpoint: Endpoint; readonly url: string; body: unknown }> = [];
+  const requests: { readonly endpoint: Endpoint; readonly url: string; body: unknown }[] = [];
   const overrides: Partial<Record<Endpoint, ApiHandler>> = {};
 
   const answer: Record<Endpoint, ApiHandler> = {

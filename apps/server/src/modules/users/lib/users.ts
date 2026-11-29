@@ -4,25 +4,19 @@ import {
   WrongPassword,
 } from "@quack/contracts/identity/identity-errors";
 import { Profile } from "@quack/contracts/identity/profile";
-import {
-  type Email,
-  type Password,
-  type Role,
-  type TimeZone,
-  User,
-  UserId,
-} from "@quack/contracts/identity/user";
+import { User, UserId } from "@quack/contracts/identity/user";
+import type { Email, Password, Role, TimeZone } from "@quack/contracts/identity/user";
 import {
   CannotChangeOwnAccess,
   CannotDeleteSelf,
   UserInvited,
   UserNotFound,
 } from "@quack/contracts/users/user-errors";
-import {
-  type OnboardingPayload,
-  type UserChanges,
-  UserList,
-  type UserListQuery,
+import { UserList } from "@quack/contracts/users/users-api";
+import type {
+  OnboardingPayload,
+  UserChanges,
+  UserListQuery,
 } from "@quack/contracts/users/users-api";
 import { Context, DateTime, Effect, Layer, Option } from "effect";
 

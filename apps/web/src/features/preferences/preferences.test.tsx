@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
-import { type ApiHandler, type RenderAppOptions, renderApp } from "#/testing/render-app.tsx";
+import { renderApp } from "#/testing/render-app.tsx";
+import type { ApiHandler, RenderAppOptions } from "#/testing/render-app.tsx";
 
 const api: ApiHandler = () => new Response(null, { status: 404 });
 

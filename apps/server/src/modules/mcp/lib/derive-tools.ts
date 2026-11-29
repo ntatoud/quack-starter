@@ -2,19 +2,13 @@ import { Authentication } from "@quack/contracts/identity/authentication";
 import { McpTool } from "@quack/contracts/mcp-tool";
 import { Context, Effect, identity, Option, Result, Schema, SchemaAST } from "effect";
 import { Tool } from "effect/ai";
-import {
-  HttpApi,
-  type HttpApiEndpoint,
-  type HttpApiGroup,
-  type HttpApiMiddleware,
-  HttpApiSchema,
-  OpenApi,
-} from "effect/http-api";
+import { HttpApi, HttpApiSchema, OpenApi } from "effect/http-api";
+import type { HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware } from "effect/http-api";
 
 import { McpCaller } from "#/modules/permissions/index.ts";
 
 /** The endpoint each tool calls, by the tool's name. */
-export const endpointsByTool = (tools: ReadonlyArray<DerivedTool>) =>
+export const endpointsByTool = (tools: readonly DerivedTool[]) =>
   new Map(tools.map(({ tool, endpoint }) => [tool.name, endpoint]));
 
 /** What a tool answers when its endpoint fails with an error of its own, or a Permission is missing. */
@@ -34,7 +28,7 @@ export interface DerivedTool {
   readonly group: HttpApiGroup.Top;
   readonly endpoint: HttpApiEndpoint.Top;
   /** What the endpoint and its middleware declare they fail with. */
-  readonly errors: ReadonlyArray<Schema.Top>;
+  readonly errors: readonly Schema.Top[];
   /** Splits the tool's input between the parts of the endpoint's request. */
   readonly toRequest: (input: ToolInput) => EndpointRequest;
   /** Turns the endpoint's success into the tool's. */
@@ -53,7 +47,7 @@ const successWrappers = {
   none: { schema: (_: Schema.Top) => Schema.Void, toResult: () => undefined },
 };
 
-const successWrapper = (schemas: ReadonlyArray<Schema.Top>) => {
+const successWrapper = (schemas: readonly Schema.Top[]) => {
   const [schema] = schemas;
 
   if (schemas.length !== 1 || schema === undefined) return undefined;
@@ -95,7 +89,7 @@ const jsonPayloadFields = (endpoint: HttpApiEndpoint.Top): Fields | undefined =>
 /** The fields of each part of the request the endpoint reads, or why a tool cannot take them as input. */
 const requestFields = (name: string, endpoint: HttpApiEndpoint.Top) => {
   const parts: Partial<Record<keyof EndpointRequest, Fields>> = {};
-  const problems: Array<string> = [];
+  const problems: string[] = [];
 
   for (const [part, schema] of [
     ["params", endpoint.params],
@@ -160,9 +154,9 @@ const deriveTool = (options: {
   readonly group: HttpApiGroup.Top;
   readonly endpoint: HttpApiEndpoint.Top;
   readonly middleware: ReadonlySet<HttpApiMiddleware.AnyService>;
-  readonly successes: ReadonlyMap<number, ReadonlyArray<Schema.Top>>;
-  readonly errors: ReadonlyMap<number, ReadonlyArray<Schema.Top>>;
-}): Result.Result<DerivedTool, ReadonlyArray<string>> => {
+  readonly successes: ReadonlyMap<number, readonly Schema.Top[]>;
+  readonly errors: ReadonlyMap<number, readonly Schema.Top[]>;
+}): Result.Result<DerivedTool, readonly string[]> => {
   const { group, endpoint } = options;
   const name = `${group.identifier}_${endpoint.identifier}`;
   const description = Context.getOption(endpoint.annotations, OpenApi.Description);
@@ -221,8 +215,8 @@ export const deriveTools = <Id extends string, Groups extends HttpApiGroup.Const
   api: HttpApi.HttpApi<Id, Groups>,
 ) =>
   Effect.suspend(() => {
-    const tools: Array<DerivedTool> = [];
-    const problems: Array<string> = [];
+    const tools: DerivedTool[] = [];
+    const problems: string[] = [];
     HttpApi.reflect(api, {
       onGroup: () => {
         // A group stands for no tool: only its endpoints do.

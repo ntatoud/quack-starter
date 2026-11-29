@@ -15,11 +15,8 @@ import { Base64Url } from "effect/encoding";
 import { ServerConfig } from "#/config.ts";
 import { sha256Hex } from "#/modules/ai-clients/lib/sha256-hex.ts";
 import { makeAiClientDocuments } from "#/modules/ai-clients/lib/ai-client-documents.ts";
-import {
-  aiClientUrlOf,
-  checkAuthorizationRequest,
-  type ValidAuthorizationRequest,
-} from "#/modules/ai-clients/lib/ai-client.ts";
+import { aiClientUrlOf, checkAuthorizationRequest } from "#/modules/ai-clients/lib/ai-client.ts";
+import type { ValidAuthorizationRequest } from "#/modules/ai-clients/lib/ai-client.ts";
 import {
   authorizationCodeBytes,
   authorizationCodeLifetime,
@@ -38,7 +35,7 @@ export class AuthorizationRequests extends Context.Service<
     ) => Effect.Effect<typeof ConsentDetails.Type, AuthorizationRequestRefused | TooManyAttempts>;
     readonly approve: (
       params: AuthorizationRequestParams,
-      chosen: ReadonlyArray<Permission>,
+      chosen: readonly Permission[],
       userId: UserId,
     ) => Effect.Effect<string, AuthorizationRequestRefused>;
     readonly deny: (

@@ -43,7 +43,7 @@ new RuleTester().run("no-relative-imports", rule, {
     { filename, code: `export const load = () => import("./api");`, errors: [error("./api")] },
     {
       filename,
-      code: "export const load = (name: string) => import(`./pages/${name}`);",
+      code: `export const load = (name: string) => import(\`./pages/\${name}\`);`,
       errors: [error("./pages/")],
     },
     { filename, code: `export type Env = import("./env").Env;`, errors: [error("./env")] },

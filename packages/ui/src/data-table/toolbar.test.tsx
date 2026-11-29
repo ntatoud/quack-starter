@@ -3,19 +3,19 @@ import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import {
-  type DataTableFilter,
   DataTableFilterPopover,
-  type DataTableOptionsStatus,
-  type DataTableStore,
   DataTableToolbar,
   multiSelectFilter,
   selectFilter,
   useDataTable,
   useMemoryDataTableStore,
 } from "@quack/ui/data-table";
+import type { DataTableFilter, DataTableOptionsStatus, DataTableStore } from "@quack/ui/data-table";
 
 import { render } from "vitest-browser-react";
 import { checkboxBox, elementOf, slot } from "@quack/ui/testing/dom";
+
+const nextTask = 0;
 
 type Range = { readonly min?: number | undefined };
 
@@ -26,7 +26,7 @@ type State = {
   readonly dir?: "asc" | "desc" | undefined;
   readonly status?: "active" | "invited" | undefined;
   // Any text: a URL typed by hand may hold a tag the options do not.
-  readonly tags?: ReadonlyArray<string> | undefined;
+  readonly tags?: readonly string[] | undefined;
   readonly amount?: Range | undefined;
 };
 
@@ -58,8 +58,8 @@ const setup = async (
   // changes" is clicked, as a slow router would.
   { later = false, searchable = true }: { later?: boolean | "held"; searchable?: boolean } = {},
 ) => {
-  const states: Array<State> = [];
-  const held: Array<(state: State) => State> = [];
+  const states: State[] = [];
+  const held: ((state: State) => State)[] = [];
 
   function Table() {
     const [state, setState] = useState<State>(initial);
@@ -76,7 +76,7 @@ const setup = async (
       state,
       update: (next) => {
         if (later === "held") held.push(next);
-        else if (later) setTimeout(() => apply(next));
+        else if (later) setTimeout(() => apply(next), nextTask);
         else apply(next);
       },
     };
@@ -121,7 +121,14 @@ const setup = async (
         <button type="button" onClick={() => setState(initial)}>
           Go forward
         </button>
-        <button type="button" onClick={() => held.splice(0).forEach((next) => apply(next))}>
+        <button
+          type="button"
+          onClick={() => {
+            for (const next of held.splice(0)) {
+              apply(next);
+            }
+          }}
+        >
           Land the changes
         </button>
       </>

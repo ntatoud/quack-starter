@@ -1,5 +1,6 @@
 import { FieldDescription } from "@quack/ui/components/field";
-import { type ComponentProps, useLayoutEffect } from "react";
+import { useLayoutEffect } from "react";
+import type { ComponentProps } from "react";
 
 import { useRequiredFieldLayout } from "#/form-field.tsx";
 

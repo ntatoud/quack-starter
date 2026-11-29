@@ -18,7 +18,7 @@ export function FormSelectField({
   placeholder,
   noneLabel,
 }: {
-  options: ReadonlyArray<FieldOption>;
+  options: readonly FieldOption[];
   placeholder?: string;
   /** The option that chooses nothing, for a field that may stay empty. */
   noneLabel?: string;

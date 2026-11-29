@@ -4,7 +4,8 @@ import { defaultPageSize } from "@quack/contracts/pagination/paginated";
 import { UserOrder } from "@quack/contracts/users/users-api";
 import { Schema } from "effect";
 
-import { type DataTableSearch, dataTableSearchSchema } from "#/features/users/lib/search-schema.ts";
+import { dataTableSearchSchema } from "#/features/users/lib/search-schema.ts";
+import type { DataTableSearch } from "#/features/users/lib/search-schema.ts";
 
 export const usersPageSizes = [10, defaultPageSize, 50, 100] as const;
 

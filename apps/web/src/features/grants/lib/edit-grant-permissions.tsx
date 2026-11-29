@@ -1,4 +1,5 @@
-import { type Grant, grantablePermissions } from "@quack/contracts/grants/grant";
+import { grantablePermissions } from "@quack/contracts/grants/grant";
+import type { Grant } from "@quack/contracts/grants/grant";
 import type { Permission } from "@quack/contracts/permission";
 import { Button } from "@quack/ui/components/button";
 import { Checkbox } from "@quack/ui/components/checkbox";
@@ -33,16 +34,16 @@ type SentencePart =
   | {
       readonly _tag: "Permissions";
       readonly key: string;
-      readonly permissions: ReadonlyArray<Permission>;
+      readonly permissions: readonly Permission[];
     };
 
 const words = (key: string, text: string): SentencePart => ({ _tag: "Words", key, text });
 
 const changeSentence = (
   name: string,
-  added: ReadonlyArray<Permission>,
-  removed: ReadonlyArray<Permission>,
-): ReadonlyArray<SentencePart> => [
+  added: readonly Permission[],
+  removed: readonly Permission[],
+): readonly SentencePart[] => [
   words("name", name),
   ...(added.length > 0
     ? [
@@ -60,7 +61,7 @@ const changeSentence = (
   words("end", ", from its next call."),
 ];
 
-function Badges({ permissions }: { permissions: ReadonlyArray<Permission> }) {
+function Badges({ permissions }: { permissions: readonly Permission[] }) {
   return listParts(permissions).map(({ separator, word }) => (
     <Fragment key={word}>
       {separator}

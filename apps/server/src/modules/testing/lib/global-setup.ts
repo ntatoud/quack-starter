@@ -3,12 +3,8 @@ import { Effect, Layer, Redacted } from "effect";
 
 import { databaseAt } from "#/database/database.ts";
 import { serverUrl, startPostgres } from "#/dev/dev-database.ts";
-import {
-  databaseUrl,
-  onServer,
-  type TestServer,
-  testServerKey,
-} from "#/modules/testing/lib/test-server.ts";
+import { databaseUrl, onServer, testServerKey } from "#/modules/testing/lib/test-server.ts";
+import type { TestServer } from "#/modules/testing/lib/test-server.ts";
 
 const reachable = (url: string) =>
   onServer(url, (sql) => sql`SELECT 1`).pipe(

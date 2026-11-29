@@ -1,3 +1,3 @@
-export class SubmitFailed extends Error {
-  override readonly name = "SubmitFailed";
+export class SubmitFailedError extends Error {
+  override readonly name = "SubmitFailedError";
 }

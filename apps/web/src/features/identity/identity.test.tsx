@@ -3,12 +3,8 @@ import { devAccounts, devPassword } from "@quack/contracts/identity/dev-accounts
 import { describe, expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
-import {
-  type ApiHandler,
-  type RenderAppOptions,
-  renderApp,
-  testUser,
-} from "#/testing/render-app.tsx";
+import { renderApp, testUser } from "#/testing/render-app.tsx";
+import type { ApiHandler, RenderAppOptions } from "#/testing/render-app.tsx";
 
 const password = "correct horse battery";
 
@@ -33,7 +29,7 @@ const endpointOf = (request: Request): Endpoint | undefined =>
  * replaces how one endpoint answers in `overrides`, and reads what the pages sent with `sent`.
  */
 const identityApi = (user = ada) => {
-  const requests: Array<{ readonly endpoint: Endpoint; readonly body: unknown }> = [];
+  const requests: { readonly endpoint: Endpoint; readonly body: unknown }[] = [];
   const overrides: Partial<Record<Endpoint, ApiHandler>> = {};
 
   const answer: Record<Endpoint, ApiHandler> = {
@@ -149,17 +145,17 @@ describe("the sign-in page", () => {
     ["an absolute URL in another case", "HTTPS://evil.example"],
     ["a URL with no slashes", "https:evil.example"],
     ["a protocol-relative URL", "//evil.example/todos"],
-    ["a backslash the browser reads as a slash", "/\\evil.example"],
-    ["two backslashes", "\\\\evil.example"],
+    ["a backslash the browser reads as a slash", String.raw`/\evil.example`],
+    ["two backslashes", String.raw`\\evil.example`],
     ["a tab the browser drops", "/\t/evil.example"],
     ["a line break the browser drops", "/\n/evil.example"],
     ["a leading space", " //evil.example"],
     ["a dot segment that resolves to a protocol-relative URL", "/.//evil.example"],
     ["a parent segment that resolves to one", "/todos/..//evil.example"],
     ["an encoded dot segment that resolves to one", "/%2e//evil.example"],
-    ["a dot segment before a backslash", "/./\\evil.example"],
+    ["a dot segment before a backslash", String.raw`/./\evil.example`],
     ["a dot segment before a tab the browser drops", "/.\t//evil.example"],
-    ["a script", "javascript:alert(1)"],
+    ["a script, its scheme split by a tab the browser drops", "java\tscript:alert(1)"],
     ["a data URL", "data:text/html,<script>alert(1)</script>"],
     ["a relative path", "todos"],
     ["a path relative to the current one", "../todos"],

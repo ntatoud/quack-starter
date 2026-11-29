@@ -21,7 +21,7 @@ export const pagesAround = (
   page: number,
   pages: number,
   siblings = 1,
-): ReadonlyArray<number | "gap-before" | "gap-after"> => {
+): readonly (number | "gap-before" | "gap-after")[] => {
   const around = Array.from({ length: siblings * 2 + 1 }, (_, i) => page - siblings + i);
 
   const shown = [...new Set([1, ...around, pages])]
@@ -110,7 +110,7 @@ function PageSizeSelect({
   onPageSizeChange,
 }: {
   pageSize: number;
-  pageSizes: ReadonlyArray<number>;
+  pageSizes: readonly number[];
   onPageSizeChange: (size: number) => void;
 }) {
   const id = React.useId();
@@ -155,7 +155,7 @@ export type PaginationProps = {
     readonly setPageSize?: (size: number) => void;
   };
   /** The page sizes offered in a "Rows per page" select: none, no select. */
-  pageSizes?: ReadonlyArray<number>;
+  pageSizes?: readonly number[];
   /** How many rows match, announced with the page: "37 users". */
   results?: string;
   /**

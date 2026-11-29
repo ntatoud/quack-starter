@@ -1,9 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { mergeProps, type PartProps, renderElement } from "@ui-sdk/react/primitive";
+import { createCookieStorage } from "@ui-sdk/core";
+import { mergeProps, renderElement } from "@ui-sdk/react/primitive";
+import type { PartProps } from "@ui-sdk/react/primitive";
 import { useShortcut, useShortcutHint } from "@ui-sdk/react/shortcuts";
-import { cva, type VariantProps } from "class-variance-authority";
+import { cva } from "class-variance-authority";
+import type { VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 
 import { useIsMobile } from "#/hooks/use-mobile.ts";
@@ -79,7 +82,9 @@ function SidebarProvider({
       _setOpen(openState);
     }
 
-    document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`;
+    createCookieStorage(SIDEBAR_COOKIE_NAME, { maxAge: SIDEBAR_COOKIE_MAX_AGE }).set(
+      String(openState),
+    );
   };
 
   const toggleSidebar = () =>
@@ -479,7 +484,7 @@ function SidebarMenuButton({
       },
       props,
     ),
-    !tooltip ? render : <TooltipTrigger {...(render ? { render } : {})} />,
+    tooltip ? <TooltipTrigger {...(render ? { render } : {})} /> : render,
   );
 
   if (!tooltip) {
@@ -547,9 +552,7 @@ function SidebarMenuSkeleton({
 }: React.ComponentProps<"div"> & {
   showIcon?: boolean;
 }) {
-  const [width] = React.useState(() => {
-    return `${Math.floor(Math.random() * 40) + 50}%`;
-  });
+  const [width] = React.useState(() => `${Math.floor(Math.random() * 40) + 50}%`);
 
   return (
     <div

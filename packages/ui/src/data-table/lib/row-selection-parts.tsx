@@ -1,12 +1,13 @@
 "use client";
 
-import { createParts, usePart, usePrimitive, type PartProps } from "@ui-sdk/react/primitive";
+import { createParts, usePart, usePrimitive } from "@ui-sdk/react/primitive";
+import type { PartProps } from "@ui-sdk/react/primitive";
 import * as React from "react";
 
-import {
-  rowSelection,
-  type RowSelectionOptions,
-  type RowSelectionRow as RowOfTable,
+import { rowSelection } from "#/data-table/lib/row-selection.ts";
+import type {
+  RowSelectionOptions,
+  RowSelectionRow as RowOfTable,
 } from "#/data-table/lib/row-selection.ts";
 
 const parts = createParts(rowSelection, { root: "div", row: "tr", box: "span" });
@@ -22,7 +23,7 @@ export type SelectionModel = {
   readonly selected: ReadonlySet<string>;
   /** The rows of the table that can be selected. */
   readonly selectable: ReadonlySet<string>;
-  readonly rows: ReadonlyArray<RowOfTable>;
+  readonly rows: readonly RowOfTable[];
   readonly label: (rowId: string) => string | undefined;
   /** Whether the rows selectable are all the rows, though only some show (a virtual table). */
   readonly allRows: boolean;
@@ -44,7 +45,7 @@ export function RowSelectionRoot({
 }: {
   selected: ReadonlySet<string>;
   onSelectedChange: (selected: ReadonlySet<string>) => void;
-  rows: ReadonlyArray<RowOfTable>;
+  rows: readonly RowOfTable[];
   allRows: boolean;
 } & Omit<React.ComponentProps<"div">, "defaultValue" | "children"> & {
     children?: React.ReactNode;

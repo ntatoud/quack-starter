@@ -1,11 +1,7 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import {
-  type DataTableFilter,
-  type DataTableStore,
-  type DataTableValue,
-  useDataTable,
-} from "@quack/ui/data-table";
+import { useDataTable } from "@quack/ui/data-table";
+import type { DataTableFilter, DataTableStore, DataTableValue } from "@quack/ui/data-table";
 
 import { renderHook } from "vitest-browser-react";
 
@@ -17,19 +13,18 @@ type State = {
   readonly dir?: "asc" | "desc";
   // `""` as a URL holds it: `?status=`.
   readonly status?: "active" | "invited" | "";
-  readonly tags?: ReadonlyArray<string>;
+  readonly tags?: readonly string[];
   readonly total?: { readonly min?: number; readonly max?: number };
   readonly ids?: ReadonlySet<string>;
   readonly weights?: ReadonlyMap<string, number>;
   readonly value?: DataTableValue;
-  readonly hidden?: ReadonlyArray<string>;
-  readonly pinned?: ReadonlyArray<string>;
+  readonly hidden?: readonly string[];
+  readonly pinned?: readonly string[];
 };
 
 const defaults = { column: "name", direction: "asc" } as const;
 
-const statesOf = (updates: ReadonlyArray<{ state: State }>) =>
-  updates.map((update) => update.state);
+const statesOf = (updates: readonly { state: State }[]) => updates.map((update) => update.state);
 
 /** A filter the table reads only for its emptiness: these tests drive the state, not the toolbar. */
 const filterOf = <Value extends DataTableValue>(
@@ -59,7 +54,7 @@ const tableOf = async (
       ...(defaultPageSize !== undefined && { defaultPageSize }),
       filters: {
         status: filterOf(statusIsEmpty),
-        tags: filterOf<ReadonlyArray<string>>(),
+        tags: filterOf<readonly string[]>(),
         total: filterOf<NonNullable<State["total"]>>(),
         ids: filterOf<ReadonlySet<string>>(),
         weights: filterOf<ReadonlyMap<string, number>>(),
@@ -84,7 +79,7 @@ const memoryStore = async (
     ...tableOptions
   }: { addresses?: boolean } & NonNullable<Parameters<typeof tableOf>[1]> = {},
 ) => {
-  const updates: Array<{ state: State; replace: boolean }> = [];
+  const updates: { state: State; replace: boolean }[] = [];
   let current = initial;
 
   const store: DataTableStore<State> = {
@@ -286,7 +281,7 @@ describe("useDataTable()", () => {
     table.filter("ids", new Set(["a", "b"]));
     table.filter("ids", new Set(["b", "a"]));
 
-    expect(updates.map((update) => Array.from(update.state.ids ?? []))).toEqual([["a", "b"]]);
+    expect(updates.map((update) => update.state.ids)).toEqual([new Set(["a", "b"])]);
   });
 
   it("filters from the first page, and drops a filter with no value", async () => {
@@ -341,7 +336,7 @@ describe("useDataTable filtersKey", () => {
 describe("useDataTable history with a store that lags", () => {
   // A router: `state` is the one it shows, which lags behind the changes it has taken, applied to its newest state.
   const laggingStore = async () => {
-    const updates: Array<{ state: State; replace: boolean }> = [];
+    const updates: { state: State; replace: boolean }[] = [];
     let shown: State = {};
     let newest: State = {};
 
@@ -445,7 +440,7 @@ describe("useDataTable columns and sorting", () => {
 
 describe("useDataTable history with a store that holds more than the table", () => {
   it("merges a search typed in a row, though the store hands `next` keys of another route", async () => {
-    const updates: Array<{ state: State; replace: boolean }> = [];
+    const updates: { state: State; replace: boolean }[] = [];
     // The URL holds a key of a child route; the table's state, what its route validated, does not.
     let url: State & { readonly userId?: string } = { userId: "7" };
 

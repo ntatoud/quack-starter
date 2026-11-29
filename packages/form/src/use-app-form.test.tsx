@@ -3,9 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
-import { FieldRefused } from "#/field-refused.ts";
+import { FieldRefusedError } from "#/field-refused.ts";
 import { schemaFormOptions } from "#/schema-form-options.ts";
-import { SubmitFailed } from "#/submit-failed.ts";
+import { SubmitFailedError } from "#/submit-failed.ts";
 import { ColorForm, OptionalColorForm } from "#/testing/color-form.tsx";
 import { NameForm } from "#/testing/name-form.tsx";
 import { PasswordsForm } from "#/testing/passwords-form.tsx";
@@ -16,7 +16,7 @@ const height = (element: Element) => element.getBoundingClientRect().height;
 
 const announcements = () => {
   const region = page.getByRole("status").element();
-  const texts: Array<string> = [];
+  const texts: string[] = [];
   new MutationObserver(() => texts.push(region.textContent)).observe(region, {
     childList: true,
     characterData: true,
@@ -242,7 +242,7 @@ describe("field.Select", () => {
   });
 
   it("is named by its label, and focused and described by its error after a submit that fails", async () => {
-    const submitted: Array<string> = [];
+    const submitted: string[] = [];
     await render(<ColorForm control="Select" onSubmit={(color) => submitted.push(color)} />);
     const select = page.getByRole("combobox", { name: "Color" });
 
@@ -276,7 +276,7 @@ describe("field.Select", () => {
   });
 
   it("empties a field that may stay empty with its none option", async () => {
-    const submitted: Array<string | null> = [];
+    const submitted: (string | null)[] = [];
     await render(
       <OptionalColorForm
         control="Select"
@@ -312,7 +312,7 @@ describe("field.Combobox", () => {
   });
 
   it("picks an option found by its label", async () => {
-    const submitted: Array<string> = [];
+    const submitted: string[] = [];
     await render(<ColorForm control="Combobox" onSubmit={(color) => submitted.push(color)} />);
     const input = page.getByRole("combobox", { name: "Color" });
 
@@ -342,7 +342,7 @@ describe("field.Combobox", () => {
   });
 
   it("empties a field that may stay empty with its Clear button", async () => {
-    const submitted: Array<string | null> = [];
+    const submitted: (string | null)[] = [];
     await render(
       <OptionalColorForm
         control="Combobox"
@@ -370,7 +370,7 @@ describe("field.Switch", () => {
   });
 
   it("turns on and off with a click or the keyboard", async () => {
-    const changes: Array<boolean> = [];
+    const changes: boolean[] = [];
     await render(<ToggleForm initial={false} onChange={(value) => changes.push(value)} />);
     const toggle = page.getByRole("switch", { name: "Newsletter" });
 
@@ -473,7 +473,7 @@ describe("form.Root", () => {
   it("shows and says why a submit failed, and leaves the focus where it is", async () => {
     const onSubmit = vi
       .fn<() => Promise<void>>()
-      .mockRejectedValue(new SubmitFailed("Could not save. Try again."));
+      .mockRejectedValue(new SubmitFailedError("Could not save. Try again."));
 
     await render(<NameForm onSubmit={onSubmit} />);
     const save = page.getByRole("button", { name: "Save" });
@@ -489,7 +489,7 @@ describe("form.Root", () => {
   it("shows a refusal of one field on that field, focuses it, and clears it on an edit", async () => {
     const onSubmit = vi
       .fn<() => Promise<void>>()
-      .mockRejectedValue(new FieldRefused("name", "This name is taken."));
+      .mockRejectedValue(new FieldRefusedError("name", "This name is taken."));
 
     await render(<NameForm onSubmit={onSubmit} />);
     const input = page.getByRole("textbox", { name: "Name" });
@@ -510,7 +510,7 @@ describe("form.Root", () => {
   it("says the refusal of the field Enter was pressed in", async () => {
     const onSubmit = vi
       .fn<() => Promise<void>>()
-      .mockRejectedValue(new FieldRefused("name", "This name is taken."));
+      .mockRejectedValue(new FieldRefusedError("name", "This name is taken."));
 
     await render(<NameForm onSubmit={onSubmit} />);
     const input = page.getByRole("textbox", { name: "Name" });
@@ -571,10 +571,10 @@ describe("form.Root", () => {
     await expect.element(page.getByRole("textbox", { name: "Password" })).toHaveFocus();
   });
 
-  it("drops the message of a SubmitFailed on the next edit", async () => {
+  it("drops the message of a SubmitFailedError on the next edit", async () => {
     const onSubmit = vi
       .fn<() => Promise<void>>()
-      .mockRejectedValue(new SubmitFailed("Could not save"));
+      .mockRejectedValue(new SubmitFailedError("Could not save"));
 
     await render(<PasswordsForm onSubmit={onSubmit} />);
 

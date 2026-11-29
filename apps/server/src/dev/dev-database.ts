@@ -1,4 +1,4 @@
-import * as Path from "node:path";
+import Path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { PgClient } from "@effect/sql-pg";
@@ -15,9 +15,8 @@ export class DockerNotRunning extends Schema.TaggedError<
   DockerNotRunning,
   { readonly brand: unique symbol }
 >()("DockerNotRunning", {}) {
-  override get message() {
-    return "Docker does not run: start Docker (Docker Desktop or OrbStack), then run pnpm dev again.";
-  }
+  override readonly message =
+    "Docker does not run: start Docker (Docker Desktop or OrbStack), then run pnpm dev again.";
 }
 
 export class PostgresDidNotStart extends Schema.TaggedError<
@@ -89,12 +88,12 @@ export const startPostgres = Effect.fn("startPostgres")(function* (
   return yield* dockerRuns ? new PostgresDidNotStart({ exitCode }) : new DockerNotRunning();
 });
 
-const git = (args: ReadonlyArray<string>) =>
+const git = (args: readonly string[]) =>
   Effect.flatMap(ChildProcessSpawner.ChildProcessSpawner, (spawner) =>
     spawner.lines(ChildProcess.make("git", ["-C", repoRoot, ...args], { stderr: "ignore" })),
   ).pipe(
     Effect.map((lines) => lines.filter((line) => line !== "")),
-    Effect.orElseSucceed((): ReadonlyArray<string> => []),
+    Effect.orElseSucceed((): readonly string[] => []),
   );
 
 const worktreeBranch = Effect.map(
@@ -152,7 +151,7 @@ const onServer = (database: string) =>
   );
 
 const checkMigrationsRecorded = Effect.fn("checkMigrationsRecorded")(
-  function* (database: string, migrations: ReadonlyArray<string>) {
+  function* (database: string, migrations: readonly string[]) {
     const recorded = (yield* migrationsTableExists) ? yield* appliedMigrations : [];
     const { behind, diverged } = checkRecorded({ migrations, recorded });
 

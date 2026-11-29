@@ -3,7 +3,7 @@ import { cn } from "cn";
 
 import type { ComponentProps } from "react";
 
-import { type Message } from "#/messages.ts";
+import type { Message } from "#/messages.ts";
 import { textSize } from "#/size.ts";
 import type { useFieldControl } from "#/use-field-control.ts";
 
@@ -13,7 +13,7 @@ export type Control = Pick<
 >;
 
 /** One message as text, several as a list; the same message twice is said once. */
-export function ErrorMessages({ errors }: { errors: ReadonlyArray<Message | undefined> }) {
+export function ErrorMessages({ errors }: { errors: readonly (Message | undefined)[] }) {
   const messages = [...new Set(errors.flatMap((error) => error?.message ?? []))];
 
   if (messages.length === 1) return messages[0];

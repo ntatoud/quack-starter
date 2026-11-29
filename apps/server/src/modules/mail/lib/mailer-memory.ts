@@ -1,15 +1,16 @@
 import { Context, Effect, Layer } from "effect";
 
-import { type Mail, Mailer } from "#/modules/mail/lib/mailer.ts";
+import { Mailer } from "#/modules/mail/lib/mailer.ts";
+import type { Mail } from "#/modules/mail/lib/mailer.ts";
 
 export class SentMails extends Context.Service<
   SentMails,
-  { readonly all: Effect.Effect<ReadonlyArray<Mail>> }
+  { readonly all: Effect.Effect<readonly Mail[]> }
 >()("@quack/server/mail/SentMails") {}
 
 export const MailerMemory = Layer.effectContext(
   Effect.sync(() => {
-    const sent: Array<Mail> = [];
+    const sent: Mail[] = [];
 
     return Context.make(
       Mailer,

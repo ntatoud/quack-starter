@@ -1,7 +1,8 @@
 import { Cause, Effect, Result, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-import { loadMigrationFiles, type MigrationFile } from "#/database/migration-files.ts";
+import { loadMigrationFiles } from "#/database/migration-files.ts";
+import type { MigrationFile } from "#/database/migration-files.ts";
 
 export const MIGRATIONS_TABLE = "effect_sql_migrations";
 
@@ -25,7 +26,7 @@ const fileName = ({ id, name }: AppliedMigration) => `${String(id).padStart(4, "
 
 const step = (
   migration: AppliedMigration,
-  files: ReadonlyArray<MigrationFile>,
+  files: readonly MigrationFile[],
 ): Result.Result<RollbackStep, string> => {
   const file = files.find(({ name }) => name === fileName(migration));
 
@@ -50,10 +51,10 @@ export const rollbackPlan = ({
   files,
   to,
 }: {
-  readonly applied: ReadonlyArray<AppliedMigration>;
-  readonly files: ReadonlyArray<MigrationFile>;
+  readonly applied: readonly AppliedMigration[];
+  readonly files: readonly MigrationFile[];
   readonly to: number | undefined;
-}): Result.Result<ReadonlyArray<RollbackStep>, string> => {
+}): Result.Result<readonly RollbackStep[], string> => {
   const latestFirst = [...applied].sort((a, b) => b.id - a.id);
 
   const reverted =

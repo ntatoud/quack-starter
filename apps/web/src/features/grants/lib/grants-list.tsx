@@ -5,7 +5,8 @@ import { matchQuery } from "@quack/ui-state/ui-state";
 import { useQuery } from "@tanstack/react-query";
 import { Option } from "effect";
 import { CircleAlertIcon } from "lucide-react";
-import { type ReactNode, useId } from "react";
+import { useId } from "react";
+import type { ReactNode } from "react";
 
 import { LoadFailed } from "#/components/load-failed.tsx";
 import { attentionOf } from "#/features/grants/lib/grant-attention.ts";
@@ -66,7 +67,7 @@ export function GrantsList() {
   });
 }
 
-function Groups({ grants, now }: { grants: ReadonlyArray<Grant>; now: Date }) {
+function Groups({ grants, now }: { grants: readonly Grant[]; now: Date }) {
   const entries = grants.map((grant) => ({ grant, attention: attentionOf(grant, now) }));
 
   const groups = [

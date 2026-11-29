@@ -21,9 +21,10 @@ const PasswordResetApi = (env: Record<string, string>) =>
   TestApi({ env: { PUBLIC_URL: "https://quack.test/ignored", ...env } });
 
 // Every browser of these tests has the same address, none.
-const withApi = (
-  env: Record<string, string> = { SIGN_UPS_PER_IP: "1000", PASSWORD_RESETS_PER_IP: "1000" },
-) => Effect.provide(PasswordResetApi(env));
+const roomyLimits = { SIGN_UPS_PER_IP: "1000", PASSWORD_RESETS_PER_IP: "1000" };
+
+const withApi = (env: Record<string, string> = roomyLimits) =>
+  Effect.provide(PasswordResetApi(env));
 
 const newPassword = Redacted.make("a brand new password, chosen");
 

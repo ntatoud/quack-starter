@@ -6,12 +6,8 @@ import { HttpClient, HttpRouter, HttpServerRequest, HttpServerResponse } from "e
 import { HttpApiBuilder, HttpApiClient, HttpApiMiddleware } from "effect/http-api";
 
 import { accessTo, McpCaller } from "#/modules/permissions/index.ts";
-import {
-  type DerivedTool,
-  endpointsByTool,
-  type EndpointRequest,
-  type ToolInput,
-} from "#/modules/mcp/lib/derive-tools.ts";
+import { endpointsByTool } from "#/modules/mcp/lib/derive-tools.ts";
+import type { DerivedTool, EndpointRequest, ToolInput } from "#/modules/mcp/lib/derive-tools.ts";
 
 type Endpoint = (request: EndpointRequest) => Effect.Effect<Schema.Json, unknown>;
 
@@ -89,7 +85,7 @@ const callEndpoint = (
  * Lists a tool the caller's Grant opens, or could open once the User approves more: an AI Client calls only
  * the tools it sees, and the 403 of a call it lacks the Permission for is what leads it to step up.
  */
-const visibleToCaller = (tools: ReadonlyArray<DerivedTool>) => {
+const visibleToCaller = (tools: readonly DerivedTool[]) => {
   const endpoints = endpointsByTool(tools);
 
   return McpServer.visibility(({ target }) =>
@@ -106,7 +102,7 @@ const visibleToCaller = (tools: ReadonlyArray<DerivedTool>) => {
 
 // The toolkit is built at runtime, so its types say nothing: the services it needs are those of the client.
 const register = (
-  tools: ReadonlyArray<DerivedTool>,
+  tools: readonly DerivedTool[],
 ): Effect.Effect<void, never, McpServer.McpServer | Effect.Services<typeof inProcessClient>> =>
   Effect.gen(function* () {
     const client = yield* inProcessClient;
@@ -122,5 +118,5 @@ const register = (
   });
 
 /** Each tool calls its endpoint as the McpCaller of the MCP request: a middleware outside must provide it. */
-export const contractTools = (tools: ReadonlyArray<DerivedTool>) =>
+export const contractTools = (tools: readonly DerivedTool[]) =>
   Layer.effectDiscard(register(tools)).pipe(Layer.provide(visibleToCaller(tools).layer));

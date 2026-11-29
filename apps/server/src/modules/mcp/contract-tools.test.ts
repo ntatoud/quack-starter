@@ -9,14 +9,10 @@ import { deriveTools } from "#/modules/mcp/lib/derive-tools.ts";
 import { accessTo, McpCaller } from "#/modules/permissions/index.ts";
 import { aUser, TestApi } from "#/modules/testing/index.ts";
 
-const everyTodosPermission: ReadonlyArray<Permission> = [
-  "todos:list",
-  "todos:write",
-  "todos:delete",
-];
+const everyTodosPermission: readonly Permission[] = ["todos:list", "todos:write", "todos:delete"];
 
 /** An MCP client whose every request comes from a Grant of a new stored User, holding `permissions`. */
-const clientWith = (permissions: ReadonlyArray<Permission> = everyTodosPermission) =>
+const clientWith = (permissions: readonly Permission[] = everyTodosPermission) =>
   Effect.gen(function* () {
     const user = yield* aUser();
 
@@ -33,7 +29,7 @@ const clientWith = (permissions: ReadonlyArray<Permission> = everyTodosPermissio
     return { client, user };
   });
 
-const textOf = (content: ReadonlyArray<unknown>) =>
+const textOf = (content: readonly unknown[]) =>
   content.map((block) => (block as { readonly text: string }).text).join("");
 
 layer(TestApi())("ContractTools", (it) => {

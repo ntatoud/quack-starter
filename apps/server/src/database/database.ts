@@ -1,10 +1,12 @@
 import { NodeServices } from "@effect/platform-node";
 import { PgClient, PgMigrator } from "@effect/sql-pg";
 import { Effect, Layer, Redacted, Schema, String } from "effect";
-import { SqlClient } from "effect/sql";
-import { isSqlError, type SqlError } from "effect/sql/SqlError";
+import type { SqlClient } from "effect/sql";
+import { isSqlError } from "effect/sql/SqlError";
+import type { SqlError } from "effect/sql/SqlError";
 
-import { DatabaseConfig, type DatabaseSettings } from "#/config.ts";
+import { DatabaseConfig } from "#/config.ts";
+import type { DatabaseSettings } from "#/config.ts";
 import { migrationsDirectory } from "#/database/migration-files.ts";
 
 export class DatabaseUnreachable extends Schema.TaggedError<

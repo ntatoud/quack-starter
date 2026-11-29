@@ -21,7 +21,10 @@ const setup = async (props: { defaultValue?: string; delay?: number } = {}) => {
   return { onSearch, screen };
 };
 
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const pause = (ms: number) =>
+  new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
 
 describe("the SearchInput", () => {
   it("searches once, with the text trimmed, when the typing pauses", async () => {

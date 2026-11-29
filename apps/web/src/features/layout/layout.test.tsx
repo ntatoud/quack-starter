@@ -2,12 +2,8 @@ import { brand } from "@quack/brand/brand";
 import { describe, expect, it } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
-import {
-  type ApiHandler,
-  type RenderAppOptions,
-  renderApp,
-  testUser,
-} from "#/testing/render-app.tsx";
+import { renderApp, testUser } from "#/testing/render-app.tsx";
+import type { ApiHandler, RenderAppOptions } from "#/testing/render-app.tsx";
 
 const admin = testUser({ role: "admin" });
 
@@ -44,7 +40,7 @@ const open = (url: string, options: Omit<RenderAppOptions, "api"> = {}) =>
 const sidebar = () => {
   const panel = document.querySelector("[data-slot=sidebar-container]");
 
-  if (!(panel instanceof HTMLElement)) throw new Error("No sidebar is drawn.");
+  if (!(panel instanceof HTMLElement)) throw new TypeError("No sidebar is drawn.");
 
   return panel;
 };
@@ -99,7 +95,7 @@ describe("the sidebar of the app", () => {
     const rightClickEmptySpace = async () => {
       const content = sidebar().querySelector("[data-slot=sidebar-content]");
 
-      if (!(content instanceof HTMLElement)) throw new Error("The sidebar has no content.");
+      if (!(content instanceof HTMLElement)) throw new TypeError("The sidebar has no content.");
       const menu = content.querySelector("[data-sidebar=menu]")?.getBoundingClientRect();
       const below = { x: 40, y: (menu?.bottom ?? 0) - content.getBoundingClientRect().top + 40 };
 
@@ -299,7 +295,8 @@ describe("a page wider than the window", () => {
         .element()
         .closest("[data-slot=scroll-area-viewport]");
 
-      if (!(scroller instanceof HTMLElement)) throw new Error("The table scrolls in no viewport.");
+      if (!(scroller instanceof HTMLElement))
+        throw new TypeError("The table scrolls in no viewport.");
       expect(scroller.scrollWidth).toBeGreaterThan(scroller.clientWidth);
       expect(scroller.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
     },

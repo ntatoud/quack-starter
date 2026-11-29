@@ -2,7 +2,8 @@ import type { AuthorizationRequest } from "@quack/contracts/oauth/authorization-
 import { describe, expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
-import { type ApiHandler, renderApp, testUser } from "#/testing/render-app.tsx";
+import { renderApp, testUser } from "#/testing/render-app.tsx";
+import type { ApiHandler } from "#/testing/render-app.tsx";
 
 const ada = testUser({ id: "user-ada", email: "ada@quack.dev" });
 
@@ -46,7 +47,7 @@ const endpointOf = (request: Request): Endpoint | undefined =>
  * answers in `overrides`, and reads what the page sent with `sent`.
  */
 const oauthApi = (request: ReturnType<typeof checked> = checked()) => {
-  const requests: Array<{ readonly endpoint: Endpoint; readonly body: unknown }> = [];
+  const requests: { readonly endpoint: Endpoint; readonly body: unknown }[] = [];
   const overrides: Partial<Record<Endpoint, ApiHandler>> = {};
 
   const callback = (outcome: string) =>

@@ -5,12 +5,8 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import { elementOf } from "@quack/ui/testing/dom";
 
-import {
-  type ApiHandler,
-  type RenderAppOptions,
-  renderApp,
-  testUser,
-} from "#/testing/render-app.tsx";
+import { renderApp, testUser } from "#/testing/render-app.tsx";
+import type { ApiHandler, RenderAppOptions } from "#/testing/render-app.tsx";
 
 type EncodedUser = typeof User.Encoded;
 
@@ -56,9 +52,9 @@ const failed: ApiHandler = () => new Response(null, { status: 500 });
  * order. A test replaces how one endpoint answers in `overrides`, at any time, and reaches the usual answer through
  * `answer`.
  */
-const usersApi = (...initial: ReadonlyArray<EncodedUser>) => {
+const usersApi = (...initial: readonly EncodedUser[]) => {
   let users = [...initial];
-  const requests: Array<{ readonly endpoint: Endpoint; readonly url: URL; body: unknown }> = [];
+  const requests: { readonly endpoint: Endpoint; readonly url: URL; body: unknown }[] = [];
   const overrides: Partial<Record<Endpoint, ApiHandler>> = {};
 
   const answer: Record<Endpoint, ApiHandler> = {

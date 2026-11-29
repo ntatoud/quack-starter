@@ -1,5 +1,7 @@
-import { Cache, Clock, Duration, Effect, Exit, Option, Schema, Stream } from "effect";
-import { HttpClient, HttpClientRequest, type HttpClientResponse } from "effect/http";
+import { Cache, Clock, Duration, Effect, Exit, Option, Stream } from "effect";
+import type { Schema } from "effect";
+import { HttpClient, HttpClientRequest } from "effect/http";
+import type { HttpClientResponse } from "effect/http";
 
 import { AiClientDocumentUnavailable } from "#/modules/ai-clients/lib/ai-client.ts";
 
@@ -13,7 +15,7 @@ const cachedDocuments = 1000;
 
 const unavailable = (reason: string) => new AiClientDocumentUnavailable({ reason });
 
-const secondsIn = (directives: ReadonlyArray<string>, name: string) => {
+const secondsIn = (directives: readonly string[], name: string) => {
   const directive = directives.find((candidate) => candidate.startsWith(`${name}=`));
   const seconds = Number(directive?.slice(name.length + 1));
 

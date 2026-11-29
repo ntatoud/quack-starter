@@ -1,5 +1,7 @@
 import type { MutationFunctionContext, QueryKey } from "@tanstack/react-query";
 
+const contextIndex = 4;
+
 export type SettledArguments = [
   data: unknown,
   error: unknown,
@@ -10,5 +12,6 @@ export type SettledArguments = [
 
 /** Settled or failed, what the mutation touched may have changed: its queries refetch. */
 export const invalidating = (queryKey: QueryKey) => ({
-  onSettled: (...[, , , , { client }]: SettledArguments) => client.invalidateQueries({ queryKey }),
+  onSettled: (...settled: SettledArguments) =>
+    settled[contextIndex].client.invalidateQueries({ queryKey }),
 });

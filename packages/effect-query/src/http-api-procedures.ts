@@ -1,7 +1,9 @@
-import { Effect, type ManagedRuntime } from "effect";
+import { Effect } from "effect";
+import type { ManagedRuntime } from "effect";
 import type { HttpApi, HttpApiClient, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 
-import { makeProcedure, type Procedure, type ProcedureKey } from "#/procedure.ts";
+import { makeProcedure } from "#/procedure.ts";
+import type { Procedure, ProcedureKey } from "#/procedure.ts";
 
 export type EndpointProcedure<Endpoint extends HttpApiEndpoint.ConstraintRequest, ER> =
   HttpApiClient.Client.MethodReturn<
@@ -82,7 +84,7 @@ export const makeHttpApiProcedures = <
 ): HttpApiProcedures<Groups, ER> => {
   const root: ProcedureNode = {};
 
-  for (const group of Object.values(api.groups) as ReadonlyArray<RuntimeGroup>) {
+  for (const group of Object.values(api.groups) as readonly RuntimeGroup[]) {
     const groupPath = group.topLevel ? [] : [group.identifier];
     const node: ProcedureNode = group.topLevel ? root : { key: () => [groupPath] };
 
@@ -99,9 +101,11 @@ export const makeHttpApiProcedures = <
         (input: RuntimeInput) =>
           Effect.flatMap(options.client, (client) => {
             // The client nests its methods exactly like the path.
-            const owner = path
-              .slice(0, -1)
-              .reduce((target, key) => target[key] as ClientNode, client as ClientNode);
+            let owner = client as ClientNode;
+
+            for (const key of path.slice(0, -1)) {
+              owner = owner[key] as ClientNode;
+            }
 
             return (owner[name] as RuntimeCall)(input);
           }),

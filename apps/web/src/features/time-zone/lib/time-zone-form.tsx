@@ -1,7 +1,7 @@
 import { TimeZonePayload } from "@quack/contracts/users/users-api";
 import type { User } from "@quack/contracts/identity/user";
 import { schemaFormOptions } from "@quack/form/schema-form-options";
-import { SubmitFailed } from "@quack/form/submit-failed";
+import { SubmitFailedError } from "@quack/form/submit-failed";
 import { useAppForm } from "@quack/form/use-app-form";
 import {
   SettingsCard,
@@ -33,7 +33,7 @@ export function TimeZoneForm({ currentUser }: { currentUser: typeof User.Encoded
       const user = await updateTimeZone
         .mutateAsync({ payload: decodeTimeZone(value) })
         .catch((cause: unknown) => {
-          throw new SubmitFailed("Could not save the time zone. Try again.", { cause });
+          throw new SubmitFailedError("Could not save the time zone. Try again.", { cause });
         });
 
       // The value as the API stored it; the default stays that of the Current User, which follows.

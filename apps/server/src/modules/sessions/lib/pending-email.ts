@@ -1,5 +1,6 @@
 import type { Email, UserId } from "@quack/contracts/identity/user";
-import { Context, type Effect, type Option } from "effect";
+import { Context } from "effect";
+import type { Effect, Option } from "effect";
 
 /**
  * The email a User asked to change to, whose link still works, which `me` answers with. Email Change provides it:

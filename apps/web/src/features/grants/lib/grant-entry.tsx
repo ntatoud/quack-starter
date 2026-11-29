@@ -29,7 +29,7 @@ export function GrantEntry({
   now,
 }: {
   grant: Grant;
-  attention: ReadonlyArray<string>;
+  attention: readonly string[];
   now: Date;
 }) {
   const name = grant.aiClient.name;

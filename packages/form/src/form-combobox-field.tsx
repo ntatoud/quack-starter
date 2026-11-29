@@ -17,7 +17,7 @@ export function FormComboboxField({
   empty = "Nothing found.",
   clearable = false,
 }: {
-  options: ReadonlyArray<FieldOption>;
+  options: readonly FieldOption[];
   placeholder?: string;
   empty?: string;
   /** Shows a button that empties the field, for a field that may stay empty. */

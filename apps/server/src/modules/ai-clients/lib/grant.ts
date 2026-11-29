@@ -1,7 +1,8 @@
 import type { UserId } from "@quack/contracts/identity/user";
-import { Permission } from "@quack/contracts/permission";
+import type { Permission } from "@quack/contracts/permission";
 import { grantablePermissions } from "@quack/contracts/grants/grant";
-import { type DateTime, Duration, Option } from "effect";
+import { Duration, Option } from "effect";
+import type { DateTime } from "effect";
 
 import { redirectUriMatches } from "#/modules/ai-clients/lib/redirect-uri.ts";
 
@@ -9,7 +10,7 @@ import { redirectUriMatches } from "#/modules/ai-clients/lib/redirect-uri.ts";
  * The Permissions `names` give a Grant, once each in the order of `grantablePermissions`. None when they name nothing,
  * or something no Grant may hold.
  */
-export const grantableOf = (names: Iterable<string>): Option.Option<ReadonlyArray<Permission>> => {
+export const grantableOf = (names: Iterable<string>): Option.Option<readonly Permission[]> => {
   const named = new Set(names);
   const grantable: ReadonlySet<string> = new Set(grantablePermissions);
 
@@ -26,7 +27,7 @@ export interface GrantTerms {
   readonly aiClientId: string;
   readonly resource: string;
   readonly redirectUri: string;
-  readonly permissions: ReadonlyArray<Permission>;
+  readonly permissions: readonly Permission[];
 }
 
 /** The active Grant already holds all the request asks for: asking the User again would tell them nothing. */
@@ -70,7 +71,7 @@ export interface TokenTerms {
   /** Its audience: the only resource that accepts it (RFC 8707). */
   readonly resource: string;
   /** Those of the code: approving more later gives an earlier code no more. */
-  readonly permissions: ReadonlyArray<Permission>;
+  readonly permissions: readonly Permission[];
 }
 
 /** The token lives only with the AI Client: a leaked store opens no Grant. */

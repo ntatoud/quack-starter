@@ -1,19 +1,16 @@
 import * as React from "react";
 
-import {
-  type AnyDataTableFilter,
-  type DataTableFilter,
-  isFilterEmpty,
-} from "#/data-table/lib/filters/filter.tsx";
+import { isFilterEmpty } from "#/data-table/lib/filters/filter.tsx";
+import type { AnyDataTableFilter, DataTableFilter } from "#/data-table/lib/filters/filter.tsx";
 import { useAddedFilters } from "#/data-table/lib/use-added-filters.ts";
-import {
-  type DataTableFilterKey,
-  type DataTableFilterUpdate,
-  type DataTableHistory,
-  type DataTableSorting,
-  dataTableState,
-  type DataTableStateValue,
-  type DataTableStore,
+import { dataTableState } from "#/data-table/lib/state.ts";
+import type {
+  DataTableFilterKey,
+  DataTableFilterUpdate,
+  DataTableHistory,
+  DataTableSorting,
+  DataTableStateValue,
+  DataTableStore,
 } from "#/data-table/lib/state.ts";
 
 /**
@@ -48,13 +45,13 @@ export type DataTableToolbarModel = {
   readonly revealRequests: number;
   readonly attachAddFilter: (button: HTMLButtonElement | null) => void;
   /** The filters not shown yet, which "Add filter" offers. */
-  readonly addable: ReadonlyArray<{
+  readonly addable: readonly {
     readonly key: string;
     readonly title: string;
-  }>;
+  }[];
   readonly onAdd: (key: string) => void;
   /** The filters shown, in the order of `filters`. */
-  readonly chips: ReadonlyArray<DataTableChipModel>;
+  readonly chips: readonly DataTableChipModel[];
 };
 
 /**
@@ -67,7 +64,7 @@ export type DataTableToolbarModel = {
  */
 export function useDataTable<
   S extends DataTableStateValue,
-  const Filters extends DataTableFiltersOf<S> = Record<never, never>,
+  const Filters extends DataTableFiltersOf<S> = object,
 >({
   store,
   defaultSorting,
@@ -211,5 +208,5 @@ export function useDataTable<
 /** What `useDataTable` answers for the state `S` and the filters `Filters`. */
 export type DataTableController<
   S extends DataTableStateValue,
-  Filters extends DataTableFiltersOf<S> = Record<never, never>,
+  Filters extends DataTableFiltersOf<S> = object,
 > = ReturnType<typeof useDataTable<S, Filters>>;

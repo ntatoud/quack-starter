@@ -3,13 +3,15 @@ import type * as React from "react";
 import type { DataTableFilter } from "#/data-table/lib/filters/filter.tsx";
 import {
   ClearOptionsItem,
-  type DataTableFilterOption,
-  type DataTableOptionsStatus,
   labelOf,
   OptionCount,
   OptionsAnnouncement,
   OptionsStatusItems,
   UnknownValue,
+} from "#/data-table/lib/filters/options.tsx";
+import type {
+  DataTableFilterOption,
+  DataTableOptionsStatus,
 } from "#/data-table/lib/filters/options.tsx";
 import {
   Menu,
@@ -27,7 +29,7 @@ export const selectFilter = <const Value extends string>({
   ...status
 }: {
   title: string;
-  options: ReadonlyArray<DataTableFilterOption<Value>>;
+  options: readonly DataTableFilterOption<Value>[];
   placeholder?: string;
 } & DataTableOptionsStatus): DataTableFilter<string, Value> => ({
   title,

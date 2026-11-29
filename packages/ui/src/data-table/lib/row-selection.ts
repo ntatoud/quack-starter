@@ -1,4 +1,5 @@
-import { createChange, createSelection, definePrimitive, type ChangeDetails } from "@ui-sdk/core";
+import { createChange, createSelection, definePrimitive } from "@ui-sdk/core";
+import type { ChangeDetails } from "@ui-sdk/core";
 
 /** A row a table shows, for the selection: `selectable` is false for a row that cannot be ticked. */
 export type RowSelectionRow = {
@@ -11,14 +12,14 @@ export type RowSelectionReason = "item-press" | "select-all" | "clear";
 
 export type RowSelectionOptions = {
   /** The ids selected, in the order they were selected. */
-  selected?: ReadonlyArray<string>;
-  defaultSelected?: ReadonlyArray<string>;
+  selected?: readonly string[];
+  defaultSelected?: readonly string[];
   onSelectedChange?: (
-    selected: ReadonlyArray<string>,
+    selected: readonly string[],
     details: ChangeDetails<RowSelectionReason>,
   ) => void;
   /** The rows of the table, in order: the ones to select a range between, and select all. */
-  rows?: ReadonlyArray<RowSelectionRow>;
+  rows?: readonly RowSelectionRow[];
 };
 
 type PressOptions = { readonly range?: boolean; readonly event?: Event };
@@ -79,11 +80,11 @@ export const rowSelection = definePrimitive({
             context.store.get().selected.filter((selected) => !cleared.has(selected)),
             details,
           );
-          selection.setAnchor(id);
         } else {
           selection.extend(id, details);
-          selection.setAnchor(id);
         }
+
+        selection.setAnchor(id);
 
         return;
       }

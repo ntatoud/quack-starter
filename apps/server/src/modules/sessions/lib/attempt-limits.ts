@@ -1,5 +1,6 @@
 import { TooManyAttempts } from "@quack/contracts/identity/identity-errors";
-import { Clock, type Config, Duration, Effect } from "effect";
+import { Clock, Duration, Effect } from "effect";
+import type { Config } from "effect";
 
 import { ServerConfig } from "#/config.ts";
 
@@ -51,7 +52,7 @@ export const makeAttemptLimiter = Effect.gen(function* () {
 
   return {
     /** Atomic: when one counter is at its limit, it fails and counts on none, so concurrent attempts cannot overshoot. */
-    take: Effect.fn("AttemptLimiter.take")(function* (counters: ReadonlyArray<AttemptCounter>) {
+    take: Effect.fn("AttemptLimiter.take")(function* (counters: readonly AttemptCounter[]) {
       const now = yield* Clock.currentTimeMillis;
       sweep(now);
 
