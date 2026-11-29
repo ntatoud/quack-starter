@@ -1,29 +1,12 @@
 import { assert, it } from "@effect/vitest";
 import { TodoId, TodoTitle } from "@quack/contracts/todos/todo";
 import { TodoNotFound } from "@quack/contracts/todos/todo-errors";
-import { ConfigProvider, Effect, Layer } from "effect";
-import { HttpServer } from "effect/http";
+import { Effect } from "effect";
 
-import { PendingEmailOfLinks } from "#/modules/email-change/index.ts";
-import { LinkTokens } from "#/modules/link-tokens/index.ts";
-import { MailerMemory } from "#/modules/mail/index.ts";
-import { Sessions, SessionsModule } from "#/modules/sessions/index.ts";
-import { aUser, signedIn, TestDatabase } from "#/modules/testing/index.ts";
-import { seedTodos, TodosModule } from "#/modules/todos/index.ts";
-import { Users } from "#/modules/users/index.ts";
+import { aUser, signedIn, TestApi } from "#/modules/testing/index.ts";
+import { seedTodos } from "#/modules/todos/index.ts";
 
-const TodosApi = TodosModule.pipe(
-  Layer.provideMerge(SessionsModule),
-  Layer.provide(PendingEmailOfLinks),
-  Layer.provideMerge(Sessions.layer),
-  Layer.provideMerge([Users.layer, LinkTokens.layer]),
-  Layer.provide(MailerMemory),
-  Layer.provideMerge(HttpServer.layerServices),
-  Layer.provideMerge(TestDatabase),
-  Layer.provide(
-    ConfigProvider.layer(ConfigProvider.fromUnknown({ PUBLIC_URL: "https://quack.test" })),
-  ),
-);
+const TodosApi = TestApi();
 
 const signedInUser = Effect.flatMap(aUser(), (user) =>
   Effect.map(signedIn(user, ["todos"]), (client) => ({ user, client })),

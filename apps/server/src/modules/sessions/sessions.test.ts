@@ -4,28 +4,20 @@ import { assert, it } from "@effect/vitest";
 import { type Email, type Password, TimeZone } from "@quack/contracts/identity/user";
 import {
   Clock,
-  ConfigProvider,
   DateTime,
   Duration,
   Effect,
   Exit,
-  Layer,
   Logger,
   Option,
   Redacted,
   References,
   Schema,
 } from "effect";
-import { HttpServer } from "effect/http";
 import { TestClock } from "effect/testing";
 
-import { PendingEmailOfLinks } from "#/modules/email-change/index.ts";
-import { IdentityModule } from "#/modules/identity/index.ts";
-import { LinkTokens } from "#/modules/link-tokens/index.ts";
-import { MailerMemory } from "#/modules/mail/index.ts";
-import { PasswordResetModule } from "#/modules/password-reset/index.ts";
+import { Users } from "#/modules/users/index.ts";
 import { sessionModelWalks } from "#/modules/sessions/session-model.ts";
-import { Sessions, SessionsModule } from "#/modules/sessions/index.ts";
 import {
   answerOf,
   aUser,
@@ -34,9 +26,8 @@ import {
   makeBrowser,
   setStatus,
   storedSessionsOf,
-  TestDatabase,
+  TestApi,
 } from "#/modules/testing/index.ts";
-import { Users } from "#/modules/users/index.ts";
 
 const sessionLifetime = Duration.days(30);
 
@@ -54,22 +45,8 @@ const assertCookieCleared = (setCookie: ReadonlyArray<string>) => {
   assert.match(setCookie[0] ?? "", /^session=; .*Max-Age=0/);
 };
 
-// The Password Reset and identity endpoints too: a new password ends every Session.
 const SessionsApi = (env: Record<string, string>) =>
-  Layer.mergeAll(PasswordResetModule, IdentityModule).pipe(
-    Layer.provideMerge(SessionsModule),
-    Layer.provide(PendingEmailOfLinks),
-    Layer.provideMerge(Sessions.layer),
-    // Visible, to add Users of every Status and to read the mails sent.
-    Layer.provideMerge([Users.layer, LinkTokens.layer, MailerMemory]),
-    Layer.provideMerge(HttpServer.layerServices),
-    Layer.provideMerge(TestDatabase),
-    Layer.provide(
-      ConfigProvider.layer(
-        ConfigProvider.fromUnknown({ PUBLIC_URL: "https://quack.test/ignored", ...env }),
-      ),
-    ),
-  );
+  TestApi({ env: { PUBLIC_URL: "https://quack.test/ignored", ...env } });
 
 // Every browser of these tests has the same address, none: the limits are those of `sessions-limits.test.ts`.
 const withApi = (env: Record<string, string> = { SIGN_UPS_PER_IP: "1000" }) =>

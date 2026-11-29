@@ -6,7 +6,6 @@ import type { AuthorizationErrorCode } from "@quack/contracts/oauth/oauth-errors
 import type { TokenRequestParams } from "@quack/contracts/oauth/token-request";
 import type { Permission } from "@quack/contracts/permission";
 import {
-  ConfigProvider,
   Context,
   DateTime,
   Deferred,
@@ -17,23 +16,12 @@ import {
   Redacted,
   Schema,
 } from "effect";
-import { HttpClient, type HttpClientRequest, HttpClientResponse, HttpServer } from "effect/http";
+import { HttpClient, type HttpClientRequest, HttpClientResponse } from "effect/http";
 import { TestClock } from "effect/testing";
 
 import { grantModelWalks, isLive } from "#/modules/ai-clients/grant-model.ts";
-import { accessTo, AiClientsModule, Grants } from "#/modules/ai-clients/index.ts";
-import { PendingEmailOfLinks } from "#/modules/email-change/index.ts";
-import { LinkTokens } from "#/modules/link-tokens/index.ts";
-import { MailerMemory } from "#/modules/mail/index.ts";
-import { Sessions, SessionsModule } from "#/modules/sessions/index.ts";
-import {
-  aUser,
-  setGrantsExpiry,
-  setStatus,
-  signedIn,
-  TestDatabase,
-} from "#/modules/testing/index.ts";
-import { Users } from "#/modules/users/index.ts";
+import { accessTo, Grants } from "#/modules/ai-clients/index.ts";
+import { aUser, setGrantsExpiry, setStatus, signedIn, TestApi } from "#/modules/testing/index.ts";
 
 const publicOrigin = "https://quack.test";
 const resource = `${publicOrigin}/api/mcp`;
@@ -172,19 +160,7 @@ const daysLater = (days: number) =>
   });
 
 const AiClientsApi = (env: Record<string, string>) =>
-  AiClientsModule.pipe(
-    Layer.provide(StubHttpClient),
-    Layer.provideMerge(SessionsModule),
-    Layer.provide(PendingEmailOfLinks),
-    Layer.provideMerge(Sessions.layer),
-    Layer.provideMerge([Users.layer, LinkTokens.layer]),
-    Layer.provide(MailerMemory),
-    Layer.provideMerge(HttpServer.layerServices),
-    Layer.provideMerge(TestDatabase),
-    Layer.provide(
-      ConfigProvider.layer(ConfigProvider.fromUnknown({ PUBLIC_URL: publicOrigin, ...env })),
-    ),
-  );
+  TestApi({ env: { PUBLIC_URL: publicOrigin, ...env }, httpClient: StubHttpClient });
 
 /** A fresh database and services of the test's own, with the attempt limits of `env`, and a User signed in. */
 const withLimits = (env: Record<string, string> = {}) =>

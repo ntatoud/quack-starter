@@ -2,19 +2,18 @@ import { Api } from "@quack/contracts/api";
 import { Authentication } from "@quack/contracts/identity/authentication";
 import { devAccounts, devPassword } from "@quack/contracts/identity/dev-accounts";
 import { Email, Role, TimeZone } from "@quack/contracts/identity/user";
-import { Effect, Layer, Option, Redacted, Schema } from "effect";
-import { Cookies, HttpClientRequest, HttpServer } from "effect/http";
+import { ConfigProvider, Effect, Layer, Option, Redacted, Schema } from "effect";
+import { Cookies, HttpClient, HttpClientRequest, HttpServer } from "effect/http";
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import type { DatabaseSettings } from "#/config.ts";
 import { databaseAt, withoutPassword } from "#/database/database.ts";
 import { MIGRATIONS_TABLE } from "#/database/rollback.ts";
-import { PendingEmailOfLinks } from "#/modules/email-change/index.ts";
-import { LinkTokens } from "#/modules/link-tokens/index.ts";
-import { Sessions, SessionsModule } from "#/modules/sessions/index.ts";
-import { seedTodos, TodosModule } from "#/modules/todos/index.ts";
-import { seedDevAccount, seedUsers, Users, UsersModule } from "#/modules/users/index.ts";
+import { ApiHandlers } from "#/modules/api/index.ts";
+import { MailerMemory } from "#/modules/mail/index.ts";
+import { seedTodos } from "#/modules/todos/index.ts";
+import { seedDevAccount, seedUsers } from "#/modules/users/index.ts";
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1"]);
 
@@ -54,14 +53,20 @@ const truncateTables = Effect.gen(function* () {
   yield* sql`TRUNCATE ${sql.csv(tables.map(({ tablename }) => sql`${sql(tablename)}`))} RESTART IDENTITY CASCADE`;
 });
 
-// The Api the seed calls in process, as a browser would.
-const SeedApi = Layer.mergeAll(TodosModule, UsersModule).pipe(
-  Layer.provideMerge(SessionsModule),
-  Layer.provide(PendingEmailOfLinks),
-  Layer.provide(LinkTokens.layer),
-  Layer.provideMerge(Sessions.layer),
-  Layer.provideMerge(Users.layer),
+// The Api the seed calls in process, as a browser would. Signing up mails nothing and fetches no document, and the
+// seed runs without PUBLIC_URL, which the Api reads when it is built: the links it would print go nowhere.
+const SeedApi = ApiHandlers.pipe(
+  Layer.provide([
+    MailerMemory,
+    Layer.succeed(
+      HttpClient.HttpClient,
+      HttpClient.make(() => Effect.die("the seed fetches nothing")),
+    ),
+  ]),
   Layer.provideMerge(HttpServer.layerServices),
+  Layer.provide(
+    ConfigProvider.layerAdd(ConfigProvider.fromUnknown({ PUBLIC_URL: "http://localhost" })),
+  ),
 );
 
 // As the clients of the testing module, which the seed, run outside tests, cannot import.

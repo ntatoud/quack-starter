@@ -19,38 +19,19 @@ import {
 } from "@quack/contracts/users/user-errors";
 import { TodoId, TodoTitle } from "@quack/contracts/todos/todo";
 import { OnboardingPayload, type UserOrder } from "@quack/contracts/users/users-api";
-import { ConfigProvider, DateTime, Effect, Layer, Redacted, Schema } from "effect";
-import { HttpServer } from "effect/http";
+import { DateTime, Effect, Redacted, Schema } from "effect";
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api";
 import { TestClock } from "effect/testing";
 
-import { PendingEmailOfLinks } from "#/modules/email-change/index.ts";
-import { LinkTokens } from "#/modules/link-tokens/index.ts";
-import { MailerMemory } from "#/modules/mail/index.ts";
-import { Sessions, SessionsModule } from "#/modules/sessions/index.ts";
 import {
   aUser,
   knownPassword,
   passwordHashOf,
   signedIn,
-  TestDatabase,
+  TestApi,
 } from "#/modules/testing/index.ts";
-import { TodosModule } from "#/modules/todos/index.ts";
-import { Users, UsersModule } from "#/modules/users/index.ts";
 
-// The todos endpoints too: a Role gives Permissions on both.
-const UsersApi = Layer.mergeAll(UsersModule, TodosModule).pipe(
-  Layer.provideMerge(SessionsModule),
-  Layer.provide(PendingEmailOfLinks),
-  Layer.provideMerge(Sessions.layer),
-  Layer.provideMerge([Users.layer, LinkTokens.layer]),
-  Layer.provide(MailerMemory),
-  Layer.provideMerge(HttpServer.layerServices),
-  Layer.provideMerge(TestDatabase),
-  Layer.provide(
-    ConfigProvider.layer(ConfigProvider.fromUnknown({ PUBLIC_URL: "https://quack.test" })),
-  ),
-);
+const UsersApi = TestApi();
 
 /** Day `n` of January 2026, at midnight UTC. */
 const day = (n: number) => DateTime.makeUnsafe(`2026-01-${String(n).padStart(2, "0")}T00:00:00Z`);
