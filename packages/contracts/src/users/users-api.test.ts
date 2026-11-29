@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { UserListQuery } from "#/users/users-api.ts";
 
-describe("UserListQuery", () => {
+describe("the UserListQuery", () => {
   const decode = Schema.decodeUnknownOption(UserListQuery);
 
   it("sorts by email, ascending, when the query says nothing", () => {

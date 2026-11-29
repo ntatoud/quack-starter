@@ -70,7 +70,7 @@ layer(withConfig({ SIGN_UPS_PER_IP: "1000" }))("IdentityApi, Password Change", (
       yield* browser.changePassword(newPassword);
 
       const [notice] = yield* mailsTo("pw.mail@example.com", 1);
-      assert.match(notice?.subject ?? "", /password changed/);
+      assert.match(notice?.subject ?? "", /password changed/u);
       assert.include(notice?.text ?? "", "https://quack.test/forgot-password");
     }),
   );
@@ -86,7 +86,7 @@ layer(withConfig({ SIGN_UPS_PER_IP: "1000" }))("IdentityApi, Password Change", (
   );
 });
 
-describe("IdentityApi, Password Change limits", () => {
+describe("the IdentityApi, Password Change limits", () => {
   effect(
     "refuses a Password Change past PASSWORD_CHANGE_FAILURES_PER_USER, the right password included",
     () =>

@@ -4,20 +4,20 @@ type Comment = ESTree.Comment;
 
 // Read by tools, not by people.
 const DIRECTIVE =
-  /^(oxlint-|eslint-|eslint |prettier-ignore|@ts-|@vitest-|@jsx|@refresh|#__|@__|@effect-|biome-|istanbul |c8 |v8 |global )/;
+  /^(oxlint-|eslint-|eslint |prettier-ignore|@ts-|@vitest-|@jsx|@refresh|#__|@__|@effect-|biome-|istanbul |c8 |v8 |global )/u;
 
 const NARRATION =
-  /^(port\.|adapter\.|composition of|use cases? of|helper|wrapper|mirrors|this (function|component|hook|class|file|method|module|type|test)|here we|now we|we (now|then)|step \d+|first,|then,|finally,)/i;
+  /^(port\.|adapter\.|composition of|use cases? of|helper|wrapper|mirrors|this (function|component|hook|class|file|method|module|type|test)|here we|now we|we (now|then)|step \d+|first,|then,|finally,)/iu;
 
 const CODE = [
-  /^(import|export)\s.*\bfrom\s/,
-  /^(const|let|var)\s+[\w${}[\],\s]+=/,
-  /^(if|for|while|switch)\s*\(.*\)\s*\{?$/,
-  /^(return|await|yield|throw)\b.*;$/,
-  /^[\w$.]+\(.*\);?$/,
-  /;$/,
-  /^\}/,
-  /\{$/,
+  /^(import|export)\s.*\bfrom\s/u,
+  /^(const|let|var)\s+[\w${}[\],\s]+=/u,
+  /^(if|for|while|switch)\s*\(.*\)\s*\{?$/u,
+  /^(return|await|yield|throw)\b.*;$/u,
+  /^[\w$.]+\(.*\);?$/u,
+  /;$/u,
+  /^\}/u,
+  /\{$/u,
 ];
 
 // Words that say nothing a name would not: what is left of a comment without them must say something.
@@ -34,17 +34,17 @@ const FILLER = new Set(
 const stem = (word: string) =>
   word.length > 4 && word.endsWith("ies")
     ? `${word.slice(0, -3)}y`
-    : word.replace(/(?<=\w{3})(es|s|ed|ing)$/, "");
+    : word.replace(/(?<=\w{3})(es|s|ed|ing)$/u, "");
 
 const wordsOf = (text: string) =>
-  (text.match(/[A-Za-z]+/g) ?? [])
-    .flatMap((word) => word.split(/(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/))
+  (text.match(/[A-Za-z]+/gu) ?? [])
+    .flatMap((word) => word.split(/(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/u))
     .map((word) => word.toLowerCase());
 
 const contentOf = (comment: Comment) =>
   comment.value
     .split("\n")
-    .map((line) => line.replace(/^\s*\*?\s?/, "").trim())
+    .map((line) => line.replace(/^\s*\*?\s?/u, "").trim())
     .filter((line) => line !== "" && line !== "*");
 
 /** Line comments on consecutive lines read as one. */
@@ -59,7 +59,7 @@ const groupsOf = (comments: ReadonlyArray<Comment>, text: string) => {
       last !== undefined &&
       last.type === "Line" &&
       comment.type === "Line" &&
-      /^[^\S\n]*\n[^\S\n]*$/.test(text.slice(last.end, comment.start));
+      /^[^\S\n]*\n[^\S\n]*$/u.test(text.slice(last.end, comment.start));
 
     if (adjacent) groups.at(-1)?.push(comment);
     else groups.push([comment]);
@@ -71,7 +71,7 @@ const groupsOf = (comments: ReadonlyArray<Comment>, text: string) => {
 /** The code a comment is about: the rest of its own line when it trails code, the next line of code otherwise. */
 const describedCode = (text: string, start: number, end: number) => {
   const lineStart = text.lastIndexOf("\n", start - 1) + 1;
-  const before = text.slice(lineStart, start).replace(/[\s{]/g, "");
+  const before = text.slice(lineStart, start).replace(/[\s{]/gu, "");
 
   if (before !== "") return text.slice(lineStart, start);
 

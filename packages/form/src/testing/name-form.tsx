@@ -7,7 +7,9 @@ const Name = Schema.Struct({
   name: Schema.String.check(Schema.isNonEmpty({ message: "Name is required" })),
 });
 
-const ignore = () => {};
+function ignore(): void {
+  // Submits nowhere: the tests that leave out `onSubmit` check the form, not what it sends.
+}
 
 export function NameForm({
   onSubmit = ignore,

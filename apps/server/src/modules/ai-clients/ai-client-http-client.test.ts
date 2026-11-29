@@ -59,13 +59,15 @@ it("lets public addresses written in the URL through to the connection", async (
     );
 
     expect(Exit.isFailure(exit) ? String(exit.cause) : "", address).not.toMatch(
-      /not a public address/,
+      /not a public address/u,
     );
   }
 });
 
 it("refuses a host that resolves to this machine", async () => {
-  expect(await refusalOf(`http://localhost:${port}/document`)).toMatch(/not a public address/);
+  await expect(refusalOf(`http://localhost:${port}/document`)).resolves.toMatch(
+    /not a public address/u,
+  );
 });
 
 it("refuses private, loopback, and special-use addresses written in the URL, without connecting", async () => {
@@ -85,7 +87,9 @@ it("refuses private, loopback, and special-use addresses written in the URL, wit
   ];
 
   for (const address of addresses) {
-    expect(await refusalOf(`https://${address}/document`), address).toMatch(/not a public address/);
+    await expect(refusalOf(`https://${address}/document`), address).resolves.toMatch(
+      /not a public address/u,
+    );
   }
 });
 
@@ -93,7 +97,9 @@ it("reaches this machine when loopback AI Clients are allowed, but still no priv
   const exit = await get(`http://localhost:${port}/document`, true);
 
   expect(Exit.isSuccess(exit) && exit.value.status).toBe(200);
-  expect(await refusalOf("https://10.0.0.1/document", true)).toMatch(/not a public address/);
+  await expect(refusalOf("https://10.0.0.1/document", true)).resolves.toMatch(
+    /not a public address/u,
+  );
 });
 
 it("follows no redirect", async () => {

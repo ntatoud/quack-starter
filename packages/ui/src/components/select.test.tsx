@@ -13,13 +13,15 @@ import {
 } from "@quack/ui/components/select";
 import { elementOf } from "@quack/ui/testing/dom";
 
+type OnValueChange = (value: string | null) => void;
+
 const roles = [
   { value: "admin", label: "Admin" },
   { value: "member", label: "Member" },
   { value: "guest", label: "Guest" },
 ];
 
-const setup = (onValueChange = vi.fn()) =>
+const setup = (onValueChange = vi.fn<OnValueChange>()) =>
   render(
     <Select items={roles} placeholder="Pick a role" onValueChange={onValueChange}>
       <SelectTrigger aria-label="Role">
@@ -37,7 +39,7 @@ const setup = (onValueChange = vi.fn()) =>
 
 const trigger = () => page.getByRole("combobox", { name: "Role" });
 
-describe("Select", () => {
+describe("the Select", () => {
   it("opens a list as wide as its trigger in a Field, not as the page", async () => {
     await page.viewport(1280, 800);
     await render(
@@ -84,7 +86,7 @@ describe("Select", () => {
   });
 
   it("shows its placeholder, then the label of the option chosen with the keyboard", async () => {
-    const onValueChange = vi.fn();
+    const onValueChange = vi.fn<OnValueChange>();
     await setup(onValueChange);
     await expect.element(trigger()).toHaveTextContent("Pick a role");
 

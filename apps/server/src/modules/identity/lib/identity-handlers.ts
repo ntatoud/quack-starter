@@ -18,8 +18,7 @@ export const IdentityHandlers = HttpApiBuilder.group(
         yield* passwordChanges.change(
           currentUser.id,
           yield* HttpApiBuilder.securityDecode(sessionCookie),
-          payload.currentPassword,
-          payload.newPassword,
+          payload,
         );
       }),
     });

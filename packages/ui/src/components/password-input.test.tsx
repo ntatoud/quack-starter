@@ -23,7 +23,7 @@ const setup = () =>
 const input = () => page.getByLabelText("Password", { exact: true });
 const toggle = () => page.getByRole("button", { name: "Show password" });
 
-describe("PasswordInput", () => {
+describe("the PasswordInput", () => {
   it("hides the password until its toggle shows it, and says which it does", async () => {
     await setup();
     await userEvent.type(input(), "hunter2");

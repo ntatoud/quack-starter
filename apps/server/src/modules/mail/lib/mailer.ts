@@ -14,6 +14,6 @@ export class Mailer extends Context.Service<
      * Returns before the mail goes out, and never fails: a mail that could not be sent is logged and lost,
      * so the person asks for it again.
      */
-    send(mail: Mail): Effect.Effect<void>;
+    readonly send: (mail: Mail) => Effect.Effect<void>;
   }
 >()("@quack/server/mail/Mailer") {}

@@ -23,7 +23,7 @@ const defectOf = <Id extends string, Groups extends HttpApiGroup.Constraint>(
     return Exit.isFailure(exit) ? Cause.pretty(exit.cause) : "";
   });
 
-describe("deriveTools", () => {
+describe("deriveTools()", () => {
   it.effect("derives one tool per endpoint of the Api that opts in, named <group>_<endpoint>", () =>
     Effect.gen(function* () {
       const tools = yield* deriveTools(Api);

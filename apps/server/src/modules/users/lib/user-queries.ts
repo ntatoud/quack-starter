@@ -24,7 +24,7 @@ const UserPage = Schema.Struct({ items: Schema.Array(User), total: Schema.Int })
 const byStorableId = <A, E>(id: UserId, query: Effect.Effect<A, E>, none: A): Effect.Effect<A> =>
   isStorableId(id) ? Effect.orDie(query) : Effect.succeed(none);
 
-const escapeLike = (text: string) => text.replaceAll(/[\\%_]/g, "\\$&");
+const escapeLike = (text: string) => text.replaceAll(/[\\%_]/gu, "\\$&");
 
 type UsersWithProfiles = ExpressionBuilder<Tables, "users" | "userProfiles">;
 

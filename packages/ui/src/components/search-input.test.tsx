@@ -12,7 +12,7 @@ const searchbox = () => page.getByRole("searchbox", { name: "Search users" });
 const clear = () => page.getByRole("button", { name: "Clear search" });
 
 const setup = async (props: { defaultValue?: string; delay?: number } = {}) => {
-  const onSearch = vi.fn();
+  const onSearch = vi.fn<(search: string) => void>();
 
   const screen = await render(
     <SearchInput aria-label="Search users" delay={delay} onSearch={onSearch} {...props} />,
@@ -23,7 +23,7 @@ const setup = async (props: { defaultValue?: string; delay?: number } = {}) => {
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-describe("SearchInput", () => {
+describe("the SearchInput", () => {
   it("searches once, with the text trimmed, when the typing pauses", async () => {
     const { onSearch } = await setup();
 
@@ -113,7 +113,7 @@ describe("SearchInput", () => {
   });
 
   it("shows a new defaultValue and the Clear button that goes with it", async () => {
-    const onSearch = vi.fn();
+    const onSearch = vi.fn<(search: string) => void>();
 
     const screen = await render(
       <SearchInput aria-label="Search users" onSearch={onSearch} defaultValue="" />,

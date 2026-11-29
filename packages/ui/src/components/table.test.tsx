@@ -5,7 +5,7 @@ import { Table, TableBody, TableCell, TableRow } from "@quack/ui/components/tabl
 
 import { render } from "vitest-browser-react";
 
-describe("TableCell", () => {
+describe("the TableCell", () => {
   it("wraps its text, and mutes it, on demand", async () => {
     await render(
       <Table>

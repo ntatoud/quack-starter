@@ -13,8 +13,8 @@ const data: ReadonlyArray<Row> = [{ email: "ada@example.com", tags: "vip", amoun
 /** A table whose headers sort by `sorted`, and open their filter through `openFilter`. */
 const headers = ({
   sorted,
-  onSort = vi.fn(),
-  openFilter = vi.fn(),
+  onSort = vi.fn<(column: string, direction: "asc" | "desc") => void>(),
+  openFilter = vi.fn<(key: string) => void>(),
 }: {
   sorted: "asc" | "desc" | undefined;
   onSort?: (column: string, direction: "asc" | "desc") => void;
@@ -45,9 +45,9 @@ const email: DataTableColumn<Row> = {
 };
 
 const setup = async () => {
-  const onSort = vi.fn();
+  const onSort = vi.fn<(column: string, direction: "asc" | "desc") => void>();
 
-  const openFilter = vi.fn(() =>
+  const openFilter = vi.fn<(key: string) => void>(() =>
     elementOf(HTMLInputElement, document.getElementById("filter")).focus(),
   );
 
@@ -56,7 +56,7 @@ const setup = async () => {
   return { onSort, openFilter, trigger: headerButton("Email") };
 };
 
-describe("DataTable column header", () => {
+describe("the DataTable column header", () => {
   it("sorts the other way, and gives the focus back to the header", async () => {
     const { onSort, openFilter, trigger } = await setup();
 
@@ -93,7 +93,7 @@ describe("DataTable column header", () => {
   });
 
   it("opens the filter at once from a column that does not sort, with no menu", async () => {
-    const openFilter = vi.fn();
+    const openFilter = vi.fn<(key: string) => void>();
     await renderTable(headers({ sorted: undefined, openFilter }), [
       { id: "tags", accessorKey: "tags", title: "Tags", filter: "tags" },
     ]);

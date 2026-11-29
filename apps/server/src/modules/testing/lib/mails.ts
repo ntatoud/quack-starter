@@ -27,7 +27,10 @@ export const mailedTokenOf = Effect.fn("mailedTokenOf")(function* (
   nth = 1,
 ) {
   const mails = yield* mailsTo(email, nth);
-  const token = new RegExp(`${pathname}\\?token=([\\w-]+)`).exec(mails.at(-1)?.text ?? "")?.[1];
+
+  const token = new RegExp(`${pathname}\\?token=([\\w-]+)`, "u").exec(
+    mails.at(-1)?.text ?? "",
+  )?.[1];
 
   return token ?? (yield* Effect.die(`no link to ${pathname} was mailed to ${email}`));
 });

@@ -502,7 +502,7 @@ it.effect(
       assert.strictEqual(url.searchParams.get("state"), "xyz 123");
       assert.strictEqual(url.searchParams.get("iss"), publicOrigin);
       assert.isNull(url.searchParams.get("error"));
-      assert.match(url.searchParams.get("code") ?? "", /^[A-Za-z0-9_-]{43}$/);
+      assert.match(url.searchParams.get("code") ?? "", /^[A-Za-z0-9_-]{43}$/u);
     }).pipe(withApi()),
 );
 
@@ -1463,11 +1463,11 @@ it.effect("refuses to change a Grant of another User, an expired one, or an unkn
 /** "ok" when the token endpoint answers tokens, "refused" when it answers `invalid_grant`, the error otherwise. */
 const answerOf = (
   payload: TokenRequestParams,
-  received: (tokens: Effect.Success<ReturnType<typeof token>>) => void = () => {},
+  received?: (tokens: Effect.Success<ReturnType<typeof token>>) => void,
 ) =>
   token(payload).pipe(
     Effect.map((tokens) => {
-      received(tokens);
+      received?.(tokens);
 
       return "ok";
     }),

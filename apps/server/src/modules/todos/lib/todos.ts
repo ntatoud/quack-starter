@@ -27,10 +27,10 @@ const OwnedTodo = Schema.Struct({ ownerId: UserId, id: TodoId });
 export class Todos extends Context.Service<
   Todos,
   {
-    list(ownerId: UserId): Effect.Effect<ReadonlyArray<Todo>>;
-    create(ownerId: UserId, title: TodoTitle): Effect.Effect<Todo>;
-    complete(ownerId: UserId, id: TodoId): Effect.Effect<Todo, TodoNotFound>;
-    remove(ownerId: UserId, id: TodoId): Effect.Effect<void, TodoNotFound>;
+    readonly list: (ownerId: UserId) => Effect.Effect<ReadonlyArray<Todo>>;
+    readonly create: (ownerId: UserId, title: TodoTitle) => Effect.Effect<Todo>;
+    readonly complete: (ownerId: UserId, id: TodoId) => Effect.Effect<Todo, TodoNotFound>;
+    readonly remove: (ownerId: UserId, id: TodoId) => Effect.Effect<void, TodoNotFound>;
   }
 >()("@quack/server/todos/Todos") {
   static readonly layer = Layer.effect(

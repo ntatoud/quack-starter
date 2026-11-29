@@ -30,7 +30,7 @@ export type GroupProcedures<Group extends HttpApiGroup.Constraint, ER> = {
   Record<string, HttpApiEndpoint.ConstraintRequest>
 >
   ? { readonly [Name in keyof Endpoints]: EndpointProcedure<Endpoints[Name], ER> }
-  : {});
+  : unknown);
 
 export type HttpApiProcedures<Groups extends HttpApiGroup.Constraint, ER = never> = {
   readonly [

@@ -3,7 +3,7 @@ import { Duration } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 import { emailChangeConfirmation } from "#/templates/email-change-confirmation.tsx";
 
-describe("emailChangeConfirmation", () => {
+describe("emailChangeConfirmation()", () => {
   it("links to the confirmation of the email change, in the html and the text", async () => {
     const url = "https://quack.test/confirm-email?token=email-change-token-1";
 

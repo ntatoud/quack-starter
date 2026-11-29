@@ -2,8 +2,8 @@ import type { QueryObserverResult } from "@tanstack/react-query";
 import { Data, Option } from "effect";
 
 export type UiState<A, E> = Data.TaggedEnum<{
-  Idle: {};
-  Pending: {};
+  Idle: object;
+  Pending: object;
   Error: { readonly error: E };
   /** A refresh that fails keeps the data already loaded: it shows with the error, not instead of it. */
   Success: { readonly data: A; readonly refreshError: Option.Option<E> };

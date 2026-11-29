@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import type { MachineContext } from "xstate";
 import { createFSM } from "xstate/fsm";
 import { adjacencyMapToArray, getAdjacencyMap } from "xstate/graph";
 
@@ -6,7 +7,7 @@ import { coveringWalks, takesEvent } from "#/modules/testing/index.ts";
 
 type Event = { readonly type: "open" } | { readonly type: "close" } | { readonly type: "lock" };
 
-const door = createFSM<{}, Event>({
+const door = createFSM<MachineContext, Event>({
   initial: "closed",
   states: {
     closed: { on: { open: { target: "opened" }, lock: { target: "locked" } } },
@@ -23,7 +24,7 @@ const adjacency = getAdjacencyMap(door, {
   serializeState: keyOf,
 });
 
-describe("coveringWalks", () => {
+describe("coveringWalks()", () => {
   const walks = coveringWalks(adjacency, door.initialState, keyOf);
 
   it("takes every transition, each walk from the initial state", () => {
@@ -53,7 +54,7 @@ describe("coveringWalks", () => {
   });
 });
 
-describe("takesEvent", () => {
+describe("takesEvent()", () => {
   it("leaves out the events a state does not take, which the FSM would answer with itself", () => {
     expect(
       adjacencyMapToArray(adjacency).map(({ state, event }) => `${state.value} ${event.type}`),

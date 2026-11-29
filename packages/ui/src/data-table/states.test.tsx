@@ -10,7 +10,7 @@ import {
 
 import { render } from "vitest-browser-react";
 
-describe("DataTableLoadingState", () => {
+describe("the DataTableLoadingState", () => {
   it("says it is loading, for the live region of its table, and hides its skeleton lines from assistive tech", async () => {
     await render(<DataTableLoadingState rows={2} />);
 
@@ -21,7 +21,7 @@ describe("DataTableLoadingState", () => {
   });
 });
 
-describe("DataTableLoadingState, many rows", () => {
+describe("the DataTableLoadingState, many rows", () => {
   it("fades its lines no further than half", async () => {
     await render(<DataTableLoadingState rows={10} />);
     await expect.element(page.getByText("Loading…")).toBeInTheDocument();
@@ -36,7 +36,7 @@ describe("DataTableLoadingState, many rows", () => {
   });
 });
 
-describe("DataTableEmptyState", () => {
+describe("the DataTableEmptyState", () => {
   it("says there is no data, or what the app says instead", async () => {
     const screen = await render(<DataTableEmptyState />);
     await expect.element(page.getByText("No data")).toBeVisible();
@@ -47,7 +47,7 @@ describe("DataTableEmptyState", () => {
   });
 
   it("says nothing matches a search or a filter, and offers to clear them", async () => {
-    const onReset = vi.fn();
+    const onReset = vi.fn<() => void>();
     const screen = await render(<DataTableEmptyState searchTerm="ada" onReset={onReset} />);
     await expect.element(page.getByText("No results for “ada”")).toBeVisible();
 
@@ -59,9 +59,9 @@ describe("DataTableEmptyState", () => {
   });
 });
 
-describe("DataTableErrorState", () => {
+describe("the DataTableErrorState", () => {
   it("alerts, retries, and keeps the focus on the retry while it runs", async () => {
-    const retry = vi.fn();
+    const retry = vi.fn<() => void>();
     const screen = await render(<DataTableErrorState retry={retry} />);
     await expect.element(page.getByRole("alert")).toHaveTextContent("Something went wrong");
 
@@ -76,9 +76,9 @@ describe("DataTableErrorState", () => {
   });
 });
 
-describe("DataTableErrorState, failing again", () => {
+describe("the DataTableErrorState, failing again", () => {
   it("reads the alert again, and leaves the focus on Try again", async () => {
-    const retry = vi.fn();
+    const retry = vi.fn<() => void>();
     const screen = await render(<DataTableErrorState retry={retry} failure={1} />);
     const button = page.getByRole("button", { name: "Try again" });
     await button.click();
@@ -100,11 +100,11 @@ const loadMore = (
   props: Omit<React.ComponentProps<typeof DataTableLoadMore>, "onLoadMore"> & {
     onLoadMore?: () => void;
   },
-) => <DataTableLoadMore onLoadMore={() => {}} {...props} />;
+) => <DataTableLoadMore onLoadMore={vi.fn<() => void>()} {...props} />;
 
-describe("DataTableLoadMore", () => {
+describe("the DataTableLoadMore", () => {
   it("says how many rows are loaded, and keeps the focus while the next batch loads", async () => {
-    const onLoadMore = vi.fn();
+    const onLoadMore = vi.fn<() => void>();
 
     const screen = await render(loadMore({ loaded: 10, total: 30, hasMore: true, onLoadMore }));
 

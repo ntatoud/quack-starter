@@ -13,9 +13,9 @@ export class CsrfTokens extends Context.Service<
   CsrfTokens,
   {
     readonly ofSession: Effect.Effect<string, never, HttpServerRequest.HttpServerRequest>;
-    verify(
+    readonly verify: (
       received: string,
-    ): Effect.Effect<void, InvalidCsrfToken, HttpServerRequest.HttpServerRequest>;
+    ) => Effect.Effect<void, InvalidCsrfToken, HttpServerRequest.HttpServerRequest>;
   }
 >()("@quack/server/ai-clients/CsrfTokens") {
   static readonly layer = Layer.effect(

@@ -124,7 +124,7 @@ describe("the sidebar of the app", () => {
 
     await page.getByRole("link", { name: "Todos" }).click({ button: "right" });
 
-    expect(page.getByRole("menuitem", { name: /^Move/ }).elements()).toEqual([]);
+    expect(page.getByRole("menuitem", { name: /^Move/u }).elements()).toEqual([]);
   });
 });
 

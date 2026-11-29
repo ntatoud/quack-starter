@@ -75,7 +75,7 @@ describe("the Profile settings page", () => {
     await expect.element(form.country).toHaveValue("United Kingdom");
     await expect.element(form.avatarUrl).toHaveValue("");
     await expect.element(form.avatarUrl).toBeDisabled();
-    await expect.element(form.avatarUrl).toHaveAccessibleDescription(/Not available yet/);
+    await expect.element(form.avatarUrl).toHaveAccessibleDescription(/Not available yet/u);
   });
 
   it("asks for the name only when there is no Profile yet, and sends nothing", async () => {
@@ -84,8 +84,8 @@ describe("the Profile settings page", () => {
     await form.save.click();
 
     await expect.element(form.firstName).toHaveFocus();
-    await expect.element(form.firstName).toHaveAccessibleDescription(/Name is required$/);
-    await expect.element(form.lastName).toHaveAccessibleDescription(/Name is required$/);
+    await expect.element(form.firstName).toHaveAccessibleDescription(/Name is required$/u);
+    await expect.element(form.lastName).toHaveAccessibleDescription(/Name is required$/u);
     await expect.element(form.team).not.toHaveAttribute("aria-invalid", "true");
     await expect.element(form.country).toBeValid();
     await expect.element(form.jobTitle).toBeValid();

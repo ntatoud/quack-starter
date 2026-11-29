@@ -6,7 +6,7 @@ import { render } from "vitest-browser-react";
 import { Switch } from "@quack/ui/components/switch";
 import { slot } from "@quack/ui/testing/dom";
 
-describe("Switch", () => {
+describe("the Switch", () => {
   it("follows the switch pattern", async () => {
     const screen = await render(<Switch aria-label="Notifications" />);
 
@@ -14,7 +14,9 @@ describe("Switch", () => {
   });
 
   it("toggles on Space and on a click, and reports each change", async () => {
-    const onCheckedChange = vi.fn();
+    const onCheckedChange =
+      vi.fn<NonNullable<React.ComponentProps<typeof Switch>["onCheckedChange"]>>();
+
     await render(<Switch aria-label="Notifications" onCheckedChange={onCheckedChange} />);
     const control = page.getByRole("switch", { name: "Notifications" });
 

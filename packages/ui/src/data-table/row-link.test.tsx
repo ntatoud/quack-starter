@@ -86,7 +86,7 @@ function People({
 }
 
 const setup = async (props: { pinned?: ReadonlyArray<string>; selectable?: boolean } = {}) => {
-  const onAction = vi.fn();
+  const onAction = vi.fn<(id: string) => void>();
   await render(<People onAction={onAction} {...props} />);
   await expect.element(page.getByText("Alan Turing", { exact: true })).toBeVisible();
 
@@ -106,7 +106,7 @@ afterEach(() => {
   history.replaceState(null, "", location.pathname + location.search);
 });
 
-describe("DataTable with rowLink", () => {
+describe("the DataTable with rowLink", () => {
   it("links each row once for assistive tech, by its accessible name", async () => {
     await setup({ selectable: true });
 

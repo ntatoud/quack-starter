@@ -58,7 +58,7 @@ const act = async (...steps: Array<Step>) => {
   expect(result.ok, result.error?.message).toBe(true);
 };
 
-describe("DataTable selection, for an agent", () => {
+describe("the DataTable selection, for an agent", () => {
   it("names every control of the selection, and offers the rows that can be selected", async () => {
     await render(<People />);
 
@@ -95,7 +95,7 @@ describe("DataTable selection, for an agent", () => {
     await expect.element(page.getByRole("checkbox", { name: "Select Grace" })).not.toBeChecked();
 
     await act({ ref: "Selection of People", action: "clear" });
-    await expect.element(page.getByRole("region", { name: /selected/ })).not.toBeInTheDocument();
+    await expect.element(page.getByRole("region", { name: /selected/u })).not.toBeInTheDocument();
   });
 
   it("does not select a row that cannot be", async () => {
@@ -103,7 +103,7 @@ describe("DataTable selection, for an agent", () => {
 
     await act({ ref: "Selection of People", action: "toggle", args: ["p-3"] });
     await expect.element(page.getByRole("checkbox", { name: "Select Grace" })).not.toBeChecked();
-    expect(page.getByRole("region", { name: /selected/ }).elements()).toHaveLength(0);
+    expect(page.getByRole("region", { name: /selected/u }).elements()).toHaveLength(0);
   });
 
   it("sets the box of a row to what it already is without toggling it", async () => {

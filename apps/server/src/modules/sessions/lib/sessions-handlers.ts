@@ -19,12 +19,7 @@ export const SessionsHandlers = HttpApiBuilder.group(
 
     return handlers.handleAll({
       signUp: Effect.fn(function* ({ payload }) {
-        const { user, session } = yield* sessions.signUp(
-          payload.email,
-          payload.password,
-          payload.timeZone,
-          yield* clientIp,
-        );
+        const { user, session } = yield* sessions.signUp(payload, yield* clientIp);
 
         yield* cookie.set(session);
 

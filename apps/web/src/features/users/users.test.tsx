@@ -137,7 +137,8 @@ describe("the Users page", () => {
   const ninePages = () => {
     const api = twoPages();
     api.overrides.list = async (request) => {
-      const { items } = (await (await api.answer.list(request)).json()) as { items: unknown };
+      const response = await api.answer.list(request);
+      const { items } = (await response.json()) as { items: unknown };
 
       return Response.json({ items, total: defaultPageSize * 9 });
     };
@@ -204,7 +205,7 @@ describe("the Users page", () => {
     const other = page.getByRole("row").filter({ hasText: "user-2@quack.dev" });
     await expect.element(other.getByRole("cell", { name: "User" })).toBeVisible();
     expect(page.getByRole("row").elements()).toHaveLength(defaultPageSize + 1);
-    await expect.element(page.getByText(/^Page 1 of 2,/)).toBeVisible();
+    await expect.element(page.getByText(/^Page 1 of 2,/u)).toBeVisible();
   });
 
   it("links to each page by its number, and marks the current one", async () => {
@@ -247,7 +248,7 @@ describe("the Users page", () => {
     await open("/admin/users?page=2", api);
 
     await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
-    await expect.element(page.getByText(/^Page 2 of 2,/)).toBeVisible();
+    await expect.element(page.getByText(/^Page 2 of 2,/u)).toBeVisible();
     expect(queryOf(api)?.get("page")).toBe("2");
     expect(queryOf(api)?.get("pageSize")).toBe(String(defaultPageSize));
   });
@@ -276,7 +277,7 @@ describe("the Users page", () => {
 
     await next().click();
 
-    await expect.element(page.getByText(/^Page 2 of 2,/)).toBeVisible();
+    await expect.element(page.getByText(/^Page 2 of 2,/u)).toBeVisible();
     await expect.element(page.getByText("user-1@quack.dev")).toBeVisible();
     expect(said()).toEqual([]);
     const body = page.getByRole("table").element().querySelector("tbody");
@@ -290,7 +291,7 @@ describe("the Users page", () => {
     await open("/admin/users?page=abc", twoPages());
 
     await expect.element(page.getByText("user-1@quack.dev")).toBeVisible();
-    await expect.element(page.getByText(/^Page 1 of 2,/)).toBeVisible();
+    await expect.element(page.getByText(/^Page 1 of 2,/u)).toBeVisible();
     expect(currentPages()).toEqual(["Page 1"]);
   });
 
@@ -348,7 +349,7 @@ describe("the Users page", () => {
     expect(footer.scrollWidth).toBe(footer.clientWidth);
 
     const summary = page
-      .getByText(/^Page 5 of 9,/)
+      .getByText(/^Page 5 of 9,/u)
       .element()
       .getBoundingClientRect();
 
@@ -360,7 +361,7 @@ describe("the Users page", () => {
     await expect.element(next()).toBeVisible();
 
     const summary = page
-      .getByText(/^Page 5 of 9,/)
+      .getByText(/^Page 5 of 9,/u)
       .element()
       .getBoundingClientRect();
 
@@ -477,7 +478,7 @@ describe("the Users page", () => {
       "User-7",
     );
 
-    await expect.element(page.getByText(/^Page 1 of 1,/)).toBeVisible();
+    await expect.element(page.getByText(/^Page 1 of 1,/u)).toBeVisible();
     expect(api.sent("list")).toHaveLength(before + 1);
     expect(lastQuery(api)?.get("search")).toBe("User-7");
     expect(lastQuery(api)?.get("page")).toBe("1");
@@ -589,7 +590,7 @@ describe("the Users page", () => {
 
     await expect.poll(() => router.state.location.search).toEqual({ role: "admin" });
     await expect.element(page.getByRole("button", { name: "Role: Admin" })).toBeVisible();
-    await expect.element(page.getByText(/^Page 1 of 1,/)).toBeVisible();
+    await expect.element(page.getByText(/^Page 1 of 1,/u)).toBeVisible();
     expect(lastQuery(api)?.get("role")).toBe("admin");
     expect(lastQuery(api)?.get("page")).toBe("1");
   });
@@ -854,7 +855,7 @@ describe("the page of a User", () => {
       .element(page.getByRole("heading", { name: "Ada Lovelace", level: 1 }))
       .toBeVisible();
     expect(api.sent("get").map(({ url }) => url.pathname)).toEqual(["/api/users/user-ada"]);
-    await expect.poll(() => document.title).toMatch(/^Ada Lovelace/);
+    await expect.poll(() => document.title).toMatch(/^Ada Lovelace/u);
   });
 
   it("says it is loading while the User is on its way", async () => {
@@ -892,7 +893,7 @@ describe("the page of a User", () => {
   it("says a User who has not onboarded has no Profile yet", async () => {
     await openUser(usersApi({ ...ada, profile: null, onboardedAt: null }));
 
-    await expect.element(page.getByText(/No profile yet/)).toBeVisible();
+    await expect.element(page.getByText(/No profile yet/u)).toBeVisible();
     expect(detailOf("Onboarded")).toBe("Not yet");
     await expect.element(userHeading("ada@quack.dev")).toBeVisible();
     expect(page.getByRole("term").filter({ hasText: "Team" }).elements()).toHaveLength(0);
@@ -963,7 +964,7 @@ describe("the page of a User", () => {
     await openUser(usersApi({ ...ada, status: "invited" }));
 
     await expect.element(page.getByRole("button", { name: "Remove admin" })).toBeVisible();
-    expect(page.getByRole("button", { name: /Suspend|Reactivate/ }).elements()).toHaveLength(0);
+    expect(page.getByRole("button", { name: /Suspend|Reactivate/u }).elements()).toHaveLength(0);
   });
 
   it("offers no change to the Admin looking at their own page", async () => {
@@ -1075,7 +1076,7 @@ describe("the page of a User", () => {
 
     await page.getByRole("button", { name: "Delete" }).click();
     const dialog = page.getByRole("alertdialog", { name: "Delete Ada Lovelace?" });
-    await expect.element(dialog.getByText(/cannot be undone/)).toBeVisible();
+    await expect.element(dialog.getByText(/cannot be undone/u)).toBeVisible();
     expect(api.sent("remove")).toHaveLength(0);
     await dialog.getByRole("button", { name: "Delete user" }).click();
 

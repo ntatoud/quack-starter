@@ -37,22 +37,22 @@ const emailChangeModel = setup({
     context: types<Context>(),
     events: {
       /** With the current password and an email no User has. */
-      request: types<{}>(),
-      requestWithWrongPassword: types<{}>(),
+      request: types<undefined>(),
+      requestWithWrongPassword: types<undefined>(),
       /** With the email of another User. */
-      requestTakenEmail: types<{}>(),
-      cancel: types<{}>(),
+      requestTakenEmail: types<undefined>(),
+      cancel: types<undefined>(),
       /** With the last link mailed. */
-      confirm: types<{}>(),
+      confirm: types<undefined>(),
       /** With the link the last one replaced. */
-      confirmReplacedLink: types<{}>(),
+      confirmReplacedLink: types<undefined>(),
       /** Another User signs up with the pending new email. */
-      takeNewEmail: types<{}>(),
+      takeNewEmail: types<undefined>(),
       /** The link's 24 hours pass, far within a Session's 30 days. */
-      waitADay: types<{}>(),
+      waitADay: types<undefined>(),
       /** With the User's current email. */
-      signIn: types<{}>(),
-      signInWithFormerEmail: types<{}>(),
+      signIn: types<undefined>(),
+      signInWithFormerEmail: types<undefined>(),
     },
   },
 }).createFSM({

@@ -115,9 +115,9 @@ it.effect("mails the link to the new email, and a notice to the old one", () =>
 
     const [confirmation] = yield* mailsTo(newEmail, 1);
     const [notice] = yield* mailsTo(user.email, 1);
-    assert.match(confirmation?.html ?? "", /https:\/\/quack\.test\/confirm-email\?token=/);
-    assert.match(confirmation?.text ?? "", /lasts 24 hours/);
-    assert.notMatch(notice?.text ?? "", /confirm-email/);
+    assert.match(confirmation?.html ?? "", /https:\/\/quack\.test\/confirm-email\?token=/u);
+    assert.match(confirmation?.text ?? "", /lasts 24 hours/u);
+    assert.notMatch(notice?.text ?? "", /confirm-email/u);
     assert.include(notice?.text ?? "", `${newEmail.at(0)}***@example.com`);
   }).pipe(withApi()),
 );
@@ -257,7 +257,7 @@ it.effect("fails with ExpiredLink for a token it never gave, or one of a Passwor
   Effect.gen(function* () {
     const { user, client } = yield* aSignedInUser;
     const links = yield* LinkTokens;
-    const resetUrl = yield* links.issue(user.id, "password_reset", "/reset-password");
+    const resetUrl = yield* links.issue(user.id, { purpose: "password_reset" }, "/reset-password");
 
     const unknown = yield* confirmChange(client, "not-a-token").pipe(Effect.flip);
 

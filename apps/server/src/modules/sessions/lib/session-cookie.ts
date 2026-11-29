@@ -10,7 +10,9 @@ import type { OpenedSession } from "#/modules/sessions/lib/sessions.ts";
 export class SessionCookie extends Context.Service<
   SessionCookie,
   {
-    set(session: OpenedSession): Effect.Effect<void, never, HttpServerRequest.HttpServerRequest>;
+    readonly set: (
+      session: OpenedSession,
+    ) => Effect.Effect<void, never, HttpServerRequest.HttpServerRequest>;
     readonly clear: Effect.Effect<void, never, HttpServerRequest.HttpServerRequest>;
   }
 >()("@quack/server/sessions/SessionCookie") {

@@ -79,7 +79,7 @@ const expectState = (state: State) =>
     .element(page.getByRole("status", { name: "State" }))
     .toHaveTextContent(JSON.stringify(state));
 
-describe("DataTableColumnVisibility", () => {
+describe("the DataTableColumnVisibility", () => {
   it("hides a column in the state, on the same page, a group with its last column, and never the last column shown", async () => {
     await render(<Products />);
 

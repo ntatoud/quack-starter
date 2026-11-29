@@ -224,7 +224,9 @@ export const deriveTools = <Id extends string, Groups extends HttpApiGroup.Const
     const tools: Array<DerivedTool> = [];
     const problems: Array<string> = [];
     HttpApi.reflect(api, {
-      onGroup: () => {},
+      onGroup: () => {
+        // A group stands for no tool: only its endpoints do.
+      },
       onEndpoint: (endpoint) => {
         if (Option.isNone(Context.getOption(endpoint.mergedAnnotations, McpTool))) return;
         Result.match(deriveTool(endpoint), {

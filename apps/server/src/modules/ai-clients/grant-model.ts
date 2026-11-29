@@ -27,14 +27,14 @@ const grantModel = setup({
     context: types<{ readonly answer: Answer }>(),
     events: {
       /** The User approves the AI Client, which exchanges the code for tokens. */
-      approve: types<{}>(),
-      refresh: types<{}>(),
+      approve: types<undefined>(),
+      refresh: types<undefined>(),
       /** The AI Client presents the refresh token it last traded. */
-      replay: types<{}>(),
+      replay: types<undefined>(),
       /** The User revokes the Grant in their settings. */
-      revoke: types<{}>(),
+      revoke: types<undefined>(),
       /** The Grant's 30 days pass. */
-      expire: types<{}>(),
+      expire: types<undefined>(),
     },
   },
   // Once one state declares its context, a transition may target only the states declared here.

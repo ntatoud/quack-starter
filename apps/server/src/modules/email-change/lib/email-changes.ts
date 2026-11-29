@@ -21,14 +21,14 @@ export class EmailChanges extends Context.Service<
      * Mails a link to `newEmail`, in place of the User's earlier one, and a notice to their current email. The
      * email stays the same until the link is opened.
      */
-    request(
+    readonly request: (
       userId: UserId,
       newEmail: Email,
       password: Password,
-    ): Effect.Effect<void, WrongPassword | EmailAlreadyTaken | TooManyAttempts>;
-    cancel(userId: UserId): Effect.Effect<void>;
+    ) => Effect.Effect<void, WrongPassword | EmailAlreadyTaken | TooManyAttempts>;
+    readonly cancel: (userId: UserId) => Effect.Effect<void>;
     /** Makes the new email the User's. Their Sessions stay. */
-    confirm(token: string): Effect.Effect<void, ExpiredLink | EmailAlreadyTaken>;
+    readonly confirm: (token: string) => Effect.Effect<void, ExpiredLink | EmailAlreadyTaken>;
   }
 >()("@quack/server/email-change/EmailChanges") {
   static readonly layer = Layer.effect(
@@ -50,7 +50,11 @@ export class EmailChanges extends Context.Service<
           // The User's own email included: there would be nothing to change.
           if (yield* users.isEmailTaken(newEmail)) return yield* new EmailAlreadyTaken();
 
-          const url = yield* links.issue(userId, "email_change", "/confirm-email", newEmail);
+          const url = yield* links.issue(
+            userId,
+            { newEmail, purpose: "email_change" },
+            "/confirm-email",
+          );
 
           yield* sendTemplate(mailer, newEmail, async () => {
             const { emailChangeConfirmation } =

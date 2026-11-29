@@ -5,7 +5,7 @@ import { Mailer, MailerMemory, SentMails, sendTemplate } from "#/modules/mail/in
 
 const rendered = { subject: "Hello", html: "<p>Hello</p>", text: "Hello" };
 
-describe("sendTemplate", () => {
+describe("sendTemplate()", () => {
   it.effect("sends the rendered template to its recipient", () =>
     Effect.gen(function* () {
       yield* sendTemplate(yield* Mailer, "ada@example.com", async () => rendered);

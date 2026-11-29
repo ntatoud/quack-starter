@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
   type DataTableFilter,
@@ -75,6 +75,8 @@ const tableOf = async (
   };
 };
 
+const followLink = vi.fn<() => void>();
+
 const memoryStore = async (
   initial: State,
   {
@@ -96,7 +98,7 @@ const memoryStore = async (
     ...(addresses && {
       link: (next: (state: State) => State) => ({
         href: JSON.stringify(next(initial)),
-        onClick: () => {},
+        onClick: followLink,
       }),
     }),
   };
@@ -113,10 +115,10 @@ const memoryStore = async (
   };
 };
 
-describe("useDataTable", () => {
+describe("useDataTable()", () => {
   it("answers the sorting of the state, or the default", async () => {
-    expect((await memoryStore({})).table.sorting).toEqual(defaults);
-    expect((await memoryStore({ orderBy: "createdAt" })).table.sorting).toEqual({
+    await expect(memoryStore({})).resolves.toHaveProperty("table.sorting", defaults);
+    await expect(memoryStore({ orderBy: "createdAt" })).resolves.toHaveProperty("table.sorting", {
       column: "createdAt",
       direction: "asc",
     });
@@ -158,7 +160,7 @@ describe("useDataTable", () => {
     expect(JSON.parse(table.pageLink(1)?.href ?? "")).toEqual({
       status: "active",
     });
-    expect((await memoryStore({})).table.page).toBe(1);
+    await expect(memoryStore({})).resolves.toHaveProperty("table.page", 1);
   });
 
   it("has no page links without addresses, and goes to a page all the same", async () => {
@@ -234,8 +236,11 @@ describe("useDataTable", () => {
   });
 
   it("says whether the search or a filter narrows the rows, and resets them but the sorting", async () => {
-    expect((await memoryStore({ orderBy: "createdAt", page: 2 })).table.isFiltered).toBe(false);
-    expect((await memoryStore({ total: {} })).table.isFiltered).toBe(false);
+    await expect(memoryStore({ orderBy: "createdAt", page: 2 })).resolves.toHaveProperty(
+      "table.isFiltered",
+      false,
+    );
+    await expect(memoryStore({ total: {} })).resolves.toHaveProperty("table.isFiltered", false);
 
     const { table, updates } = await memoryStore({
       orderBy: "createdAt",
@@ -301,8 +306,8 @@ describe("useDataTable", () => {
 
 describe("useDataTable page size", () => {
   it("answers the size of the state, or the default", async () => {
-    expect((await memoryStore({})).table.pageSize).toBe(10);
-    expect((await memoryStore({ size: 25 })).table.pageSize).toBe(25);
+    await expect(memoryStore({})).resolves.toHaveProperty("table.pageSize", 10);
+    await expect(memoryStore({ size: 25 })).resolves.toHaveProperty("table.pageSize", 25);
   });
 
   it("changes the size and goes back to the first page, leaving the default out", async () => {
@@ -318,13 +323,18 @@ describe("useDataTable page size", () => {
 
 describe("useDataTable filtersKey", () => {
   it("changes with the search or a filter, not with the page, the sorting or the size", async () => {
-    const key = async (state: State) => (await memoryStore(state)).table.filtersKey;
+    const key = async (state: State) => {
+      const { table } = await memoryStore(state);
+
+      return table.filtersKey;
+    };
+
     const base = await key({ q: "ada", status: "active" });
 
-    expect(await key({ q: "ada", status: "active", page: 2, size: 50 })).toBe(base);
-    expect(await key({ q: "ada", status: "active", orderBy: "createdAt" })).toBe(base);
-    expect(await key({ q: "alan", status: "active" })).not.toBe(base);
-    expect(await key({ q: "ada", status: "invited" })).not.toBe(base);
+    await expect(key({ q: "ada", status: "active", page: 2, size: 50 })).resolves.toBe(base);
+    await expect(key({ q: "ada", status: "active", orderBy: "createdAt" })).resolves.toBe(base);
+    await expect(key({ q: "alan", status: "active" })).resolves.not.toBe(base);
+    await expect(key({ q: "ada", status: "invited" })).resolves.not.toBe(base);
   });
 });
 
@@ -359,11 +369,14 @@ describe("useDataTable history with a store that lags", () => {
   it("shows and hides columns in one history entry, though the store has not shown the first change yet", async () => {
     const { table, updates, land } = await laggingStore();
 
-    (await table()).setColumnVisible("name", false);
-    (await table()).setColumnVisible("total", false);
+    const first = await table();
+    first.setColumnVisible("name", false);
+    const second = await table();
+    second.setColumnVisible("total", false);
     land();
     await table();
-    (await table()).setColumnVisible("name", true);
+    const landed = await table();
+    landed.setColumnVisible("name", true);
 
     expect(updates).toEqual([
       { state: { hidden: ["name"] }, replace: false },
@@ -375,8 +388,10 @@ describe("useDataTable history with a store that lags", () => {
   it("pushes a column toggle that follows another change", async () => {
     const { table, updates } = await laggingStore();
 
-    (await table()).sort({ column: "createdAt", direction: "desc" });
-    (await table()).setColumnVisible("name", false);
+    const first = await table();
+    first.sort({ column: "createdAt", direction: "desc" });
+    const second = await table();
+    second.setColumnVisible("name", false);
 
     expect(updates.map((update) => update.replace)).toEqual([false, false]);
   });
@@ -448,9 +463,10 @@ describe("useDataTable history with a store that holds more than the table", () 
 
     const table = await tableOf(store);
 
-    (await table()).searchText("a");
-    (await table()).searchText("ad");
-    (await table()).searchText("ada");
+    for (const text of ["a", "ad", "ada"]) {
+      const rendered = await table();
+      rendered.searchText(text);
+    }
 
     expect(updates.map((update) => update.replace)).toEqual([false, true, true]);
     expect(updates.at(-1)?.state).toEqual({ userId: "7", q: "ada" });
@@ -500,15 +516,20 @@ describe("useDataTable sorting by a hidden column", () => {
 
 describe.each(["filtersKey", "rowsKey"] as const)("useDataTable %s and empty filters", (name) => {
   it("gives an empty filter the key of no filter", async () => {
-    const key = async (state: State) => (await memoryStore(state)).table[name];
+    const key = async (state: State) => {
+      const { table } = await memoryStore(state);
+
+      return table[name];
+    };
+
     const none = await key({});
 
-    expect(await key({ tags: [] })).toBe(none);
-    expect(await key({ total: {} })).toBe(none);
-    expect(await key({ status: "" })).toBe(none);
-    expect(await key({ weights: new Map() })).toBe(none);
-    expect(await key({ tags: ["vip"] })).not.toBe(none);
-    expect(await key({ status: "active" })).not.toBe(none);
+    await expect(key({ tags: [] })).resolves.toBe(none);
+    await expect(key({ total: {} })).resolves.toBe(none);
+    await expect(key({ status: "" })).resolves.toBe(none);
+    await expect(key({ weights: new Map() })).resolves.toBe(none);
+    await expect(key({ tags: ["vip"] })).resolves.not.toBe(none);
+    await expect(key({ status: "active" })).resolves.not.toBe(none);
   });
 });
 
@@ -524,10 +545,10 @@ describe("useDataTable pinned columns", () => {
       { state: { page: 2, pinned: ["createdAt"] }, replace: false },
       { state: { page: 2, pinned: ["createdAt", "name"] }, replace: true },
     ]);
-    expect((await memoryStore({ pinned: ["createdAt", "name"] })).table.pinnedColumns).toEqual([
-      "createdAt",
-      "name",
-    ]);
+    await expect(memoryStore({ pinned: ["createdAt", "name"] })).resolves.toHaveProperty(
+      "table.pinnedColumns",
+      ["createdAt", "name"],
+    );
   });
 
   it("unpins a column, and leaves pinned out of the state once none is left", async () => {
@@ -562,7 +583,9 @@ describe("useDataTable pinned columns", () => {
       return [table.filtersKey, table.rowsKey, table.isFiltered];
     };
 
-    expect(await keys({ pinned: ["name"] })).toEqual(await keys({}));
+    const unpinned = await keys({});
+
+    await expect(keys({ pinned: ["name"] })).resolves.toEqual(unpinned);
   });
 });
 
@@ -573,7 +596,10 @@ describe("useDataTable options", () => {
     table.setPageSize(25);
 
     expect(statesOf(updates)).toEqual([{}]);
-    expect((await memoryStore({}, { defaultPageSize: 25 })).table.pageSize).toBe(25);
+    await expect(memoryStore({}, { defaultPageSize: 25 })).resolves.toHaveProperty(
+      "table.pageSize",
+      25,
+    );
   });
 
   it("drops a filter that its isEmpty says is empty", async () => {

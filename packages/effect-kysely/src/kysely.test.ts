@@ -132,9 +132,13 @@ layer(Postgres, { timeout: Duration.seconds(30) })("execute", (it) => {
 // Every way Kysely runs a query asks its driver for a connection, which the compile-only driver refuses.
 test("refuses Kysely's own execute, stream, and transaction, which would answer no rows", async () => {
   const query = db.selectFrom("notes").selectAll();
-  const refused = /executor of @quack\/effect-kysely/;
+  const refused = /executor of @quack\/effect-kysely/u;
 
   await expect(query.execute()).rejects.toThrow(refused);
   await expect(query.stream().next()).rejects.toThrow(refused);
-  await expect(db.transaction().execute(async () => {})).rejects.toThrow(refused);
+  await expect(
+    db.transaction().execute(async (trx) => {
+      await trx.selectFrom("notes").selectAll().execute();
+    }),
+  ).rejects.toThrow(refused);
 });

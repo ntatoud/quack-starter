@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { devMailEnv } from "#/dev/dev-mail-env.ts";
 
-describe("devMailEnv", () => {
+describe("devMailEnv()", () => {
   it("sends to the Mailpit of compose.yaml, from Quack", () => {
     expect(devMailEnv({})).toEqual({
       SMTP_URL: "smtp://127.0.0.1:10250",

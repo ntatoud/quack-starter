@@ -5,7 +5,7 @@ import { render } from "vitest-browser-react";
 import { Toaster, toast } from "@quack/ui/components/toast";
 
 // The toasts of `toast()` live in one queue for the page, kept from a test to the next: each test names its own.
-describe("Toaster", () => {
+describe("the Toaster", () => {
   it("shows a toast named by its title, with its description", async () => {
     await render(<Toaster />);
 

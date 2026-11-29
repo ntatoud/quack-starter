@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { brand } from "@quack/brand/brand";
 import { emailChangeNotice } from "#/templates/email-change-notice.tsx";
 
-describe("emailChangeNotice", () => {
+describe("emailChangeNotice()", () => {
   it("names the email asked for, masked, in the html and the text", async () => {
     const email = await emailChangeNotice({ newEmail: "jane.doe@example.com" });
 

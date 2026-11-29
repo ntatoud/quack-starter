@@ -30,20 +30,20 @@ const sessionModel = setup({
       readonly answer: Answer;
     }>(),
     events: {
-      signIn: types<{}>(),
-      signInWithFormerPassword: types<{}>(),
-      signOut: types<{}>(),
-      suspend: types<{}>(),
-      reactivate: types<{}>(),
-      requestReset: types<{}>(),
+      signIn: types<undefined>(),
+      signInWithFormerPassword: types<undefined>(),
+      signOut: types<undefined>(),
+      suspend: types<undefined>(),
+      reactivate: types<undefined>(),
+      requestReset: types<undefined>(),
       /** With the last link mailed. */
-      confirmReset: types<{}>(),
+      confirmReset: types<undefined>(),
       /** With the link the last one replaced. */
-      confirmReplacedLink: types<{}>(),
+      confirmReplacedLink: types<undefined>(),
       /** From the browser, proven with the current password. */
-      changePassword: types<{}>(),
+      changePassword: types<undefined>(),
       /** The link's hour passes, far within a Session's. */
-      waitAnHour: types<{}>(),
+      waitAnHour: types<undefined>(),
     },
   },
 }).createFSM({

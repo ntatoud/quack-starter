@@ -60,41 +60,56 @@ export class Users extends Context.Service<
   Users,
   {
     /** A new `active` user, signed in as they sign up. */
-    register(
+    readonly register: (
       email: Email,
       password: Password,
       timeZone: TimeZone,
-    ): Effect.Effect<User, EmailAlreadyTaken>;
+    ) => Effect.Effect<User, EmailAlreadyTaken>;
     /**
      * The User whose password it is, while they may sign in. As slow for an email no User has: a fast answer would
      * tell that no User has it.
      */
-    verifyPassword(email: Email, password: Password): Effect.Effect<Option.Option<User>>;
+    readonly verifyPassword: (
+      email: Email,
+      password: Password,
+    ) => Effect.Effect<Option.Option<User>>;
     /** The signed-in User, once their current password proves that whoever holds the Session is them. */
-    proveCurrentPassword(id: UserId, password: Password): Effect.Effect<User, WrongPassword>;
+    readonly proveCurrentPassword: (
+      id: UserId,
+      password: Password,
+    ) => Effect.Effect<User, WrongPassword>;
     /** As `verifyPassword`, and records the sign-in of the User it finds. */
-    signIn(email: Email, password: Password): Effect.Effect<Option.Option<User>>;
+    readonly signIn: (email: Email, password: Password) => Effect.Effect<Option.Option<User>>;
     /** A User no longer `active` is found no more. */
-    find(key: UserKey): Effect.Effect<Option.Option<User>>;
+    readonly find: (key: UserKey) => Effect.Effect<Option.Option<User>>;
     /** Whether a User of any Status has the email. */
-    isEmailTaken(email: Email): Effect.Effect<boolean>;
-    changePassword(id: UserId, password: Password): Effect.Effect<void>;
-    changeEmail(id: UserId, email: Email): Effect.Effect<void, EmailAlreadyTaken>;
+    readonly isEmailTaken: (email: Email) => Effect.Effect<boolean>;
+    readonly changePassword: (id: UserId, password: Password) => Effect.Effect<void>;
+    readonly changeEmail: (id: UserId, email: Email) => Effect.Effect<void, EmailAlreadyTaken>;
     /** No endpoint makes the first Admin: the seed does, with this. */
-    grantRole(id: UserId, role: Role): Effect.Effect<void>;
-    list(query: UserListQuery): Effect.Effect<UserList>;
-    get(id: UserId): Effect.Effect<User, UserNotFound>;
+    readonly grantRole: (id: UserId, role: Role) => Effect.Effect<void>;
+    readonly list: (query: UserListQuery) => Effect.Effect<UserList>;
+    readonly get: (id: UserId) => Effect.Effect<User, UserNotFound>;
     /** `by` is the Admin who asks. */
-    update(
+    readonly update: (
       id: UserId,
       changes: UserChanges,
       by: UserId,
-    ): Effect.Effect<User, UserNotFound | CannotChangeOwnAccess | UserInvited>;
+    ) => Effect.Effect<User, UserNotFound | CannotChangeOwnAccess | UserInvited>;
     /** `by` is the Admin who asks. */
-    remove(id: UserId, by: UserId): Effect.Effect<void, UserNotFound | CannotDeleteSelf>;
-    updateProfile(id: UserId, profile: Profile): Effect.Effect<User, Unauthenticated>;
-    updateTimeZone(id: UserId, timeZone: TimeZone): Effect.Effect<User, Unauthenticated>;
-    completeOnboarding(id: UserId, name: OnboardingPayload): Effect.Effect<User, Unauthenticated>;
+    readonly remove: (
+      id: UserId,
+      by: UserId,
+    ) => Effect.Effect<void, UserNotFound | CannotDeleteSelf>;
+    readonly updateProfile: (id: UserId, profile: Profile) => Effect.Effect<User, Unauthenticated>;
+    readonly updateTimeZone: (
+      id: UserId,
+      timeZone: TimeZone,
+    ) => Effect.Effect<User, Unauthenticated>;
+    readonly completeOnboarding: (
+      id: UserId,
+      name: OnboardingPayload,
+    ) => Effect.Effect<User, Unauthenticated>;
   }
 >()("@quack/server/users/Users") {
   static readonly layer = Layer.effect(

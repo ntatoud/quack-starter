@@ -9,7 +9,9 @@ import { setup, types } from "xstate/fsm";
  * an Admin has no event there.
  */
 const userStatusMachine = setup({
-  schemas: { events: { suspend: types<{}>(), reactivate: types<{}>() } },
+  schemas: {
+    events: { suspend: types<undefined>(), reactivate: types<undefined>() },
+  },
 }).createFSM({
   // A User is read at the Status the store holds, never started from here: this only satisfies `createFSM`.
   initial: "active",

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { withoutPassword } from "#/database/database.ts";
 
-describe("withoutPassword", () => {
+describe("withoutPassword()", () => {
   it("masks the password of the URL", () => {
     expect(withoutPassword("postgres://quack:s3cret@db.example:5432/quack?sslmode=require")).toBe(
       "postgres://quack:***@db.example:5432/quack?sslmode=require",

@@ -6,7 +6,7 @@ import { Button } from "@quack/ui/components/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@quack/ui/components/tooltip";
 import { SettingsIcon } from "lucide-react";
 
-describe("Tooltip", () => {
+describe("the Tooltip", () => {
   it("names an icon-only trigger, and shows on keyboard focus", async () => {
     await render(
       <Tooltip>

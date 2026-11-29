@@ -23,7 +23,7 @@ interface Argon2Hash {
 }
 
 // The base64 of a PHC string has no padding.
-const encodeBase64 = (bytes: Uint8Array) => Base64.encode(bytes).replace(/=+$/, "");
+const encodeBase64 = (bytes: Uint8Array) => Base64.encode(bytes).replace(/=+$/u, "");
 
 const decodeBase64 = (text: string) =>
   Result.getOrUndefined(Base64.decode(text.padEnd(Math.ceil(text.length / 4) * 4, "=")));
@@ -33,7 +33,7 @@ const formatPhc = ({ costs, salt, tag }: Argon2Hash) =>
   `$argon2id$v=19$m=${costs.memory},t=${costs.passes},p=${costs.parallelism}` +
   `$${encodeBase64(salt)}$${encodeBase64(tag)}`;
 
-const phc = /^\$argon2id\$v=19\$m=(\d+),t=(\d+),p=(\d+)\$([A-Za-z0-9+/]+)\$([A-Za-z0-9+/]+)$/;
+const phc = /^\$argon2id\$v=19\$m=(\d+),t=(\d+),p=(\d+)\$([A-Za-z0-9+/]+)\$([A-Za-z0-9+/]+)$/u;
 
 const parsePhc = (hash: string): Option.Option<Argon2Hash> => {
   const match = phc.exec(hash);

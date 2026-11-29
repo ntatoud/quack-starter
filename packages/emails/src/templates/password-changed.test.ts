@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { brand } from "@quack/brand/brand";
 import { passwordChanged } from "#/templates/password-changed.tsx";
 
-describe("passwordChanged", () => {
+describe("passwordChanged()", () => {
   it("links to a Password Reset, in the html and the text", async () => {
     const resetUrl = "https://quack.test/forgot-password";
 

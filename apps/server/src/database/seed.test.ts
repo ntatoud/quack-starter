@@ -6,7 +6,7 @@ import { databaseAt } from "#/database/database.ts";
 import { isLocalDatabaseUrl, NotLocalDatabase, seedDatabase } from "#/database/seed.ts";
 import { testDatabaseUrl } from "#/modules/testing/index.ts";
 
-describe("isLocalDatabaseUrl", () => {
+describe("isLocalDatabaseUrl()", () => {
   it("accepts a database on localhost or 127.0.0.1", () => {
     assert.isTrue(isLocalDatabaseUrl("postgres://quack:quack@127.0.0.1:54320/quack"));
     assert.isTrue(isLocalDatabaseUrl("postgresql://quack@localhost/quack_feat_x"));
@@ -22,7 +22,7 @@ describe("isLocalDatabaseUrl", () => {
   });
 });
 
-describe("seedDatabase", () => {
+describe("seedDatabase()", () => {
   it.effect(
     "refuses a database that is not local, with its password masked, connecting to nothing",
     () =>

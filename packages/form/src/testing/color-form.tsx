@@ -30,7 +30,9 @@ const colors = [
   { value: "green", label: "Green" },
 ];
 
-const ignore = () => {};
+function ignore(): void {
+  // Submits nowhere: the tests that leave out `onSubmit` check the form, not what it sends.
+}
 
 export function ColorForm({
   control,

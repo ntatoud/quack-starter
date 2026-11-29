@@ -11,7 +11,7 @@ const diffOf = (file: string, start: number, lines: ReadonlyArray<string>) =>
     ...lines,
   ].join("\n");
 
-describe("addedSuppressions", () => {
+describe("addedSuppressions()", () => {
   it("finds each kind of suppression an added line opens, on its line of the new file", () => {
     const diff = diffOf("src/a.ts", 10, [
       "+// oxlint-disable-next-line no-console -- prints",

@@ -30,7 +30,7 @@ const spawnerAnswering = (exitCodeOf: (commandLine: string) => number) => {
 
 const composeFails = (line: string) => (line.includes("compose") ? 17 : 0);
 
-describe("devDatabaseUrl", () => {
+describe("devDatabaseUrl()", () => {
   it.effect("answers a DATABASE_URL set by hand as given, with no Docker", () => {
     const docker = spawnerAnswering(() => 0);
 
@@ -52,7 +52,7 @@ describe("devDatabaseUrl", () => {
       const error = yield* Effect.flip(devDatabaseUrl({}, { seed: true }));
 
       assert.instanceOf(error, DockerNotRunning);
-      assert.match(error.message, /start Docker/);
+      assert.match(error.message, /start Docker/u);
     }).pipe(Effect.provide(docker.layer));
   });
 
@@ -76,8 +76,8 @@ describe("devDatabaseUrl", () => {
         Effect.provide(docker.layer),
       );
 
-      assert.match(portless.ran[0] ?? "", /^portless compose -f .+compose\.yaml up -d --wait$/);
-      assert.match(docker.ran[0] ?? "", /^docker compose -f .+compose\.yaml up -d --wait$/);
+      assert.match(portless.ran[0] ?? "", /^portless compose -f .+compose\.yaml up -d --wait$/u);
+      assert.match(docker.ran[0] ?? "", /^docker compose -f .+compose\.yaml up -d --wait$/u);
     });
   });
 });

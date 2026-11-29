@@ -61,35 +61,33 @@ export interface OpenedSession {
 export class Sessions extends Context.Service<
   Sessions,
   {
-    signUp(
-      email: Email,
-      password: Password,
-      timeZone: TimeZone,
+    readonly signUp: (
+      account: { readonly email: Email; readonly password: Password; readonly timeZone: TimeZone },
       ip: ClientIp,
-    ): Effect.Effect<
+    ) => Effect.Effect<
       { readonly user: User; readonly session: OpenedSession },
       EmailAlreadyTaken | TooManyAttempts
     >;
-    signIn(
+    readonly signIn: (
       email: Email,
       password: Password,
       ip: ClientIp,
-    ): Effect.Effect<
+    ) => Effect.Effect<
       { readonly user: User; readonly session: OpenedSession },
       InvalidCredentials | TooManyAttempts
     >;
-    signOut(token: Redacted.Redacted<string>): Effect.Effect<void>;
+    readonly signOut: (token: Redacted.Redacted<string>) => Effect.Effect<void>;
     /** The User of the Session, while they may sign in, and its new expiry when the request extends it. */
-    authenticate(
+    readonly authenticate: (
       token: Redacted.Redacted<string>,
-    ): Effect.Effect<
+    ) => Effect.Effect<
       { readonly user: User; readonly extendedUntil: Option.Option<DateTime.Utc> },
       Unauthenticated
     >;
     /** Ends every Session of the User, on every device. */
-    endAllOf(userId: UserId): Effect.Effect<void>;
+    readonly endAllOf: (userId: UserId) => Effect.Effect<void>;
     /** Ends every Session of the User but the one of `kept`. */
-    endOthersOf(userId: UserId, kept: Redacted.Redacted<string>): Effect.Effect<void>;
+    readonly endOthersOf: (userId: UserId, kept: Redacted.Redacted<string>) => Effect.Effect<void>;
   }
 >()("@quack/server/sessions/Sessions") {
   static readonly layer = Layer.effect(
@@ -164,7 +162,7 @@ export class Sessions extends Context.Service<
       const end = (tokenHash: string) => remove(tokenHash).pipe(Effect.orDie);
 
       return Sessions.of({
-        signUp: Effect.fn("Sessions.signUp")(function* (email, password, timeZone, ip) {
+        signUp: Effect.fn("Sessions.signUp")(function* ({ email, password, timeZone }, ip) {
           // Counted before it is known to succeed: one that fails costs a hash, and tells whether a User has the email.
           yield* limiter.take([{ limit: "signUpsPerIp", subject: ip }]);
           const user = yield* users.register(email, password, timeZone);

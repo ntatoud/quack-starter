@@ -22,7 +22,7 @@ const renderSidebar = (props: Pick<React.ComponentProps<typeof Sidebar>, "side" 
     </SidebarProvider>,
   );
 
-describe("Sidebar on a narrow screen", () => {
+describe("the Sidebar on a narrow screen", () => {
   it.each(["left", "right"] as const)(
     "opens as a sheet from the %s and closes with Escape",
     async (side) => {
@@ -51,7 +51,7 @@ describe("Sidebar on a narrow screen", () => {
   );
 });
 
-describe("Sidebar on a wide screen", () => {
+describe("the Sidebar on a wide screen", () => {
   it.each([
     ["apple", "Meta"],
     ["other", "Control"],
