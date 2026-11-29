@@ -21,8 +21,6 @@ Use this template for the PR body:
 
 - **Before:** <screenshot/output/failing test run>
   **After:** <screenshot/output/passing test run>
-
-<Merge risk block from the merge-risk skill>
 ```
 
 ## Sections
@@ -51,7 +49,3 @@ Concrete evidence that the change works, as a before and after:
 
 - **Screenshots** are best for a visual change, when the environment can take them.
 - **Execution** comes next: test results or console output. Show the exact test that failed before and passes now, as pseudocode.
-
-### Merge risk
-
-Write this section last: its Verification grade rates the Evidence above. Follow [merge-risk](../merge-risk/SKILL.md) in body mode on this branch, and paste its block as the final section. The block carries the door and blast radius with the graded table.
