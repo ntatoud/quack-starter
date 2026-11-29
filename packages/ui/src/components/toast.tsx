@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  Toast,
-  ToastClose,
-  ToastDescription,
-  ToastRegion,
-  ToastTitle,
-  toast,
-} from "@ui-sdk/react/toast";
+import { Toast, ToastClose, ToastDescription, ToastRegion, ToastTitle } from "@ui-sdk/react/toast";
 import { XIcon } from "lucide-react";
 
 /**
@@ -39,4 +32,6 @@ function Toaster() {
   );
 }
 
-export { Toaster, toast };
+export { Toaster };
+
+export { toast } from "@ui-sdk/react/toast";

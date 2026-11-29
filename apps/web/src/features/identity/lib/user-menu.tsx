@@ -80,7 +80,7 @@ export function UserMenu({
             <MenuItem
               closeOnSelect={false}
               disabled={signOut.isPending}
-              onSelect={() => signOut.mutate(undefined)}
+              onSelect={() => signOut.mutate()}
             >
               <LogOutIcon />
               {signOutLabel(signOut)}

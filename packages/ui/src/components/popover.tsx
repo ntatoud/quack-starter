@@ -2,12 +2,9 @@
 
 import * as React from "react";
 import {
-  Popover,
-  PopoverClose,
   PopoverContent as PopoverContentPrimitive,
   PopoverDescription as PopoverDescriptionPrimitive,
   PopoverTitle as PopoverTitlePrimitive,
-  PopoverTrigger,
 } from "@ui-sdk/react/popover";
 import { cn } from "cn";
 
@@ -58,12 +55,6 @@ function PopoverDescription({
   );
 }
 
-export {
-  Popover,
-  PopoverClose,
-  PopoverContent,
-  PopoverDescription,
-  PopoverHeader,
-  PopoverTitle,
-  PopoverTrigger,
-};
+export { PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle };
+
+export { Popover, PopoverClose, PopoverTrigger } from "@ui-sdk/react/popover";

@@ -47,7 +47,7 @@ describe("the Combobox", () => {
   it("follows the combobox pattern", async () => {
     const screen = await render(<Fruit />);
 
-    await checkPattern(screen.container, "combobox");
+    await expect(checkPattern(screen.container, "combobox")).resolves.toBeUndefined();
   });
 
   it("filters its options as one types, and says when none matches", async () => {

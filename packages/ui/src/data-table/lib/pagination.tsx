@@ -199,11 +199,14 @@ export function DataTablePagination({
   const currentLinks = React.useRef(new Set<HTMLAnchorElement | HTMLButtonElement>());
 
   const currentLink = (node: HTMLAnchorElement | HTMLButtonElement | null) => {
-    if (node === null) return;
-    currentLinks.current.add(node);
+    if (node !== null) {
+      currentLinks.current.add(node);
+    }
 
     return () => {
-      currentLinks.current.delete(node);
+      if (node !== null) {
+        currentLinks.current.delete(node);
+      }
     };
   };
 

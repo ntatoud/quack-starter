@@ -42,7 +42,7 @@ const SessionRow = Schema.Struct({
 const expiryFrom = (now: DateTime.Utc): DateTime.Utc => DateTime.addDuration(now, sessionLifetime);
 
 export interface OpenedSession {
-  readonly token: Redacted.Redacted<string>;
+  readonly token: Redacted.Redacted;
   readonly expiresAt: DateTime.Utc;
 }
 
@@ -64,10 +64,10 @@ export class Sessions extends Context.Service<
       { readonly user: User; readonly session: OpenedSession },
       InvalidCredentials | TooManyAttempts
     >;
-    readonly signOut: (token: Redacted.Redacted<string>) => Effect.Effect<void>;
+    readonly signOut: (token: Redacted.Redacted) => Effect.Effect<void>;
     /** The User of the Session, while they may sign in, and its new expiry when the request extends it. */
     readonly authenticate: (
-      token: Redacted.Redacted<string>,
+      token: Redacted.Redacted,
     ) => Effect.Effect<
       { readonly user: User; readonly extendedUntil: Option.Option<DateTime.Utc> },
       Unauthenticated
@@ -75,10 +75,10 @@ export class Sessions extends Context.Service<
     /** Ends every Session of the User, on every device. */
     readonly endAllOf: (userId: UserId) => Effect.Effect<void>;
     /** Ends every Session of the User but the one of `kept`. */
-    readonly endOthersOf: (userId: UserId, kept: Redacted.Redacted<string>) => Effect.Effect<void>;
+    readonly endOthersOf: (userId: UserId, kept: Redacted.Redacted) => Effect.Effect<void>;
   }
 >()("@quack/server/sessions/Sessions") {
-  static readonly layer = Layer.effect(
+  public static readonly layer = Layer.effect(
     Sessions,
     Effect.gen(function* () {
       const users = yield* Users;
@@ -133,7 +133,7 @@ export class Sessions extends Context.Service<
           ),
       });
 
-      const hashOf = (token: Redacted.Redacted<string>) =>
+      const hashOf = (token: Redacted.Redacted) =>
         digest.digestHex(Digest.sha256, new TextEncoder().encode(Redacted.value(token)));
 
       const openSession = Effect.fn("Sessions.openSession")(function* (user: User) {
@@ -171,7 +171,7 @@ export class Sessions extends Context.Service<
           const found = yield* users.signIn(email, password);
 
           if (Option.isNone(found)) {
-            return yield* new InvalidCredentials();
+            return yield* Effect.fail(InvalidCredentials.make({}));
           }
 
           // The address only gives this attempt back: signing into one's own account must not clear
@@ -191,14 +191,14 @@ export class Sessions extends Context.Service<
           const session = yield* findByTokenHash(tokenHash).pipe(Effect.orDie);
 
           if (Option.isNone(session)) {
-            return yield* new Unauthenticated();
+            return yield* Effect.fail(Unauthenticated.make({}));
           }
 
           if (DateTime.isGreaterThanOrEqualTo(now, session.value.expiresAt)) {
             // Nothing sweeps the table: a Session that has expired leaves it when it is read.
             yield* end(tokenHash);
 
-            return yield* new Unauthenticated();
+            return yield* Effect.fail(Unauthenticated.make({}));
           }
 
           const user = yield* users.find({ id: session.value.userId });
@@ -207,7 +207,7 @@ export class Sessions extends Context.Service<
             // A User suspended or deleted after signing in loses their Session at their next request.
             yield* end(tokenHash);
 
-            return yield* new Unauthenticated();
+            return yield* Effect.fail(Unauthenticated.make({}));
           }
 
           const extendedUntil = Duration.isLessThan(

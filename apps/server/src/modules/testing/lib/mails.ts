@@ -2,12 +2,16 @@ import { Effect } from "effect";
 
 import { SentMails } from "#/modules/mail/index.ts";
 
-const realPause = Effect.promise(
-  () =>
-    new Promise((resolve) => {
-      setTimeout(resolve, 10);
-    }),
-);
+const maxPolls = 100;
+
+const realPause = Effect.promise(() => {
+  const { promise, resolve } = Promise.withResolvers<null>();
+  setTimeout(() => {
+    resolve(null);
+  }, 10);
+
+  return promise;
+});
 
 /**
  * The mails sent to `email`, once there are `count` of them, or after a second: a request may answer before its
@@ -16,13 +20,19 @@ const realPause = Effect.promise(
 export const mailsTo = Effect.fn("mailsTo")(function* (email: string, count: number) {
   const sent = yield* SentMails;
 
-  for (let tries = 0; ; tries++) {
-    const mails = (yield* sent.all).filter((mail) => mail.to === email);
+  const sentTo = Effect.gen(function* readSent() {
+    return (yield* sent.all).filter((mail) => mail.to === email);
+  });
 
-    if (mails.length >= count || tries === 100) return mails;
+  const pauses: null[] = [];
+  let mails = yield* sentTo;
 
-    yield* realPause;
+  while (mails.length < count && pauses.length < maxPolls) {
+    pauses.push(yield* realPause);
+    mails = yield* sentTo;
   }
+
+  return mails;
 });
 
 /** The token of the link to `pathname` of the web app in the `nth` mail sent to `email`. */

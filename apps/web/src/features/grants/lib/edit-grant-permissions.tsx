@@ -75,7 +75,7 @@ function Badges({ permissions }: { permissions: readonly Permission[] }) {
  * on confirm. Never none, which revoking covers.
  */
 export function EditGrantPermissions({ grant }: { grant: Grant }) {
-  const name = grant.aiClient.name;
+  const { name } = grant.aiClient;
   const [state, send, can] = useFsm(editGrantMachine);
   const { ticked } = state.context;
   const step = state.value === "closed" ? state.context.closedOn : state.value;
@@ -160,7 +160,7 @@ export function EditGrantPermissions({ grant }: { grant: Grant }) {
         ) : (
           <>
             <DialogHeader>
-              <DialogTitle>Edit {name}'s permissions</DialogTitle>
+              <DialogTitle>Edit {name}&apos;s permissions</DialogTitle>
               <DialogDescription>
                 What {name} may do for you. To lose every one, revoke it instead.
               </DialogDescription>

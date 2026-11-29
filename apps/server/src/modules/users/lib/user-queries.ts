@@ -27,6 +27,17 @@ const UserPage = Schema.Struct({ items: Schema.Array(User), total: Schema.Int })
 const byStorableId = <A, E>(id: UserId, query: Effect.Effect<A, E>, none: A): Effect.Effect<A> =>
   isStorableId(id) ? Effect.orDie(query) : Effect.succeed(none);
 
+function ifStorableId<Failure>(
+  id: UserId,
+  query: Effect.Effect<void, Failure>,
+): Effect.Effect<void> {
+  if (!isStorableId(id)) {
+    return Effect.void;
+  }
+
+  return Effect.orDie(query);
+}
+
 const escapeLike = (text: string) => text.replaceAll(/[\\%_]/gu, String.raw`\$&`);
 
 type UsersWithProfiles = ExpressionBuilder<Tables, "users" | "userProfiles">;
@@ -124,7 +135,7 @@ const failIfEmailTaken = (write: Effect.Effect<void, SqlError | Schema.SchemaErr
     Effect.catchTags({
       SqlError: (error) =>
         error.reason._tag === "UniqueViolation" && error.reason.constraint === "users_email_key"
-          ? Effect.fail(new EmailAlreadyTaken())
+          ? Effect.fail(EmailAlreadyTaken.make({}))
           : Effect.die(error),
       SchemaError: Effect.die,
     }),
@@ -300,7 +311,7 @@ export const userQueries = Effect.gen(function* () {
     }),
     update: Effect.fn("userQueries.update")((user: User) => updateUser(user).pipe(Effect.orDie)),
     setPasswordHash: Effect.fn("userQueries.setPasswordHash")((id: UserId, passwordHash: string) =>
-      byStorableId(id, updatePasswordHash({ id, passwordHash }), undefined),
+      ifStorableId(id, updatePasswordHash({ id, passwordHash })),
     ),
     // The one column a sign-in changes: a whole row read before the password check would bring back what an
     // Admin changed meanwhile, such as a suspension.
@@ -308,7 +319,7 @@ export const userQueries = Effect.gen(function* () {
       updateLastSignInAt({ id, at }).pipe(Effect.orDie),
     ),
     setRole: Effect.fn("userQueries.setRole")((id: UserId, role: Role) =>
-      byStorableId(id, updateRole({ id, role }), undefined),
+      ifStorableId(id, updateRole({ id, role })),
     ),
     setEmail: Effect.fn("userQueries.setEmail")((id: UserId, email: Email) =>
       failIfEmailTaken(updateEmail({ id, email })),

@@ -79,7 +79,7 @@ export const makeBrowser = Effect.gen(function* () {
     signOut,
     session: Effect.map(Ref.get(jar), (cookies) => Cookies.getValue(cookies, "session")),
     // The User alone, as the other endpoints answer it: `pendingEmail` reads the rest.
-    me: Effect.map(client.sessions.me(), ({ pendingEmail: _, ...user }) => new User(user)),
+    me: Effect.map(client.sessions.me(), ({ pendingEmail: _, ...user }) => User.make(user)),
     pendingEmail: Effect.map(client.sessions.me(), (me) => me.pendingEmail),
     meResponse: Effect.gen(function* () {
       const response = yield* client.sessions.me({ responseMode: "response-only" });

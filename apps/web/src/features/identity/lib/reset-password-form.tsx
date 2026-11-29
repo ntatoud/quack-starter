@@ -33,10 +33,10 @@ export function ResetPasswordForm({
 
       try {
         await confirmPasswordReset.mutateAsync({ payload: { token, password } });
-      } catch (cause) {
-        if (cause instanceof ExpiredLink) return setExpired(true);
+      } catch (error) {
+        if (Schema.is(ExpiredLink)(error)) return setExpired(true);
 
-        throw new SubmitFailedError("Could not set the password. Try again.", { cause });
+        throw new SubmitFailedError("Could not set the password. Try again.", { cause: error });
       }
 
       await onReset();

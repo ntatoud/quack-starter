@@ -2,23 +2,17 @@
 
 import * as React from "react";
 import {
-  Menu,
   MenuCheckboxItem as MenuCheckboxItemPrimitive,
   MenuContent as MenuContentPrimitive,
   MenuContextTrigger as MenuContextTriggerPrimitive,
-  MenuGroup,
   MenuGroupLabel as MenuGroupLabelPrimitive,
   MenuItem as MenuItemPrimitive,
   MenuItemIndicator,
-  MenuRadioGroup,
   MenuRadioItem as MenuRadioItemPrimitive,
   MenuSeparator as MenuSeparatorPrimitive,
   MenuShortcut as MenuShortcutPrimitive,
-  MenuSub,
   MenuSubContent as MenuSubContentPrimitive,
   MenuSubTrigger as MenuSubTriggerPrimitive,
-  MenuTrigger,
-  createMenuController,
 } from "@ui-sdk/react/menu";
 import { cn } from "cn";
 import { CheckIcon, ChevronRightIcon } from "lucide-react";
@@ -195,20 +189,23 @@ function MenuShortcut({
 }
 
 export {
-  Menu,
   MenuCheckboxItem,
   MenuContent,
   MenuContextTrigger,
-  MenuGroup,
   MenuGroupLabel,
   MenuItem,
-  MenuRadioGroup,
   MenuRadioItem,
   MenuSeparator,
   MenuShortcut,
-  MenuSub,
   MenuSubContent,
   MenuSubTrigger,
+};
+
+export {
+  Menu,
+  MenuGroup,
+  MenuRadioGroup,
+  MenuSub,
   MenuTrigger,
   createMenuController,
-};
+} from "@ui-sdk/react/menu";

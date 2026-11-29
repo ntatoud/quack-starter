@@ -73,7 +73,7 @@ describe("the Select", () => {
   it.fails("follows the combobox pattern", async () => {
     const screen = await setup();
 
-    await checkPattern(screen.container, "combobox");
+    await expect(checkPattern(screen.container, "combobox")).resolves.toBeUndefined();
   });
 
   it("opens a list that follows the listbox pattern", async () => {

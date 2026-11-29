@@ -17,7 +17,7 @@ const TodoRow = Schema.Struct({
 }).pipe(
   Schema.decodeTo(
     Schema.toType(Todo),
-    SchemaTransformation.transform({ decode: (row) => new Todo(row), encode: (todo) => todo }),
+    SchemaTransformation.transform({ decode: (row) => Todo.make(row), encode: (todo) => todo }),
   ),
 );
 
@@ -34,7 +34,7 @@ export class Todos extends Context.Service<
     readonly remove: (ownerId: UserId, id: TodoId) => Effect.Effect<void, TodoNotFound>;
   }
 >()("@quack/server/todos/Todos") {
-  static readonly layer = Layer.effect(
+  public static readonly layer = Layer.effect(
     Todos,
     Effect.gen(function* () {
       const execute = yield* executor;
@@ -89,7 +89,7 @@ export class Todos extends Context.Service<
       return Todos.of({
         list: Effect.fn("Todos.list")((ownerId) => list(ownerId).pipe(Effect.orDie)),
         create: Effect.fn("Todos.create")(function* (ownerId, title) {
-          const todo = new Todo({
+          const todo = Todo.make({
             id: TodoId.make(crypto.randomUUID()),
             ownerId,
             title,
@@ -107,15 +107,17 @@ export class Todos extends Context.Service<
             : Option.none();
 
           return yield* Effect.fromOption(completed).pipe(
-            Effect.mapError(() => new TodoNotFound({ id })),
+            Effect.mapError(() => TodoNotFound.make({ id })),
           );
         }),
         remove: Effect.fn("Todos.remove")(function* (ownerId, id) {
           const removed = isStorableId(id) ? yield* remove({ ownerId, id }).pipe(Effect.orDie) : [];
 
           if (removed.length === 0) {
-            return yield* new TodoNotFound({ id });
+            return yield* Effect.fail(TodoNotFound.make({ id }));
           }
+
+          return yield* Effect.void;
         }),
       });
     }),

@@ -1,4 +1,4 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { ArrowLeftIcon, BookOpenIcon, UsersIcon } from "lucide-react";
 
 import { isAdmin } from "#/features/identity/index.ts";
@@ -8,10 +8,11 @@ import {
   SidebarLink,
   SidebarSection,
 } from "#/features/layout/index.ts";
+import { redirectNow } from "#/lib/redirect-now.ts";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   beforeLoad: ({ context }) => {
-    if (!isAdmin(context.currentUser)) throw redirect({ to: "/app" });
+    if (!isAdmin(context.currentUser)) redirectNow({ to: "/app" });
   },
   component: AdminLayout,
 });

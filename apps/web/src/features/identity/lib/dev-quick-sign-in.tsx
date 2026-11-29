@@ -4,6 +4,7 @@ import type { Role, User } from "@quack/contracts/identity/user";
 import { Button } from "@quack/ui/components/button";
 import { useMutation } from "@tanstack/react-query";
 import { Schema } from "effect";
+import { constUndefined } from "effect/Function";
 
 import { api } from "#/lib/api.ts";
 
@@ -35,7 +36,9 @@ export function DevQuickSignIn({
             size="sm"
             className="flex-1"
             disabled={signIn.isPending}
-            onClick={() => void signInAs(role).catch(() => undefined)}
+            onClick={() => {
+              signInAs(role).catch(constUndefined);
+            }}
           >
             As {role}
           </Button>

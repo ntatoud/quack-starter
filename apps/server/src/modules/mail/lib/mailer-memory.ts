@@ -14,7 +14,12 @@ export const MailerMemory = Layer.effectContext(
 
     return Context.make(
       Mailer,
-      Mailer.of({ send: (mail) => Effect.sync(() => void sent.push(mail)) }),
+      Mailer.of({
+        send: (mail) =>
+          Effect.sync(() => {
+            sent.push(mail);
+          }),
+      }),
     ).pipe(Context.add(SentMails, SentMails.of({ all: Effect.sync(() => [...sent]) })));
   }),
 );

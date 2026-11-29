@@ -1,6 +1,6 @@
 import { User } from "@quack/contracts/identity/user";
 import type { UserChanges } from "@quack/contracts/users/users-api";
-import { Option } from "effect";
+import { Option, Struct } from "effect";
 import { setup, types } from "xstate/fsm";
 
 /**
@@ -46,5 +46,5 @@ export const statusSetByAdmin = (
     { type },
   );
 
-  return Option.some(new User({ ...user, status: next.value }));
+  return Option.some(User.make(Struct.assign(user, { status: next.value })));
 };

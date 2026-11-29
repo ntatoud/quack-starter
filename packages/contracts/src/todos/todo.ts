@@ -13,10 +13,12 @@ export const TodoTitle = Schema.Trimmed.check(
 
 export type TodoTitle = typeof TodoTitle.Type;
 
-export class Todo extends Schema.Class<Todo, { readonly brand: unique symbol }>("Todo")({
+export const Todo = Schema.Struct({
   id: TodoId,
   ownerId: UserId,
   title: TodoTitle,
   completed: Schema.Boolean,
   createdAt: Schema.DateTimeUtcFromString,
-}) {}
+});
+
+export type Todo = typeof Todo.Type;

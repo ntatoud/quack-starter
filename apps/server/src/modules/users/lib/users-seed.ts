@@ -28,16 +28,30 @@ const timeZones = [
   ].map((zone) => Schema.decodeSync(TimeZone)(zone)),
 ];
 
+interface Identity {
+  readonly email: string;
+  readonly firstName: string;
+  readonly lastName: string;
+}
+
 const randomUsers = (faker: Faker, count: number): readonly User[] => {
   const emails = new Set<string>();
   const users: User[] = [];
 
-  while (users.length < count) {
+  function drawIdentity(): Identity {
     const firstName = faker.person.firstName();
     const lastName = faker.person.lastName();
     const email = faker.internet.email({ firstName, lastName }).toLowerCase();
 
-    if (emails.has(email)) continue;
+    return { email, firstName, lastName };
+  }
+
+  while (users.length < count) {
+    let identity = drawIdentity();
+
+    while (emails.has(identity.email)) identity = drawIdentity();
+    const { email, firstName, lastName } = identity;
+
     emails.add(email);
 
     const status = faker.helpers.weightedArrayElement<UserStatus>([
@@ -56,7 +70,7 @@ const randomUsers = (faker: Faker, count: number): readonly User[] => {
 
     const profile = faker.datatype.boolean({ probability: 0.1 })
       ? null
-      : new Profile({
+      : Profile.make({
           firstName,
           lastName,
           avatarUrl: faker.datatype.boolean({ probability: 0.6 })
@@ -68,7 +82,7 @@ const randomUsers = (faker: Faker, count: number): readonly User[] => {
         });
 
     users.push(
-      new User({
+      User.make({
         id,
         email: Schema.decodeSync(Email)(email),
         role: "user",
@@ -140,7 +154,7 @@ export const seedDevAccount = Effect.fn("seedDevAccount")(function* (
   const name = { firstName, lastName: "Quack" };
   yield* users.completeOnboarding({ payload: name });
   yield* users.updateProfile({
-    payload: new Profile({
+    payload: Profile.make({
       ...name,
       avatarUrl: null,
       jobTitle,

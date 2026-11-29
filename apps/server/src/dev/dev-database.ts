@@ -1,5 +1,4 @@
 import Path from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { PgClient } from "@effect/sql-pg";
 import { Effect, Redacted, Schema, String } from "effect";
@@ -11,48 +10,45 @@ import { appliedMigrations, migrationsTableExists } from "#/database/rollback.ts
 import { seedDatabase } from "#/database/seed.ts";
 import { checkRecorded, databaseFor, Divergence, sharedDatabase } from "#/dev/database-choice.ts";
 
-export class DockerNotRunning extends Schema.TaggedError<
-  DockerNotRunning,
-  { readonly brand: unique symbol }
->()("DockerNotRunning", {}) {
-  override readonly message =
-    "Docker does not run: start Docker (Docker Desktop or OrbStack), then run pnpm dev again.";
+const DockerNotRunning = Schema.TaggedStruct("DockerNotRunning", {});
+
+const dockerNotRunningMessage =
+  "Docker does not run: start Docker (Docker Desktop or OrbStack), then run pnpm dev again.";
+
+const PostgresDidNotStart = Schema.TaggedStruct("PostgresDidNotStart", {
+  exitCode: Schema.Int,
+});
+
+type PostgresDidNotStart = typeof PostgresDidNotStart.Type;
+
+function postgresDidNotStartMessage(error: PostgresDidNotStart): string {
+  return `docker compose could not start Postgres (exit code ${error.exitCode}): see its output above.`;
 }
 
-export class PostgresDidNotStart extends Schema.TaggedError<
-  PostgresDidNotStart,
-  { readonly brand: unique symbol }
->()("PostgresDidNotStart", { exitCode: Schema.Int }) {
-  override get message() {
-    return `docker compose could not start Postgres (exit code ${this.exitCode}): see its output above.`;
-  }
-}
-
-export class MigrationsDiverged extends Schema.TaggedError<
-  MigrationsDiverged,
-  { readonly brand: unique symbol }
->()("MigrationsDiverged", {
+const MigrationsDiverged = Schema.TaggedStruct("MigrationsDiverged", {
   database: Schema.String,
   divergences: Schema.Array(Divergence),
-}) {
-  override get message() {
-    const clashes = this.divergences
-      .map(
-        ({ id, recorded, file }) =>
-          `migration ${id} is recorded as ${recorded}, the branch has ${file}`,
-      )
-      .join("; ");
+});
 
-    const way =
-      this.database === sharedDatabase
-        ? "renumber the branch's migrations after those of the default branch, or set DEV_DATABASE=own"
-        : `drop the database ${this.database}, which the launcher then creates again empty`;
+type MigrationsDiverged = typeof MigrationsDiverged.Type;
 
-    return `The database ${this.database} and this branch have diverged: ${clashes}. To start, ${way}.`;
-  }
+function migrationsDivergedMessage(error: MigrationsDiverged): string {
+  const clashes = error.divergences
+    .map(
+      ({ id, recorded, file }) =>
+        `migration ${id} is recorded as ${recorded}, the branch has ${file}`,
+    )
+    .join("; ");
+
+  const way =
+    error.database === sharedDatabase
+      ? "renumber the branch's migrations after those of the default branch, or set DEV_DATABASE=own"
+      : `drop the database ${error.database}, which the launcher then creates again empty`;
+
+  return `The database ${error.database} and this branch have diverged: ${clashes}. To start, ${way}.`;
 }
 
-const repoRoot = fileURLToPath(new URL("../../../../", import.meta.url));
+const repoRoot = Path.resolve(import.meta.dirname, "../../../..");
 const composeFile = Path.join(repoRoot, "compose.yaml");
 export const serverUrl = "postgres://quack:quack@127.0.0.1:54320";
 
@@ -62,7 +58,7 @@ const commandNotFound = ChildProcessSpawner.ExitCode(127);
 // start the containers every time: a plain `docker compose up` recreates them with the ports of compose.yaml.
 const composeUp = (env: Readonly<Record<string, string | undefined>>) =>
   ChildProcess.make(
-    env["PORTLESS"] === "0" ? "docker" : "portless",
+    env.PORTLESS === "0" ? "docker" : "portless",
     ["compose", "-f", composeFile, "up", "-d", "--wait"],
     { stdout: "inherit", stderr: "inherit" },
   );
@@ -76,7 +72,7 @@ export const startPostgres = Effect.fn("startPostgres")(function* (
     .exitCode(composeUp(env))
     .pipe(Effect.orElseSucceed(() => commandNotFound));
 
-  if (exitCode === 0) return;
+  if (exitCode === 0) return yield* Effect.void;
 
   const dockerRuns = yield* spawner
     .exitCode(ChildProcess.make("docker", ["info"], { stdout: "ignore", stderr: "ignore" }))
@@ -85,7 +81,11 @@ export const startPostgres = Effect.fn("startPostgres")(function* (
       Effect.orElseSucceed(() => false),
     );
 
-  return yield* dockerRuns ? new PostgresDidNotStart({ exitCode }) : new DockerNotRunning();
+  if (dockerRuns) {
+    return yield* Effect.fail(PostgresDidNotStart.make({ exitCode }));
+  }
+
+  return yield* Effect.fail(DockerNotRunning.make({}));
 });
 
 const git = (args: readonly string[]) =>
@@ -127,7 +127,7 @@ const chooseDatabase = Effect.fn("chooseDatabase")(function* (
   const migrations = yield* branchMigrations;
 
   const name = databaseFor({
-    devDatabase: env["DEV_DATABASE"],
+    devDatabase: env.DEV_DATABASE,
     branch: yield* worktreeBranch,
     migrations,
     defaultMigrations: yield* defaultBranchMigrations,
@@ -156,16 +156,18 @@ const checkMigrationsRecorded = Effect.fn("checkMigrationsRecorded")(
     const { behind, diverged } = checkRecorded({ migrations, recorded });
 
     if (diverged.length > 0) {
-      return yield* new MigrationsDiverged({ database, divergences: diverged });
+      return yield* Effect.fail(MigrationsDiverged.make({ database, divergences: diverged }));
     }
 
-    if (behind.length > 0) {
-      yield* Effect.logWarning(
-        `The database ${database} records migrations this branch lacks: ${behind
-          .map(({ id, name }) => `${id}_${name}`)
-          .join(", ")}. Rebase the branch on the default branch to catch up.`,
-      );
+    if (behind.length === 0) {
+      return yield* Effect.void;
     }
+
+    return yield* Effect.logWarning(
+      `The database ${database} records migrations this branch lacks: ${behind
+        .map(({ id, name }) => `${id}_${name}`)
+        .join(", ")}. Rebase the branch on the default branch to catch up.`,
+    );
   },
   (effect, database) => effect.pipe(onServer(database), Effect.scoped),
 );
@@ -199,7 +201,7 @@ export const devDatabaseUrl = Effect.fn("devDatabaseUrl")(function* (
   env: Readonly<Record<string, string | undefined>>,
   { seed }: { readonly seed: boolean },
 ) {
-  const given = env["DATABASE_URL"];
+  const given = env.DATABASE_URL;
 
   if (given !== undefined && given !== "") return given;
   yield* startPostgres(env);
@@ -215,3 +217,17 @@ export const devDatabaseUrl = Effect.fn("devDatabaseUrl")(function* (
 
   return url;
 });
+
+/** `devDatabaseUrl` for a launcher: what stops it ends the process with a message that says what to do. */
+export function devDatabaseUrlOrDie(
+  env: Readonly<Record<string, string | undefined>>,
+  options: { readonly seed: boolean },
+) {
+  return devDatabaseUrl(env, options).pipe(
+    Effect.catchTags({
+      DockerNotRunning: () => Effect.die(dockerNotRunningMessage),
+      MigrationsDiverged: (diverged) => Effect.die(migrationsDivergedMessage(diverged)),
+      PostgresDidNotStart: (failed) => Effect.die(postgresDidNotStartMessage(failed)),
+    }),
+  );
+}

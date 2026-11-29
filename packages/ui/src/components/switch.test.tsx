@@ -10,7 +10,7 @@ describe("the Switch", () => {
   it("follows the switch pattern", async () => {
     const screen = await render(<Switch aria-label="Notifications" />);
 
-    await checkPattern(screen.container, "switch");
+    await expect(checkPattern(screen.container, "switch")).resolves.toBeUndefined();
   });
 
   it("toggles on Space and on a click, and reports each change", async () => {

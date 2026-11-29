@@ -121,15 +121,25 @@ describe("the sign-in page", () => {
 
   // The router of the app then drops the empty segment of `https://` and encodes the search: the page stays in the app.
   it.each([
-    ["a path that names another site", "/https://evil.example", "/https:/evil.example", {}],
-    [
-      "a search that names another site",
-      "/app?next=https://evil.example",
-      "/app",
-      { next: "https://evil.example" },
-    ],
-    ["an encoded protocol-relative path", "/%2F%2Fevil.example", "/%2F%2Fevil.example", {}],
-  ])("keeps %s, which stays in the app", async (_what, redirect, pathname, search) => {
+    {
+      pathname: "/https:/evil.example",
+      redirect: "/https://evil.example",
+      search: {},
+      what: "a path that names another site",
+    },
+    {
+      pathname: "/app",
+      redirect: "/app?next=https://evil.example",
+      search: { next: "https://evil.example" },
+      what: "a search that names another site",
+    },
+    {
+      pathname: "/%2F%2Fevil.example",
+      redirect: "/%2F%2Fevil.example",
+      search: {},
+      what: "an encoded protocol-relative path",
+    },
+  ])("keeps $what, which stays in the app", async ({ pathname, redirect, search }) => {
     const { router } = await visit(`/sign-in?${new URLSearchParams({ redirect })}`, identityApi());
 
     await email().fill(ada.email);

@@ -151,7 +151,7 @@ export const rowSelection = definePrimitive({
       }),
       on: {
         keydown: (event, { el, key, api }) => {
-          const press = event as KeyboardEvent;
+          const press = event;
 
           if (press.target !== el || press.key !== " ") return;
 
@@ -167,9 +167,9 @@ export const rowSelection = definePrimitive({
     box: slot({
       attrs: () => ({}),
       on: {
-        pointerdown: (event, { api }) => api.rememberShift((event as PointerEvent).shiftKey),
+        pointerdown: (event, { api }) => api.rememberShift(event.shiftKey),
         keydown: (event, { api }) => {
-          const press = event as KeyboardEvent;
+          const press = event;
 
           if (press.key === " ") api.rememberShift(press.shiftKey);
         },

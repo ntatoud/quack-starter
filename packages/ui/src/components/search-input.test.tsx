@@ -21,10 +21,14 @@ const setup = async (props: { defaultValue?: string; delay?: number } = {}) => {
   return { onSearch, screen };
 };
 
-const pause = (ms: number) =>
-  new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
+const pause = (ms: number) => {
+  const { promise, resolve } = Promise.withResolvers<null>();
+  setTimeout(() => {
+    resolve(null);
+  }, ms);
+
+  return promise;
+};
 
 describe("the SearchInput", () => {
   it("searches once, with the text trimmed, when the typing pauses", async () => {
@@ -159,11 +163,11 @@ describe("the SearchInput", () => {
       steps: [{ ref: "Search users", action: "setValue", args: ["Ada"] }],
     });
 
-    expect(filled.ok, filled.error?.message).toBe(true);
+    expect(filled.error?.message).toBeUndefined();
     await expect.element(searchbox()).toHaveValue("Ada");
 
     const cleared = await agent.act({ steps: [{ ref: "Search users", action: "clear" }] });
-    expect(cleared.ok, cleared.error?.message).toBe(true);
+    expect(cleared.error?.message).toBeUndefined();
     await expect.element(searchbox()).toHaveValue("");
   });
 });

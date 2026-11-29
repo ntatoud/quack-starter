@@ -18,7 +18,7 @@ export class CsrfTokens extends Context.Service<
     ) => Effect.Effect<void, InvalidCsrfToken, HttpServerRequest.HttpServerRequest>;
   }
 >()("@quack/server/ai-clients/CsrfTokens") {
-  static readonly layer = Layer.effect(
+  public static readonly layer = Layer.effect(
     CsrfTokens,
     Effect.gen(function* () {
       const digest = yield* Digest.Digest;
@@ -30,7 +30,7 @@ export class CsrfTokens extends Context.Service<
         const session = request.cookies[sessionCookie.key];
 
         return session === undefined
-          ? Effect.fail(new InvalidCsrfToken())
+          ? Effect.fail(InvalidCsrfToken.make({}))
           : digest.digest(Digest.sha256, new TextEncoder().encode(`csrf:${session}`));
       });
 
@@ -41,8 +41,10 @@ export class CsrfTokens extends Context.Service<
           const decoded = Base64Url.decode(received);
 
           if (Result.isFailure(decoded) || !Mac.timingSafeEqual(expected, decoded.success)) {
-            return yield* new InvalidCsrfToken();
+            return yield* Effect.fail(InvalidCsrfToken.make({}));
           }
+
+          return yield* Effect.void;
         }),
       });
     }),

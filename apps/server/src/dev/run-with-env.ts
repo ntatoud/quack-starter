@@ -12,9 +12,13 @@ export const runWithEnv = <E>(
   env: Effect.Effect<Record<string, string>, E, NodeServices.NodeServices>,
 ) =>
   Effect.gen(function* () {
-    const [command, ...args] = argv;
+    const [first, ...args] = argv;
 
-    if (command === undefined) return yield* Effect.die(`Usage: ${usage}`);
+    const command = yield* Effect.fromNullishOr(first).pipe(
+      Effect.mapError(() => `Usage: ${usage}`),
+      Effect.orDie,
+    );
+
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     process.exitCode = yield* spawner.exitCode(
       ChildProcess.make(command, args, {

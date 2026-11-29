@@ -64,8 +64,7 @@ AI Clients that only register through Dynamic Client Registration, such as Curso
 | `pnpm lint:baseline` | Rewrite `lint-baseline.json` from the errors as they are          |
 | `pnpm lint-guard`    | Refuse a looser lint config, or a suppression, not approved       |
 | `pnpm fmt`           | Format                                                            |
-| `pnpm typecheck`     | Typecheck every package with `tsc`                                |
-| `pnpm typecheck:ci`  | Typecheck every package with `tsrs`, as CI does                   |
+| `pnpm typecheck`     | Typecheck every package with `tsrs`, as CI does                   |
 | `pnpm test`          | Run the tests                                                     |
 | `pnpm fallow`        | Find unused code, duplicates, and complex functions               |
 | `pnpm build`         | Build the apps                                                    |

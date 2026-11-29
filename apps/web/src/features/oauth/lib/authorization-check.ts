@@ -1,6 +1,6 @@
 import { AuthorizationRequestParams } from "@quack/contracts/oauth/authorization-request";
 import type { QueryClient } from "@tanstack/react-query";
-import { Struct } from "effect";
+import { Option, Struct } from "effect";
 
 import { api } from "#/lib/api.ts";
 
@@ -29,22 +29,20 @@ export const authorizationCheckOptions = (params: AuthorizationRequestParams) =>
 
 /**
  * Where to send the User when Quack remembers their consent: the request is approved before the page
- * shows. `undefined` when the page must ask, which is also what a failed check or approval leads to,
+ * shows. None when the page must ask, which is also what a failed check or approval leads to,
  * so the page shows the failure or asks.
  */
 export const rememberedConsentRedirect = async (
   queryClient: QueryClient,
   params: AuthorizationRequestParams,
 ) => {
-  const request = await queryClient
-    .ensureQueryData(authorizationCheckOptions(params))
-    .catch(() => undefined);
+  try {
+    const request = await queryClient.ensureQueryData(authorizationCheckOptions(params));
 
-  if (request?.consentRemembered !== true) return undefined;
+    if (!request.consentRemembered) return Option.none();
 
-  // Through the client's cache, as `useMutation` would: its handlers see the call.
-  return (
-    queryClient
+    // Through the client's cache, as `useMutation` would: its handlers see the call.
+    const { redirectTo } = await queryClient
       .getMutationCache()
       .build(queryClient, api.oauth.approveAuthorization.mutationOptions())
       // What the Grant holds, not only what is asked: approving sets the Grant to exactly what is approved.
@@ -54,10 +52,10 @@ export const rememberedConsentRedirect = async (
           csrfToken: request.csrfToken,
           permissions: request.grantedPermissions ?? request.permissions,
         },
-      })
-      .then(
-        ({ redirectTo }) => redirectTo,
-        () => undefined,
-      )
-  );
+      });
+
+    return Option.some(redirectTo);
+  } catch {
+    return Option.none();
+  }
 };

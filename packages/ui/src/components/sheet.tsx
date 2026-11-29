@@ -2,13 +2,11 @@
 
 import * as React from "react";
 import {
-  Drawer as Sheet,
   DrawerBackdrop as SheetBackdropPrimitive,
   DrawerClose as SheetClose,
   DrawerContent as SheetContentPrimitive,
   DrawerDescription as SheetDescriptionPrimitive,
   DrawerTitle as SheetTitlePrimitive,
-  DrawerTrigger as SheetTrigger,
 } from "@ui-sdk/react/drawer";
 import { cn } from "cn";
 
@@ -100,13 +98,10 @@ function SheetDescription({
   );
 }
 
+export { SheetContent, SheetHeader, SheetFooter, SheetTitle, SheetDescription };
+
 export {
-  Sheet,
-  SheetTrigger,
-  SheetClose,
-  SheetContent,
-  SheetHeader,
-  SheetFooter,
-  SheetTitle,
-  SheetDescription,
-};
+  Drawer as Sheet,
+  DrawerClose as SheetClose,
+  DrawerTrigger as SheetTrigger,
+} from "@ui-sdk/react/drawer";

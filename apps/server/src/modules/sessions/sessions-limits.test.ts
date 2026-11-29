@@ -121,7 +121,7 @@ it.effect(
       const browser = yield* makeBrowser;
       const { user } = yield* browser.signUp(asTyped("ada@example.com"));
 
-      for (let guessed = 0; guessed < 4; guessed++) {
+      for (const guessed of Array.from({ length: 4 }).keys()) {
         yield* failSignIn(browser, `guessed-${guessed}@example.com`, 4);
       }
 
@@ -155,7 +155,7 @@ it.effect("refuses a sign-up after 10 from the address in one hour, the failed o
   Effect.gen(function* () {
     const browser = yield* makeBrowser;
 
-    for (let visitor = 0; visitor < 8; visitor++) {
+    for (const visitor of Array.from({ length: 8 }).keys()) {
       yield* browser.signUp(asTyped(`visitor-${visitor}@example.com`));
     }
 

@@ -14,7 +14,7 @@ const reachable = (url: string) =>
 
 /** The server CI gives, or else the container of `compose.yaml`, started as `pnpm dev` starts it. */
 const server = Effect.gen(function* () {
-  const given = process.env["TEST_DATABASE_URL"];
+  const given = process.env.TEST_DATABASE_URL;
 
   if (given !== undefined && given !== "") return given;
   const local = `${serverUrl}/postgres`;

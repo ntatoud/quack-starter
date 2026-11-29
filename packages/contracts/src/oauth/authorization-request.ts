@@ -42,14 +42,13 @@ export const ConsentDetails = Schema.Struct({
   consentRemembered: Schema.Boolean,
 });
 
-export class AuthorizationRequest extends Schema.Class<
-  AuthorizationRequest,
-  { readonly brand: unique symbol }
->("AuthorizationRequest")({
+export const AuthorizationRequest = Schema.Struct({
   ...ConsentDetails.fields,
   /** What the page sends back with the User's decision, which proves the decision was made on it. */
   csrfToken: Schema.String,
-}) {}
+});
+
+export type AuthorizationRequest = typeof AuthorizationRequest.Type;
 
 /** The User's decision on an authorization request: the request again, since Quack keeps none of it. */
 export const AuthorizationDecision = Schema.Struct({

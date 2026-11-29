@@ -2,6 +2,7 @@ import { Authentication } from "@quack/contracts/identity/authentication";
 import { McpTool } from "@quack/contracts/mcp-tool";
 import { Context, Effect, identity, Option, Result, Schema, SchemaAST } from "effect";
 import { Tool } from "effect/ai";
+import { constUndefined } from "effect/Function";
 import { HttpApi, HttpApiSchema, OpenApi } from "effect/http-api";
 import type { HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware } from "effect/http-api";
 
@@ -44,22 +45,24 @@ const successWrappers = {
     schema: (success: Schema.Top) => Schema.Struct({ items: success }),
     toResult: (items: Schema.Json) => ({ items }),
   },
-  none: { schema: (_: Schema.Top) => Schema.Void, toResult: () => undefined },
+  none: { schema: (_: Schema.Top) => Schema.Void, toResult: constUndefined },
 };
 
-const successWrapper = (schemas: readonly Schema.Top[]) => {
+type SuccessWrapper = (typeof successWrappers)[keyof typeof successWrappers];
+
+const successWrapper = (schemas: readonly Schema.Top[]): Option.Option<SuccessWrapper> => {
   const [schema] = schemas;
 
-  if (schemas.length !== 1 || schema === undefined) return undefined;
+  if (schemas.length !== 1 || schema === undefined) return Option.none();
 
-  if (HttpApiSchema.isNoContent(schema.ast)) return successWrappers.none;
+  if (HttpApiSchema.isNoContent(schema.ast)) return Option.some(successWrappers.none);
   const encoded = SchemaAST.toEncoded(schema.ast);
 
-  if (SchemaAST.isArrays(encoded)) return successWrappers.items;
+  if (SchemaAST.isArrays(encoded)) return Option.some(successWrappers.items);
 
-  if (SchemaAST.isObjects(encoded)) return successWrappers.object;
+  if (SchemaAST.isObjects(encoded)) return Option.some(successWrappers.object);
 
-  return undefined;
+  return Option.none();
 };
 
 // An endpoint keeps its params, query, and payload as the codecs of the wire (`Schema.toCodecStringTree`,
@@ -95,11 +98,12 @@ const requestFields = (name: string, endpoint: HttpApiEndpoint.Top) => {
     ["params", endpoint.params],
     ["query", endpoint.query],
   ] as const) {
-    if (schema === undefined) continue;
-    const fields = structFields(schema);
+    if (schema !== undefined) {
+      const fields = structFields(schema);
 
-    if (fields === undefined) problems.push(`${name} takes ${part} that are not a Struct`);
-    else parts[part] = fields;
+      if (fields === undefined) problems.push(`${name} takes ${part} that are not a Struct`);
+      else parts[part] = fields;
+    }
   }
 
   if (endpoint.payload.size > 0) {
@@ -111,7 +115,7 @@ const requestFields = (name: string, endpoint: HttpApiEndpoint.Top) => {
 
   const seen = new Set<string>();
 
-  for (const field of Object.values(parts).flatMap(Object.keys)) {
+  for (const field of Object.values(parts).flatMap((fields) => Object.keys(fields))) {
     if (seen.has(field)) problems.push(`${name} has the input field ${field} twice`);
     seen.add(field);
   }
@@ -126,7 +130,7 @@ const toolBehavior = (group: HttpApiGroup.Top, endpoint: HttpApiEndpoint.Top) =>
     ...Option.getOrUndefined(Context.getOption(endpoint.annotations, McpTool)),
   };
 
-  const method = endpoint.method;
+  const { method } = endpoint;
 
   return {
     readOnly: hints.readOnly ?? method === "GET",
@@ -170,20 +174,23 @@ const deriveTool = (options: {
 
   if (Option.isNone(description)) problems.push(`${name} has no OpenApi.Description`);
 
-  if (wrapper === undefined) {
+  if (Option.isNone(wrapper)) {
     problems.push(`${name} answers with what a tool cannot wrap in an object`);
   }
 
   if (
     problems.length > 0 ||
     Option.isNone(description) ||
-    wrapper === undefined ||
+    Option.isNone(wrapper) ||
     successSchemas[0] === undefined
   ) {
     return Result.fail(problems);
   }
 
-  const input: Fields = Object.assign({}, ...Object.values(parts));
+  const input: Fields = Object.fromEntries(
+    Object.values(parts).flatMap((fields) => Object.entries(fields)),
+  );
+
   const behavior = toolBehavior(group, endpoint);
 
   return Result.succeed({
@@ -191,7 +198,7 @@ const deriveTool = (options: {
       description: description.value,
       // An empty Struct accepts arrays too, so its JSON Schema has no object root.
       parameters: Object.keys(input).length === 0 ? Tool.EmptyParams : Schema.Struct(input),
-      success: wrapper.schema(successSchemas[0]),
+      success: wrapper.value.schema(successSchemas[0]),
       failure: ToolFailure,
       dependencies: [McpCaller],
     })
@@ -203,7 +210,7 @@ const deriveTool = (options: {
     endpoint,
     errors: [...options.errors.values()].flat(),
     toRequest: (args) => requestOf(parts, args),
-    toResult: wrapper.toResult,
+    toResult: wrapper.value.toResult,
   });
 };
 

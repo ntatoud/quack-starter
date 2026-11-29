@@ -7,7 +7,7 @@ import {
   InvalidCredentials,
   TooManyAttempts,
 } from "#/identity/identity-errors.ts";
-import { Email, Me, Password, TimeZone, User } from "#/identity/user.ts";
+import { Email, Password, TimeZone, User, Me } from "#/identity/user.ts";
 import { RequiredPermission } from "#/permission.ts";
 
 /** What a visitor types to sign up or in. A password no User can have is refused before it is checked. */

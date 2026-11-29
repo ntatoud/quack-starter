@@ -12,7 +12,7 @@ export function SignOutButton({ className }: { className?: string }) {
         variant="destructive"
         className="w-full"
         disabled={signOut.isPending}
-        onClick={() => signOut.mutate(undefined)}
+        onClick={() => signOut.mutate()}
       >
         <LogOutIcon aria-hidden />
         {signOutLabel(signOut)}

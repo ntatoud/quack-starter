@@ -2,13 +2,11 @@
 
 import * as React from "react";
 import {
-  AlertDialog,
   AlertDialogBackdrop as AlertDialogBackdropPrimitive,
   AlertDialogClose,
   AlertDialogContent as AlertDialogContentPrimitive,
   AlertDialogDescription as AlertDialogDescriptionPrimitive,
   AlertDialogTitle as AlertDialogTitlePrimitive,
-  AlertDialogTrigger,
 } from "@ui-sdk/react/alert-dialog";
 import { cn } from "cn";
 
@@ -125,7 +123,6 @@ function AlertDialogCancel({
 }
 
 export {
-  AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
@@ -134,5 +131,6 @@ export {
   AlertDialogHeader,
   AlertDialogMedia,
   AlertDialogTitle,
-  AlertDialogTrigger,
 };
+
+export { AlertDialog, AlertDialogTrigger } from "@ui-sdk/react/alert-dialog";

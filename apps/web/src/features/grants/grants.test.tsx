@@ -209,18 +209,12 @@ describe("the AI Clients page", () => {
       "todos:delete",
     ]);
     expect(
-      entry("Claude")
-        .getByText("todos:delete")
-        .element()
-        .closest("[data-variant]")
-        ?.getAttribute("data-variant"),
+      entry("Claude").getByText("todos:delete").element().closest<HTMLElement>("[data-variant]")
+        ?.dataset.variant,
     ).toBe("destructive");
     expect(
-      entry("Claude")
-        .getByText("todos:list")
-        .element()
-        .closest("[data-variant]")
-        ?.getAttribute("data-variant"),
+      entry("Claude").getByText("todos:list").element().closest<HTMLElement>("[data-variant]")
+        ?.dataset.variant,
     ).not.toBe("destructive");
   });
 
@@ -285,9 +279,9 @@ describe("editing the Permissions of a Grant", () => {
       );
     // Each Permission as the entry shows it: a badge, in the destructive style for a delete.
     expect(
-      [...review.element().querySelectorAll("[data-variant]")].map((badge) => [
+      [...review.element().querySelectorAll<HTMLElement>("[data-variant]")].map((badge) => [
         badge.textContent,
-        badge.getAttribute("data-variant"),
+        badge.dataset.variant,
       ]),
     ).toEqual([
       ["todos:delete", "destructive"],

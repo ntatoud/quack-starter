@@ -29,10 +29,12 @@ const columnsOf = (count: number, size?: number): readonly DataTableColumn<{ id:
 
 /** The root of the scroll area says whether the content reaches past an edge, and which one the view is at. */
 const hasOverflowX = (viewport: HTMLElement) =>
-  elementOf(HTMLElement, viewport.parentElement).hasAttribute("data-overflow-x");
+  Object.hasOwn(elementOf(HTMLElement, viewport.parentElement).dataset, "overflowX");
+
+const atEdge = { end: "atXEnd", start: "atXStart" } as const;
 
 const pastEdge = (root: HTMLElement, edge: "start" | "end") =>
-  root.hasAttribute("data-overflow-x") && !root.hasAttribute(`data-at-x-${edge}`);
+  Object.hasOwn(root.dataset, "overflowX") && !Object.hasOwn(root.dataset, atEdge[edge]);
 
 /** The live regions of the table: the first says its sorting, the second what its empty slot shows. */
 const regions = () => {
@@ -789,7 +791,7 @@ describe("the DataTable details", () => {
     const root = elementOf(HTMLElement, slot("scroll-area-viewport").parentElement);
 
     await expect.poll(() => pastEdge(root, "end")).toBe(true);
-    expect(slot("data-table").hasAttribute("data-sticky-end")).toBe(true);
+    expect(Object.hasOwn(slot("data-table").dataset, "stickyEnd")).toBe(true);
 
     const held = elementOf(
       HTMLTableCellElement,
@@ -941,7 +943,7 @@ describe("the DataTable rows under its sticky header", () => {
     await userEvent.keyboard("{End}");
     await expect.poll(focusedRow).toBe("29");
 
-    for (let row = 28; row >= 20; row--) {
+    for (const row of Array.from({ length: 9 }, (_row, index) => 28 - index)) {
       await userEvent.keyboard("{ArrowUp}");
       await expect.poll(focusedRow).toBe(String(row));
       expect(belowHeader()).toBeGreaterThanOrEqual(-0.5);
@@ -956,7 +958,7 @@ describe("the DataTable rows under its sticky header", () => {
     await userEvent.keyboard("{End}");
     await expect.poll(focusedRow).toBe("999");
 
-    for (let row = 998; row >= 990; row--) {
+    for (const row of Array.from({ length: 9 }, (_row, index) => 998 - index)) {
       await userEvent.keyboard("{ArrowUp}");
       await expect.poll(focusedRow).toBe(String(row));
       expect(belowHeader()).toBeGreaterThanOrEqual(-0.5);
@@ -1344,7 +1346,14 @@ function Searchable() {
         data={searchableNames.flatMap((name) =>
           name.toLowerCase().includes(q.toLowerCase()) ? [{ name }] : [],
         )}
-        empty={<DataTableEmptyState searchTerm={q} onReset={table.reset} />}
+        empty={
+          <DataTableEmptyState
+            searchTerm={q}
+            onReset={() => {
+              table.reset();
+            }}
+          />
+        }
       />
     </>
   );

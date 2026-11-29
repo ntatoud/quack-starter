@@ -8,27 +8,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus
 
 import { fetchCurrentUser } from "#/features/identity/lib/fetch-current-user.server.ts";
 
-let received: { readonly url: string | undefined; readonly headers: IncomingHttpHeaders }[];
-let answer: (response: ServerResponse) => void;
-
-const upstream = createServer((request, response) => {
-  received.push({ url: request.url, headers: request.headers });
-  answer(response);
-});
-
-let apiUrl: URL;
-
-beforeAll(async () => {
-  await new Promise<void>((resolve) => {
-    upstream.listen(0, "127.0.0.1", resolve);
-  });
-  apiUrl = new URL(`http://127.0.0.1:${(upstream.address() as AddressInfo).port}`);
-});
-
-afterAll(() => {
-  upstream.close();
-});
-
 const json =
   (
     status: number,
@@ -55,15 +34,36 @@ const ada = {
 // What the API's me answers: the User, with what only they see of it.
 const adaAsMe = { ...ada, pendingEmail: null };
 
+const received: { readonly url: string | undefined; readonly headers: IncomingHttpHeaders }[] = [];
+const answerWithAda = json(200, adaAsMe);
+const reply = { current: answerWithAda };
+
+const upstream = createServer((request, response) => {
+  received.push({ url: request.url, headers: request.headers });
+  reply.current(response);
+});
+
+const { promise: listening, resolve: listened } = Promise.withResolvers<URL>();
+
+beforeAll(() => {
+  upstream.listen(0, "127.0.0.1", () => {
+    listened(new URL(`http://127.0.0.1:${(upstream.address() as AddressInfo).port}`));
+  });
+});
+
 beforeEach(() => {
-  received = [];
-  answer = json(200, adaAsMe);
+  received.length = 0;
+  reply.current = answerWithAda;
+});
+
+afterAll(() => {
+  upstream.close();
 });
 
 describe("fetchCurrentUser()", () => {
   it("asks the API's me with the cookie of the request, and answers with the User", async () => {
     const { user, setCookie } = await fetchCurrentUser({
-      apiUrl,
+      apiUrl: await listening,
       cookie: "session=abc; theme=dark",
       clientIp: "203.0.113.7",
     });
@@ -77,19 +77,19 @@ describe("fetchCurrentUser()", () => {
   });
 
   it("sends no cookie and names no client when the request has none", async () => {
-    answer = json(401, { _tag: "Unauthenticated" });
+    reply.current = json(401, { _tag: "Unauthenticated" });
 
-    await fetchCurrentUser({ apiUrl, cookie: undefined, clientIp: undefined });
+    await fetchCurrentUser({ apiUrl: await listening, cookie: undefined, clientIp: undefined });
 
     expect(received[0]?.headers.cookie).toBeUndefined();
     expect(received[0]?.headers["x-forwarded-for"]).toBeUndefined();
   });
 
   it("answers null when the API says Unauthenticated", async () => {
-    answer = json(401, { _tag: "Unauthenticated" });
+    reply.current = json(401, { _tag: "Unauthenticated" });
 
     const { user } = await fetchCurrentUser({
-      apiUrl,
+      apiUrl: await listening,
       cookie: "session=unknown",
       clientIp: undefined,
     });
@@ -98,12 +98,12 @@ describe("fetchCurrentUser()", () => {
   });
 
   it("hands over the session cookie the API extends, with its attributes", async () => {
-    answer = json(200, adaAsMe, {
+    reply.current = json(200, adaAsMe, {
       "set-cookie": "session=abc; Max-Age=2592000; Path=/; HttpOnly; Secure; SameSite=Lax",
     });
 
     const { setCookie } = await fetchCurrentUser({
-      apiUrl,
+      apiUrl: await listening,
       cookie: "session=abc",
       clientIp: undefined,
     });
@@ -114,14 +114,14 @@ describe("fetchCurrentUser()", () => {
   });
 
   it("hands over the session cookie the API clears with Unauthenticated", async () => {
-    answer = json(
+    reply.current = json(
       401,
       { _tag: "Unauthenticated" },
       { "set-cookie": "session=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax" },
     );
 
     const { user, setCookie } = await fetchCurrentUser({
-      apiUrl,
+      apiUrl: await listening,
       cookie: "session=expired",
       clientIp: undefined,
     });
@@ -131,10 +131,10 @@ describe("fetchCurrentUser()", () => {
   });
 
   it("rejects when the API fails, so a failure is not taken for a visitor without a Session", async () => {
-    answer = json(500, {});
+    reply.current = json(500, {});
 
     await expect(
-      fetchCurrentUser({ apiUrl, cookie: "session=abc", clientIp: undefined }),
-    ).rejects.toThrow();
+      fetchCurrentUser({ apiUrl: await listening, cookie: "session=abc", clientIp: undefined }),
+    ).rejects.toThrow("undeclared status code (500");
   });
 });

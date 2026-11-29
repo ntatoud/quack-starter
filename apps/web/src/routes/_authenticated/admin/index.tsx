@@ -1,7 +1,9 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
+
+import { redirectNow } from "#/lib/redirect-now.ts";
 
 export const Route = createFileRoute("/_authenticated/admin/")({
   beforeLoad: () => {
-    throw redirect({ to: "/admin/users" });
+    redirectNow({ to: "/admin/users" });
   },
 });

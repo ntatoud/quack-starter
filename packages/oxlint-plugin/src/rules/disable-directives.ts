@@ -10,7 +10,7 @@ const core = (rule: string) => rule.replace(/^eslint\//u, "");
 const complaintAbout = (
   [, verb, scope, rest]: RegExpExecArray,
   never: readonly string[],
-): string | undefined => {
+): string | null => {
   if (verb === "enable" || scope === undefined) {
     return "Disable a rule on one line only, with `oxlint-disable-next-line <rule> -- <why>`: a block or a whole file hides what lands in it later.";
   }
@@ -36,7 +36,7 @@ const complaintAbout = (
     return `${forbidden.join(", ")} cannot be disabled: change the code, or the rule's options in vite.config.ts.`;
   }
 
-  return undefined;
+  return null;
 };
 
 export default defineRule({
@@ -61,14 +61,15 @@ export default defineRule({
       const { sourceCode } = context;
 
       for (const comment of sourceCode.getAllComments()) {
-        if (comment.type === "Shebang") continue;
-        const directive = DIRECTIVE.exec(comment.value);
+        if (comment.type !== "Shebang") {
+          const directive = DIRECTIVE.exec(comment.value);
 
-        if (directive === null) continue;
-        const message = complaintAbout(directive, never);
+          if (directive !== null) {
+            const message = complaintAbout(directive, never);
 
-        if (message === undefined) continue;
-        context.report({ loc: sourceCode.getLoc(comment), message });
+            if (message !== null) context.report({ loc: sourceCode.getLoc(comment), message });
+          }
+        }
       }
     },
   }),

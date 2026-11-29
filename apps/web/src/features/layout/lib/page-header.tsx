@@ -8,6 +8,7 @@ import { AppBreadcrumb } from "#/features/layout/lib/breadcrumb.tsx";
 import type { Crumb } from "#/features/layout/lib/breadcrumb.tsx";
 import { useMobileHeader } from "#/features/layout/lib/sidebar-layout.tsx";
 import type { LinkTarget } from "#/features/layout/lib/sidebar-link.tsx";
+import { inBackground } from "#/lib/in-background.ts";
 
 /**
  * The top bar of a page: a Back button when `back` is set, the breadcrumb, then `children`, such as a count, next to
@@ -52,7 +53,13 @@ function BackButton({ fallback }: { fallback: LinkTarget }) {
       size="icon-sm"
       aria-label="Back"
       className="md:-ml-1.5"
-      onClick={() => (canGoBack ? router.history.back() : void navigate({ to: fallback }))}
+      onClick={() => {
+        if (canGoBack) {
+          router.history.back();
+        } else {
+          inBackground(navigate({ to: fallback }));
+        }
+      }}
     >
       <ArrowLeftIcon aria-hidden />
     </Button>

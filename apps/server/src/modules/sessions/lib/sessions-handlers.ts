@@ -1,7 +1,7 @@
 import { Api } from "@quack/contracts/api";
-import { CurrentUser, sessionCookie } from "@quack/contracts/identity/authentication";
+import { sessionCookie, CurrentUser } from "@quack/contracts/identity/authentication";
 import { Me } from "@quack/contracts/identity/user";
-import { Effect, Option } from "effect";
+import { Effect, Option, Struct } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 
 import { clientIp } from "#/modules/sessions/lib/client-ip.ts";
@@ -45,7 +45,7 @@ export const SessionsHandlers = HttpApiBuilder.group(
         const currentUser = yield* CurrentUser;
         const pending = yield* pendingEmail.of(currentUser.id);
 
-        return new Me({ ...currentUser, pendingEmail: Option.getOrNull(pending) });
+        return Me.make(Struct.assign(currentUser, { pendingEmail: Option.getOrNull(pending) }));
       }),
     });
   }),

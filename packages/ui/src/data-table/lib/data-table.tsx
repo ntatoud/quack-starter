@@ -20,6 +20,7 @@ import { useEmptySlot } from "#/data-table/lib/use-empty-slot.ts";
 import { selectColumnId, usePinLayout } from "#/data-table/lib/use-pin-layout.ts";
 import type { Pin } from "#/data-table/lib/use-pin-layout.ts";
 import { useRowFocus } from "#/data-table/lib/use-row-focus.ts";
+import type { RowLinkProps } from "#/data-table/lib/row-link.ts";
 import type { RowSelectionRow as RowOfSelection } from "#/data-table/lib/row-selection.ts";
 import {
   SelectableRow,
@@ -151,11 +152,12 @@ export type DataTableColumnFor<
 const filterOpener = (
   column: DataTableTitledColumn<RowData>,
   table: DataTableHeaders | undefined,
-) => {
+): (() => void) | null => {
   const { filter } = column;
 
-  if (filter === undefined || table === undefined || !(table.canFilter?.(filter) ?? true))
-    return undefined;
+  if (filter === undefined || table === undefined || !(table.canFilter?.(filter) ?? true)) {
+    return null;
+  }
 
   return () => table.openFilter(filter);
 };
@@ -176,11 +178,11 @@ function TitledHeader({
         title={column.title}
         align={align}
         {...table.sortHeader(column.id)}
-        {...(onFilter !== undefined && { onFilter })}
+        {...(onFilter !== null && { onFilter })}
       />
     );
 
-  if (onFilter !== undefined)
+  if (onFilter !== null)
     return <DataTableColumnHeader title={column.title} align={align} onFilter={onFilter} />;
 
   return column.title;
@@ -188,8 +190,7 @@ function TitledHeader({
 
 type AnyColumn = DataTableColumn<RowData> | ColumnDefOf<RowData>;
 
-const isTitled = (column: AnyColumn): column is DataTableTitledColumn<RowData> =>
-  "title" in column && column.title !== undefined;
+const isTitled = (column: AnyColumn): column is DataTableTitledColumn<RowData> => "title" in column;
 
 const isGroup = (column: AnyColumn): column is DataTableColumnGroup<RowData> =>
   isTitled(column) && "columns" in column && Array.isArray(column.columns);
@@ -201,8 +202,7 @@ const visibleColumns = <Column extends DataTableColumn<RowData>>(
 ): readonly Column[] =>
   columns.flatMap((column) => {
     // Only a column with a title hides: the menu of columns lists no other, so nothing would bring it back.
-    if (!isGroup(column))
-      return isTitled(column) && column.id !== undefined && hidden.has(column.id) ? [] : [column];
+    if (!isGroup(column)) return isTitled(column) && hidden.has(column.id) ? [] : [column];
     const kept = visibleColumns(column.columns, hidden);
 
     return kept.length === 0 ? [] : [{ ...column, columns: kept }];
@@ -225,8 +225,13 @@ const layoutOf = <TData extends RowData>(column: ColumnDefOf<TData>, id: string)
 
 // Declared once: a header or cell renderer made anew is a new component, whose checkboxes would mount again (and lose
 // the focus) whenever the columns change.
-const SelectHeader = () => <SelectAllCheckbox />;
-const SelectCell = ({ row }: { row: { id: string } }) => <SelectRowCheckbox rowId={row.id} />;
+function SelectHeader() {
+  return <SelectAllCheckbox />;
+}
+
+function SelectCell({ row }: { row: { id: string } }) {
+  return <SelectRowCheckbox rowId={row.id} />;
+}
 
 const selectColumn: ColumnDefOf<RowData> = {
   id: selectColumnId,
@@ -336,12 +341,7 @@ function TableRoot({
   );
 }
 
-export type RowLink<TData> = (row: TData) => React.ReactElement<{
-  className?: string;
-  tabIndex?: number;
-  "aria-hidden"?: boolean;
-  "data-slot"?: string;
-}>;
+export type RowLink<TData> = (row: TData, props: RowLinkProps) => React.ReactElement;
 
 /** What the parts of the table (its headers, rows and cells) read from it, so they need no props to carry it. */
 type View<TData extends RowData> = {
@@ -378,7 +378,7 @@ const idsOf = (key: string) => (key === "" ? [] : key.split("\n"));
 // Columns declared once keep their identity, so the table does not rebuild them on every render. The checkboxes read
 // the selection from a context, so a new selection does not rebuild them either.
 function useColumnDefinitions<TData extends RowData>(
-  columns: readonly DataTableColumn<TData, string, string>[],
+  columns: readonly DataTableColumn<TData>[],
   headers: DataTableHeaders | undefined,
   selectable: boolean,
 ) {
@@ -398,7 +398,9 @@ function useColumnDefinitions<TData extends RowData>(
       kept.filter((column) => !isGroup(column) && isTitled(column) && column.id === id),
     );
 
-    const ordered = [...pins, ...kept.filter((column) => !pins.includes(column))].map(definitionOf);
+    const ordered = [...pins, ...kept.filter((column) => !pins.includes(column))].map((column) =>
+      definitionOf(column),
+    );
 
     return {
       definitions: (selectable
@@ -476,9 +478,15 @@ function useSortAnnouncement(
 
 const useRowVirtualizer = (
   virtual: { readonly rowHeight: number; readonly overscan?: number } | undefined,
-  rowCount: number,
-  viewport: React.RefObject<HTMLDivElement | null>,
-  headerHeight: number,
+  {
+    rowCount,
+    viewport,
+    headerHeight,
+  }: {
+    rowCount: number;
+    viewport: React.RefObject<HTMLDivElement | null>;
+    headerHeight: number;
+  },
 ) =>
   // oxlint-disable-next-line react/incompatible-library -- the hooks that read the virtualizer opt out of the compiler
   useVirtualizer({
@@ -501,10 +509,17 @@ const firstInViewOf = (
 
 const tabbableRowOf = (
   rows: readonly { id: string }[],
-  items: readonly { index: number; start: number }[],
-  scrollOffset: number | null,
-  activeRow: string | null,
-  isVirtual: boolean,
+  {
+    items,
+    scrollOffset,
+    activeRow,
+    isVirtual,
+  }: {
+    items: readonly { index: number; start: number }[];
+    scrollOffset: number | null;
+    activeRow: string | null;
+    isVirtual: boolean;
+  },
 ) => {
   const rendered = isVirtual ? items.flatMap((item) => rows[item.index] ?? []) : rows;
 
@@ -557,7 +572,7 @@ function useRowsView<TData extends RowData>({
   // a new object whenever its options or its state change.
   "use no memo";
 
-  const rows = table.getRowModel().rows;
+  const { rows } = table.getRowModel();
   const isVirtual = virtualizer.options.enabled;
 
   const focus = useRowFocus({
@@ -582,19 +597,18 @@ function useRowsView<TData extends RowData>({
     // The checkbox column comes first, and holds no link.
     firstLinkedIndex: selectable ? 1 : 0,
     hintId: React.useId(),
-    tabbableId: tabbableRowOf(
-      rows,
-      virtualizer.getVirtualItems(),
-      virtualizer.scrollOffset,
-      focus.activeRow,
+    tabbableId: tabbableRowOf(rows, {
+      activeRow: focus.activeRow,
       isVirtual,
-    ),
+      items: virtualizer.getVirtualItems(),
+      scrollOffset: virtualizer.scrollOffset,
+    }),
     rowLink,
     onRowClick,
   };
 }
 
-function HeaderContent({ header }: { header: Header<typeof features, RowData, unknown> }) {
+function HeaderContent({ header }: { header: Header<typeof features, RowData> }) {
   const { table, headers } = useView();
 
   return isTitled(header.column.columnDef) ? (
@@ -604,7 +618,7 @@ function HeaderContent({ header }: { header: Header<typeof features, RowData, un
   );
 }
 
-function HeaderCell({ header }: { header: Header<typeof features, RowData, unknown> }) {
+function HeaderCell({ header }: { header: Header<typeof features, RowData> }) {
   const { headers, pins } = useView();
   const spansColumns = header.column.columns.length > 0;
   const layout = layoutOf(header.column.columnDef, header.column.id);
@@ -657,28 +671,20 @@ function HeaderRows() {
   );
 }
 
-function RowLinkOverlay<TData extends RowData>({
-  link,
-  hidden,
-}: {
-  link: ReturnType<RowLink<TData>>;
-  hidden: boolean;
-}) {
-  return React.cloneElement(link, {
-    "data-slot": rowLinkSlot,
-    className: "absolute inset-0 z-1",
-    tabIndex: -1,
-    // Read once per row, in its first cell: the same link in every cell would be heard in every cell.
-    ...(hidden && { "aria-hidden": true }),
-  });
-}
+const rowLinkProps = (hidden: boolean): RowLinkProps => ({
+  className: "absolute inset-0 z-1",
+  "data-slot": rowLinkSlot,
+  tabIndex: -1,
+  // Read once per row, in its first cell: the same link in every cell would be heard in every cell.
+  ...(hidden && { "aria-hidden": true }),
+});
 
 function DataTableCell<TData extends RowData>({
   cell,
   row,
   cellIndex,
 }: {
-  cell: Cell<typeof features, TData, unknown>;
+  cell: Cell<typeof features, TData>;
   row: Row<typeof features, TData>;
   cellIndex: number;
 }) {
@@ -705,9 +711,7 @@ function DataTableCell<TData extends RowData>({
       {...(cell.column.id === selectColumnId && { "data-row-click-ignore": true })}
     >
       <table.FlexRender cell={cell} />
-      {linked && (
-        <RowLinkOverlay link={rowLink(row.original)} hidden={cellIndex !== firstLinkedIndex} />
-      )}
+      {linked && rowLink(row.original, rowLinkProps(cellIndex !== firstLinkedIndex))}
     </TableCell>
   );
 }
@@ -1018,7 +1022,7 @@ function useGrid<TData extends RowData>({
   empty,
 }: {
   headers: DataTableHeaders | undefined;
-  columns: readonly DataTableColumn<TData, string, string>[];
+  columns: readonly DataTableColumn<TData>[];
   data: readonly TData[];
   getRowId: ((row: TData) => string) | undefined;
   selection: DataTableSelection<TData> | undefined;
@@ -1041,14 +1045,19 @@ function useGrid<TData extends RowData>({
     ...(getRowId && { getRowId }),
   });
 
-  const rows = table.getRowModel().rows;
+  const { rows } = table.getRowModel();
   const selectionRows = useSelectionRows(rows, selection);
   const hasStickyEnd = hasStickyEndColumn(table);
   const viewport = React.useRef<HTMLDivElement>(null);
   const head = React.useRef<HTMLTableSectionElement>(null);
   const size = useSize(viewport, head);
   const { pins, heldEdges } = usePinLayout({ pinned, selectable, head, hasStickyEnd });
-  const virtualizer = useRowVirtualizer(virtual, rows.length, viewport, size.height);
+
+  const virtualizer = useRowVirtualizer(virtual, {
+    headerHeight: size.height,
+    rowCount: rows.length,
+    viewport,
+  });
 
   const sortMessage = useSortAnnouncement(
     columns as readonly DataTableColumn<RowData>[],
@@ -1129,18 +1138,14 @@ export function DataTable<
    */
   onRowClick?: (row: TData, event: RowClickEvent) => void;
   /**
-   * Makes each row a link, in place of `onRowClick`: the element it answers, such as a router's `<Link>`, covers every
+   * Makes each row a link, in place of `onRowClick`: the element it answers, such as a router's `<Link>` given the props
+   * it receives to spread, covers every
    * cell but the checkbox's, so a click anywhere in the row follows it as a link does (a new tab with a modifier or
    * the middle button, from its menu). Its accessible name names the row: only the first cell's is read, the others
    * are hidden from assistive tech. The rows take the focus and the arrow keys as with `onRowClick`; Enter follows the
    * link. The text of a row cannot be selected.
    */
-  rowLink?: (row: TData) => React.ReactElement<{
-    className?: string;
-    tabIndex?: number;
-    "aria-hidden"?: boolean;
-    "data-slot"?: string;
-  }>;
+  rowLink?: RowLink<TData>;
   /** True while other rows load: the rows shown fade, and assistive tech hears the table is busy. */
   busy?: boolean;
 } & (

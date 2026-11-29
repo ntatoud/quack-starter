@@ -25,7 +25,7 @@ export function ConsentPage() {
           params={authorizationParamsOf(searchStr)}
           currentUser={currentUser}
           onRedirect={(url) => globalThis.location.assign(url)}
-          onSwitchAccount={() => signOut.mutate(undefined)}
+          onSwitchAccount={() => signOut.mutate()}
         />
       </div>
     </main>

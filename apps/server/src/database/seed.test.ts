@@ -3,7 +3,7 @@ import { Effect, Redacted } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { databaseAt } from "#/database/database.ts";
-import { isLocalDatabaseUrl, NotLocalDatabase, seedDatabase } from "#/database/seed.ts";
+import { isLocalDatabaseUrl, notLocalDatabaseMessage, seedDatabase } from "#/database/seed.ts";
 import { testDatabaseUrl } from "#/modules/testing/index.ts";
 
 describe("isLocalDatabaseUrl()", () => {
@@ -27,16 +27,17 @@ describe("seedDatabase()", () => {
     "refuses a database that is not local, with its password masked, connecting to nothing",
     () =>
       Effect.gen(function* () {
-        const error = yield* Effect.flip(
-          seedDatabase({
-            url: Redacted.make("postgres://quack:s3cret@db.example:5432/quack"),
-            maxConnections: 1,
-          }),
+        const message = yield* seedDatabase({
+          url: Redacted.make("postgres://quack:s3cret@db.example:5432/quack"),
+          maxConnections: 1,
+        }).pipe(
+          Effect.catchTag("NotLocalDatabase", (error) =>
+            Effect.succeed(notLocalDatabaseMessage(error)),
+          ),
         );
 
-        assert.instanceOf(error, NotLocalDatabase);
         assert.strictEqual(
-          error.message,
+          message,
           "pnpm db:seed resets the database, so it runs on localhost or 127.0.0.1 only, not on postgres://quack:***@db.example:5432/quack.",
         );
       }),

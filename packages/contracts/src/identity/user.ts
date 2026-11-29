@@ -49,7 +49,7 @@ export const UserStatus = Schema.Literals(["active", "invited", "suspended"]);
 
 export type UserStatus = typeof UserStatus.Type;
 
-export class User extends Schema.Class<User, { readonly brand: unique symbol }>("User")({
+export const User = Schema.Struct({
   id: UserId,
   email: Email,
   role: Role,
@@ -62,10 +62,15 @@ export class User extends Schema.Class<User, { readonly brand: unique symbol }>(
   profile: Schema.NullOr(Profile),
   /** Where the User lives: their Days, Today among them, are the dates of this zone. */
   timeZone: TimeZone,
-}) {}
+});
+
+export type User = typeof User.Type;
 
 /** The Current User, as `GET /api/me` answers: their User, with what only they see of it. */
-export class Me extends User.extend<Me>("Me")({
+export const Me = Schema.Struct({
+  ...User.fields,
   /** The email of an Email Change waiting for its link to be opened, `null` when there is none. */
   pendingEmail: Schema.NullOr(Email),
-}) {}
+});
+
+export type Me = typeof Me.Type;

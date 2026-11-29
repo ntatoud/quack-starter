@@ -2,9 +2,7 @@
 
 import * as React from "react";
 import {
-  Select,
   SelectContent as SelectContentPrimitive,
-  SelectGroup,
   SelectGroupLabel as SelectGroupLabelPrimitive,
   SelectItem as SelectItemPrimitive,
   SelectItemIndicator,
@@ -133,13 +131,6 @@ function SelectSeparator({
   );
 }
 
-export {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectGroupLabel,
-  SelectItem,
-  SelectSeparator,
-  SelectTrigger,
-  SelectValue,
-};
+export { SelectContent, SelectGroupLabel, SelectItem, SelectSeparator, SelectTrigger, SelectValue };
+
+export { Select, SelectGroup } from "@ui-sdk/react/select";

@@ -20,7 +20,7 @@ const describeState = (state: UiState<string, Error>) =>
       }),
   });
 
-const result = (fields: Partial<QueryObserverResult<string, Error>>) =>
+const result = (fields: Partial<QueryObserverResult<string>>) =>
   ({
     isPending: false,
     isLoadingError: false,
@@ -28,9 +28,9 @@ const result = (fields: Partial<QueryObserverResult<string, Error>>) =>
     data: undefined,
     error: null,
     ...fields,
-  }) as QueryObserverResult<string, Error>;
+  }) as QueryObserverResult<string>;
 
-const describeQuery = (query: QueryObserverResult<string, Error>) =>
+const describeQuery = (query: QueryObserverResult<string>) =>
   matchQuery(query, {
     Pending: () => "loading",
     Error: ({ error }) => `failed: ${error.message}`,
@@ -96,17 +96,19 @@ describe("matchQuery()", () => {
 
   it("requires a case for every state, and none for Idle", () => {
     // @ts-expect-error: the Error case is missing.
-    matchQuery(result({ data: "todos" }), {
+    const withoutError = matchQuery(result({ data: "todos" }), {
       Pending: () => "loading",
       Success: () => "loaded",
     });
 
-    matchQuery(result({ data: "todos" }), {
+    const withIdle = matchQuery(result({ data: "todos" }), {
       // @ts-expect-error: a query is never Idle.
       Idle: () => "idle",
       Pending: () => "loading",
       Error: () => "failed",
       Success: () => "loaded",
     });
+
+    expect([withoutError, withIdle]).toStrictEqual(["loaded", "loaded"]);
   });
 });

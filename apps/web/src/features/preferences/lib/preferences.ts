@@ -3,6 +3,7 @@ import type { ValueStorage } from "@ui-sdk/core";
 import { usePreference } from "@ui-sdk/react/preferences";
 import { createIsomorphicFn } from "@tanstack/react-start";
 import { getRequestHeader } from "@tanstack/react-start/server";
+import { constUndefined } from "effect/Function";
 import { createContext, use } from "react";
 
 export type StorageOf = (name: string) => ValueStorage;
@@ -30,7 +31,7 @@ export type PreferenceValues = {
 // The browser storage reads `document.cookie` itself.
 const requestCookie = createIsomorphicFn()
   .server(() => getRequestHeader("cookie"))
-  .client(() => undefined);
+  .client(constUndefined);
 
 /**
  * In cookies, not in the browser storage: the server render reads them, so it draws the page as the browser will.

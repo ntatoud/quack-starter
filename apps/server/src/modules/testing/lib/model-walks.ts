@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 import type { AdjacencyMap } from "xstate/graph";
 
 export interface ModelStep<TSnapshot, TEvent> {
@@ -47,7 +47,7 @@ export const coveringWalks = <TSnapshot, TEvent>(
       const route = routes.get(key) ?? [];
 
       for (const [eventKey, { event, state }] of transitionsOf(key)) {
-        if (untaken.has(`${key} ${eventKey}`)) return [...route, { event, state }];
+        if (untaken.has(`${key} ${eventKey}`)) return Option.some([...route, { event, state }]);
       }
 
       for (const [, { event, state }] of transitionsOf(key)) {
@@ -60,7 +60,7 @@ export const coveringWalks = <TSnapshot, TEvent>(
       }
     }
 
-    return undefined;
+    return Option.none();
   };
 
   const walks: (readonly ModelStep<TSnapshot, TEvent>[])[] = [];
@@ -69,8 +69,8 @@ export const coveringWalks = <TSnapshot, TEvent>(
     const walk: ModelStep<TSnapshot, TEvent>[] = [];
     let at = keyOf(initial);
 
-    for (let route = routeToUntaken(at); route !== undefined; route = routeToUntaken(at)) {
-      for (const step of route) {
+    for (let route = routeToUntaken(at); Option.isSome(route); route = routeToUntaken(at)) {
+      for (const step of route.value) {
         const eventKey = transitionsOf(at).find(
           ([, transition]) => transition.event === step.event,
         )?.[0];
@@ -79,7 +79,7 @@ export const coveringWalks = <TSnapshot, TEvent>(
         at = keyOf(step.state);
       }
 
-      walk.push(...route);
+      walk.push(...route.value);
     }
 
     // Every transition of the map is reachable from the initial state, which the map was built from.

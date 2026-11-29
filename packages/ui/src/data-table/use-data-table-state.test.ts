@@ -289,7 +289,7 @@ describe("useDataTable()", () => {
 
     table.filter("status", "invited");
     table.filter("tags", []);
-    table.filter("status", undefined);
+    table.filter("status");
 
     expect(statesOf(updates)).toEqual([
       { tags: ["vip"], status: "invited" },

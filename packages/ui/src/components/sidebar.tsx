@@ -70,8 +70,8 @@ function SidebarProvider({
   const isMobile = useIsMobile();
   const [openMobile, setOpenMobile] = React.useState(false);
 
-  const [_open, _setOpen] = React.useState(defaultOpen);
-  const open = openProp ?? _open;
+  const [internalOpen, setInternalOpen] = React.useState(defaultOpen);
+  const open = openProp ?? internalOpen;
 
   const setOpen = (value: boolean | ((value: boolean) => boolean)) => {
     const openState = isFunction(value) ? value(open) : value;
@@ -79,7 +79,7 @@ function SidebarProvider({
     if (setOpenProp) {
       setOpenProp(openState);
     } else {
-      _setOpen(openState);
+      setInternalOpen(openState);
     }
 
     createCookieStorage(SIDEBAR_COOKIE_NAME, { maxAge: SIDEBAR_COOKIE_MAX_AGE }).set(
@@ -257,6 +257,7 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
 
   return (
     <button
+      type="button"
       data-sidebar="rail"
       data-slot="sidebar-rail"
       aria-label="Toggle Sidebar"
@@ -545,6 +546,8 @@ function SidebarMenuBadge({ className, ...props }: React.ComponentProps<"div">) 
   );
 }
 
+const skeletonWidths = ["50%", "90%", "65%", "80%", "55%", "75%"];
+
 function SidebarMenuSkeleton({
   className,
   showIcon = false,
@@ -552,7 +555,13 @@ function SidebarMenuSkeleton({
 }: React.ComponentProps<"div"> & {
   showIcon?: boolean;
 }) {
-  const [width] = React.useState(() => `${Math.floor(Math.random() * 40) + 50}%`);
+  // Picked by the id, which is the same on the server and in the browser, where a random width would not hydrate.
+  const id = React.useId();
+
+  const width =
+    skeletonWidths.at(
+      [...new TextEncoder().encode(id)].reduce((sum, byte) => sum + byte) % skeletonWidths.length,
+    ) ?? "100%";
 
   return (
     <div

@@ -1,12 +1,13 @@
 import { Api } from "@quack/contracts/api";
 import { Authentication } from "@quack/contracts/identity/authentication";
-import { Context, Effect, Layer, Schema, Scope } from "effect";
+import { Context, Effect, Layer, Record, Schema, Scope } from "effect";
 import { McpServer, Toolkit } from "effect/ai";
 import { HttpClient, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder, HttpApiClient, HttpApiMiddleware } from "effect/http-api";
 
 import { accessTo, McpCaller } from "#/modules/permissions/index.ts";
 import { endpointsByTool } from "#/modules/mcp/lib/derive-tools.ts";
+import { failureMessage } from "#/modules/mcp/lib/failure-message.ts";
 import type { DerivedTool, EndpointRequest, ToolInput } from "#/modules/mcp/lib/derive-tools.ts";
 
 type Endpoint = (request: EndpointRequest) => Effect.Effect<Schema.Json, unknown>;
@@ -65,18 +66,20 @@ const callEndpoint = (
   client: Effect.Success<typeof inProcessClient>,
   { group, endpoint, errors, toRequest, toResult }: DerivedTool,
 ) => {
-  const call = client[group.identifier]![endpoint.identifier]!;
+  const found = client[group.identifier]?.[endpoint.identifier];
   const isDeclared = Schema.is(Schema.Union(errors));
+  const isTagged = Schema.is(Schema.Struct({ _tag: Schema.String }));
 
   return (args: ToolInput) =>
-    call(toRequest(args)).pipe(
+    Effect.fromNullishOr(found).pipe(
+      Effect.orDie,
+      Effect.flatMap((call) => call(toRequest(args))),
       Effect.map(toResult),
-      // Every error an endpoint declares, its middleware's included, is a `Schema.TaggedError`.
+      // Every error an endpoint declares, its middleware's included, is a `Schema.TaggedStruct`.
       Effect.catch((error) => {
-        if (!isDeclared(error)) return Effect.die(error);
-        const { _tag, message } = error as { readonly _tag: string; readonly message: string };
+        if (!isDeclared(error) || !isTagged(error)) return Effect.die(error);
 
-        return Effect.fail({ _tag, message });
+        return Effect.fail({ _tag: error._tag, message: failureMessage(error) });
       }),
     );
 };
@@ -108,7 +111,7 @@ const register = (
     const client = yield* inProcessClient;
     const toolkit = Toolkit.make(...tools.map(({ tool }) => tool));
 
-    const handlers = Object.fromEntries(
+    const handlers = Record.fromEntries(
       tools.map((tool) => [tool.tool.name, callEndpoint(client, tool)]),
     );
 

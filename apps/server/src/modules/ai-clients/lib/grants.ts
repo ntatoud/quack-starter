@@ -31,7 +31,7 @@ import type { Caller } from "#/modules/permissions/index.ts";
 import { Users } from "#/modules/users/index.ts";
 
 const refused = (error: TokenRequestRefused["error"], error_description: string) =>
-  new TokenRequestRefused({ error, error_description });
+  TokenRequestRefused.make({ error, error_description });
 
 const invalidGrant = refused(
   "invalid_grant",
@@ -52,23 +52,30 @@ const secretsOf = (
   params: TokenRequestParams,
 ): Effect.Effect<TokenRequestSecrets, TokenRequestRefused> => {
   switch (params.grant_type) {
-    case undefined:
+    case undefined: {
       return Effect.fail(refused("invalid_request", "grant_type is missing."));
-    case "authorization_code":
+    }
+
+    case "authorization_code": {
       return params.code === undefined || params.code_verifier === undefined
         ? Effect.fail(refused("invalid_request", "code and code_verifier are required."))
         : Effect.succeed({ _tag: "Code", code: params.code, verifier: params.code_verifier });
-    case "refresh_token":
+    }
+
+    case "refresh_token": {
       return params.refresh_token === undefined
         ? Effect.fail(refused("invalid_request", "refresh_token is required."))
         : Effect.succeed({ _tag: "RefreshToken", refreshToken: params.refresh_token });
-    default:
+    }
+
+    default: {
       return Effect.fail(
         refused(
           "unsupported_grant_type",
           "Only authorization_code and refresh_token are supported.",
         ),
       );
+    }
   }
 };
 
@@ -97,9 +104,7 @@ export class Grants extends Context.Service<
      * Who an access token acts for: the User of its active Grant, with the token's Permissions that the
      * Grant and the User's Role still give. Only a token whose audience is the MCP endpoint opens it.
      */
-    readonly authenticate: (
-      token: Redacted.Redacted<string>,
-    ) => Effect.Effect<Caller, Unauthenticated>;
+    readonly authenticate: (token: Redacted.Redacted) => Effect.Effect<Caller, Unauthenticated>;
     /** The User's Grants that have not expired, last used first. */
     readonly listOf: (userId: UserId) => Effect.Effect<readonly Grant[]>;
     /**
@@ -115,7 +120,7 @@ export class Grants extends Context.Service<
     readonly revoke: (userId: UserId, grantId: GrantId) => Effect.Effect<void, GrantNotFound>;
   }
 >()("@quack/server/ai-clients/Grants") {
-  static readonly layer = Layer.effect(
+  public static readonly layer = Layer.effect(
     Grants,
     Effect.gen(function* () {
       const codes = yield* authorizationCodeQueries;
@@ -142,7 +147,7 @@ export class Grants extends Context.Service<
           // Taken before anything is checked: a code whose exchange fails is spent, so it cannot be tried again.
           const found = yield* codes.take(yield* sha256Hex(digest, code));
 
-          if (Option.isNone(found)) return yield* invalidGrant;
+          if (Option.isNone(found)) return yield* Effect.fail(invalidGrant);
           const redeemed = found.value;
 
           if (
@@ -151,11 +156,13 @@ export class Grants extends Context.Service<
             params.redirect_uri !== redeemed.redirectUri ||
             (yield* challengeOf(verifier)) !== redeemed.codeChallenge
           ) {
-            return yield* invalidGrant;
+            return yield* Effect.fail(invalidGrant);
           }
 
           if (params.resource !== redeemed.resource) {
-            return yield* refused("invalid_target", `resource must be ${redeemed.resource}.`);
+            return yield* Effect.fail(
+              refused("invalid_target", `resource must be ${redeemed.resource}.`),
+            );
           }
 
           return redeemed;
@@ -220,7 +227,7 @@ export class Grants extends Context.Service<
         const code = yield* redeem(params, secrets);
         const grant = yield* grants.findOf(code.userId, code.aiClientId);
 
-        if (Option.isNone(grant)) return yield* invalidGrant;
+        if (Option.isNone(grant)) return yield* Effect.fail(invalidGrant);
 
         const tokens = yield* tokensOf(grant.value.id, {
           resource: code.resource,
@@ -239,25 +246,27 @@ export class Grants extends Context.Service<
         const tokenHash = yield* sha256Hex(digest, token);
         const found = yield* grants.findByRefreshToken(tokenHash);
 
-        if (Option.isNone(found)) return yield* invalidRefreshToken;
+        if (Option.isNone(found)) return yield* Effect.fail(invalidRefreshToken);
         const { grant, refreshToken } = found.value;
 
         // Two AI Clients hold it, one a thief, and Quack cannot tell which: neither keeps the Grant.
         if (refreshToken.replaced) {
           yield* grants.revoke(grant.id);
 
-          return yield* invalidRefreshToken;
+          return yield* Effect.fail(invalidRefreshToken);
         }
 
         if (
           Option.isNone(yield* revokeUnlessLive(grant)) ||
           params.client_id !== grant.aiClientId
         ) {
-          return yield* invalidRefreshToken;
+          return yield* Effect.fail(invalidRefreshToken);
         }
 
         if (params.resource !== undefined && params.resource !== refreshToken.resource) {
-          return yield* refused("invalid_target", `resource must be ${refreshToken.resource}.`);
+          return yield* Effect.fail(
+            refused("invalid_target", `resource must be ${refreshToken.resource}.`),
+          );
         }
 
         const tokens = yield* tokensOf(grant.id, {
@@ -274,7 +283,7 @@ export class Grants extends Context.Service<
         if (!rotated) {
           yield* grants.revoke(grant.id);
 
-          return yield* invalidRefreshToken;
+          return yield* Effect.fail(invalidRefreshToken);
         }
 
         return tokens.response;
@@ -315,19 +324,19 @@ export class Grants extends Context.Service<
             yield* sha256Hex(digest, Redacted.value(token)),
           );
 
-          if (Option.isNone(found)) return yield* new Unauthenticated();
+          if (Option.isNone(found)) return yield* Effect.fail(Unauthenticated.make({}));
           const { grant, accessToken } = found.value;
 
           if (
             accessToken.resource !== mcpResource ||
             DateTime.isGreaterThanOrEqualTo(now, accessToken.expiresAt)
           ) {
-            return yield* new Unauthenticated();
+            return yield* Effect.fail(Unauthenticated.make({}));
           }
 
           const user = yield* revokeUnlessLive(grant);
 
-          if (Option.isNone(user)) return yield* new Unauthenticated();
+          if (Option.isNone(user)) return yield* Effect.fail(Unauthenticated.make({}));
 
           if (
             grant.lastUsedAt === null ||
@@ -354,13 +363,13 @@ export class Grants extends Context.Service<
             );
 
             if (notGrantable !== undefined) {
-              return yield* new PermissionNotGrantable({ permission: notGrantable });
+              return yield* Effect.fail(PermissionNotGrantable.make({ permission: notGrantable }));
             }
 
-            const notFound = new GrantNotFound({ id: grantId });
+            const notFound = GrantNotFound.make({ id: grantId });
 
             if (!(yield* activeGrantsOf(userId)).some(({ id }) => id === grantId)) {
-              return yield* notFound;
+              return yield* Effect.fail(notFound);
             }
 
             // Revoked since it was read: not found either.
@@ -377,8 +386,10 @@ export class Grants extends Context.Service<
         revoke: Effect.fn("Grants.revoke")(function* (userId, grantId) {
           // Another User's Grant is not found, so the API never tells it exists.
           if (!(yield* grants.revokeOf(userId, grantId))) {
-            return yield* new GrantNotFound({ id: grantId });
+            return yield* Effect.fail(GrantNotFound.make({ id: grantId }));
           }
+
+          return yield* Effect.void;
         }),
       });
     }),

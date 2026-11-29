@@ -9,7 +9,7 @@ import { rollback, RollbackFailed } from "#/database/rollback.ts";
 const program = Effect.gen(function* () {
   const { to } = yield* Result.match(rollbackArgs(process.argv.slice(2)), {
     onSuccess: Effect.succeed,
-    onFailure: (message) => Effect.fail(new RollbackFailed({ message })),
+    onFailure: (message) => Effect.fail(RollbackFailed.make({ message })),
   });
 
   const reverted = yield* withDatabase(rollback({ directory: migrationsDirectory, to }));

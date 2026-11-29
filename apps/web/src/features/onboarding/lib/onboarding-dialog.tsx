@@ -2,7 +2,7 @@ import { brand } from "@quack/brand/brand";
 import { OnboardingPayload } from "@quack/contracts/users/users-api";
 import type { User } from "@quack/contracts/identity/user";
 import { schemaFormOptions } from "@quack/form/schema-form-options";
-import { SubmitFailedError } from "@quack/form/submit-failed";
+import { orSubmitFailed } from "@quack/form/submit-failed";
 import { useAppForm } from "@quack/form/use-app-form";
 import {
   Dialog,
@@ -38,11 +38,10 @@ export function OnboardingDialog({
   const form = useAppForm({
     ...schemaFormOptions(OnboardingPayload, emptyOnboardingPayload),
     onSubmit: async ({ value }) => {
-      const user = await completeOnboarding
-        .mutateAsync({ payload: decodeOnboardingPayload(value) })
-        .catch((cause: unknown) => {
-          throw new SubmitFailedError("Could not save your name. Try again.", { cause });
-        });
+      const user = await orSubmitFailed(
+        completeOnboarding.mutateAsync({ payload: decodeOnboardingPayload(value) }),
+        "Could not save your name. Try again.",
+      );
 
       await onOnboarded(user);
     },
@@ -89,7 +88,7 @@ export function OnboardingDialog({
               type="button"
               variant="outline"
               disabled={signOut.isPending}
-              onClick={() => signOut.mutate(undefined)}
+              onClick={() => signOut.mutate()}
             >
               {signOutLabel(signOut)}
             </Button>

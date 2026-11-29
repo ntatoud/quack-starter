@@ -32,7 +32,9 @@ const profileApi = (user: EncodedUser) => {
 
     if (overrides.update !== undefined) return overrides.update(request);
 
-    return Response.json({ ...user, profile: await request.json() });
+    const profile: unknown = await request.json();
+
+    return Response.json({ ...user, profile });
   };
 
   const sent = () => requests.filter((request) => request.url.pathname === "/api/me/profile");

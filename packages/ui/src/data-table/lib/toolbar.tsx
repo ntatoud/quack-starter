@@ -90,7 +90,9 @@ export function DataTableToolbar({
       {selection !== undefined && (
         <DataTableSelectionBar
           count={selecting ? count : 0}
-          onClear={selection.clear}
+          onClear={() => {
+            selection.clear();
+          }}
           focusOnEmpty={focusOnEmpty}
         >
           {selectionActions}
@@ -119,7 +121,13 @@ export function DataTableToolbar({
           ))}
           <DataTableAddFilter ref={attachAddFilter} filters={addable} onAdd={onAdd} />
           {table.isFiltered && (
-            <Button variant="ghost" size="default" onClick={table.reset}>
+            <Button
+              variant="ghost"
+              size="default"
+              onClick={() => {
+                table.reset();
+              }}
+            >
               <XIcon />
               Clear filters
             </Button>

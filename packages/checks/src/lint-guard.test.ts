@@ -66,14 +66,14 @@ const repo = () => {
   return { root, write, commit };
 };
 
-const summary = async (root: string) => {
-  const found = await findings(root, "main");
+const summary = (root: string) => {
+  const found = findings(root, "main");
 
   return found.map(({ file, details, approvedBy }) => ({ file, details, approvedBy }));
 };
 
 describe("findings()", () => {
-  it("finds nothing on a branch that changes no check", async () => {
+  it("finds nothing on a branch that changes no check", () => {
     const { root, write, commit } = repo();
 
     write({
@@ -82,10 +82,10 @@ describe("findings()", () => {
     });
     commit("work");
 
-    await expect(summary(root)).resolves.toEqual([]);
+    expect(summary(root)).toEqual([]);
   });
 
-  it("finds a looser config, an added suppression, a changed rule, an unregistered rule and a check script", async () => {
+  it("finds a looser config, an added suppression, a changed rule, an unregistered rule and a check script", () => {
     const { root, write, commit } = repo();
 
     write({
@@ -98,7 +98,7 @@ describe("findings()", () => {
     });
     commit("loosen");
 
-    await expect(summary(root)).resolves.toEqual([
+    expect(summary(root)).toEqual([
       {
         file: "vite.config.ts",
         details: ['lint.rules.eslint/no-console: "error" → "off"'],
@@ -132,50 +132,50 @@ describe("findings()", () => {
     ]);
   });
 
-  it("finds a change to the pre-commit hook's commands", async () => {
+  it("finds a change to the pre-commit hook's commands", () => {
     const { root, write, commit } = repo();
 
     write({ "vite.config.ts": BASE["vite.config.ts"].replace(`["vp lint"]`, "[]") });
     commit("no hook");
 
-    const found = await summary(root);
+    const found = summary(root);
 
     expect(found.map(({ details }) => details)).toEqual([
       ["staged: the pre-commit hook's commands changed"],
     ]);
   });
 
-  it("takes the approval of the newest commit that changes the file", async () => {
+  it("takes the approval of the newest commit that changes the file", () => {
     const { root, write, commit } = repo();
 
     write({ "vite.config.ts": viteConfig({ "eslint/no-console": "warn" }) });
     commit("loosen\n\nLint-approved-by: Ada (PR #1)");
 
-    const approved = await summary(root);
+    const approved = summary(root);
 
     expect(approved.map(({ approvedBy }) => approvedBy)).toEqual(["Ada (PR #1)"]);
 
     write({ "vite.config.ts": viteConfig({ "eslint/no-console": "off" }) });
     commit("loosen more");
 
-    const loosenedMore = await summary(root);
+    const loosenedMore = summary(root);
 
     expect(loosenedMore.map(({ approvedBy }) => approvedBy)).toEqual([undefined]);
   });
 
-  it("approves no change still uncommitted", async () => {
+  it("approves no change still uncommitted", () => {
     const { root, write, commit } = repo();
 
     write({ "vite.config.ts": viteConfig({ "eslint/no-console": "warn" }) });
     commit("loosen\n\nLint-approved-by: Ada (PR #1)");
     write({ "vite.config.ts": viteConfig({ "eslint/no-console": "off" }) });
 
-    const uncommitted = await summary(root);
+    const uncommitted = summary(root);
 
     expect(uncommitted.map(({ approvedBy }) => approvedBy)).toEqual([undefined]);
   });
 
-  it("lets a new rule pass, registered and all", async () => {
+  it("lets a new rule pass, registered and all", () => {
     const { root, write, commit } = repo();
 
     write({
@@ -184,10 +184,10 @@ describe("findings()", () => {
     });
     commit("rule c");
 
-    await expect(summary(root)).resolves.toEqual([]);
+    expect(summary(root)).toEqual([]);
   });
 
-  it("refuses an entry added to or grown in the lint baseline, and lets one removed or lowered pass", async () => {
+  it("refuses an entry added to or grown in the lint baseline, and lets one removed or lowered pass", () => {
     const { root, write, commit } = repo();
 
     write({
@@ -195,7 +195,7 @@ describe("findings()", () => {
     });
     commit("more errors");
 
-    await expect(summary(root)).resolves.toEqual([
+    expect(summary(root)).toEqual([
       {
         file: "lint-baseline.json",
         details: ["src/app.ts eslint(no-console): 2 → 3", "src/new.ts eslint(no-debugger): 0 → 1"],
@@ -206,6 +206,6 @@ describe("findings()", () => {
     write({ "lint-baseline.json": `{ "src/app.ts eslint(no-console)": 1 }\n` });
     commit("fewer errors");
 
-    await expect(summary(root)).resolves.toEqual([]);
+    expect(summary(root)).toEqual([]);
   });
 });

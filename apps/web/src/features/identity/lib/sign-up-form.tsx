@@ -2,6 +2,7 @@ import { EmailAlreadyTaken, TooManyAttempts } from "@quack/contracts/identity/id
 import { Credentials } from "@quack/contracts/sessions/sessions-api";
 import type { User } from "@quack/contracts/identity/user";
 import { useMutation } from "@tanstack/react-query";
+import { Schema } from "effect";
 
 import { CredentialsForm } from "#/features/identity/lib/credentials-form.tsx";
 import { tooManyAttemptsMessage } from "#/features/identity/lib/too-many-attempts-message.ts";
@@ -9,9 +10,9 @@ import { browserTimeZone } from "#/features/identity/lib/browser-time-zone.ts";
 import { api } from "#/lib/api.ts";
 
 const submitFailure = (cause: unknown) => {
-  if (cause instanceof EmailAlreadyTaken) return "A user already signed up with this email.";
+  if (Schema.is(EmailAlreadyTaken)(cause)) return "A user already signed up with this email.";
 
-  if (cause instanceof TooManyAttempts) return tooManyAttemptsMessage(cause.retryAfter);
+  if (Schema.is(TooManyAttempts)(cause)) return tooManyAttemptsMessage(cause.retryAfter);
 
   return "Could not sign up. Try again.";
 };

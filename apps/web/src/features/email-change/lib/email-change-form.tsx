@@ -24,16 +24,16 @@ const decodePayload = Schema.decodeSync(EmailChangeRequestPayload);
 
 // A refusal of one field shows on it; the others are about the form as a whole.
 const failure = (cause: unknown) => {
-  if (cause instanceof WrongPassword)
+  if (Schema.is(WrongPassword)(cause))
     return new FieldRefusedError("password", "This is not your current password.", { cause });
 
-  if (cause instanceof EmailAlreadyTaken)
+  if (Schema.is(EmailAlreadyTaken)(cause))
     return new FieldRefusedError("newEmail", "This email cannot be yours: an account has it.", {
       cause,
     });
 
   return new SubmitFailedError(
-    cause instanceof TooManyAttempts
+    Schema.is(TooManyAttempts)(cause)
       ? tooManyAttemptsMessage(cause.retryAfter)
       : "Could not send the link. Try again.",
     { cause },
@@ -48,11 +48,11 @@ export function EmailChangeForm({ currentEmail }: { currentEmail: string }) {
   const form = useAppForm({
     ...schemaFormOptions(EmailChangeRequestPayload, { newEmail: "", password: "" }),
     onSubmit: async ({ value, formApi }) => {
-      await requestEmailChange
-        .mutateAsync({ payload: decodePayload(value) })
-        .catch((cause: unknown) => {
-          throw failure(cause);
-        });
+      try {
+        await requestEmailChange.mutateAsync({ payload: decodePayload(value) });
+      } catch (error) {
+        throw failure(error);
+      }
 
       formApi.reset();
       await queryClient.invalidateQueries({ queryKey: api.sessions.me.key() });

@@ -15,7 +15,7 @@ import {
 import { TodoId, TodoTitle } from "@quack/contracts/todos/todo";
 import { OnboardingPayload } from "@quack/contracts/users/users-api";
 import type { UserOrder } from "@quack/contracts/users/users-api";
-import { DateTime, Effect, Redacted, Schema } from "effect";
+import { DateTime, Effect, Redacted, Schema, Struct } from "effect";
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api";
 import { TestClock } from "effect/testing";
 
@@ -65,7 +65,7 @@ const userOf = (
   profile:
     profile === null
       ? null
-      : new Profile({
+      : Profile.make({
           firstName: name[0]?.toUpperCase() + name.slice(1),
           lastName: profile.lastName,
           avatarUrl: null,
@@ -145,7 +145,7 @@ type SignedInClient = Effect.Success<typeof aSignedInUser>["client"];
 
 /** The Current User, as the other endpoints answer it. */
 const currentUserOf = (client: SignedInClient) =>
-  Effect.map(client.sessions.me(), ({ pendingEmail: _, ...user }) => new User(user));
+  Effect.map(client.sessions.me(), ({ pendingEmail: _, ...user }) => User.make(user));
 
 const visitor = HttpApiTest.groups(Api, ["users"]).pipe(
   Effect.provide(
@@ -370,7 +370,7 @@ it.effect("answers UserNotFound, 404, for an id no User has", () =>
     const error = yield* client.users.get({ params: { id } }).pipe(Effect.flip);
     const response = yield* client.users.get({ params: { id }, responseMode: "response-only" });
 
-    assert.deepStrictEqual(error, new UserNotFound({ id }));
+    assert.deepStrictEqual(error, UserNotFound.make({ id }));
     assert.strictEqual(response.status, 404);
   }).pipe(Effect.provide(UsersApi)),
 );
@@ -382,7 +382,7 @@ it.effect("answers UserNotFound for an id that is no uuid", () =>
 
     const error = yield* client.users.get({ params: { id } }).pipe(Effect.flip);
 
-    assert.deepStrictEqual(error, new UserNotFound({ id }));
+    assert.deepStrictEqual(error, UserNotFound.make({ id }));
   }).pipe(Effect.provide(UsersApi)),
 );
 
@@ -402,10 +402,10 @@ it.effect("refuses a user every Users endpoint with Forbidden, 403, and its Perm
     const response = yield* client.users.get({ params, responseMode: "response-only" });
 
     assert.deepStrictEqual(errors, [
-      new Forbidden({ permission: "users:list" }),
-      new Forbidden({ permission: "users:read" }),
-      new Forbidden({ permission: "users:write" }),
-      new Forbidden({ permission: "users:delete" }),
+      Forbidden.make({ permission: "users:list" }),
+      Forbidden.make({ permission: "users:read" }),
+      Forbidden.make({ permission: "users:write" }),
+      Forbidden.make({ permission: "users:delete" }),
     ]);
     assert.strictEqual(response.status, 403);
   }).pipe(Effect.provide(UsersApi)),
@@ -422,7 +422,7 @@ it.effect("refuses a visitor with Unauthenticated, 401", () =>
       responseMode: "response-only",
     });
 
-    assert.deepStrictEqual(error, new Unauthenticated());
+    assert.deepStrictEqual(error, Unauthenticated.make({}));
     assert.strictEqual(response.status, 401);
   }).pipe(Effect.provide(UsersApi)),
 );
@@ -440,7 +440,7 @@ it.effect.each([
 
     const updated = yield* client.users.update({ params, payload: { status: to } });
 
-    assert.deepStrictEqual(updated, new User({ ...target, status: to }));
+    assert.deepStrictEqual(updated, User.make(Struct.assign(target, { status: to })));
     assert.deepStrictEqual(yield* client.users.get({ params }), updated);
   }).pipe(Effect.provide(UsersApi)),
 );
@@ -449,13 +449,14 @@ it.effect("changes the Role of a User, and nothing else", () =>
   Effect.gen(function* () {
     const { client } = yield* anAdmin;
     const target = yield* aUser();
+    const role: Role = "admin";
 
     const user = yield* client.users.update({
       params: { id: target.id },
-      payload: { role: "admin" },
+      payload: { role },
     });
 
-    assert.deepStrictEqual(user, new User({ ...target, role: "admin" }));
+    assert.deepStrictEqual(user, User.make(Struct.assign(target, { role })));
   }).pipe(Effect.provide(UsersApi)),
 );
 
@@ -477,7 +478,7 @@ it.effect.each(["active", "suspended"] as const)(
         responseMode: "response-only",
       });
 
-      assert.deepStrictEqual(error, new UserInvited({ id: target.id }));
+      assert.deepStrictEqual(error, UserInvited.make({ id: target.id }));
       assert.strictEqual(response.status, 409);
       assert.deepStrictEqual(yield* client.users.get({ params }), target);
     }).pipe(Effect.provide(UsersApi)),
@@ -514,7 +515,7 @@ it.effect("refuses an admin a change of their own access, 403", () =>
 
     const stored = yield* client.users.get({ params });
 
-    assert.deepStrictEqual(error, new CannotChangeOwnAccess());
+    assert.deepStrictEqual(error, CannotChangeOwnAccess.make({}));
     assert.strictEqual(response.status, 403);
     assert.deepStrictEqual([stored.role, stored.status], ["admin", "active"]);
   }).pipe(Effect.provide(UsersApi)),
@@ -529,7 +530,7 @@ it.effect("answers UserNotFound, 404, for a change to an id no User has", () =>
       .update({ params: { id }, payload: { role: "admin" } })
       .pipe(Effect.flip);
 
-    assert.deepStrictEqual(error, new UserNotFound({ id }));
+    assert.deepStrictEqual(error, UserNotFound.make({ id }));
   }).pipe(Effect.provide(UsersApi)),
 );
 
@@ -543,7 +544,7 @@ it.effect("deletes a User, who is then found no more", () =>
     const error = yield* client.users.get({ params }).pipe(Effect.flip);
 
     assert.strictEqual(response.status, 204);
-    assert.deepStrictEqual(error, new UserNotFound({ id: target.id }));
+    assert.deepStrictEqual(error, UserNotFound.make({ id: target.id }));
   }).pipe(Effect.provide(UsersApi)),
 );
 
@@ -555,7 +556,7 @@ it.effect("refuses an admin to delete themself, 403, and deletes nothing", () =>
     const error = yield* client.users.remove({ params }).pipe(Effect.flip);
     const response = yield* client.users.remove({ params, responseMode: "response-only" });
 
-    assert.deepStrictEqual(error, new CannotDeleteSelf());
+    assert.deepStrictEqual(error, CannotDeleteSelf.make({}));
     assert.strictEqual(response.status, 403);
     assert.strictEqual((yield* client.users.get({ params })).id, admin.id);
   }).pipe(Effect.provide(UsersApi)),
@@ -568,12 +569,12 @@ it.effect("answers UserNotFound, 404, to delete an id no User has", () =>
 
     const error = yield* client.users.remove({ params: { id } }).pipe(Effect.flip);
 
-    assert.deepStrictEqual(error, new UserNotFound({ id }));
+    assert.deepStrictEqual(error, UserNotFound.make({ id }));
   }).pipe(Effect.provide(UsersApi)),
 );
 
 const aProfile = (firstName: string) =>
-  new Profile({
+  Profile.make({
     firstName,
     lastName: "Lovelace",
     avatarUrl: null,
@@ -594,7 +595,9 @@ it.effect("updates the Profile of the Current User: me answers with it from then
 
     const updated = yield* client.users.updateProfile({ payload: aProfile("Ada") });
 
-    assert.deepStrictEqual(updated, new User({ ...before, profile: aProfile("Ada") }));
+    const expected = User.make(Struct.assign(before, { profile: aProfile("Ada") }));
+
+    assert.deepStrictEqual(updated, expected);
     assert.deepStrictEqual((yield* client.sessions.me()).profile, aProfile("Ada"));
   }).pipe(Effect.provide(UsersApi)),
 );
@@ -602,7 +605,7 @@ it.effect("updates the Profile of the Current User: me answers with it from then
 it.effect("replaces the whole Profile at each update", () =>
   Effect.gen(function* () {
     const { client } = yield* aSignedInUser;
-    const augusta = new Profile({ ...aProfile("Augusta"), team: null, country: null });
+    const augusta = Profile.make(Struct.assign(aProfile("Augusta"), { team: null, country: null }));
     yield* client.users.updateProfile({ payload: aProfile("Ada") });
 
     yield* client.users.updateProfile({ payload: augusta });
@@ -652,13 +655,11 @@ it.effect(
 
       const onboarded = yield* client.users.completeOnboarding({ payload: nameOfAda });
 
-      assert.deepStrictEqual(
-        onboarded,
-        new User({
-          ...before,
+      const expected = User.make(
+        Struct.assign(before, {
           onboardedAt: now,
           timeZone: paris,
-          profile: new Profile({
+          profile: Profile.make({
             firstName: "Ada",
             lastName: "Lovelace",
             jobTitle: "",
@@ -668,6 +669,8 @@ it.effect(
           }),
         }),
       );
+
+      assert.deepStrictEqual(onboarded, expected);
       assert.deepStrictEqual((yield* client.sessions.me()).profile, onboarded.profile);
     }).pipe(Effect.provide(UsersApi)),
 );
@@ -685,7 +688,9 @@ it.effect(
         payload: { ...nameOfAda, lastName: "Byron" },
       });
 
-      assert.deepStrictEqual(again.profile, new Profile({ ...aProfile("Ada"), lastName: "Byron" }));
+      const expected = Profile.make(Struct.assign(aProfile("Ada"), { lastName: "Byron" }));
+
+      assert.deepStrictEqual(again.profile, expected);
       assert.deepStrictEqual(again.onboardedAt, first.onboardedAt);
     }).pipe(Effect.provide(UsersApi)),
 );
@@ -706,9 +711,9 @@ it.effect("refuses the Current User's endpoints to a visitor with Unauthenticate
     });
 
     assert.deepStrictEqual(errors, [
-      new Unauthenticated(),
-      new Unauthenticated(),
-      new Unauthenticated(),
+      Unauthenticated.make({}),
+      Unauthenticated.make({}),
+      Unauthenticated.make({}),
     ]);
     assert.strictEqual(response.status, 401);
   }).pipe(Effect.provide(UsersApi)),
@@ -717,7 +722,7 @@ it.effect("refuses the Current User's endpoints to a visitor with Unauthenticate
 /** The Permission an endpoint refused the caller, or `allowed` when it let them past, whatever it answered then. */
 const permissionRefused = <A, E>(call: Effect.Effect<A, E>) =>
   Effect.match(call, {
-    onFailure: (error) => (error instanceof Forbidden ? error.permission : "allowed"),
+    onFailure: (error) => (Schema.is(Forbidden)(error) ? error.permission : "allowed"),
     onSuccess: () => "allowed",
   });
 
@@ -781,7 +786,9 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const client = yield* sessionsVisitor;
-      const emails = [Email.make("ada.hash@example.com"), Email.make("grace.hash@example.com")];
+      const ada = Email.make("ada.hash@example.com");
+      const grace = Email.make("grace.hash@example.com");
+      const emails = [ada, grace];
 
       for (const email of emails) {
         yield* client.sessions.signUp({
@@ -789,7 +796,7 @@ it.effect(
         });
       }
 
-      const hashes = [yield* passwordHashOf(emails[0]!), yield* passwordHashOf(emails[1]!)];
+      const hashes = [yield* passwordHashOf(ada), yield* passwordHashOf(grace)];
 
       // Base64 without padding: 16 bytes are 22 characters, 32 bytes are 43.
       for (const hash of hashes) {

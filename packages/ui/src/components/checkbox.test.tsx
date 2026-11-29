@@ -9,7 +9,7 @@ describe("the Checkbox", () => {
   it("follows the checkbox pattern", async () => {
     const screen = await render(<Checkbox aria-label="Accept the terms" />);
 
-    await checkPattern(screen.container, "checkbox");
+    await expect(checkPattern(screen.container, "checkbox")).resolves.toBeUndefined();
   });
 
   it("checks on Space and reports it", async () => {

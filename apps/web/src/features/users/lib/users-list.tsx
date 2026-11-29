@@ -9,6 +9,7 @@ import {
   DataTablePagination,
   DataTableToolbar,
 } from "@quack/ui/data-table";
+import type { RowLinkProps } from "@quack/ui/data-table";
 import { matchQuery } from "@quack/ui-state/ui-state";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -20,9 +21,18 @@ import { userLabel } from "#/features/users/lib/full-name.ts";
 import { usersQueryOptions } from "#/features/users/lib/users-query.ts";
 import { usersPageSizes } from "#/features/users/lib/users-search.ts";
 import type { UsersTable } from "#/features/users/lib/users-table.ts";
+import { inBackground } from "#/lib/in-background.ts";
 
-const userLink = (user: User) => (
-  <Link to="/admin/users/$id" params={{ id: user.id }} aria-label={userLabel(user)} />
+const userLink = (user: User, props: RowLinkProps) => (
+  <Link
+    to="/admin/users/$id"
+    params={{ id: user.id }}
+    aria-label={userLabel(user)}
+    aria-hidden={props["aria-hidden"]}
+    className={props.className}
+    data-slot={props["data-slot"]}
+    tabIndex={props.tabIndex}
+  />
 );
 
 export function UsersList({ table }: { table: UsersTable }) {
@@ -55,7 +65,10 @@ function UsersTableOf({
   columns: ReturnType<typeof usersColumns>;
 }) {
   const users = useQuery(usersQueryOptions(table));
-  const retry = () => void users.refetch();
+
+  const retry = () => {
+    inBackground(users.refetch());
+  };
 
   const shared = {
     table,
@@ -93,7 +106,9 @@ function UsersTableOf({
           <DataTableEmptyState
             searchTerm={table.state.q?.trim() ?? ""}
             filtered={table.isFiltered}
-            onReset={table.reset}
+            onReset={() => {
+              table.reset();
+            }}
           >
             No users
           </DataTableEmptyState>

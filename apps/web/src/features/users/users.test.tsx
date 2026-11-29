@@ -91,7 +91,7 @@ const usersApi = (...initial: readonly EncodedUser[]) => {
 
   const handler: ApiHandler = async (request) => {
     const endpoint = endpointOf(request);
-    const body = endpoint === "update" ? await request.clone().json() : undefined;
+    const body: unknown = endpoint === "update" ? await request.clone().json() : undefined;
     requests.push({ endpoint, url: new URL(request.url), body });
 
     return (overrides[endpoint] ?? answer[endpoint])(request);
@@ -99,7 +99,7 @@ const usersApi = (...initial: readonly EncodedUser[]) => {
 
   /** Holds every request to `endpoint` until the returned function lets them through, answered as usual. */
   const hold = (endpoint: Endpoint) => {
-    const release = Promise.withResolvers<void>();
+    const release: PromiseWithResolvers<void> = Promise.withResolvers();
     overrides[endpoint] = (request) => release.promise.then(() => answer[endpoint](request));
 
     return () => release.resolve();
@@ -380,7 +380,7 @@ describe("the Users page", () => {
 
     await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
     expect(router.state.location.search).toEqual({ page: 2 });
-    expect(router.history.length).toBe(1);
+    expect(router.history).toHaveLength(1);
   });
 
   it("brings each page back on Back and Forward", async () => {
@@ -407,12 +407,12 @@ describe("the Users page", () => {
     const { router } = await open("/admin/users", twoPages());
     const link = pagination().getByRole("link", { name: "Page 2" });
     await expect.element(link).toBeVisible();
-    let prevented: boolean | undefined;
+    const prevented: boolean[] = [];
     // After the app's handler, and before the browser opens a tab.
     document.addEventListener(
       "click",
       (event) => {
-        prevented = event.defaultPrevented;
+        prevented.push(event.defaultPrevented);
         event.preventDefault();
       },
       { once: true },
@@ -422,7 +422,7 @@ describe("the Users page", () => {
       .element()
       .dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, metaKey: true }));
 
-    expect(prevented).toBe(false);
+    expect(prevented).toStrictEqual([false]);
     expect(router.state.location.search).toEqual({});
   });
 
@@ -431,7 +431,7 @@ describe("the Users page", () => {
 
     await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
     await expect.element(page.getByRole("searchbox")).toHaveValue("");
-    expect(router.history.length).toBe(1);
+    expect(router.history).toHaveLength(1);
     expect(router.history.location.search).toBe("?page=2");
   });
 
@@ -510,7 +510,7 @@ describe("the Users page", () => {
     await expect.poll(() => router.state.location.search).toEqual({ q: "duck" });
     await userEvent.clear(search);
     await expect.poll(() => router.state.location.search).toEqual({});
-    expect(router.history.length).toBe(3);
+    expect(router.history).toHaveLength(3);
 
     router.history.back();
     await expect.poll(() => router.state.location.search).toEqual({ q: "duck" });

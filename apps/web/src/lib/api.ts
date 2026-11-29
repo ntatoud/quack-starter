@@ -8,7 +8,7 @@ class ApiClient extends Context.Service<ApiClient, HttpApiClient.ForApi<typeof A
   "@quack/web/ApiClient",
 ) {
   // No base URL: the browser resolves the contract's /api paths on the page's origin, and the web app relays them.
-  static readonly layer = Layer.effect(ApiClient, HttpApiClient.make(Api)).pipe(
+  public static readonly layer = Layer.effect(ApiClient, HttpApiClient.make(Api)).pipe(
     Layer.provide(FetchHttpClient.layer),
   );
 }

@@ -8,6 +8,10 @@ import { MailerMemory } from "#/modules/mail/index.ts";
 import { aUser, knownPassword, TestDatabase } from "#/modules/testing/index.ts";
 import { Routes } from "#/server.ts";
 
+// Typed `unknown`: an asymmetric matcher is `any`, which an object of expected fields would take unchecked.
+const aString: unknown = expect.any(String);
+const aNumber: unknown = expect.any(Number);
+
 const Storage = MailerMemory.pipe(Layer.provideMerge(TestDatabase));
 
 // Another origin than the one of the requests below: the documents must not take theirs from `Host`.
@@ -258,11 +262,11 @@ describe("server routes", () => {
     expect(response.status).toBe(200);
     const user = (await response.json()) as { createdAt: string };
     expect(user).toEqual({
-      id: expect.any(String),
+      id: aString,
       email: "ada@example.com",
       role: "user",
       status: "active",
-      createdAt: expect.any(String),
+      createdAt: aString,
       lastSignInAt: user.createdAt,
       onboardedAt: null,
       profile: null,
@@ -399,7 +403,7 @@ describe("server routes", () => {
 
     expect(refused.status).toBe(429);
     const body = (await refused.json()) as { readonly retryAfter: number };
-    expect(body).toEqual({ _tag: "TooManyAttempts", retryAfter: expect.any(Number) });
+    expect(body).toEqual({ _tag: "TooManyAttempts", retryAfter: aNumber });
     expect(body.retryAfter).toBeGreaterThan(3500);
     expect(body.retryAfter).toBeLessThanOrEqual(3600);
     expect(refused.headers.getSetCookie()).toEqual([]);
@@ -424,7 +428,7 @@ describe("server routes", () => {
 
     expect(response.status).toBe(429);
     const body = (await response.json()) as { readonly retryAfter: number };
-    expect(body).toEqual({ _tag: "TooManyAttempts", retryAfter: expect.any(Number) });
+    expect(body).toEqual({ _tag: "TooManyAttempts", retryAfter: aNumber });
     expect(body.retryAfter).toBeGreaterThan(800);
     expect(body.retryAfter).toBeLessThanOrEqual(900);
   });
@@ -722,20 +726,22 @@ describe("server routes of an AI Client", () => {
   const callTool = (
     name: string,
     accessToken: string,
-    overrides: Readonly<Record<string, string | undefined>> = {},
-    toolArguments: Readonly<Record<string, string>> = {},
+    extra: {
+      readonly overrides?: Readonly<Record<string, string | undefined>>;
+      readonly toolArguments?: Readonly<Record<string, string>>;
+    } = {},
   ) =>
     handler(
       new Request("http://api.test/api/mcp", {
         method: "POST",
-        headers: Object.entries({
+        headers: Object.entries<string | undefined>({
           "content-type": "application/json",
           accept: "application/json, text/event-stream",
           "mcp-protocol-version": "2026-07-28",
           "mcp-method": "tools/call",
           "mcp-name": name,
           authorization: `Bearer ${accessToken}`,
-          ...overrides,
+          ...extra.overrides,
         }).filter((header): header is [string, string] => header[1] !== undefined),
         body: JSON.stringify({
           jsonrpc: "2.0",
@@ -743,7 +749,7 @@ describe("server routes of an AI Client", () => {
           method: "tools/call",
           params: {
             name,
-            arguments: toolArguments,
+            arguments: extra.toolArguments ?? {},
             _meta: statelessMeta,
           },
         }),
@@ -825,7 +831,10 @@ describe("server routes of an AI Client", () => {
     const cookie = await sessionCookieOf("ai-client-widened@example.com", "203.0.113.93");
     const token = await exchange(await approvedCode(cookie, "todos:list"));
     const { access_token } = (await token.json()) as Tokens;
-    const create = () => callTool("todos_create", access_token, {}, { title: "Feed the ducks" });
+
+    const create = () =>
+      callTool("todos_create", access_token, { toolArguments: { title: "Feed the ducks" } });
+
     await expect(create()).resolves.toHaveProperty("status", 403);
 
     const listed = await handler(
@@ -909,7 +918,9 @@ describe("server routes of an AI Client", () => {
     const token = await exchange(await approvedCode(cookie, "todos:list"));
     const { access_token } = (await token.json()) as { access_token: string };
 
-    const response = await callTool("todos_create", access_token, { "mcp-method": undefined });
+    const response = await callTool("todos_create", access_token, {
+      overrides: { "mcp-method": undefined },
+    });
 
     expect(response.status).toBe(400);
     expect(response.headers.get("www-authenticate")).toBeNull();
@@ -1034,12 +1045,10 @@ const makeSeeded = () =>
   );
 
 describe("server routes, with Users stored", () => {
-  let seeded: ReturnType<typeof makeSeeded>;
+  const seeded = makeSeeded();
   let cookie = "";
 
   beforeAll(async () => {
-    seeded = makeSeeded();
-
     const signedIn = await seeded.handler(
       new Request("http://api.test/api/sign-in", {
         method: "POST",
@@ -1062,7 +1071,8 @@ describe("server routes, with Users stored", () => {
     await expect(firstPage.json()).resolves.toMatchObject({ total: 3 });
 
     const outOfBounds = await Promise.all(
-      ["?pageSize=0", "?pageSize=101", "?pageSize=2.5", "?page=0", "?orderBy=id", "?dir=up"].map(
+      Array.from(
+        ["?pageSize=0", "?pageSize=101", "?pageSize=2.5", "?page=0", "?orderBy=id", "?dir=up"],
         usersAt,
       ),
     );

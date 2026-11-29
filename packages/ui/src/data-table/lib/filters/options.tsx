@@ -89,8 +89,9 @@ export function OptionsStatusItems({
   count: number;
 }) {
   const empty = count === 0;
+  const { error } = status;
 
-  if (status.error !== undefined)
+  if (error !== undefined)
     return (
       <>
         <MenuItem disabled>Could not load the options</MenuItem>
@@ -100,7 +101,12 @@ export function OptionsStatusItems({
             Trying again…
           </MenuItem>
         ) : (
-          <MenuItem closeOnSelect={false} onSelect={status.error.retry}>
+          <MenuItem
+            closeOnSelect={false}
+            onSelect={() => {
+              error.retry();
+            }}
+          >
             <RotateCwIcon className="text-muted-foreground" />
             Try again
           </MenuItem>

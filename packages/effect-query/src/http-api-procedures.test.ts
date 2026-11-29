@@ -14,14 +14,11 @@ import { afterAll, describe, expect, it } from "vite-plus/test";
 
 import { makeHttpApiProcedures } from "#/http-api-procedures.ts";
 
-class ItemNotFound extends Schema.TaggedError<ItemNotFound, { readonly brand: unique symbol }>()(
-  "ItemNotFound",
-  { id: Schema.String },
-) {}
+const ItemNotFound = Schema.TaggedStruct("ItemNotFound", { id: Schema.String });
 
 const Item = Schema.Struct({ id: Schema.String, name: Schema.String });
 
-class ItemsApi extends HttpApiGroup.make("items")
+const ItemsApi = HttpApiGroup.make("items")
   .add(
     HttpApiEndpoint.get("list", "/", { success: Schema.Array(Item) }),
     HttpApiEndpoint.get("get", "/:id", {
@@ -34,22 +31,23 @@ class ItemsApi extends HttpApiGroup.make("items")
       success: Item,
     }),
   )
-  .prefix("/items") {}
+  .prefix("/items");
 
-class SystemApi extends HttpApiGroup.make("system", { topLevel: true }).add(
+const SystemApi = HttpApiGroup.make("system", { topLevel: true }).add(
   HttpApiEndpoint.get("version", "/version", { success: Schema.String }),
-) {}
+);
 
-class TestApi extends HttpApi.make("test").add(ItemsApi).add(SystemApi) {}
+const TestApi = HttpApi.make("test").add(ItemsApi).add(SystemApi);
 
-const items = [{ id: "1", name: "First" }];
+const first = { id: "1", name: "First" };
+const items = [first];
 
 const Handlers = [
   HttpApiBuilder.group(TestApi, "items", (handlers) =>
     handlers.handleAll({
       list: () => Effect.succeed(items),
       get: ({ params }) =>
-        params.id === "1" ? Effect.succeed(items[0]!) : Effect.fail(new ItemNotFound(params)),
+        params.id === "1" ? Effect.succeed(first) : Effect.fail(ItemNotFound.make(params)),
       create: ({ payload }) => Effect.succeed({ id: "2", name: payload.name }),
     }),
   ),
@@ -58,16 +56,16 @@ const Handlers = [
   ),
 ] as const;
 
-class TestClient extends Context.Service<TestClient, HttpApiClient.ForApi<typeof TestApi>>()(
+const TestClient = Context.Service<"TestClient", HttpApiClient.ForApi<typeof TestApi>>(
   "TestClient",
-) {
-  static readonly layer = Layer.effect(
-    TestClient,
-    HttpApiTest.groups(TestApi, ["items", "system"]),
-  ).pipe(Layer.provide([...Handlers, HttpServer.layerServices]));
-}
+);
 
-const runtime = ManagedRuntime.make(TestClient.layer);
+const TestClientLayer = Layer.effect(
+  TestClient,
+  HttpApiTest.groups(TestApi, ["items", "system"]),
+).pipe(Layer.provide([...Handlers, HttpServer.layerServices]));
+
+const runtime = ManagedRuntime.make(TestClientLayer);
 const api = makeHttpApiProcedures(TestApi, { client: Effect.service(TestClient), runtime });
 
 const emptyRuntime = ManagedRuntime.make(Layer.empty);
@@ -85,7 +83,7 @@ describe("makeHttpApiProcedures()", () => {
     await expect(queryClient.fetchQuery(api.items.list.queryOptions())).resolves.toEqual(items);
     await expect(
       queryClient.fetchQuery(api.items.get.queryOptions({ input: { params: { id: "1" } } })),
-    ).resolves.toEqual(items[0]);
+    ).resolves.toEqual(first);
 
     const create = api.items.create.mutationOptions().mutationFn;
     await expect(create?.({ payload: { name: "Second" } }, undefined as never)).resolves.toEqual({
@@ -122,7 +120,7 @@ describe("makeHttpApiProcedures()", () => {
     const options = api.items.get.queryOptions({ input: { params: { id: "missing" } } });
 
     await expect(new QueryClient().fetchQuery(options)).rejects.toEqual(
-      new ItemNotFound({ id: "missing" }),
+      ItemNotFound.make({ id: "missing" }),
     );
   });
 
@@ -168,7 +166,7 @@ describe("makeHttpApiProcedures()", () => {
 
     const stale = () =>
       [list.queryKey, one.queryKey, version.queryKey].map(
-        (queryKey) => queryClient.getQueryState<unknown>(queryKey)?.isInvalidated,
+        (queryKey) => queryClient.getQueryState(queryKey)?.isInvalidated,
       );
 
     await queryClient.invalidateQueries({ queryKey: api.items.get.key(), refetchType: "none" });
@@ -179,9 +177,9 @@ describe("makeHttpApiProcedures()", () => {
   });
 
   it("refuses an endpoint that would shadow the group key", () => {
-    class Shadowing extends HttpApi.make("shadowing").add(
+    const Shadowing = HttpApi.make("shadowing").add(
       HttpApiGroup.make("items").add(HttpApiEndpoint.get("key", "/key")),
-    ) {}
+    );
 
     expect(() =>
       makeHttpApiProcedures(Shadowing, {

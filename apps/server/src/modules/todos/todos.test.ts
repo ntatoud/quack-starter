@@ -65,9 +65,9 @@ it.effect("lets another User neither see, complete, nor remove a todo: it is not
     });
 
     assert.deepStrictEqual(yield* asGrace.todos.list(), []);
-    assert.deepStrictEqual(completeError, new TodoNotFound({ id: ofAda.id }));
+    assert.deepStrictEqual(completeError, TodoNotFound.make({ id: ofAda.id }));
     assert.strictEqual(completeResponse.status, 404);
-    assert.deepStrictEqual(removeError, new TodoNotFound({ id: ofAda.id }));
+    assert.deepStrictEqual(removeError, TodoNotFound.make({ id: ofAda.id }));
     assert.strictEqual(removeResponse.status, 404);
     assert.deepStrictEqual(yield* asAda.todos.list(), [ofAda]);
   }).pipe(Effect.provide(TodosApi)),

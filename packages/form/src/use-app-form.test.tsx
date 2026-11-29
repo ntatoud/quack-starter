@@ -402,11 +402,11 @@ describe("form.SubmitButton", () => {
     await expect.element(page.getByRole("button", { name: "Save" })).toHaveFocus();
     await userEvent.keyboard("{Enter}");
 
-    await expect.poll(() => onSubmit).toHaveBeenCalledTimes(1);
+    await expect.poll(() => onSubmit).toHaveBeenCalledOnce();
   });
 
   it("keeps the focus and ignores every way to submit while the form submits", async () => {
-    const response = Promise.withResolvers<void>();
+    const response: PromiseWithResolvers<void> = Promise.withResolvers();
     const onSubmit = vi.fn<() => Promise<void>>(() => response.promise);
     await render(<NameForm onSubmit={onSubmit} />);
     const input = page.getByRole("textbox", { name: "Name" });
@@ -426,7 +426,7 @@ describe("form.SubmitButton", () => {
     await save.click({ force: true });
     await input.click();
     await userEvent.keyboard("{Enter}");
-    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSubmit.mock.calls).toStrictEqual([[expect.anything()]]);
 
     response.resolve();
     await expect.element(save).not.toHaveAttribute("aria-disabled");
@@ -557,7 +557,7 @@ describe("form.Root", () => {
   });
 
   it("says nothing after a success, even when the form became invalid during the request", async () => {
-    const response = Promise.withResolvers<void>();
+    const response: PromiseWithResolvers<void> = Promise.withResolvers();
     await render(<PasswordsForm onSubmit={() => response.promise} />);
     const save = page.getByRole("button", { name: "Save" });
     const said = announcements();

@@ -6,6 +6,7 @@ import type { ComponentProps } from "react";
 /** Stays an `<a>`, so assistive tech announces a link: `Button` gives its element the role of a button. */
 export const ButtonLink = createLink(
   ({
+    children,
     className,
     variant,
     size,
@@ -20,6 +21,8 @@ export const ButtonLink = createLink(
         className: ["aria-disabled:pointer-events-none aria-disabled:opacity-50", className],
       })}
       {...props}
-    />
+    >
+      {children}
+    </a>
   ),
 );

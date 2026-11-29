@@ -59,7 +59,7 @@ export const selectFilter = <const Value extends string>({
               </MenuRadioItem>
             ))}
           </MenuRadioGroup>
-          {value !== undefined && <ClearOptionsItem onClear={() => onValueChange(undefined)} />}
+          {value !== undefined && <ClearOptionsItem onClear={() => onValueChange()} />}
         </MenuContent>
       </Menu>
       <OptionsAnnouncement status={status} count={options.length} open={open} />

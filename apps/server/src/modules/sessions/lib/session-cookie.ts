@@ -17,7 +17,7 @@ export class SessionCookie extends Context.Service<
     readonly clear: Effect.Effect<void, never, HttpServerRequest.HttpServerRequest>;
   }
 >()("@quack/server/sessions/SessionCookie") {
-  static readonly layer = Layer.effect(
+  public static readonly layer = Layer.effect(
     SessionCookie,
     Effect.gen(function* () {
       const cookieSecure = yield* ServerConfig.cookieSecure;

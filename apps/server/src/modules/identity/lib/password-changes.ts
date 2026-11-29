@@ -20,12 +20,12 @@ export class PasswordChanges extends Context.Service<
      */
     readonly change: (
       userId: UserId,
-      session: Redacted.Redacted<string>,
+      session: Redacted.Redacted,
       passwords: { readonly currentPassword: Password; readonly newPassword: Password },
     ) => Effect.Effect<void, WrongPassword | TooManyAttempts>;
   }
 >()("@quack/server/identity/PasswordChanges") {
-  static readonly layer = Layer.effect(
+  public static readonly layer = Layer.effect(
     PasswordChanges,
     Effect.gen(function* () {
       const users = yield* Users;

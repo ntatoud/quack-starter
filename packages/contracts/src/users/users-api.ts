@@ -5,7 +5,7 @@ import { Authentication } from "#/identity/authentication.ts";
 import { Unauthenticated } from "#/identity/identity-errors.ts";
 import { PersonName, Profile, Team } from "#/identity/profile.ts";
 import { Role, TimeZone, User, UserId, UserStatus } from "#/identity/user.ts";
-import { Paginated, PaginationQuery } from "#/pagination/paginated.ts";
+import { paginated, PaginationQuery } from "#/pagination/paginated.ts";
 import { RequiredPermission } from "#/permission.ts";
 import { sortingFields } from "#/sorting/sorting.ts";
 import {
@@ -14,10 +14,6 @@ import {
   UserInvited,
   UserNotFound,
 } from "#/users/user-errors.ts";
-
-export class UserList extends Schema.Class<UserList, { readonly brand: unique symbol }>("UserList")(
-  Paginated(User).fields,
-) {}
 
 /** `name` sorts by last name, then first name. A User with no value for the field comes last, in either direction. */
 export const UserOrder = Schema.Literals([
@@ -80,6 +76,10 @@ export const OnboardingPayload = Schema.Struct({
 export type OnboardingPayload = typeof OnboardingPayload.Type;
 
 const SignedOut = Unauthenticated.pipe(HttpApiSchema.status(401));
+
+export const UserList = paginated(User);
+
+export type UserList = typeof UserList.Type;
 
 // The Current User's own endpoints are added after the prefix, which covers the endpoints added before it only:
 // their paths stay under `/me`.

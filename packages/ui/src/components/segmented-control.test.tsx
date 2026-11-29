@@ -6,27 +6,29 @@ import { render } from "vitest-browser-react";
 import { SegmentedControl, SegmentedControlItem } from "@quack/ui/components/segmented-control";
 import { slot } from "@quack/ui/testing/dom";
 
-const Views = ({
+function Views({
   onValueChange = vi.fn<() => void>(),
   dir = "ltr",
 }: {
   onValueChange?: () => void;
   dir?: "ltr" | "rtl";
-}) => (
-  <div dir={dir}>
-    <SegmentedControl aria-label="View" defaultValue="list" onValueChange={onValueChange}>
-      <SegmentedControlItem value="list">List</SegmentedControlItem>
-      <SegmentedControlItem value="grid">Grid</SegmentedControlItem>
-      <SegmentedControlItem value="board">Board</SegmentedControlItem>
-    </SegmentedControl>
-  </div>
-);
+}) {
+  return (
+    <div dir={dir}>
+      <SegmentedControl aria-label="View" defaultValue="list" onValueChange={onValueChange}>
+        <SegmentedControlItem value="list">List</SegmentedControlItem>
+        <SegmentedControlItem value="grid">Grid</SegmentedControlItem>
+        <SegmentedControlItem value="board">Board</SegmentedControlItem>
+      </SegmentedControl>
+    </div>
+  );
+}
 
 describe("the SegmentedControl", () => {
   it("follows the radio group pattern", async () => {
     const screen = await render(<Views />);
 
-    await checkPattern(screen.container, "radio-group");
+    await expect(checkPattern(screen.container, "radio-group")).resolves.toBeUndefined();
   });
 
   it("is one tab stop, and the arrows check the next item", async () => {

@@ -78,7 +78,7 @@ layer(TestLayer)("AuthenticationMiddleware", (it) => {
       const refused = yield* probe.probe.undeclared({ responseMode: "response-only" });
 
       assert.strictEqual(opened.status, 204);
-      assert.deepStrictEqual(error, new Forbidden({}));
+      assert.deepStrictEqual(error, Forbidden.make({}));
       assert.strictEqual(refused.status, 403);
     }),
   );
@@ -89,7 +89,7 @@ layer(TestLayer)("AuthenticationMiddleware", (it) => {
       Effect.gen(function* () {
         const probe = yield* probeAs("");
 
-        const user = new User({
+        const user = User.make({
           id: UserId.make("mcp-caller"),
           email: Email.make("mcp-caller@example.com"),
           role: "admin",
@@ -111,7 +111,7 @@ layer(TestLayer)("AuthenticationMiddleware", (it) => {
         const error = yield* probe.probe.listTodos().pipe(as(["todos:write"]), Effect.flip);
 
         assert.strictEqual(allowed.status, 204);
-        assert.deepStrictEqual(error, new Forbidden({ permission: "todos:list" }));
+        assert.deepStrictEqual(error, Forbidden.make({ permission: "todos:list" }));
       }),
   );
 });

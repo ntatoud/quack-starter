@@ -27,7 +27,12 @@ function People() {
 
   return (
     <>
-      <DataTableSelectionBar count={selection.count} onClear={selection.clear} />
+      <DataTableSelectionBar
+        count={selection.count}
+        onClear={() => {
+          selection.clear();
+        }}
+      />
       <DataTable
         columns={columns}
         data={people}
@@ -51,7 +56,7 @@ type Step = Parameters<typeof agent.act>[0]["steps"][number];
 /** Runs the steps, and fails the test with the agent's reason when it could not. */
 const act = async (...steps: Step[]) => {
   const result = await agent.act({ steps });
-  expect(result.ok, result.error?.message).toBe(true);
+  expect(result.error?.message).toBeUndefined();
 };
 
 describe("the DataTable selection, for an agent", () => {
@@ -62,12 +67,12 @@ describe("the DataTable selection, for an agent", () => {
       .snapshot()
       .filter((component) => !component.offPage && component.component !== "more");
 
-    for (const component of components)
-      expect(component.label, `${component.component} ${component.ref} has no name`).toBeTruthy();
+    for (const component of components) expect(component.label).toMatch(/\S/u);
+
     const labels = components.map((component) => component.label);
 
     for (const label of ["Selection of People", "Select Ada", "Select all rows shown"])
-      expect(labels, `${label} is missing from the snapshot`).toContain(label);
+      expect(labels).toContain(label);
 
     const table = entry("Selection of People");
     expect(table?.actions).toEqual(expect.arrayContaining(["toggle", "selectAll", "clear"]));

@@ -6,10 +6,7 @@ import type { MigrationFile } from "#/database/migration-files.ts";
 
 export const MIGRATIONS_TABLE = "effect_sql_migrations";
 
-export class RollbackFailed extends Schema.TaggedError<
-  RollbackFailed,
-  { readonly brand: unique symbol }
->()("RollbackFailed", { message: Schema.String }) {}
+export const RollbackFailed = Schema.TaggedStruct("RollbackFailed", { message: Schema.String });
 
 export interface AppliedMigration {
   readonly id: number;
@@ -36,7 +33,7 @@ const step = (
     );
   }
 
-  const down = file.exports.down;
+  const { down } = file.exports;
 
   if (!Effect.isEffect(down)) {
     return Result.fail(`${file.name} exports no down Effect: it cannot be reverted.`);
@@ -78,7 +75,7 @@ export const migrationsTableExists = Effect.gen(function* () {
     Request: Schema.Void,
     Result: Schema.Struct({ found: Schema.Int }),
     execute: () => sql`SELECT 1 AS found WHERE to_regclass(${MIGRATIONS_TABLE}) IS NOT NULL`,
-  })(undefined);
+  })();
 
   return found.length > 0;
 });
@@ -90,7 +87,7 @@ export const appliedMigrations = Effect.gen(function* () {
     Request: Schema.Void,
     Result: AppliedRow,
     execute: () => sql`SELECT migration_id, name FROM ${sql(MIGRATIONS_TABLE)}`,
-  })(undefined);
+  })();
 
   return rows.map(({ migrationId, name }): AppliedMigration => ({ id: migrationId, name }));
 });
@@ -114,14 +111,14 @@ export const rollback = Effect.fn("rollback")(function* ({
 
       const steps = yield* Result.match(rollbackPlan({ applied, files, to }), {
         onSuccess: Effect.succeed,
-        onFailure: (message) => Effect.fail(new RollbackFailed({ message })),
+        onFailure: (message) => Effect.fail(RollbackFailed.make({ message })),
       });
 
       for (const migration of steps) {
         yield* migration.down.pipe(
           Effect.catchCause((cause) =>
             Effect.fail(
-              new RollbackFailed({
+              RollbackFailed.make({
                 message: `Migration ${label(migration)} could not be reverted: ${reason(cause)}`,
               }),
             ),
@@ -131,7 +128,7 @@ export const rollback = Effect.fn("rollback")(function* ({
         yield* Effect.log(`Reverted migration ${label(migration)}`);
       }
 
-      return steps.map(label);
+      return steps.map((migration) => label(migration));
     }),
   );
 });

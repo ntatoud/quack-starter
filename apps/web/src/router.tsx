@@ -2,11 +2,13 @@ import { Unauthenticated } from "@quack/contracts/identity/identity-errors";
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import type { RouterHistory } from "@tanstack/react-router";
+import { Schema } from "effect";
 
 import { setCurrentUserData, signInLocation } from "#/features/identity/index.ts";
 import { cookiePreferences, PreferencesContext } from "#/features/preferences/index.ts";
 import type { Preferences } from "#/features/preferences/index.ts";
 import { routeTree } from "#/routeTree.gen.ts";
+import { inBackground } from "#/lib/in-background.ts";
 
 export interface RouterContext {
   readonly queryClient: QueryClient;
@@ -14,7 +16,7 @@ export interface RouterContext {
 
 // A call without a Session would fail again: retrying only delays the sign-in page.
 const retry = (failureCount: number, error: Error): boolean =>
-  !(error instanceof Unauthenticated) && failureCount < 3;
+  !Schema.is(Unauthenticated)(error) && failureCount < 3;
 
 /** A test passes its own history and Preferences, which then live in memory, not in the URL bar and the cookies. */
 export interface RouterOptions {
@@ -24,14 +26,14 @@ export interface RouterOptions {
 
 export function getRouter({ history, preferences = cookiePreferences() }: RouterOptions = {}) {
   const onError = (error: Error): void => {
-    if (!(error instanceof Unauthenticated)) return;
+    if (!Schema.is(Unauthenticated)(error)) return;
     setCurrentUserData(queryClient, null);
     const { pathname, href } = router.state.location;
     const signIn = signInLocation(href);
 
     // Several calls can fail at once: the first one already led to the sign-in page.
     if (pathname === signIn.to) return;
-    void router.navigate(signIn);
+    inBackground(router.navigate(signIn));
   };
 
   // One client per router: on the server that is one per request, so no cache is shared between users.

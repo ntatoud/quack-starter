@@ -10,7 +10,7 @@ const emulateColorScheme = (value: ColorScheme) =>
   });
 
 afterEach(async () => {
-  document.documentElement.removeAttribute("data-color-scheme");
+  delete document.documentElement.dataset.colorScheme;
   await emulateColorScheme("light");
 });
 
@@ -18,7 +18,7 @@ afterEach(async () => {
 const setup = async (choice: "system" | ColorScheme | null, system: ColorScheme) => {
   await emulateColorScheme(system);
 
-  if (choice !== null) document.documentElement.setAttribute("data-color-scheme", choice);
+  if (choice !== null) document.documentElement.dataset.colorScheme = choice;
   await render(
     <div data-testid="box" className="bg-background dark:border-2">
       Box
