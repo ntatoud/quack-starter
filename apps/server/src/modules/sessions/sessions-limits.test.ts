@@ -3,7 +3,7 @@ import type { Email } from "@quack/contracts/identity/user";
 import { Duration, Effect, Exit, Redacted } from "effect";
 import { TestClock } from "effect/testing";
 
-import { makeBrowser, TestApi } from "#/modules/testing/index.ts";
+import { makeBrowser, testApi } from "#/modules/testing/index.ts";
 
 /** The email as typed, not normalized: the server must normalize it. */
 const asTyped = (email: string) => email as Email;
@@ -11,7 +11,7 @@ const asTyped = (email: string) => email as Email;
 const wrongPassword = Redacted.make("not the password of anyone");
 
 /** A fresh database and fresh counters, with the limits of `env` over those of an unset config. */
-const withLimits = (env: Record<string, string> = {}) => Effect.provide(TestApi({ env }));
+const withLimits = (env: Record<string, string> = {}) => Effect.provide(testApi({ env }));
 
 const refusal = (error: { readonly _tag: string; readonly retryAfter?: number } | undefined) => ({
   _tag: error?._tag,

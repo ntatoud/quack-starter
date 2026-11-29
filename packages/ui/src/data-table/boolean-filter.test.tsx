@@ -10,7 +10,9 @@ import {
 
 import { render } from "vitest-browser-react";
 
-type State = { readonly onboarded?: boolean | undefined };
+type State = {
+  readonly onboarded?: boolean | undefined;
+};
 
 function Toolbar({ initial }: { initial: State }) {
   const store = useMemoryDataTableStore<State>(initial);

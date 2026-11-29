@@ -1,8 +1,8 @@
-import * as Dns from "node:dns";
+import { promises } from "node:dns";
 import { BlockList, isIP } from "node:net";
 
 import { NodeHttpClient } from "@effect/platform-node";
-import { Effect, Layer, Option } from "effect";
+import { Effect, Layer, Option, Predicate, Schema } from "effect";
 import { HttpClient, HttpClientError } from "effect/http";
 import type { HttpClientRequest } from "effect/http";
 
@@ -69,32 +69,57 @@ const reachable = (allowLoopback: boolean) => (address: string) => {
   );
 };
 
-/** Resolves as Node does, then refuses the host if any of its addresses is not reachable. */
+/** Why a host is refused, as the `Error` Node's `lookup` callback takes. */
+const LookupRefused = Schema.TaggedStruct("LookupRefused", { error: Schema.instanceOf(Error) });
+
+function refuse(message: string): Effect.Effect<never, typeof LookupRefused.Type> {
+  return Effect.fail(LookupRefused.make({ error: new Error(message) }));
+}
+
+/**
+ * Resolves as Node does, then refuses the host if any of its addresses is not reachable. Node's `lookup`
+ * option takes a callback: the one place this module speaks it.
+ */
 const guardedLookup =
   (
     isReachable: (address: string) => boolean,
   ): NonNullable<NodeHttpClient.HttpAgentOptions["lookup"]> =>
-  (hostname, options, callback) => {
-    Dns.lookup(hostname, { ...options, all: true }, (error, addresses) => {
-      // Node gives no addresses with an error, which its types do not say.
-      const found = Option.getOrElse(Option.fromNullishOr(addresses), () => []);
-      const refused = found.find(({ address }) => !isReachable(address));
-      const [first] = found;
+  (hostname, options, reply) => {
+    const resolved = Effect.gen(function* resolve() {
+      const addresses = yield* Effect.tryPromise({
+        catch: (error) =>
+          LookupRefused.make({
+            error: Option.getOrElse(
+              Option.liftPredicate(error, Predicate.isError),
+              () => new Error(String(error)),
+            ),
+          }),
+        try: async () => await promises.lookup(hostname, { ...options, all: true }),
+      });
 
-      if (error !== null || first === undefined) {
-        callback(error ?? new Error(`${hostname} has no address`), "", 0);
-      } else if (refused !== undefined) {
-        callback(
-          new Error(`${hostname} resolves to ${refused.address}, not a public address`),
-          "",
-          0,
-        );
-      } else if (options.all === true) {
-        callback(null, addresses);
-      } else {
-        callback(null, first.address, first.family);
+      const [first] = addresses;
+
+      if (first === undefined) return yield* refuse(`${hostname} has no address`);
+      const refused = addresses.find(({ address }) => !isReachable(address));
+
+      if (refused !== undefined) {
+        return yield* refuse(`${hostname} resolves to ${refused.address}, not a public address`);
       }
+
+      return { addresses, first };
     });
+
+    Effect.runFork(
+      Effect.match(resolved, {
+        onFailure: ({ error }) => {
+          reply(error, "", 0);
+        },
+        onSuccess: ({ addresses, first }) => {
+          if (options.all === true) reply(null, addresses);
+          else reply(null, first.address, first.family);
+        },
+      }),
+    );
   };
 
 const refusedLiteral = (request: HttpClientRequest.HttpClientRequest, address: string) =>
@@ -121,7 +146,10 @@ export const AiClientHttpClient = Layer.unwrap(
         Effect.map((client) =>
           HttpClient.mapRequestEffect(client, (request) => {
             // Node resolves no name for an address in the URL, so the lookup never sees it.
-            const address = new URL(request.url).hostname.replace(/^\[(.*)\]$/u, "$1");
+            const address = new URL(request.url).hostname.replace(
+              /^\[(?<literal>.*)\]$/u,
+              "$<literal>",
+            );
 
             return isIP(address) !== 0 && !isReachable(address)
               ? Effect.fail(refusedLiteral(request, address))

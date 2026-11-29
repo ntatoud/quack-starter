@@ -1,6 +1,7 @@
-import { assert, layer } from "@effect/vitest";
+import { assert, it } from "@effect/vitest";
 import { Api } from "@quack/contracts/api";
-import { Authentication, CurrentUser } from "@quack/contracts/identity/authentication";
+import { Authentication } from "@quack/contracts/identity/authentication";
+import { CurrentUser } from "@quack/contracts/identity/current-user";
 import { Forbidden } from "@quack/contracts/identity/identity-errors";
 import { Email, User, UserId } from "@quack/contracts/identity/user";
 import { RequiredPermission } from "@quack/contracts/permission";
@@ -17,7 +18,7 @@ import {
 } from "effect/http-api";
 
 import { McpCaller } from "#/modules/permissions/index.ts";
-import { TestApi } from "#/modules/testing/index.ts";
+import { testApi } from "#/modules/testing/index.ts";
 
 class ProbeApi extends HttpApi.make("probe").add(
   HttpApiGroup.make("probe")
@@ -66,10 +67,10 @@ const probeAs = (cookie: string) =>
     ),
   );
 
-const TestLayer = ProbeHandlers.pipe(Layer.provideMerge(TestApi()));
+const TestLayer = ProbeHandlers.pipe(Layer.provideMerge(testApi()));
 
-layer(TestLayer)("AuthenticationMiddleware", (it) => {
-  it.effect("refuses a signed-in caller an endpoint that declares no Permission, 403", () =>
+it.layer(TestLayer)("AuthenticationMiddleware", (test) => {
+  test.effect("refuses a signed-in caller an endpoint that declares no Permission, 403", () =>
     Effect.gen(function* () {
       const probe = yield* probeAs(yield* sessionCookieOf("rosalind@example.com"));
 
@@ -83,7 +84,7 @@ layer(TestLayer)("AuthenticationMiddleware", (it) => {
     }),
   );
 
-  it.effect(
+  test.effect(
     "takes the caller of an in-process call from McpCaller, with no cookie, and checks its Permissions",
     () =>
       Effect.gen(function* () {

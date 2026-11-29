@@ -1,6 +1,6 @@
 import { Api } from "@quack/contracts/api";
 import { Grant, GrantId } from "@quack/contracts/grants/grant";
-import { CurrentUser } from "@quack/contracts/identity/authentication";
+import { CurrentUser } from "@quack/contracts/identity/current-user";
 import { Effect } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 

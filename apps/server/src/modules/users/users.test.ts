@@ -6,13 +6,13 @@ import { CountryCode, Profile } from "@quack/contracts/identity/profile";
 import type { Team } from "@quack/contracts/identity/profile";
 import { Email, TimeZone, User, UserId } from "@quack/contracts/identity/user";
 import type { Role, UserStatus } from "@quack/contracts/identity/user";
+import { TodoId, TodoTitle } from "@quack/contracts/todos/todo";
 import {
   CannotChangeOwnAccess,
   CannotDeleteSelf,
   UserInvited,
   UserNotFound,
 } from "@quack/contracts/users/user-errors";
-import { TodoId, TodoTitle } from "@quack/contracts/todos/todo";
 import { OnboardingPayload } from "@quack/contracts/users/users-api";
 import type { UserOrder } from "@quack/contracts/users/users-api";
 import { DateTime, Effect, Redacted, Schema, Struct } from "effect";
@@ -24,19 +24,15 @@ import {
   knownPassword,
   passwordHashOf,
   signedIn,
-  TestApi,
+  testApi,
 } from "#/modules/testing/index.ts";
 
-const UsersApi = TestApi();
+const UsersApi = testApi();
 
 /** Day `n` of January 2026, at midnight UTC. */
 const day = (n: number) => DateTime.makeUnsafe(`2026-01-${String(n).padStart(2, "0")}T00:00:00Z`);
 
 const dayOrNull = (n: number | null) => (n === null ? null : day(n));
-
-const zone = Schema.decodeSync(TimeZone);
-
-const paris = zone("Europe/Paris");
 
 const userOf = (
   name: string,
@@ -127,31 +123,21 @@ const fiveUsers = Effect.gen(function* () {
   return { grace, ada, linus, edsger, barbara, client };
 });
 
-const emailsOf = (...list: readonly User[]) => list.map(({ email }) => email);
-
-const emailsSortedOf = (...list: readonly User[]) => emailsOf(...list).toSorted();
-
 const firstPage = { page: 1, pageSize: 20, orderBy: "email", dir: "asc" } as const;
-
-const anAdmin = Effect.flatMap(aUser({ role: "admin" }), (admin) =>
-  Effect.map(signedIn(admin, ["users"]), (client) => ({ admin, client })),
-);
 
 const aSignedInUser = Effect.flatMap(aUser(), (user) =>
   Effect.map(signedIn(user, ["users", "sessions"]), (client) => ({ user, client })),
 );
-
-type SignedInClient = Effect.Success<typeof aSignedInUser>["client"];
-
-/** The Current User, as the other endpoints answer it. */
-const currentUserOf = (client: SignedInClient) =>
-  Effect.map(client.sessions.me(), ({ pendingEmail: _, ...user }) => User.make(user));
 
 const visitor = HttpApiTest.groups(Api, ["users"]).pipe(
   Effect.provide(
     HttpApiMiddleware.layerClient(Authentication, ({ next, request }) => next(request)),
   ),
 );
+
+const emailsOf = (...list: readonly User[]) => list.map(({ email }) => email);
+
+const emailsSortedOf = (...list: readonly User[]) => emailsOf(...list).toSorted();
 
 it.effect("lists every User for an admin, sorted by email, with their total", () =>
   Effect.gen(function* () {
@@ -352,6 +338,10 @@ it.effect("keeps the Users onboarded, or those not yet", () =>
     assert.deepStrictEqual(yield* emailsWhere(true), emailsOf(ada, grace));
     assert.deepStrictEqual(yield* emailsWhere(false), emailsOf(barbara, edsger, linus));
   }).pipe(Effect.provide(UsersApi)),
+);
+
+const anAdmin = Effect.flatMap(aUser({ role: "admin" }), (admin) =>
+  Effect.map(signedIn(admin, ["users"]), (client) => ({ admin, client })),
 );
 
 it.effect("gives an admin a User by their id, with their Profile", () =>
@@ -573,6 +563,16 @@ it.effect("answers UserNotFound, 404, to delete an id no User has", () =>
   }).pipe(Effect.provide(UsersApi)),
 );
 
+const zone = Schema.decodeSync(TimeZone);
+
+const paris = zone("Europe/Paris");
+
+type SignedInClient = Effect.Success<typeof aSignedInUser>["client"];
+
+/** The Current User, as the other endpoints answer it. */
+const currentUserOf = (client: SignedInClient) =>
+  Effect.map(client.sessions.me(), ({ pendingEmail: _, ...user }) => User.make(user));
+
 const aProfile = (firstName: string) =>
   Profile.make({
     firstName,
@@ -587,6 +587,39 @@ const nameOfAda = Schema.decodeSync(OnboardingPayload)({
   firstName: " Ada ",
   lastName: "Lovelace",
 });
+
+/** The Permission an endpoint refused the caller, or `allowed` when it let them past, whatever it answered then. */
+const permissionRefused = <A, E>(call: Effect.Effect<A, E>) =>
+  Effect.match(call, {
+    onFailure: (error) => (Schema.is(Forbidden)(error) ? error.permission : "allowed"),
+    onSuccess: () => "allowed",
+  });
+
+const sessionsVisitor = HttpApiTest.groups(Api, ["sessions"]).pipe(
+  Effect.provide(
+    HttpApiMiddleware.layerClient(Authentication, ({ next, request }) => next(request)),
+  ),
+);
+
+/** The User the credentials sign in, or the tag of the error that refused them. */
+const signInWith = (email: Email, password: typeof knownPassword) =>
+  sessionsVisitor.pipe(
+    Effect.flatMap((client) =>
+      client.sessions.signIn({ payload: { email, password } }).pipe(
+        Effect.map(({ id }) => id),
+        Effect.catchTag("InvalidCredentials", (failure) => Effect.succeed(failure._tag)),
+      ),
+    ),
+  );
+
+// Computed apart from this module, with `argon2Sync` of node:crypto, the password `knownPassword` and the salt
+// 00 01 02 ... 0f.
+const hashOfAnotherImplementation =
+  "$argon2id$v=19$m=19456,t=2,p=1$AAECAwQFBgcICQoLDA0ODw$gYJZtjEAJqjg26xdLmknq8/bB7MiWPrE9hsYuA+SkIU";
+
+// The same password and salt, hashed with other costs.
+const hashOfOtherCosts =
+  "$argon2id$v=19$m=8192,t=3,p=1$AAECAwQFBgcICQoLDA0ODw$lHMS9i5KyG9jybYi8UewBhhGc59T3QDy0iNs0D20E6w";
 
 it.effect("updates the Profile of the Current User: me answers with it from then on", () =>
   Effect.gen(function* () {
@@ -719,13 +752,6 @@ it.effect("refuses the Current User's endpoints to a visitor with Unauthenticate
   }).pipe(Effect.provide(UsersApi)),
 );
 
-/** The Permission an endpoint refused the caller, or `allowed` when it let them past, whatever it answered then. */
-const permissionRefused = <A, E>(call: Effect.Effect<A, E>) =>
-  Effect.match(call, {
-    onFailure: (error) => (Schema.is(Forbidden)(error) ? error.permission : "allowed"),
-    onSuccess: () => "allowed",
-  });
-
 it.effect.each([
   [
     "user",
@@ -756,32 +782,6 @@ it.effect.each([
       assert.deepStrictEqual(outcomes, [...expected]);
     }).pipe(Effect.provide(UsersApi)),
 );
-
-const sessionsVisitor = HttpApiTest.groups(Api, ["sessions"]).pipe(
-  Effect.provide(
-    HttpApiMiddleware.layerClient(Authentication, ({ next, request }) => next(request)),
-  ),
-);
-
-/** The User the credentials sign in, or the tag of the error that refused them. */
-const signInWith = (email: Email, password: typeof knownPassword) =>
-  sessionsVisitor.pipe(
-    Effect.flatMap((client) =>
-      client.sessions.signIn({ payload: { email, password } }).pipe(
-        Effect.map(({ id }) => id),
-        Effect.catchTag("InvalidCredentials", (error) => Effect.succeed(error._tag)),
-      ),
-    ),
-  );
-
-// Computed apart from this module, with `argon2Sync` of node:crypto, the password `knownPassword` and the salt
-// 00 01 02 ... 0f.
-const hashOfAnotherImplementation =
-  "$argon2id$v=19$m=19456,t=2,p=1$AAECAwQFBgcICQoLDA0ODw$gYJZtjEAJqjg26xdLmknq8/bB7MiWPrE9hsYuA+SkIU";
-
-// The same password and salt, hashed with other costs.
-const hashOfOtherCosts =
-  "$argon2id$v=19$m=8192,t=3,p=1$AAECAwQFBgcICQoLDA0ODw$lHMS9i5KyG9jybYi8UewBhhGc59T3QDy0iNs0D20E6w";
 
 it.effect(
   "stores a password as argon2id at m=19456, t=2, p=1, salted for each User, with a 16 byte salt and a 32 byte tag",

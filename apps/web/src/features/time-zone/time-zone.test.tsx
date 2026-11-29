@@ -21,7 +21,7 @@ const timeZoneApi = (user: typeof User.Encoded) => {
       body: await request.clone().json(),
     });
 
-    if (overrides.update !== undefined) return overrides.update(request);
+    if (overrides.update !== undefined) return await overrides.update(request);
 
     return Response.json({ ...user, ...(await request.json()) });
   };

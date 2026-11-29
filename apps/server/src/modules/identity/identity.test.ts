@@ -1,8 +1,8 @@
-import { assert, describe, effect, layer } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import type { Email } from "@quack/contracts/identity/user";
 import { Effect, Redacted } from "effect";
 
-import { mailsTo, makeBrowser, TestApi } from "#/modules/testing/index.ts";
+import { mailsTo, makeBrowser, testApi } from "#/modules/testing/index.ts";
 
 const password = Redacted.make("correct horse battery staple");
 
@@ -10,7 +10,7 @@ const password = Redacted.make("correct horse battery staple");
 const asTyped = (email: string) => email as Email;
 
 const withConfig = (env: Record<string, string>) =>
-  TestApi({ env: { PUBLIC_URL: "https://quack.test/ignored", ...env } });
+  testApi({ env: { PUBLIC_URL: "https://quack.test/ignored", ...env } });
 
 const wrongPassword = Redacted.make("not the password of anyone");
 
@@ -18,8 +18,8 @@ const withLimits = (env: Record<string, string> = {}) => Effect.provide(withConf
 
 const newPassword = Redacted.make("a brand new password, chosen");
 
-layer(withConfig({ SIGN_UPS_PER_IP: "1000" }))("IdentityApi, Password Change", (it) => {
-  it.effect("refuses a wrong current password, keeps the password, and mails nothing", () =>
+it.layer(withConfig({ SIGN_UPS_PER_IP: "1000" }))("IdentityApi, Password Change", (test) => {
+  test.effect("refuses a wrong current password, keeps the password, and mails nothing", () =>
     Effect.gen(function* () {
       const browser = yield* makeBrowser;
       yield* browser.signUp(asTyped("pw.wrong@example.com"));
@@ -32,7 +32,7 @@ layer(withConfig({ SIGN_UPS_PER_IP: "1000" }))("IdentityApi, Password Change", (
     }),
   );
 
-  it.effect("sets the new password: the former one signs no one in", () =>
+  test.effect("sets the new password: the former one signs no one in", () =>
     Effect.gen(function* () {
       const browser = yield* makeBrowser;
       yield* browser.signUp(asTyped("pw.ada@example.com"));
@@ -45,7 +45,7 @@ layer(withConfig({ SIGN_UPS_PER_IP: "1000" }))("IdentityApi, Password Change", (
     }),
   );
 
-  it.effect("ends the User's other Sessions, and keeps the one that made the change", () =>
+  test.effect("ends the User's other Sessions, and keeps the one that made the change", () =>
     Effect.gen(function* () {
       const laptop = yield* makeBrowser;
       const phone = yield* makeBrowser;
@@ -62,7 +62,7 @@ layer(withConfig({ SIGN_UPS_PER_IP: "1000" }))("IdentityApi, Password Change", (
     }),
   );
 
-  it.effect("mails the User the password-changed notice, linking to a Password Reset", () =>
+  test.effect("mails the User the password-changed notice, linking to a Password Reset", () =>
     Effect.gen(function* () {
       const browser = yield* makeBrowser;
       yield* browser.signUp(asTyped("pw.mail@example.com"));
@@ -75,7 +75,7 @@ layer(withConfig({ SIGN_UPS_PER_IP: "1000" }))("IdentityApi, Password Change", (
     }),
   );
 
-  it.effect("fails with Unauthenticated without a Session", () =>
+  test.effect("fails with Unauthenticated without a Session", () =>
     Effect.gen(function* () {
       const browser = yield* makeBrowser;
 
@@ -87,7 +87,7 @@ layer(withConfig({ SIGN_UPS_PER_IP: "1000" }))("IdentityApi, Password Change", (
 });
 
 describe("the IdentityApi, Password Change limits", () => {
-  effect(
+  it.effect(
     "refuses a Password Change past PASSWORD_CHANGE_FAILURES_PER_USER, the right password included",
     () =>
       Effect.gen(function* () {
@@ -104,7 +104,7 @@ describe("the IdentityApi, Password Change limits", () => {
       }).pipe(withLimits({ PASSWORD_CHANGE_FAILURES_PER_USER: "2" })),
   );
 
-  effect("forgets the failures once the right password is given", () =>
+  it.effect("forgets the failures once the right password is given", () =>
     Effect.gen(function* () {
       const browser = yield* makeBrowser;
       yield* browser.signUp(asTyped("pw.forgets@example.com"));

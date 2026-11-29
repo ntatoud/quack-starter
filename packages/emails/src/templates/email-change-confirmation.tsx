@@ -39,5 +39,8 @@ EmailChangeConfirmationEmail.PreviewProps = {
   lifetime: Duration.hours(24),
 } satisfies EmailChangeConfirmationProps;
 
-export const emailChangeConfirmation = (props: EmailChangeConfirmationProps) =>
-  renderEmail(`Confirm your new ${brand.name} email`, <EmailChangeConfirmationEmail {...props} />);
+export const emailChangeConfirmation = async (props: EmailChangeConfirmationProps) =>
+  await renderEmail(
+    `Confirm your new ${brand.name} email`,
+    <EmailChangeConfirmationEmail url={props.url} lifetime={props.lifetime} />,
+  );

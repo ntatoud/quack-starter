@@ -144,9 +144,9 @@ export function ProfileForm({ currentUser }: { currentUser: typeof User.Encoded 
           <SettingsCardFooter>
             <form.Subscribe selector={(state) => state.isDirty}>
               {(edited) => (
-                <p role="status" className="mr-auto text-sm text-muted-foreground">
+                <output className="block mr-auto text-sm text-muted-foreground">
                   {updateProfile.isSuccess && !edited && "Profile saved"}
-                </p>
+                </output>
               )}
             </form.Subscribe>
             <form.SubmitButton>Save</form.SubmitButton>

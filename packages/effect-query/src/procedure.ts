@@ -81,8 +81,8 @@ export const makeProcedure = <Input, A, E, R, ER>(
       ...overrides,
       queryKey: makeKey(path, { input, type: "query" }) as QueryKeyOf<A, E | ER>,
       // A cancelled query interrupts the Effect, which aborts the request.
-      queryFn: ({ signal }: { readonly signal: AbortSignal }) =>
-        run(effect(input as Input), { signal }).then(unwrap),
+      queryFn: async ({ signal }: { readonly signal: AbortSignal }) =>
+        await run(effect(input as Input), { signal }).then(unwrap),
     };
   };
 
@@ -92,7 +92,7 @@ export const makeProcedure = <Input, A, E, R, ER>(
     mutationOptions: (overrides) => ({
       ...overrides,
       mutationKey: makeKey(path, { type: "mutation" }),
-      mutationFn: (input) => run(effect(input)).then(unwrap),
+      mutationFn: async (input) => await run(effect(input)).then(unwrap),
     }),
   };
 };

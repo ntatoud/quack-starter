@@ -11,22 +11,24 @@ export const runWithEnv = <E>(
   argv: readonly string[],
   env: Effect.Effect<Record<string, string>, E, NodeServices.NodeServices>,
 ) =>
-  Effect.gen(function* () {
-    const [first, ...args] = argv;
+  NodeRuntime.runMain(
+    Effect.gen(function* () {
+      const [first, ...args] = argv;
 
-    const command = yield* Effect.fromNullishOr(first).pipe(
-      Effect.mapError(() => `Usage: ${usage}`),
-      Effect.orDie,
-    );
+      const command = yield* Effect.fromNullishOr(first).pipe(
+        Effect.mapError(() => `Usage: ${usage}`),
+        Effect.orDie,
+      );
 
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    process.exitCode = yield* spawner.exitCode(
-      ChildProcess.make(command, args, {
-        env: yield* env,
-        extendEnv: true,
-        stdin: "inherit",
-        stdout: "inherit",
-        stderr: "inherit",
-      }),
-    );
-  }).pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain);
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      process.exitCode = yield* spawner.exitCode(
+        ChildProcess.make(command, args, {
+          env: yield* env,
+          extendEnv: true,
+          stdin: "inherit",
+          stdout: "inherit",
+          stderr: "inherit",
+        }),
+      );
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );

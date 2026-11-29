@@ -4,10 +4,10 @@ import { isFunction } from "#/lib/guards.ts";
 export type SortDirection = "asc" | "desc";
 
 /** The column the rows are sorted by, and in which direction. */
-export type DataTableSorting<SortColumn extends string = string> = {
+export interface DataTableSorting<SortColumn extends string = string> {
   readonly column: SortColumn;
   readonly direction: SortDirection;
-};
+}
 
 /**
  * The fields every table has: its page, the text searched, its sorting by one of `SortColumn`, and its hidden
@@ -51,27 +51,27 @@ export type DataTableFilterKey<S extends DataTableStateValue> = Exclude<
   string;
 
 /** The `href` and `onClick` of an `<a>` that leads to another state of the table, without leaving the app. */
-export type DataTableLink = {
+export interface DataTableLink {
   readonly href: string;
   readonly onClick: (event: MouseEvent<HTMLAnchorElement>) => void;
-};
+}
 
 /**
  * Where the state of a table lives, which the app provides through an adapter: memory, the URL through a router.
  * `update` changes it; `link`, for a store that has addresses, links to the state that `next` makes of it, and
  * the pages of the table are then links rather than buttons.
  */
-export type DataTableStore<S extends DataTableStateValue> = {
+export interface DataTableStore<S extends DataTableStateValue> {
   readonly state: S;
   readonly update: (next: (state: S) => S, options?: { readonly replace?: boolean }) => void;
   readonly link?: ((next: (state: S) => S) => DataTableLink) | undefined;
-};
+}
 
 /**
  * The last field the table changed, the whole state it left, and the state it found: while a router still loads the
  * state asked for, the store holds the one before.
  */
-export type DataTableHistory = {
+export interface DataTableHistory {
   current: {
     field: string;
     state: string;
@@ -81,7 +81,7 @@ export type DataTableHistory = {
     /** Whether the store has held `state` since: then finding `from` again is Back, not a change on its way. */
     landed: boolean;
   } | null;
-};
+}
 
 export type Column<S extends DataTableStateValue> = NonNullable<S["orderBy"]>;
 
@@ -255,16 +255,16 @@ export const dataTableState = <S extends DataTableStateValue>(
 
   const { sorting, hidden: sortedHidden } = resolveSorting(store.state, defaultSorting);
 
-  // `valueOf` reads the state the store hands to `next`, not `store.state`: a router may still hold an older one
+  // `valueOf` reads the state the store hands to `change`, not `store.state`: a router may still hold an older one
   // while it loads the last, and a second change in that time builds on the first rather than losing it.
   const set = (
     field: string,
     {
-      next,
+      change,
       onResolved,
       valueOf,
     }: {
-      readonly next: (state: S) => S;
+      readonly change: (state: S) => S;
       readonly onResolved?: ((value: DataTableValue) => void) | undefined;
       readonly valueOf: (state: S) => DataTableValue;
     },
@@ -279,15 +279,15 @@ export const dataTableState = <S extends DataTableStateValue>(
       return;
     }
 
-    const left = fingerprintOwn(next(store.state));
+    const left = fingerprintOwn(change(store.state));
     const run = runOf(history.current, { field, found, left });
     const entry = { field, state: left, from: found, origin: run?.origin ?? found, landed: false };
     history.current = entry;
-    // The store applies `next` to the state it holds, which may be newer than `store.state`: the entry records what
+    // The store applies `change` to the state it holds, which may be newer than `store.state`: the entry records what
     // it left, so the store is seen to land it.
     store.update(
       (state) => {
-        const result = next(state);
+        const result = change(state);
         entry.state = fingerprintOwn(result);
 
         // After the store's update, which may run while React renders: the callback may set state.
@@ -304,9 +304,9 @@ export const dataTableState = <S extends DataTableStateValue>(
     arrived();
   };
 
-  const push = (next: (state: S) => S) => {
+  const push = (change: (state: S) => S) => {
     history.current = null;
-    store.update(next);
+    store.update(change);
   };
 
   const sort = ({ column, direction }: DataTableSorting<Column<S>>) =>
@@ -367,7 +367,7 @@ export const dataTableState = <S extends DataTableStateValue>(
     }),
     searchText: (text: string) =>
       set("q", {
-        next: (state) => withField(without(state, "page"), "q", text === "" ? undefined : text),
+        change: (state) => withField(without(state, "page"), "q", text === "" ? undefined : text),
         valueOf: () => (text === "" ? undefined : text),
       }),
     /**
@@ -387,7 +387,7 @@ export const dataTableState = <S extends DataTableStateValue>(
       };
 
       set(key, {
-        next: (state) => withField(without(state, "page"), key, valueOf(state)),
+        change: (state) => withField(without(state, "page"), key, valueOf(state)),
         onResolved: onResolved as ((value: DataTableValue) => void) | undefined,
         valueOf,
       });
@@ -399,7 +399,7 @@ export const dataTableState = <S extends DataTableStateValue>(
     setColumnVisible: (id: string, visible: boolean) => {
       const hiddenOf = (state: S) => toggled(state.hidden, id, !visible);
       set("hidden", {
-        next: (state) =>
+        change: (state) =>
           withField(
             unpinnedWith(withoutSortedBy(state, id, defaultSorting.column), id, visible),
             "hidden",
@@ -417,7 +417,7 @@ export const dataTableState = <S extends DataTableStateValue>(
     setColumnPinned: (id: string, pinned: boolean) => {
       const pinnedOf = (state: S) => toggled(state.pinned, id, pinned);
       set("pinned", {
-        next: (state) =>
+        change: (state) =>
           withField(pinned ? shownForSort(state, id) : state, "pinned", pinnedOf(state)),
         valueOf: pinnedOf,
       });
@@ -433,7 +433,8 @@ export const dataTableState = <S extends DataTableStateValue>(
     rowsKey: fingerprint([
       store.state.page ?? 1,
       store.state.size ?? defaultPageSize,
-      sorting,
+      sorting.column,
+      sorting.direction,
       store.state.q ?? null,
       ...filterValues,
     ]),

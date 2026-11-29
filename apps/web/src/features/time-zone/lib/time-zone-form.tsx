@@ -70,9 +70,9 @@ export function TimeZoneForm({ currentUser }: { currentUser: typeof User.Encoded
           <SettingsCardFooter>
             <form.Subscribe selector={(state) => state.isDirty}>
               {(edited) => (
-                <p role="status" className="mr-auto text-sm text-muted-foreground">
+                <output className="block mr-auto text-sm text-muted-foreground">
                   {updateTimeZone.isSuccess && !edited && "Time zone saved"}
-                </p>
+                </output>
               )}
             </form.Subscribe>
             <form.SubmitButton>Save</form.SubmitButton>

@@ -1,4 +1,4 @@
-import * as React from "react";
+import type { ComponentProps } from "react";
 import {
   ScrollArea as ScrollAreaPrimitive,
   ScrollAreaCorner,
@@ -8,30 +8,12 @@ import {
 } from "@ui-sdk/react/scroll-area";
 import { cn } from "cn";
 
-function ScrollArea({
-  className,
-  children,
-  ...props
-}: Omit<React.ComponentProps<typeof ScrollAreaPrimitive>, "className"> & {
-  className?: string | undefined;
-}) {
-  return (
-    <ScrollAreaPrimitive className={cn("relative", className)} {...props}>
-      <ScrollAreaViewport className="size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1">
-        {children}
-      </ScrollAreaViewport>
-      <ScrollBar />
-      <ScrollAreaCorner />
-    </ScrollAreaPrimitive>
-  );
-}
-
 function ScrollBar({
   className,
   orientation = "vertical",
   autoHide = false,
   ...props
-}: Omit<React.ComponentProps<typeof ScrollAreaScrollbar>, "className"> & {
+}: Omit<ComponentProps<typeof ScrollAreaScrollbar>, "className"> & {
   className?: string | undefined;
   /** Shows only while the pointer is over the area or it scrolls. */
   autoHide?: boolean;
@@ -49,6 +31,24 @@ function ScrollBar({
     >
       <ScrollAreaThumb className="relative flex-1 rounded-full bg-border" />
     </ScrollAreaScrollbar>
+  );
+}
+
+function ScrollArea({
+  className,
+  children,
+  ...props
+}: Omit<ComponentProps<typeof ScrollAreaPrimitive>, "className"> & {
+  className?: string | undefined;
+}) {
+  return (
+    <ScrollAreaPrimitive className={cn("relative", className)} {...props}>
+      <ScrollAreaViewport className="size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1">
+        {children}
+      </ScrollAreaViewport>
+      <ScrollBar />
+      <ScrollAreaCorner />
+    </ScrollAreaPrimitive>
   );
 }
 

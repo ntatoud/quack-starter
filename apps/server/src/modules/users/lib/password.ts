@@ -33,13 +33,14 @@ const formatPhc = ({ costs, salt, tag }: Argon2Hash) =>
   `$argon2id$v=19$m=${costs.memory},t=${costs.passes},p=${costs.parallelism}` +
   `$${encodeBase64(salt)}$${encodeBase64(tag)}`;
 
-const phc = /^\$argon2id\$v=19\$m=(\d+),t=(\d+),p=(\d+)\$([A-Za-z0-9+/]+)\$([A-Za-z0-9+/]+)$/u;
+const phc =
+  /^\$argon2id\$v=19\$m=(?<memory>\d+),t=(?<passes>\d+),p=(?<parallelism>\d+)\$(?<salt>[A-Za-z0-9+/]+)\$(?<tag>[A-Za-z0-9+/]+)$/u;
 
 const parsePhc = (hash: string): Option.Option<Argon2Hash> => {
   const match = phc.exec(hash);
 
   if (match === null) return Option.none();
-  const [, memory, passes, parallelism, salt = "", tag = ""] = match;
+  const { memory = "", passes = "", parallelism = "", salt = "", tag = "" } = match.groups ?? {};
   const saltBytes = decodeBase64(salt);
   const tagBytes = decodeBase64(tag);
 

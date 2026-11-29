@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
@@ -11,7 +11,11 @@ import {
 import type { DataTableColumnFor, RowLinkProps } from "@quack/ui/data-table";
 import { elementOf, slot } from "@quack/ui/testing/dom";
 
-type Person = { readonly id: string; readonly name: string; readonly city: string };
+interface Person {
+  readonly id: string;
+  readonly name: string;
+  readonly city: string;
+}
 
 type State = {
   readonly page?: number | undefined;
@@ -89,6 +93,10 @@ function People({
 
 const setup = async (props: { pinned?: readonly string[]; selectable?: boolean } = {}) => {
   const onAction = vi.fn<(id: string) => void>();
+  const { pathname, search } = location;
+  onTestFinished(() => {
+    history.replaceState(null, "", pathname + search);
+  });
   await render(<People onAction={onAction} {...props} />);
   await expect.element(page.getByText("Alan Turing", { exact: true })).toBeVisible();
 
@@ -103,10 +111,6 @@ const centerOf = (element: Element) => {
 };
 
 const rowOf = (name: string) => page.getByRole("row").filter({ hasText: name });
-
-afterEach(() => {
-  history.replaceState(null, "", location.pathname + location.search);
-});
 
 describe("the DataTable with rowLink", () => {
   it("links each row once for assistive tech, by its accessible name", async () => {

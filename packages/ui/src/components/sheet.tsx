@@ -1,6 +1,7 @@
 "use client";
 
-import * as React from "react";
+import type { ComponentProps, ReactNode } from "react";
+
 import {
   DrawerBackdrop as SheetBackdropPrimitive,
   DrawerClose as SheetClose,
@@ -19,9 +20,9 @@ function SheetContent({
   children,
   showCloseButton = true,
   ...props
-}: Omit<React.ComponentProps<typeof SheetContentPrimitive>, "className" | "children"> & {
+}: Omit<ComponentProps<typeof SheetContentPrimitive>, "className" | "children"> & {
   className?: string | undefined;
-  children?: React.ReactNode;
+  children?: ReactNode;
   showCloseButton?: boolean;
 }) {
   return (
@@ -50,7 +51,7 @@ function SheetContent({
   );
 }
 
-function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
+function SheetHeader({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       data-slot="sheet-header"
@@ -60,7 +61,7 @@ function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-function SheetFooter({ className, ...props }: React.ComponentProps<"div">) {
+function SheetFooter({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       data-slot="sheet-footer"
@@ -73,7 +74,7 @@ function SheetFooter({ className, ...props }: React.ComponentProps<"div">) {
 function SheetTitle({
   className,
   ...props
-}: Omit<React.ComponentProps<typeof SheetTitlePrimitive>, "className"> & {
+}: Omit<ComponentProps<typeof SheetTitlePrimitive>, "className"> & {
   className?: string | undefined;
 }) {
   return (
@@ -87,7 +88,7 @@ function SheetTitle({
 function SheetDescription({
   className,
   ...props
-}: Omit<React.ComponentProps<typeof SheetDescriptionPrimitive>, "className"> & {
+}: Omit<ComponentProps<typeof SheetDescriptionPrimitive>, "className"> & {
   className?: string | undefined;
 }) {
   return (

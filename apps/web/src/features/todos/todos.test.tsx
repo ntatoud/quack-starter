@@ -31,6 +31,15 @@ const idOf = (request: Request) =>
     .split("/")
     .at(-1) ?? "";
 
+/** The handler `answer`, once `release` has settled. */
+function answerAfter(release: Promise<void>, answer: ApiHandler): ApiHandler {
+  return async (request) => {
+    await release;
+
+    return await answer(request);
+  };
+}
+
 /**
  * The Todos of the API, kept in memory. A test replaces how one endpoint answers in `overrides`, at any time, and
  * reaches the usual answer through `answer`.
@@ -70,13 +79,13 @@ const todosApi = (...initial: readonly (typeof Todo.Encoded)[]) => {
     const body: unknown = endpoint === "create" ? await request.clone().json() : undefined;
     requests.push({ endpoint, url: request.url, body });
 
-    return (overrides[endpoint] ?? answer[endpoint])(request);
+    return await (overrides[endpoint] ?? answer[endpoint])(request);
   };
 
   /** Holds every request to `endpoint` until the returned function lets them through, answered as usual. */
   const hold = (endpoint: Endpoint) => {
     const release: PromiseWithResolvers<void> = Promise.withResolvers();
-    overrides[endpoint] = (request) => release.promise.then(() => answer[endpoint](request));
+    overrides[endpoint] = answerAfter(release.promise, answer[endpoint]);
 
     return () => release.resolve();
   };
@@ -116,7 +125,7 @@ const shown = (text: string) =>
   page
     .getByText(text)
     .elements()
-    .filter((element) => element.getAttribute("role") !== "status");
+    .filter((element) => element.tagName !== "OUTPUT");
 
 describe("the Todos page", () => {
   it("counts the todos left to do", async () => {

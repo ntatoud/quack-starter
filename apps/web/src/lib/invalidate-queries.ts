@@ -12,6 +12,7 @@ export type SettledArguments = [
 
 /** Settled or failed, what the mutation touched may have changed: its queries refetch. */
 export const invalidating = (queryKey: QueryKey) => ({
-  onSettled: (...settled: SettledArguments) =>
-    settled[contextIndex].client.invalidateQueries({ queryKey }),
+  onSettled: async (...settled: SettledArguments) => {
+    await settled[contextIndex].client.invalidateQueries({ queryKey });
+  },
 });

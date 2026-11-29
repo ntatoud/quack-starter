@@ -10,16 +10,18 @@ export function PendingEmailChange({ pendingEmail }: { pendingEmail: string }) {
 
   const cancelEmailChange = useMutation({
     ...api.emailChange.cancelEmailChange.mutationOptions(),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: api.sessions.me.key() }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: api.sessions.me.key() });
+    },
   });
 
   return (
     <SettingsCard>
       <div className="flex flex-col gap-3 px-5 py-4 @xl:flex-row @xl:items-center @xl:justify-between">
         <div className="flex min-w-0 flex-col gap-1">
-          <p role="status" className="text-sm font-medium">
+          <output className="block text-sm font-medium">
             Check your inbox at <span className="break-all">{pendingEmail}</span>
-          </p>
+          </output>
           <p className="text-sm text-muted-foreground">
             Open the link we sent there to make it your email. Until then, it stays the same.
           </p>

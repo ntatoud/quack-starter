@@ -43,7 +43,7 @@ export class PasswordResets extends Context.Service<
         yield* sendTemplate(mailer, user.email, async () => {
           const { passwordReset } = await import("@quack/emails/templates/password-reset");
 
-          return passwordReset({ url, lifetime: linkLifetime.password_reset });
+          return await passwordReset({ url, lifetime: linkLifetime.password_reset });
         });
       });
 

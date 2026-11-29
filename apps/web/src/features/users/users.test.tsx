@@ -1,9 +1,8 @@
 import type { Role, User } from "@quack/contracts/identity/user";
 import { defaultPageSize } from "@quack/contracts/pagination/paginated";
+import { elementOf } from "@quack/ui/testing/dom";
 import { describe, expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
-
-import { elementOf } from "@quack/ui/testing/dom";
 
 import { renderApp, testUser } from "#/testing/render-app.tsx";
 import type { ApiHandler, RenderAppOptions } from "#/testing/render-app.tsx";
@@ -94,13 +93,17 @@ const usersApi = (...initial: readonly EncodedUser[]) => {
     const body: unknown = endpoint === "update" ? await request.clone().json() : undefined;
     requests.push({ endpoint, url: new URL(request.url), body });
 
-    return (overrides[endpoint] ?? answer[endpoint])(request);
+    return await (overrides[endpoint] ?? answer[endpoint])(request);
   };
 
   /** Holds every request to `endpoint` until the returned function lets them through, answered as usual. */
   const hold = (endpoint: Endpoint) => {
     const release: PromiseWithResolvers<void> = Promise.withResolvers();
-    overrides[endpoint] = (request) => release.promise.then(() => answer[endpoint](request));
+    overrides[endpoint] = async (request) => {
+      await release.promise;
+
+      return await answer[endpoint](request);
+    };
 
     return () => release.resolve();
   };
@@ -112,8 +115,43 @@ const usersApi = (...initial: readonly EncodedUser[]) => {
 
 type UsersApi = ReturnType<typeof usersApi>;
 
-const open = (url: string, api: UsersApi, options: Omit<RenderAppOptions, "api"> = {}) =>
-  renderApp(url, { api: api.handler, currentUser: admin, ...options });
+const open = async (url: string, api: UsersApi, options: Omit<RenderAppOptions, "api"> = {}) =>
+  await renderApp(url, { api: api.handler, currentUser: admin, ...options });
+
+const total = defaultPageSize + 1;
+
+/** Two pages of Users, an Admin first. */
+const twoPages = () =>
+  usersApi(user(1, "admin"), ...Array.from({ length: total - 1 }, (_, i) => user(i + 2)));
+
+const none = () => {
+  const api = usersApi();
+  api.overrides.list = () => Response.json({ items: [], total: 0 });
+
+  return api;
+};
+
+const pagination = () => page.getByRole("navigation", { name: "Pages of users" });
+
+const nextPage = () => pagination().getByRole("link", { name: "Next" });
+
+const sortOf = (column: string) =>
+  page
+    .getByRole("button", { name: column, exact: true })
+    .element()
+    .closest("th")
+    ?.getAttribute("aria-sort");
+
+const queryOf = (api: UsersApi, call = 0) => api.sent("list")[call]?.url.searchParams;
+
+const lastQuery = (api: UsersApi) => api.sent("list").at(-1)?.url.searchParams;
+
+const openUser = async (api: UsersApi, id = ada.id) => await open(`/admin/users/${id}`, api);
+
+/** The heading of the User in the page, not the title of its top bar. */
+const userHeading = (name: string) => page.getByRole("heading", { name, level: 2 });
+
+const summary = () => page.getByRole("region", { name: "Summary" });
 
 const said = () =>
   page
@@ -122,67 +160,54 @@ const said = () =>
     .map((status) => status.textContent)
     .filter((text) => text !== "");
 
+const previous = () => pagination().getByRole("link", { name: "Previous" });
+
+const currentPages = () =>
+  pagination()
+    .getByRole("link")
+    .elements()
+    .filter((link) => link.checkVisibility())
+    .filter((link) => link.getAttribute("aria-current") === "page")
+    .map((link) => link.getAttribute("aria-label"));
+
+const detailOf = (term: string) =>
+  page.getByRole("term").filter({ hasText: term }).element().nextElementSibling?.textContent;
+
+const terms = () =>
+  page
+    .getByRole("term")
+    .elements()
+    .map((term) => term.textContent);
+
+const changeFailed = "Could not change the user. Try again.";
+
+const columnPicker = () => page.getByRole("button", { name: "Columns" });
+
+const headerOf = (title: string) => page.getByRole("table").getByText(title, { exact: true });
+
+/** Nine full pages of Users, the same page whichever is asked. */
+const ninePages = () => {
+  const api = twoPages();
+  api.overrides.list = async (request) => {
+    const response = await api.answer.list(request);
+    const { items } = (await response.json()) as { items: unknown };
+
+    return Response.json({ items, total: defaultPageSize * 9 });
+  };
+
+  return api;
+};
+
+const footerOfTable = () =>
+  elementOf(HTMLElement, pagination().element().closest("[data-slot=data-table-footer]"));
+
+const scrollerOfTable = () =>
+  elementOf(
+    HTMLElement,
+    page.getByRole("table").element().closest("[data-slot=scroll-area-viewport]"),
+  );
+
 describe("the Users page", () => {
-  const total = defaultPageSize + 1;
-
-  /** Two pages of Users, an Admin first. */
-  const twoPages = () =>
-    usersApi(user(1, "admin"), ...Array.from({ length: total - 1 }, (_, i) => user(i + 2)));
-
-  /** Nine full pages of Users, the same page whichever is asked. */
-  const ninePages = () => {
-    const api = twoPages();
-    api.overrides.list = async (request) => {
-      const response = await api.answer.list(request);
-      const { items } = (await response.json()) as { items: unknown };
-
-      return Response.json({ items, total: defaultPageSize * 9 });
-    };
-
-    return api;
-  };
-
-  const none = () => {
-    const api = usersApi();
-    api.overrides.list = () => Response.json({ items: [], total: 0 });
-
-    return api;
-  };
-
-  const pagination = () => page.getByRole("navigation", { name: "Pages of users" });
-  const previous = () => pagination().getByRole("link", { name: "Previous" });
-  const next = () => pagination().getByRole("link", { name: "Next" });
-
-  const footerOfTable = () =>
-    elementOf(HTMLElement, pagination().element().closest("[data-slot=data-table-footer]"));
-
-  const scrollerOfTable = () =>
-    elementOf(
-      HTMLElement,
-      page.getByRole("table").element().closest("[data-slot=scroll-area-viewport]"),
-    );
-
-  const currentPages = () =>
-    pagination()
-      .getByRole("link")
-      .elements()
-      .filter((link) => link.checkVisibility())
-      .filter((link) => link.getAttribute("aria-current") === "page")
-      .map((link) => link.getAttribute("aria-label"));
-
-  const sortOf = (column: string) =>
-    page
-      .getByRole("button", { name: column, exact: true })
-      .element()
-      .closest("th")
-      ?.getAttribute("aria-sort");
-
-  const columnPicker = () => page.getByRole("button", { name: "Columns" });
-  const headerOf = (title: string) => page.getByRole("table").getByText(title, { exact: true });
-
-  const queryOf = (api: UsersApi, call = 0) => api.sent("list")[call]?.url.searchParams;
-  const lastQuery = (api: UsersApi) => api.sent("list").at(-1)?.url.searchParams;
-
   it("says it is loading while the users are on their way", async () => {
     const api = twoPages();
     const release = api.hold("list");
@@ -253,11 +278,11 @@ describe("the Users page", () => {
     const { router } = await open("/admin/users", twoPages());
     await expect.element(previous()).toHaveAttribute("aria-disabled", "true");
 
-    await next().click();
+    await nextPage().click();
 
     await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
     expect({ ...router.state.location.search }).toStrictEqual({ page: 2 });
-    await expect.element(next()).toHaveAttribute("aria-disabled", "true");
+    await expect.element(nextPage()).toHaveAttribute("aria-disabled", "true");
 
     await previous().click();
 
@@ -271,7 +296,7 @@ describe("the Users page", () => {
     await expect.element(page.getByText("user-1@quack.dev")).toBeVisible();
     const release = api.hold("list");
 
-    await next().click();
+    await nextPage().click();
 
     await expect.element(page.getByText(/^Page 2 of 2,/u)).toBeVisible();
     await expect.element(page.getByText("user-1@quack.dev")).toBeVisible();
@@ -302,10 +327,10 @@ describe("the Users page", () => {
     await open("/admin/users", twoPages());
     await expect.element(page.getByText("user-1@quack.dev")).toBeVisible();
 
-    next().element().focus();
+    nextPage().element().focus();
     await userEvent.keyboard("{Enter}");
 
-    await expect.element(next()).toHaveAttribute("aria-disabled", "true");
+    await expect.element(nextPage()).toHaveAttribute("aria-disabled", "true");
     await expect.element(pagination().getByRole("link", { name: "Page 2" })).toHaveFocus();
   });
 
@@ -318,260 +343,6 @@ describe("the Users page", () => {
 
     await expect.element(previous()).toHaveAttribute("aria-disabled", "true");
     await expect.element(pagination().getByRole("link", { name: "Page 1" })).toHaveFocus();
-  });
-
-  it("scrolls its rows under the header, and keeps the footer in the window", async () => {
-    await open("/admin/users", twoPages());
-    await expect.element(page.getByText("user-1@quack.dev")).toBeVisible();
-
-    const scroller = scrollerOfTable();
-    expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
-    scroller.scrollTop = scroller.scrollHeight;
-
-    const bounds = scroller.getBoundingClientRect();
-    const header = page.getByText("Email", { exact: true }).element().getBoundingClientRect();
-    expect(header.top).toBeGreaterThanOrEqual(bounds.top);
-    const footer = pagination().element().getBoundingClientRect();
-    expect(footer.top).toBeGreaterThanOrEqual(bounds.bottom);
-    expect(footer.bottom).toBeLessThanOrEqual(window.innerHeight);
-  });
-
-  it("stacks the footer when the table is narrow, beside the sidebar of a wide window", async () => {
-    await open("/admin/users?page=5", ninePages());
-    await page.viewport(800, 800);
-    await expect.element(next()).toBeVisible();
-
-    const footer = footerOfTable();
-    expect(footer.scrollWidth).toBe(footer.clientWidth);
-
-    const summary = page
-      .getByText(/^Page 5 of 9,/u)
-      .element()
-      .getBoundingClientRect();
-
-    expect(summary.bottom).toBeLessThanOrEqual(pagination().element().getBoundingClientRect().top);
-  });
-
-  it("puts the footer on one row when the table is wide", async () => {
-    await open("/admin/users?page=5", ninePages());
-    await expect.element(next()).toBeVisible();
-
-    const summary = page
-      .getByText(/^Page 5 of 9,/u)
-      .element()
-      .getBoundingClientRect();
-
-    const links = pagination().element().getBoundingClientRect();
-    expect(summary.top).toBeGreaterThanOrEqual(links.top);
-    expect(summary.bottom).toBeLessThanOrEqual(links.bottom);
-  });
-
-  it("fits the pagination in the width of a phone", async () => {
-    await open("/admin/users?page=5", ninePages(), { viewport: "phone" });
-
-    await expect.element(next()).toBeVisible();
-    const footer = footerOfTable();
-    expect(footer.scrollWidth).toBe(footer.clientWidth);
-    expect(next().element().getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
-  });
-
-  it("goes to the last page from a page past it, in place in the history", async () => {
-    const { router } = await open("/admin/users?page=9", twoPages());
-
-    await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
-    expect({ ...router.state.location.search }).toStrictEqual({ page: 2 });
-    expect(router.history).toHaveLength(1);
-  });
-
-  it("brings each page back on Back and Forward", async () => {
-    const { router } = await open("/admin/users", twoPages());
-    await expect
-      .element(pagination().getByRole("link", { name: "Page 2" }))
-      .toHaveAttribute("href", "/admin/users?page=2");
-    await expect
-      .element(pagination().getByRole("link", { name: "Page 1" }))
-      .toHaveAttribute("href", "/admin/users");
-
-    await next().click();
-    await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
-
-    router.history.back();
-    await expect.element(page.getByText("user-1@quack.dev")).toBeVisible();
-    expect({ ...router.state.location.search }).toStrictEqual({});
-    router.history.forward();
-    await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
-    expect({ ...router.state.location.search }).toStrictEqual({ page: 2 });
-  });
-
-  it("leaves a click with a modifier on a page to the browser", async () => {
-    const { router } = await open("/admin/users", twoPages());
-    const link = pagination().getByRole("link", { name: "Page 2" });
-    await expect.element(link).toBeVisible();
-    const prevented: boolean[] = [];
-    // After the app's handler, and before the browser opens a tab.
-    document.addEventListener(
-      "click",
-      (event) => {
-        prevented.push(event.defaultPrevented);
-        event.preventDefault();
-      },
-      { once: true },
-    );
-
-    link
-      .element()
-      .dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, metaKey: true }));
-
-    expect(prevented).toStrictEqual([false]);
-    expect({ ...router.state.location.search }).toStrictEqual({});
-  });
-
-  it("drops a blank search from the URL in place, without a history entry", async () => {
-    const { router } = await open("/admin/users?q=%20&page=2", twoPages());
-
-    await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
-    await expect.element(page.getByRole("searchbox")).toHaveValue("");
-    expect(router.history).toHaveLength(1);
-    expect(router.history.location.search).toBe("?page=2");
-  });
-
-  it("keeps the pinned columns of the URL from page to page", async () => {
-    const pinned = encodeURIComponent(JSON.stringify(["email"]));
-    const { router } = await open(`/admin/users?pinned=${pinned}`, twoPages());
-
-    await next().click();
-
-    await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
-    expect({ ...router.state.location.search }).toStrictEqual({ pinned: ["email"], page: 2 });
-    router.history.back();
-    await expect.poll(() => router.state.location.search).toEqual({ pinned: ["email"] });
-  });
-
-  it("offers to try again when the users cannot be loaded, and loads them on the retry", async () => {
-    const api = twoPages();
-    api.overrides.list = failed;
-    await open("/admin/users", api);
-
-    await expect
-      .element(page.getByRole("alert").getByText("Could not load the users"))
-      .toBeVisible();
-
-    delete api.overrides.list;
-    await page.getByRole("button", { name: "Try again" }).click();
-
-    await expect.element(page.getByText("user-1@quack.dev")).toBeVisible();
-  });
-
-  it("asks the API once the typing pauses, from the first page, and keeps the search in the URL", async () => {
-    const api = twoPages();
-    const { router } = await open("/admin/users?page=2", api);
-    await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
-    const before = api.sent("list").length;
-    api.overrides.list = () => Response.json({ items: [user(7)], total: 1 });
-
-    await userEvent.type(
-      page.getByRole("searchbox", { name: "Search users by name or email" }),
-      "User-7",
-    );
-
-    await expect.element(page.getByText(/^Page 1 of 1,/u)).toBeVisible();
-    expect(api.sent("list")).toHaveLength(before + 1);
-    expect(lastQuery(api)?.get("search")).toBe("User-7");
-    expect(lastQuery(api)?.get("page")).toBe("1");
-    expect({ ...router.state.location.search }).toStrictEqual({ q: "User-7" });
-  });
-
-  it("waits for the typing to pause before it asks the API", async () => {
-    const api = twoPages();
-    await open("/admin/users", api);
-    await expect.element(page.getByText("user-1@quack.dev")).toBeVisible();
-    const before = api.sent("list").length;
-
-    await userEvent.type(page.getByRole("searchbox"), "ad");
-
-    expect(api.sent("list")).toHaveLength(before);
-    await expect.poll(() => api.sent("list").length, { timeout: 1000 }).toBe(before + 1);
-  });
-
-  it("drops the search from the URL once the field is cleared", async () => {
-    const { router } = await open("/admin/users?q=duck", twoPages());
-    await expect.element(page.getByRole("searchbox")).toHaveValue("duck");
-
-    await userEvent.clear(page.getByRole("searchbox"));
-
-    await expect.poll(() => router.state.location.search).toEqual({});
-  });
-
-  it("keeps a search typed then cleared in the history, one entry each: Back brings it back", async () => {
-    const { router } = await open("/admin/users", twoPages());
-    const search = page.getByRole("searchbox");
-
-    await userEvent.type(search, "duck");
-    await expect.poll(() => router.state.location.search).toEqual({ q: "duck" });
-    await userEvent.clear(search);
-    await expect.poll(() => router.state.location.search).toEqual({});
-    expect(router.history).toHaveLength(3);
-
-    router.history.back();
-    await expect.poll(() => router.state.location.search).toEqual({ q: "duck" });
-    await expect.element(search).toHaveValue("duck");
-  });
-
-  it("says no user matches a search that finds none", async () => {
-    await open("/admin/users?q=duck", none());
-
-    await expect.element(page.getByRole("table").getByText("No results for “duck”")).toBeVisible();
-  });
-
-  it("sorts by a column from its header, from the first page, and keeps the order in the URL", async () => {
-    const api = twoPages();
-    const { router } = await open("/admin/users?page=2", api);
-    await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
-    await expect.poll(() => sortOf("Email")).toBe("ascending");
-
-    await page.getByRole("button", { name: "Role", exact: true }).click();
-    await page.getByRole("menuitemradio", { name: "Descending" }).click();
-
-    await expect.poll(() => router.state.location.search).toEqual({ orderBy: "role", dir: "desc" });
-    await expect.poll(() => sortOf("Role")).toBe("descending");
-    expect(sortOf("Email")).toBeNull();
-    expect(lastQuery(api)?.get("orderBy")).toBe("role");
-    expect(lastQuery(api)?.get("dir")).toBe("desc");
-    expect(lastQuery(api)?.get("page")).toBe("1");
-  });
-
-  it("marks the order of its column in the menu of its header", async () => {
-    await open("/admin/users?orderBy=role&dir=desc", twoPages());
-
-    await page.getByRole("button", { name: "Role", exact: true }).click();
-
-    await expect
-      .element(page.getByRole("menuitemradio", { name: "Descending" }))
-      .toHaveAttribute("aria-checked", "true");
-    await expect
-      .element(page.getByRole("menuitemradio", { name: "Ascending" }))
-      .toHaveAttribute("aria-checked", "false");
-  });
-
-  it("leaves the default order out of the URL", async () => {
-    const { router } = await open("/admin/users?orderBy=role&dir=desc&q=user", twoPages());
-    await expect.poll(() => sortOf("Role")).toBe("descending");
-
-    await page.getByRole("button", { name: "Email", exact: true }).click();
-    await page.getByRole("menuitemradio", { name: "Ascending" }).click();
-
-    await expect.poll(() => router.state.location.search).toEqual({ q: "user" });
-    await expect.poll(() => sortOf("Email")).toBe("ascending");
-  });
-
-  it("asks the API for the default order and every Role when the URL names neither", async () => {
-    const api = twoPages();
-    await open("/admin/users?orderBy=id&dir=up&role=owner", api);
-
-    await expect.element(page.getByText("user-1@quack.dev")).toBeVisible();
-    expect(queryOf(api)?.get("orderBy")).toBe("email");
-    expect(queryOf(api)?.get("dir")).toBe("asc");
-    expect(queryOf(api)?.has("role")).toBe(false);
   });
 
   it("adds a filter on the Role from its header, and keeps the Role chosen in the URL", async () => {
@@ -821,27 +592,267 @@ describe("the Users page", () => {
       .toHaveAttribute("href", "/admin/users/user-2");
     expect(page.getByRole("table").getByRole("link").elements()).toHaveLength(2);
   });
+
+  it("scrolls its rows under the header, and keeps the footer in the window", async () => {
+    await open("/admin/users", twoPages());
+    await expect.element(page.getByText("user-1@quack.dev")).toBeVisible();
+
+    const scroller = scrollerOfTable();
+    expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
+    scroller.scrollTop = scroller.scrollHeight;
+
+    const bounds = scroller.getBoundingClientRect();
+    const header = page.getByText("Email", { exact: true }).element().getBoundingClientRect();
+    expect(header.top).toBeGreaterThanOrEqual(bounds.top);
+    const footer = pagination().element().getBoundingClientRect();
+    expect(footer.top).toBeGreaterThanOrEqual(bounds.bottom);
+    expect(footer.bottom).toBeLessThanOrEqual(window.innerHeight);
+  });
+
+  it("stacks the footer when the table is narrow, beside the sidebar of a wide window", async () => {
+    await open("/admin/users?page=5", ninePages());
+    await page.viewport(800, 800);
+    await expect.element(nextPage()).toBeVisible();
+
+    const footer = footerOfTable();
+    expect(footer.scrollWidth).toBe(footer.clientWidth);
+
+    const summaryBox = page
+      .getByText(/^Page 5 of 9,/u)
+      .element()
+      .getBoundingClientRect();
+
+    expect(summaryBox.bottom).toBeLessThanOrEqual(
+      pagination().element().getBoundingClientRect().top,
+    );
+  });
+
+  it("puts the footer on one row when the table is wide", async () => {
+    await open("/admin/users?page=5", ninePages());
+    await expect.element(nextPage()).toBeVisible();
+
+    const summaryBox = page
+      .getByText(/^Page 5 of 9,/u)
+      .element()
+      .getBoundingClientRect();
+
+    const links = pagination().element().getBoundingClientRect();
+    expect(summaryBox.top).toBeGreaterThanOrEqual(links.top);
+    expect(summaryBox.bottom).toBeLessThanOrEqual(links.bottom);
+  });
+
+  it("fits the pagination in the width of a phone", async () => {
+    await open("/admin/users?page=5", ninePages(), { viewport: "phone" });
+
+    await expect.element(nextPage()).toBeVisible();
+    const footer = footerOfTable();
+    expect(footer.scrollWidth).toBe(footer.clientWidth);
+    expect(nextPage().element().getBoundingClientRect().right).toBeLessThanOrEqual(
+      window.innerWidth,
+    );
+  });
+
+  it("goes to the last page from a page past it, in place in the history", async () => {
+    const { router } = await open("/admin/users?page=9", twoPages());
+
+    await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
+    expect({ ...router.state.location.search }).toStrictEqual({ page: 2 });
+    expect(router.history).toHaveLength(1);
+  });
+
+  it("brings each page back on Back and Forward", async () => {
+    const { router } = await open("/admin/users", twoPages());
+    await expect
+      .element(pagination().getByRole("link", { name: "Page 2" }))
+      .toHaveAttribute("href", "/admin/users?page=2");
+    await expect
+      .element(pagination().getByRole("link", { name: "Page 1" }))
+      .toHaveAttribute("href", "/admin/users");
+
+    await nextPage().click();
+    await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
+
+    router.history.back();
+    await expect.element(page.getByText("user-1@quack.dev")).toBeVisible();
+    expect({ ...router.state.location.search }).toStrictEqual({});
+    router.history.forward();
+    await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
+    expect({ ...router.state.location.search }).toStrictEqual({ page: 2 });
+  });
+
+  it("leaves a click with a modifier on a page to the browser", async () => {
+    const { router } = await open("/admin/users", twoPages());
+    const link = pagination().getByRole("link", { name: "Page 2" });
+    await expect.element(link).toBeVisible();
+    const prevented: boolean[] = [];
+    // After the app's handler, and before the browser opens a tab.
+    document.addEventListener(
+      "click",
+      (event) => {
+        prevented.push(event.defaultPrevented);
+        event.preventDefault();
+      },
+      { once: true },
+    );
+
+    link
+      .element()
+      .dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, metaKey: true }));
+
+    expect(prevented).toStrictEqual([false]);
+    expect({ ...router.state.location.search }).toStrictEqual({});
+  });
+
+  it("drops a blank search from the URL in place, without a history entry", async () => {
+    const { router } = await open("/admin/users?q=%20&page=2", twoPages());
+
+    await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
+    await expect.element(page.getByRole("searchbox")).toHaveValue("");
+    expect(router.history).toHaveLength(1);
+    expect(router.history.location.search).toBe("?page=2");
+  });
+
+  it("keeps the pinned columns of the URL from page to page", async () => {
+    const pinned = encodeURIComponent(JSON.stringify(["email"]));
+    const { router } = await open(`/admin/users?pinned=${pinned}`, twoPages());
+
+    await nextPage().click();
+
+    await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
+    expect({ ...router.state.location.search }).toStrictEqual({ pinned: ["email"], page: 2 });
+    router.history.back();
+    await expect.poll(() => router.state.location.search).toEqual({ pinned: ["email"] });
+  });
+
+  it("offers to try again when the users cannot be loaded, and loads them on the retry", async () => {
+    const api = twoPages();
+    api.overrides.list = failed;
+    await open("/admin/users", api);
+
+    await expect
+      .element(page.getByRole("alert").getByText("Could not load the users"))
+      .toBeVisible();
+
+    delete api.overrides.list;
+    await page.getByRole("button", { name: "Try again" }).click();
+
+    await expect.element(page.getByText("user-1@quack.dev")).toBeVisible();
+  });
+
+  it("asks the API once the typing pauses, from the first page, and keeps the search in the URL", async () => {
+    const api = twoPages();
+    const { router } = await open("/admin/users?page=2", api);
+    await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
+    const before = api.sent("list").length;
+    api.overrides.list = () => Response.json({ items: [user(7)], total: 1 });
+
+    await userEvent.type(
+      page.getByRole("searchbox", { name: "Search users by name or email" }),
+      "User-7",
+    );
+
+    await expect.element(page.getByText(/^Page 1 of 1,/u)).toBeVisible();
+    expect(api.sent("list")).toHaveLength(before + 1);
+    expect(lastQuery(api)?.get("search")).toBe("User-7");
+    expect(lastQuery(api)?.get("page")).toBe("1");
+    expect({ ...router.state.location.search }).toStrictEqual({ q: "User-7" });
+  });
+
+  it("waits for the typing to pause before it asks the API", async () => {
+    const api = twoPages();
+    await open("/admin/users", api);
+    await expect.element(page.getByText("user-1@quack.dev")).toBeVisible();
+    const before = api.sent("list").length;
+
+    await userEvent.type(page.getByRole("searchbox"), "ad");
+
+    expect(api.sent("list")).toHaveLength(before);
+    await expect.poll(() => api.sent("list").length, { timeout: 1000 }).toBe(before + 1);
+  });
+
+  it("drops the search from the URL once the field is cleared", async () => {
+    const { router } = await open("/admin/users?q=duck", twoPages());
+    await expect.element(page.getByRole("searchbox")).toHaveValue("duck");
+
+    await userEvent.clear(page.getByRole("searchbox"));
+
+    await expect.poll(() => router.state.location.search).toEqual({});
+  });
+
+  it("keeps a search typed then cleared in the history, one entry each: Back brings it back", async () => {
+    const { router } = await open("/admin/users", twoPages());
+    const search = page.getByRole("searchbox");
+
+    await userEvent.type(search, "duck");
+    await expect.poll(() => router.state.location.search).toEqual({ q: "duck" });
+    await userEvent.clear(search);
+    await expect.poll(() => router.state.location.search).toEqual({});
+    expect(router.history).toHaveLength(3);
+
+    router.history.back();
+    await expect.poll(() => router.state.location.search).toEqual({ q: "duck" });
+    await expect.element(search).toHaveValue("duck");
+  });
+
+  it("says no user matches a search that finds none", async () => {
+    await open("/admin/users?q=duck", none());
+
+    await expect.element(page.getByRole("table").getByText("No results for “duck”")).toBeVisible();
+  });
+
+  it("sorts by a column from its header, from the first page, and keeps the order in the URL", async () => {
+    const api = twoPages();
+    const { router } = await open("/admin/users?page=2", api);
+    await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
+    await expect.poll(() => sortOf("Email")).toBe("ascending");
+
+    await page.getByRole("button", { name: "Role", exact: true }).click();
+    await page.getByRole("menuitemradio", { name: "Descending" }).click();
+
+    await expect.poll(() => router.state.location.search).toEqual({ orderBy: "role", dir: "desc" });
+    await expect.poll(() => sortOf("Role")).toBe("descending");
+    expect(sortOf("Email")).toBeNull();
+    expect(lastQuery(api)?.get("orderBy")).toBe("role");
+    expect(lastQuery(api)?.get("dir")).toBe("desc");
+    expect(lastQuery(api)?.get("page")).toBe("1");
+  });
+
+  it("marks the order of its column in the menu of its header", async () => {
+    await open("/admin/users?orderBy=role&dir=desc", twoPages());
+
+    await page.getByRole("button", { name: "Role", exact: true }).click();
+
+    await expect
+      .element(page.getByRole("menuitemradio", { name: "Descending" }))
+      .toHaveAttribute("aria-checked", "true");
+    await expect
+      .element(page.getByRole("menuitemradio", { name: "Ascending" }))
+      .toHaveAttribute("aria-checked", "false");
+  });
+
+  it("leaves the default order out of the URL", async () => {
+    const { router } = await open("/admin/users?orderBy=role&dir=desc&q=user", twoPages());
+    await expect.poll(() => sortOf("Role")).toBe("descending");
+
+    await page.getByRole("button", { name: "Email", exact: true }).click();
+    await page.getByRole("menuitemradio", { name: "Ascending" }).click();
+
+    await expect.poll(() => router.state.location.search).toEqual({ q: "user" });
+    await expect.poll(() => sortOf("Email")).toBe("ascending");
+  });
+
+  it("asks the API for the default order and every Role when the URL names neither", async () => {
+    const api = twoPages();
+    await open("/admin/users?orderBy=id&dir=up&role=owner", api);
+
+    await expect.element(page.getByText("user-1@quack.dev")).toBeVisible();
+    expect(queryOf(api)?.get("orderBy")).toBe("email");
+    expect(queryOf(api)?.get("dir")).toBe("asc");
+    expect(queryOf(api)?.has("role")).toBe(false);
+  });
 });
 
 describe("the page of a User", () => {
-  const openUser = (api: UsersApi, id = ada.id) => open(`/admin/users/${id}`, api);
-
-  /** The heading of the User in the page, not the title of its top bar. */
-  const userHeading = (name: string) => page.getByRole("heading", { name, level: 2 });
-
-  const summary = () => page.getByRole("region", { name: "Summary" });
-
-  const detailOf = (term: string) =>
-    page.getByRole("term").filter({ hasText: term }).element().nextElementSibling?.textContent;
-
-  const terms = () =>
-    page
-      .getByRole("term")
-      .elements()
-      .map((term) => term.textContent);
-
-  const changeFailed = "Could not change the user. Try again.";
-
   it("asks the API for the User of the id, and names the page after them", async () => {
     const api = usersApi(ada);
     await openUser(api);
@@ -870,20 +881,14 @@ describe("the page of a User", () => {
     expect(page.getByText("ada@quack.dev").elements()).toHaveLength(1);
     expect(summary().getByText("Suspended", { exact: true }).elements()).toHaveLength(1);
     expect(summary().getByText("Admin", { exact: true }).elements()).toHaveLength(1);
-    expect(terms()).toStrictEqual([
-      "Team",
-      "Job title",
-      "Country",
-      "Created",
-      "Onboarded",
-      "Last sign-in",
+    expect(terms().map((term) => [term, detailOf(term)])).toStrictEqual([
+      ["Team", "Engineering"],
+      ["Job title", "Analyst"],
+      ["Country", expect.stringContaining("United Kingdom")],
+      ["Created", "Jan 1, 2026"],
+      ["Onboarded", "Jan 2, 2026"],
+      ["Last sign-in", "Never"],
     ]);
-    expect(detailOf("Job title")).toBe("Analyst");
-    expect(detailOf("Team")).toBe("Engineering");
-    expect(detailOf("Country")).toContain("United Kingdom");
-    expect(detailOf("Created")).toBe("Jan 1, 2026");
-    expect(detailOf("Onboarded")).toBe("Jan 2, 2026");
-    expect(detailOf("Last sign-in")).toBe("Never");
   });
 
   it("says a User who has not onboarded has no Profile yet", async () => {

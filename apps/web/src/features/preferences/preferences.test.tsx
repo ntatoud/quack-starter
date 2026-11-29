@@ -6,8 +6,8 @@ import type { ApiHandler, RenderAppOptions } from "#/testing/render-app.tsx";
 
 const api: ApiHandler = () => new Response(null, { status: 404 });
 
-const visit = (options: Omit<RenderAppOptions, "api"> = {}) =>
-  renderApp("/app/settings/preferences", { api, ...options });
+const visit = async (options: Omit<RenderAppOptions, "api"> = {}) =>
+  await renderApp("/app/settings/preferences", { api, ...options });
 
 const theme = () => page.getByRole("radiogroup", { name: "Theme" });
 const sidebar = () => page.getByRole("radiogroup", { name: "Sidebar" });

@@ -6,13 +6,13 @@ const avatarColors = ["#7c3aed", "#ddd6fe"];
 
 export type UserAvatarProps = {
   user: { readonly id: string; readonly profile: { readonly avatarUrl: string | null } | null };
-} & ComponentProps<typeof Avatar>;
+} & Pick<ComponentProps<typeof Avatar>, "className" | "size">;
 
-export function UserAvatar({ user, ...props }: UserAvatarProps) {
+export function UserAvatar({ user, className, size = "default" }: UserAvatarProps) {
   const avatarUrl = user.profile?.avatarUrl ?? "";
 
   return (
-    <Avatar {...props}>
+    <Avatar className={className} size={size}>
       {avatarUrl !== "" && <AvatarImage src={avatarUrl} alt="" />}
       <AvatarFallback aria-hidden="true" className="overflow-hidden">
         {/* `size-full!` beats the sidebar button, which sizes every svg inside it as an icon. */}

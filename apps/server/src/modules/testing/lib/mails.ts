@@ -4,13 +4,13 @@ import { SentMails } from "#/modules/mail/index.ts";
 
 const maxPolls = 100;
 
-const realPause = Effect.promise(() => {
+const realPause = Effect.promise(async () => {
   const { promise, resolve } = Promise.withResolvers<null>();
   setTimeout(() => {
     resolve(null);
   }, 10);
 
-  return promise;
+  return await promise;
 });
 
 /**

@@ -4,9 +4,7 @@ import { ButtonLink } from "#/components/button-link.tsx";
 export function ExpiredResetLink() {
   return (
     <div className="flex flex-col gap-4">
-      <p role="status" className="text-sm">
-        This link has expired or was already used.
-      </p>
+      <output className="block text-sm">This link has expired or was already used.</output>
       <ButtonLink to="/forgot-password">Ask for a new link</ButtonLink>
     </div>
   );

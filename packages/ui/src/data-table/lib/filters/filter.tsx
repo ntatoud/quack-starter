@@ -1,5 +1,6 @@
+import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { XIcon } from "lucide-react";
-import * as React from "react";
 
 import { Button } from "@quack/ui/components/button";
 import { isEmptyValue } from "#/data-table/lib/state.ts";
@@ -12,12 +13,12 @@ export type DataTableFilterValueChange<Read, Write> =
   | ((current: Read | undefined) => Write | undefined);
 
 /** What a filter's editor gets: its popup opens from `trigger`, the chip's button. */
-export type DataTableFilterEditorProps<Read, Write = Read> = {
+export interface DataTableFilterEditorProps<Read, Write = Read> {
   /** The props of the chip's button: spread them on the trigger of the popup. */
   readonly trigger: {
     readonly "data-slot": "data-table-filter-trigger";
     readonly className: string;
-    readonly children: React.ReactNode;
+    readonly children: ReactNode;
   };
   /** The filter's title, to name its popup. */
   readonly title: string;
@@ -29,7 +30,7 @@ export type DataTableFilterEditorProps<Read, Write = Read> = {
   readonly onValueChange: (value?: DataTableFilterValueChange<Read, Write>) => void;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
-};
+}
 
 /**
  * A filter of a table, whatever its value: one option, several, a range, an operator and its operand... The table
@@ -39,16 +40,16 @@ export type DataTableFilterEditorProps<Read, Write = Read> = {
  * field may hold and writes only what the field accepts. A select reads any text, since the URL may hold a value
  * its options lack, and writes one of its options.
  */
-export type DataTableFilter<in Read extends DataTableValue, out Write = Read> = {
+export interface DataTableFilter<in Read extends DataTableValue, out Write = Read> {
   readonly title: string;
   /** What the chip shows while the filter is empty. Defaults to "Select". */
   readonly placeholder?: string | undefined;
   /** What the chip shows after the title, for a value that is not empty. */
-  readonly summary: (value: Read) => React.ReactNode;
-  readonly editor: (props: DataTableFilterEditorProps<Read, Write>) => React.ReactNode;
+  readonly summary: (value: Read) => ReactNode;
+  readonly editor: (props: DataTableFilterEditorProps<Read, Write>) => ReactNode;
   /** Defaults to `isEmptyValue`: nothing, `""`, `[]`, an empty set or map, or a plain object of empty fields. */
   readonly isEmpty?: ((value: Read) => boolean) | undefined;
-};
+}
 
 // The filters of one table hold values of different types.
 export type AnyDataTableFilter = DataTableFilter<any, any>;
@@ -64,8 +65,8 @@ export const isFilterEmpty = <Read extends DataTableValue>(
  * `open`, held back one frame after mount: a popup rendered open takes no focus, and a filter just added mounts open.
  */
 function useOpenOnceMounted(open: boolean) {
-  const [mounted, setMounted] = React.useState(false);
-  React.useEffect(() => {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
     const frame = requestAnimationFrame(() => setMounted(true));
 
     return () => cancelAnimationFrame(frame);
@@ -84,7 +85,7 @@ export function DataTableFilterPopover({
   children,
 }: Pick<DataTableFilterEditorProps<unknown>, "trigger" | "title" | "open" | "onOpenChange"> & {
   className?: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
@@ -117,21 +118,20 @@ export function DataTableFilterChip<Read extends DataTableValue, Write>({
   onRemove: () => void;
 }) {
   const editorOpen = useOpenOnceMounted(open);
-  const root = React.useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLFieldSetElement>(null);
   // A menu opened by code takes no focus, and a filter just added from a header opens that way, with the focus
   // left on the header: it goes to the trigger of the filter, so Escape and the arrow keys act on it.
-  React.useEffect(() => {
+  useEffect(() => {
     if (editorOpen && root.current?.contains(document.activeElement) === false)
       root.current.querySelector<HTMLElement>("button")?.focus();
   }, [editorOpen]);
 
   return (
-    <div
+    <fieldset
       ref={root}
       data-slot="data-table-filter-chip"
-      role="group"
       aria-label={`${filter.title} filter`}
-      className="flex h-8 max-w-full items-center rounded-md bg-secondary text-sm text-secondary-foreground"
+      className="flex h-8 min-w-0 max-w-full items-center rounded-md bg-secondary text-sm text-secondary-foreground"
     >
       {filter.editor({
         trigger: {
@@ -174,6 +174,6 @@ export function DataTableFilterChip<Read extends DataTableValue, Write>({
       >
         <XIcon />
       </Button>
-    </div>
+    </fieldset>
   );
 }

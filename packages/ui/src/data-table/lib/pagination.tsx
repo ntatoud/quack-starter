@@ -1,5 +1,6 @@
+import { useEffect, useEffectEvent, useId, useRef } from "react";
+import type { ComponentProps, MouseEvent, Ref } from "react";
 import { ChevronLeftIcon, ChevronRightIcon, MoreHorizontalIcon } from "lucide-react";
-import * as React from "react";
 
 import { AnchorButton } from "@quack/ui/components/anchor-button";
 import { Button } from "@quack/ui/components/button";
@@ -39,14 +40,11 @@ export const pagesAround = (
   });
 };
 
-type PageControlProps = Omit<
-  React.ComponentProps<typeof AnchorButton>,
-  "href" | "onClick" | "ref"
-> & {
-  ref?: React.Ref<HTMLAnchorElement | HTMLButtonElement> | undefined;
+type PageControlProps = Omit<ComponentProps<typeof AnchorButton>, "href" | "onClick" | "ref"> & {
+  ref?: Ref<HTMLAnchorElement | HTMLButtonElement> | undefined;
   link: DataTableLink | undefined;
   onGo: () => void;
-  onActivate: (event: React.MouseEvent) => void;
+  onActivate: (event: MouseEvent) => void;
 };
 
 // A link where the table has addresses (the URL), a button where it has none (memory).
@@ -65,8 +63,8 @@ function PageControl({
   if (link === undefined)
     return (
       <Button
-        {...(props as React.ComponentProps<typeof Button>)}
-        ref={ref as React.Ref<HTMLButtonElement>}
+        {...(props as ComponentProps<typeof Button>)}
+        ref={ref as Ref<HTMLButtonElement>}
         variant={variant}
         size={size}
         className={className}
@@ -83,7 +81,7 @@ function PageControl({
   return (
     <AnchorButton
       {...props}
-      ref={ref as React.Ref<HTMLAnchorElement>}
+      ref={ref as Ref<HTMLAnchorElement>}
       variant={variant}
       size={size}
       className={className}
@@ -99,10 +97,10 @@ function PageControl({
   );
 }
 
-export type PageNavigation = {
+export interface PageNavigation {
   readonly pageLink: (page: number) => DataTableLink | undefined;
   readonly goToPage: (page: number, options?: { readonly replace?: boolean }) => void;
-};
+}
 
 function PageSizeSelect({
   pageSize,
@@ -113,7 +111,7 @@ function PageSizeSelect({
   pageSizes: readonly number[];
   onPageSizeChange: (size: number) => void;
 }) {
-  const id = React.useId();
+  const id = useId();
 
   // The size of the state stays offered, though the list lacks it: the select shows what the table shows.
   const sizes = pageSizes.includes(pageSize)
@@ -196,7 +194,7 @@ export function DataTablePagination({
       : pageCount(count.total, pageSize);
 
   // The current page shows in two lists, one for narrow footers: the one shown takes the focus.
-  const currentLinks = React.useRef(new Set<HTMLAnchorElement | HTMLButtonElement>());
+  const currentLinks = useRef(new Set<HTMLAnchorElement | HTMLButtonElement>());
 
   const currentLink = (node: HTMLAnchorElement | HTMLButtonElement | null) => {
     if (node !== null) {
@@ -211,8 +209,8 @@ export function DataTablePagination({
   };
 
   // Previous or Next, disabled once it reaches its end, can no longer hold the focus it had.
-  const refocusOn = React.useRef<number | null>(null);
-  React.useEffect(() => {
+  const refocusOn = useRef<number | null>(null);
+  useEffect(() => {
     const target = refocusOn.current;
     refocusOn.current = null;
 
@@ -220,15 +218,15 @@ export function DataTablePagination({
     [...currentLinks.current].find((link) => link.checkVisibility())?.focus();
   }, [page]);
   // Replaced, not pushed: Back does not lead to the page that was not there.
-  const clamp = React.useEffectEvent((last: number) => goToPage(last, { replace: true }));
-  React.useEffect(() => {
+  const clamp = useEffectEvent((last: number) => goToPage(last, { replace: true }));
+  useEffect(() => {
     if (!busy && page > pages) clamp(pages);
   }, [busy, page, pages]);
 
   const to = (target: number, keepFocus = false) => ({
     link: pageLink(target),
     onGo: () => goToPage(target),
-    onActivate: (event: React.MouseEvent) => {
+    onActivate: (event: MouseEvent) => {
       // A click with a modifier opens another tab and leaves this page where it is.
       if (
         keepFocus &&

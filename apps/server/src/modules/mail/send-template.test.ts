@@ -23,8 +23,10 @@ describe("sendTemplate()", () => {
 
   it.effect("sends nothing and does not fail the caller when the template cannot be rendered", () =>
     Effect.gen(function* () {
-      yield* sendTemplate(yield* Mailer, "ada@example.com", () =>
-        Promise.reject(new Error("the template is broken")),
+      yield* sendTemplate(
+        yield* Mailer,
+        "ada@example.com",
+        async () => await Promise.reject(new Error("the template is broken")),
       );
 
       assert.deepStrictEqual(yield* (yield* SentMails).all, []);

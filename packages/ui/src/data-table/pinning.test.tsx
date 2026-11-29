@@ -13,7 +13,7 @@ import type { DataTableColumnFor } from "@quack/ui/data-table";
 import { render } from "vitest-browser-react";
 import { elementOf, slot } from "@quack/ui/testing/dom";
 
-type Person = {
+interface Person {
   readonly id: string;
   readonly name: string;
   readonly email: string;
@@ -22,7 +22,7 @@ type Person = {
   readonly city: string;
   readonly net: number;
   readonly gross: number;
-};
+}
 
 type State = {
   readonly page?: number | undefined;
@@ -149,7 +149,7 @@ describe("the DataTable pinned columns", () => {
     await expect
       .poll(() => box("Name").left - select.getBoundingClientRect().right)
       .toBeCloseTo(0, 0);
-    expect(box("Email").left - box("Name").right).toBeCloseTo(0, 0);
+    await expect.poll(() => box("Email").left - box("Name").right).toBeCloseTo(0, 0);
     // The offsets follow the widths a frame later, so a header whose width settled after the first render (a font
     // arriving) is not yet held where it sits: scrolling before then would hold it short.
     await expect

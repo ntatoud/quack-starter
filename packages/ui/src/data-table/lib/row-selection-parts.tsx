@@ -1,8 +1,10 @@
 "use client";
 
+import { createContext } from "react";
+import type { ComponentProps, ReactNode } from "react";
+
 import { createParts, usePart, usePrimitive } from "@ui-sdk/react/primitive";
 import type { PartProps } from "@ui-sdk/react/primitive";
-import * as React from "react";
 
 import { rowSelection } from "#/data-table/lib/row-selection.ts";
 import type {
@@ -18,7 +20,7 @@ export const RowSelectionBox = parts.Box;
 export type Api = ReturnType<typeof rowSelection>["api"];
 
 /** What the checkboxes of a table read: the rows, the selection, and the api that changes it. */
-export type SelectionModel = {
+export interface SelectionModel {
   readonly api: Api;
   readonly selected: ReadonlySet<string>;
   /** The rows of the table that can be selected. */
@@ -27,9 +29,9 @@ export type SelectionModel = {
   readonly label: (rowId: string) => string | undefined;
   /** Whether the rows selectable are all the rows, though only some show (a virtual table). */
   readonly allRows: boolean;
-};
+}
 
-export const SelectionContext = React.createContext<SelectionModel | null>(null);
+export const SelectionContext = createContext<SelectionModel | null>(null);
 
 /**
  * The root of a table whose rows are selected: it holds the primitive, and shares what its checkboxes read. The
@@ -47,8 +49,8 @@ export function RowSelectionRoot({
   onSelectedChange: (selected: ReadonlySet<string>) => void;
   rows: readonly RowOfTable[];
   allRows: boolean;
-} & Omit<React.ComponentProps<"div">, "defaultValue" | "children"> & {
-    children?: React.ReactNode;
+} & Omit<ComponentProps<"div">, "defaultValue" | "children"> & {
+    children?: ReactNode;
   }) {
   const ids = [...selected];
 

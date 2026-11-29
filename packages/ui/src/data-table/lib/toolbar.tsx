@@ -1,5 +1,6 @@
+import { useLayoutEffect, useRef, useState } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { XIcon } from "lucide-react";
-import * as React from "react";
 
 import { cn } from "cn";
 
@@ -9,6 +10,21 @@ import { DataTableFilterChip } from "#/data-table/lib/filters/filter.tsx";
 import { DataTableSelectionBar } from "#/data-table/lib/selection.tsx";
 import type { DataTableToolbarModel } from "#/data-table/lib/use-data-table.ts";
 import { SearchInput } from "@quack/ui/components/search-input";
+
+// A filter asked for from a column header shows the toolbar again, until the selection changes.
+function useSelecting(count: number, revealRequests: number): boolean {
+  const [reveal, setReveal] = useState({
+    request: revealRequests,
+    count,
+    active: false,
+  });
+
+  if (revealRequests !== reveal.request)
+    setReveal({ request: revealRequests, count, active: true });
+  else if (reveal.active && count !== reveal.count) setReveal({ ...reveal, count, active: false });
+
+  return count > 0 && !(reveal.active && reveal.count === count);
+}
 
 /**
  * Above a table: its search (when `search` is given), its filters, a reset once anything narrows the rows, and
@@ -27,12 +43,12 @@ export function DataTableToolbar({
     readonly isFiltered: boolean;
     readonly reset: () => void;
   };
-  search?: Omit<React.ComponentProps<typeof SearchInput>, "ref" | "defaultValue" | "onSearch">;
+  search?: Omit<ComponentProps<typeof SearchInput>, "ref" | "defaultValue" | "onSearch">;
   /** What `useDataTableSelection` answers: while it holds rows, the bar of `selectionActions` replaces the toolbar. */
   selection?: { readonly count: number; readonly clear: () => void };
   /** The actions on the rows selected. */
-  selectionActions?: React.ReactNode;
-  children?: React.ReactNode;
+  selectionActions?: ReactNode;
+  children?: ReactNode;
 }) {
   const {
     searchRef,
@@ -48,32 +64,21 @@ export function DataTableToolbar({
 
   const searchShown = search !== undefined;
   // Before paint: a column header that filters by the search shows its button from the first frame.
-  React.useLayoutEffect(() => {
+  useLayoutEffect(() => {
     onSearchShown(searchShown);
 
     return () => onSearchShown(false);
   }, [onSearchShown, searchShown]);
   const count = selection?.count ?? 0;
-
-  // A filter asked for from a column header shows the toolbar again, until the selection changes.
-  const [reveal, setReveal] = React.useState({
-    request: revealRequests,
-    count,
-    active: false,
-  });
-
-  if (revealRequests !== reveal.request)
-    setReveal({ request: revealRequests, count, active: true });
-  else if (reveal.active && count !== reveal.count) setReveal({ ...reveal, count, active: false });
-  const selecting = count > 0 && !(reveal.active && reveal.count === count);
-  const root = React.useRef<HTMLDivElement>(null);
-  const controls = React.useRef<HTMLDivElement>(null);
+  const selecting = useSelecting(count, revealRequests);
+  const root = useRef<HTMLDivElement>(null);
+  const controls = useRef<HTMLDivElement>(null);
 
   const focusOnEmpty = () =>
     controls.current?.querySelector<HTMLElement>("input:not(:disabled), button:not(:disabled)");
 
   // Rows selected from a control of the toolbar (an action, a shortcut) hide it: its focus goes to the bar.
-  React.useLayoutEffect(() => {
+  useLayoutEffect(() => {
     if (!selecting || controls.current?.contains(document.activeElement) !== true) return;
     root.current
       ?.querySelector<HTMLElement>("[data-slot=data-table-selection-bar] button:not(:disabled)")

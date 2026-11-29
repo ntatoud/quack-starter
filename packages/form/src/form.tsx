@@ -17,8 +17,9 @@ const toFormMessages = (error: ValidationError): (Message | undefined)[] =>
 
 export function Form({
   children,
-  ...props
-}: Omit<ComponentProps<"form">, "onSubmit" | "noValidate">) {
+  className,
+  id,
+}: Pick<ComponentProps<"form">, "children" | "className" | "id">) {
   const form = useFormContext();
 
   const errors = useSelector(form.store, (state): ValidationError[] => state.errors).flatMap(
@@ -35,7 +36,7 @@ export function Form({
 
   // Filled a frame after the submit emptied it, so a screen reader sees a change and says the same text again.
   const announce = (messages: readonly (Message | undefined)[]) => {
-    const text = messages.flatMap((error) => error?.message ?? []).join(". ");
+    const text = messages.flatMap((issue) => issue?.message ?? []).join(". ");
     requestAnimationFrame(() => setAnnouncement({ text, values: form.state.values }));
   };
 
@@ -102,16 +103,14 @@ export function Form({
 
   return (
     // The schema validates, with its own messages, so the browser's validation is off.
-    <form {...props} noValidate onSubmit={submit}>
+    <form id={id} className={className} noValidate onSubmit={submit}>
       {children}
       {errors.length > 0 && (
         <ErrorText>
           <ErrorMessages errors={errors} />
         </ErrorText>
       )}
-      <p role="status" className="sr-only">
-        {announcement.text}
-      </p>
+      <output className="sr-only">{announcement.text}</output>
     </form>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
-import * as React from "react";
+import type { ComponentProps, ReactNode } from "react";
+
 import {
   SelectContent as SelectContentPrimitive,
   SelectGroupLabel as SelectGroupLabelPrimitive,
@@ -20,7 +21,7 @@ export type WithClassName<Props> = Omit<Props, "className"> & { className?: stri
 function SelectValue({
   className,
   ...props
-}: WithClassName<React.ComponentProps<typeof SelectValuePrimitive>>) {
+}: WithClassName<ComponentProps<typeof SelectValuePrimitive>>) {
   return (
     <SelectValuePrimitive
       className={cn("line-clamp-1 flex flex-1 items-center gap-1.5 text-left", className)}
@@ -46,8 +47,8 @@ function SelectTrigger({
   size = "md",
   children,
   ...props
-}: WithClassName<Omit<React.ComponentProps<typeof SelectTriggerPrimitive>, "children">> & {
-  children?: React.ReactNode;
+}: WithClassName<Omit<ComponentProps<typeof SelectTriggerPrimitive>, "children">> & {
+  children?: ReactNode;
   size?: NonNullable<VariantProps<typeof selectTriggerVariants>["size"]>;
 }) {
   return (
@@ -72,7 +73,7 @@ function SelectTrigger({
 function SelectContent({
   className,
   ...props
-}: WithClassName<React.ComponentProps<typeof SelectContentPrimitive>>) {
+}: WithClassName<ComponentProps<typeof SelectContentPrimitive>>) {
   return (
     <SelectContentPrimitive
       className={cn(
@@ -87,7 +88,7 @@ function SelectContent({
 function SelectGroupLabel({
   className,
   ...props
-}: WithClassName<React.ComponentProps<typeof SelectGroupLabelPrimitive>>) {
+}: WithClassName<ComponentProps<typeof SelectGroupLabelPrimitive>>) {
   return (
     <SelectGroupLabelPrimitive
       className={cn("px-1.5 py-1 text-xs text-muted-foreground", className)}
@@ -100,8 +101,8 @@ function SelectItem<T = string>({
   className,
   children,
   ...props
-}: WithClassName<Omit<React.ComponentProps<typeof SelectItemPrimitive<T>>, "children">> & {
-  children?: React.ReactNode;
+}: WithClassName<Omit<ComponentProps<typeof SelectItemPrimitive<T>>, "children">> & {
+  children?: ReactNode;
 }) {
   return (
     <SelectItemPrimitive
@@ -122,7 +123,7 @@ function SelectItem<T = string>({
 function SelectSeparator({
   className,
   ...props
-}: WithClassName<React.ComponentProps<typeof SelectSeparatorPrimitive>>) {
+}: WithClassName<ComponentProps<typeof SelectSeparatorPrimitive>>) {
   return (
     <SelectSeparatorPrimitive
       className={cn("pointer-events-none -mx-1 my-1 h-px bg-border", className)}

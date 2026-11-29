@@ -1,3 +1,22 @@
+import {
+  createContext,
+  useContext,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import type {
+  CSSProperties,
+  ComponentProps,
+  FocusEvent,
+  KeyboardEvent,
+  MouseEvent,
+  ReactElement,
+  ReactNode,
+  RefObject,
+} from "react";
 import { tableFeatures, useTable } from "@tanstack/react-table";
 import type { Cell, ColumnDef, Header, ReactTable, Row, RowData } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -8,8 +27,6 @@ import {
   ScrollAreaCorner,
   ScrollAreaViewport,
 } from "@ui-sdk/react/scroll-area";
-import type { ComponentProps, ReactNode } from "react";
-import * as React from "react";
 
 import { cn } from "cn";
 
@@ -59,7 +76,7 @@ export type ColumnDefOf<TData extends RowData> = ColumnDef<
 export type OmitEach<T, Key extends PropertyKey> = T extends unknown ? Omit<T, Key> : never;
 
 /** What the headers of a table read from it, which `useDataTable` answers. */
-export type DataTableHeaders<Sort extends string = string, FilterKey extends string = string> = {
+export interface DataTableHeaders<Sort extends string = string, FilterKey extends string = string> {
   readonly sorting: DataTableSorting<Sort>;
   readonly sortHeader: (column: Sort) => {
     sorted: SortDirection | undefined;
@@ -73,10 +90,10 @@ export type DataTableHeaders<Sort extends string = string, FilterKey extends str
   readonly pinnedColumns?: readonly string[];
   /** Changes whenever other rows show (a page, a sorting, a search): the rows scroll back to the top. */
   readonly rowsKey?: string;
-};
+}
 
 /** How a column sits in its row, whether its header is built by the table or not. */
-export type ColumnLayout = {
+export interface ColumnLayout {
   /** `'end'`: the column stays at the end of the row while the others scroll, as narrow as its content. */
   readonly sticky?: "end";
   /** `true`: the column is as narrow as its content, such as the actions of a row. */
@@ -88,7 +105,7 @@ export type ColumnLayout = {
    * it widens the column, as cells do not wrap.
    */
   readonly size?: number;
-};
+}
 
 /**
  * A column whose header the table builds from its `title`: sorted by its `id` when `sortable`, which must then be a
@@ -112,17 +129,17 @@ export type DataTableTitledColumn<
  * Columns under one header, which spans them: a column split in two, or more. Its header sorts nothing, and may
  * hold a shortcut to the filter `filter`.
  */
-export type DataTableColumnGroup<
+export interface DataTableColumnGroup<
   TData extends RowData,
   Sort extends string = string,
   FilterKey extends string = string,
-> = {
+> {
   readonly id: string;
   readonly title: string;
   readonly columns: readonly DataTableColumn<TData, Sort, FilterKey>[];
   readonly sortable?: never;
   readonly filter?: FilterKey | "search";
-};
+}
 
 /** A column: titled, its header built by the table, with a `header` of its own, or a group of columns. */
 export type DataTableColumn<
@@ -250,7 +267,7 @@ const rowLinkSlot = "data-table-row-link";
 const controlsAboveRowLink =
   "[&_:is(button,input,select,textarea,label,summary,[role=button],[role=checkbox],[role=switch],[role=menuitem],a:not([data-slot=data-table-row-link]))]:relative [&_:is(button,input,select,textarea,label,summary,[role=button],[role=checkbox],[role=switch],[role=menuitem],a:not([data-slot=data-table-row-link]))]:z-2";
 
-const isOwnClick = (event: React.MouseEvent<HTMLElement>) => {
+const isOwnClick = (event: MouseEvent<HTMLElement>) => {
   const target = event.target as Element;
 
   if (!event.currentTarget.contains(target)) return false;
@@ -287,12 +304,9 @@ const titleOf = (columns: readonly DataTableColumn<RowData>[], id: string): stri
 };
 
 /** Watches the width of an element and the height of another, in pixels. */
-const useSize = (
-  width: React.RefObject<HTMLElement | null>,
-  height: React.RefObject<HTMLElement | null>,
-) => {
-  const [size, setSize] = React.useState({ width: 0, height: 0 });
-  React.useLayoutEffect(() => {
+const useSize = (width: RefObject<HTMLElement | null>, height: RefObject<HTMLElement | null>) => {
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  useLayoutEffect(() => {
     const measure = () =>
       setSize({
         width: width.current?.clientWidth ?? 0,
@@ -312,9 +326,7 @@ const useSize = (
   return size;
 };
 
-export type RowClickEvent =
-  | React.MouseEvent<HTMLTableRowElement>
-  | React.KeyboardEvent<HTMLTableRowElement>;
+export type RowClickEvent = MouseEvent<HTMLTableRowElement> | KeyboardEvent<HTMLTableRowElement>;
 
 /** The root of the table: with a selection, the root of its primitive (the table is named for an agent by it). */
 function TableRoot({
@@ -341,15 +353,15 @@ function TableRoot({
   );
 }
 
-export type RowLink<TData> = (row: TData, props: RowLinkProps) => React.ReactElement;
+export type RowLink<TData> = (row: TData, props: RowLinkProps) => ReactElement;
 
 /** What the parts of the table (its headers, rows and cells) read from it, so they need no props to carry it. */
-type View<TData extends RowData> = {
+interface View<TData extends RowData> {
   readonly table: ReactTable<typeof features, TData>;
   readonly headers: DataTableHeaders | undefined;
   readonly pins: ReturnType<typeof usePinLayout>["pins"];
   readonly focus: ReturnType<typeof useRowFocus>;
-  readonly viewport: React.RefObject<HTMLDivElement | null>;
+  readonly viewport: RefObject<HTMLDivElement | null>;
   readonly headerHeight: number;
   readonly headerRowCount: number;
   readonly rowCount: number;
@@ -361,12 +373,12 @@ type View<TData extends RowData> = {
   readonly tabbableId: string | undefined;
   readonly rowLink: RowLink<TData> | undefined;
   readonly onRowClick: ((row: TData, event: RowClickEvent) => void) | undefined;
-};
+}
 
-const ViewContext = React.createContext<View<RowData> | null>(null);
+const ViewContext = createContext<View<RowData> | null>(null);
 
 function useView<TData extends RowData = RowData>() {
-  const view = React.useContext(ViewContext);
+  const view = useContext(ViewContext);
 
   if (view === null) throw new Error("A part of the table renders outside its DataTable");
 
@@ -385,7 +397,7 @@ function useColumnDefinitions<TData extends RowData>(
   const hiddenKey = (headers?.hiddenColumns ?? []).join("\n");
   const pinnedKey = (headers?.pinnedColumns ?? []).join("\n");
 
-  return React.useMemo(() => {
+  return useMemo(() => {
     const all = columns as readonly DataTableColumn<RowData>[];
     const visible = visibleColumns(all, new Set(idsOf(hiddenKey)));
     // A URL that hides every column with a title hides none, as the menu of columns reads it: a table of its untitled
@@ -422,7 +434,7 @@ function useSelectionRows<TData extends RowData>(
   const canSelect = selection?.canSelect;
   const rowLabel = selection?.rowLabel;
 
-  const { selectableKey, labelsKey } = React.useMemo(
+  const { selectableKey, labelsKey } = useMemo(
     () => ({
       selectableKey: selecting
         ? rows.flatMap((row) => ((canSelect?.(row.original) ?? true) ? [row.id] : [])).join("\n")
@@ -435,7 +447,7 @@ function useSelectionRows<TData extends RowData>(
     [rows, selecting, canSelect, rowLabel],
   );
 
-  return React.useMemo<readonly RowOfSelection[] | null>(() => {
+  return useMemo<readonly RowOfSelection[] | null>(() => {
     if (!selecting) return null;
     const selectableIds = new Set(idsOf(selectableKey));
     const names = JSON.parse(labelsKey) as readonly string[];
@@ -465,8 +477,8 @@ function useSortAnnouncement(
   sorting: DataTableSorting | undefined,
 ) {
   const sortingKey = sorting === undefined ? "" : `${sorting.column}:${sorting.direction}`;
-  const [lastSortingKey, setLastSortingKey] = React.useState(sortingKey);
-  const [message, setMessage] = React.useState("");
+  const [lastSortingKey, setLastSortingKey] = useState(sortingKey);
+  const [message, setMessage] = useState("");
 
   if (lastSortingKey !== sortingKey) {
     setLastSortingKey(sortingKey);
@@ -484,7 +496,7 @@ const useRowVirtualizer = (
     headerHeight,
   }: {
     rowCount: number;
-    viewport: React.RefObject<HTMLDivElement | null>;
+    viewport: RefObject<HTMLDivElement | null>;
     headerHeight: number;
   },
 ) =>
@@ -561,7 +573,7 @@ function useRowsView<TData extends RowData>({
   table: ReactTable<typeof features, TData>;
   headers: DataTableHeaders | undefined;
   pins: View<TData>["pins"];
-  viewport: React.RefObject<HTMLDivElement | null>;
+  viewport: RefObject<HTMLDivElement | null>;
   headerHeight: number;
   virtualizer: Virtualizer<HTMLDivElement, Element>;
   selectable: boolean;
@@ -596,7 +608,7 @@ function useRowsView<TData extends RowData>({
     selecting: selectable,
     // The checkbox column comes first, and holds no link.
     firstLinkedIndex: selectable ? 1 : 0,
-    hintId: React.useId(),
+    hintId: useId(),
     tabbableId: tabbableRowOf(rows, {
       activeRow: focus.activeRow,
       isVirtual,
@@ -642,7 +654,7 @@ function HeaderCell({ header }: { header: Header<typeof features, RowData> }) {
         {
           "--column-size": layout.size === undefined ? "auto" : `${layout.size}px`,
           "--pin-start": `${pin?.start ?? 0}px`,
-        } as React.CSSProperties
+        } as CSSProperties
       }
       // A width given to a column holds from one page to the next, at least.
       {...widthProps(layout.size, spansColumns)}
@@ -703,7 +715,7 @@ function DataTableCell<TData extends RowData>({
         className: cn(held.sticky === false && "relative isolate", controlsAboveRowLink),
       })}
       {...(pin !== undefined && {
-        style: { "--pin-start": `${pin.start}px` } as React.CSSProperties,
+        style: { "--pin-start": `${pin.start}px` } as CSSProperties,
       })}
       shrink={layout.shrink}
       align={layout.align}
@@ -719,7 +731,7 @@ function DataTableCell<TData extends RowData>({
 // Enter follows the link of a row that is one, and opens any other.
 const openRowWith =
   <TData extends RowData>({ rowLink, onRowClick }: View<TData>, row: Row<typeof features, TData>) =>
-  (event: React.KeyboardEvent<HTMLTableRowElement>) => {
+  (event: KeyboardEvent<HTMLTableRowElement>) => {
     if (rowLink === undefined) onRowClick?.(row.original, event);
     else
       event.currentTarget.querySelector<HTMLAnchorElement>(`a[data-slot=${rowLinkSlot}]`)?.click();
@@ -729,11 +741,11 @@ const clickProps = <TData extends RowData>(
   onRowClick: (row: TData, event: RowClickEvent) => void,
   row: TData,
 ) => ({
-  onClick: (event: React.MouseEvent<HTMLTableRowElement>) => {
+  onClick: (event: MouseEvent<HTMLTableRowElement>) => {
     if (isOwnClick(event)) onRowClick(row, event);
   },
   // The middle button clicks through `auxclick`: it opens the row too, the event telling where (a new tab).
-  onAuxClick: (event: React.MouseEvent<HTMLTableRowElement>) => {
+  onAuxClick: (event: MouseEvent<HTMLTableRowElement>) => {
     if (event.button === 1 && isOwnClick(event)) onRowClick(row, event);
   },
 });
@@ -750,11 +762,11 @@ const openRowProps = <TData extends RowData>(
     tabIndex: tabbable ? 0 : -1,
     // Said when the focus enters the rows, not again on every row it moves to.
     "aria-describedby": tabbable ? hintId : undefined,
-    onFocus: (event: React.FocusEvent<HTMLTableRowElement>) => {
+    onFocus: (event: FocusEvent<HTMLTableRowElement>) => {
       if (event.target === event.currentTarget) focus.setActiveRow(row.id);
     },
     ...(onRowClick !== undefined && rowLink === undefined && clickProps(onRowClick, row.original)),
-    onKeyDown: (event: React.KeyboardEvent<HTMLTableRowElement>) =>
+    onKeyDown: (event: KeyboardEvent<HTMLTableRowElement>) =>
       onRowKeyDown(event, {
         index,
         rowCount: view.rowCount,
@@ -803,7 +815,7 @@ function RowSpacer({ height }: { height: number }) {
   return (
     <tr
       aria-hidden="true"
-      style={{ "--row-height": `${height}px` } as React.CSSProperties}
+      style={{ "--row-height": `${height}px` } as CSSProperties}
       className="h-(--row-height)"
     />
   );
@@ -868,7 +880,7 @@ function TableScroll({
   children,
 }: {
   label: string | undefined;
-  viewport: React.RefObject<HTMLDivElement | null>;
+  viewport: RefObject<HTMLDivElement | null>;
   size: { width: number; height: number };
   heldEdges: { start: number; end: number };
   children: ReactNode;
@@ -884,7 +896,7 @@ function TableScroll({
           // The viewport less the padding of a cell; `auto` until measured (the server knows no width), so the
           // empty slot spans its cell meanwhile.
           "--empty-width": size.width > 0 ? `calc(${size.width}px - var(--spacing) * 6)` : "auto",
-        } as React.CSSProperties
+        } as CSSProperties
       }
       className="group/scroll relative flex min-h-0 flex-1 flex-col"
       // Named for an agent, which lists the scroll area among the components of the page.
@@ -927,12 +939,8 @@ function TableScroll({
 function LiveRegions({ sorting, empty }: { sorting: string; empty: string }) {
   return (
     <>
-      <span role="status" className="sr-only">
-        {sorting}
-      </span>
-      <span role="status" className="sr-only">
-        {empty}
-      </span>
+      <output className="sr-only">{sorting}</output>
+      <output className="sr-only">{empty}</output>
     </>
   );
 }
@@ -976,7 +984,7 @@ function TableGrid({
   children,
 }: {
   label: string | undefined;
-  head: React.RefObject<HTMLTableSectionElement | null>;
+  head: RefObject<HTMLTableSectionElement | null>;
   busy: boolean;
   children: ReactNode;
 }) {
@@ -1048,8 +1056,8 @@ function useGrid<TData extends RowData>({
   const { rows } = table.getRowModel();
   const selectionRows = useSelectionRows(rows, selection);
   const hasStickyEnd = hasStickyEndColumn(table);
-  const viewport = React.useRef<HTMLDivElement>(null);
-  const head = React.useRef<HTMLTableSectionElement>(null);
+  const viewport = useRef<HTMLDivElement>(null);
+  const head = useRef<HTMLTableSectionElement>(null);
   const size = useSize(viewport, head);
   const { pins, heldEdges } = usePinLayout({ pinned, selectable, head, hasStickyEnd });
 

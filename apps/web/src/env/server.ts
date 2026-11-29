@@ -1,9 +1,7 @@
-import { Effect, Schema } from "effect";
+import { Config, Effect } from "effect";
 
-const ServerEnv = Schema.Struct({
-  API_URL: Schema.URLFromString.pipe(
-    Schema.withDecodingDefault(Effect.succeed("http://localhost:3001")),
-  ),
+const ServerEnv = Config.all({
+  API_URL: Config.URL("API_URL").pipe(Config.withDefault(new URL("http://localhost:3001"))),
 });
 
-export const serverEnv = Schema.decodeSync(ServerEnv)(process.env);
+export const serverEnv = Effect.runSync(ServerEnv);

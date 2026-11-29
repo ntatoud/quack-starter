@@ -10,7 +10,7 @@ import {
   HttpApiTest,
 } from "effect/http-api";
 import type { HttpApiClient } from "effect/http-api";
-import { afterAll, describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
 import { makeHttpApiProcedures } from "#/http-api-procedures.ts";
 
@@ -37,13 +37,13 @@ const SystemApi = HttpApiGroup.make("system", { topLevel: true }).add(
   HttpApiEndpoint.get("version", "/version", { success: Schema.String }),
 );
 
-const TestApi = HttpApi.make("test").add(ItemsApi).add(SystemApi);
+const testApi = HttpApi.make("test").add(ItemsApi).add(SystemApi);
 
 const first = { id: "1", name: "First" };
 const items = [first];
 
 const Handlers = [
-  HttpApiBuilder.group(TestApi, "items", (handlers) =>
+  HttpApiBuilder.group(testApi, "items", (handlers) =>
     handlers.handleAll({
       list: () => Effect.succeed(items),
       get: ({ params }) =>
@@ -51,30 +51,28 @@ const Handlers = [
       create: ({ payload }) => Effect.succeed({ id: "2", name: payload.name }),
     }),
   ),
-  HttpApiBuilder.group(TestApi, "system", (handlers) =>
+  HttpApiBuilder.group(testApi, "system", (handlers) =>
     handlers.handleAll({ version: () => Effect.succeed("1.0.0") }),
   ),
 ] as const;
 
-const TestClient = Context.Service<"TestClient", HttpApiClient.ForApi<typeof TestApi>>(
+const TestClient = Context.Service<"TestClient", HttpApiClient.ForApi<typeof testApi>>(
   "TestClient",
 );
 
 const TestClientLayer = Layer.effect(
   TestClient,
-  HttpApiTest.groups(TestApi, ["items", "system"]),
+  HttpApiTest.groups(testApi, ["items", "system"]),
 ).pipe(Layer.provide([...Handlers, HttpServer.layerServices]));
 
 const runtime = ManagedRuntime.make(TestClientLayer);
-const api = makeHttpApiProcedures(TestApi, { client: Effect.service(TestClient), runtime });
+const api = makeHttpApiProcedures(testApi, { client: Effect.service(TestClient), runtime });
 
 const emptyRuntime = ManagedRuntime.make(Layer.empty);
 
 /** Procedures whose client is the given Effect, for what the API cannot make it do: die, or hang. */
 const withClient = (client: Effect.Effect<never>) =>
-  makeHttpApiProcedures(TestApi, { client, runtime: emptyRuntime });
-
-afterAll(() => Promise.all([runtime.dispose(), emptyRuntime.dispose()]));
+  makeHttpApiProcedures(testApi, { client, runtime: emptyRuntime });
 
 describe("makeHttpApiProcedures()", () => {
   it("runs queries and mutations through the typed client", async () => {

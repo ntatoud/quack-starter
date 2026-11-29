@@ -14,9 +14,7 @@ export function EmailSettingsPage() {
   return matchQuery(me, {
     Pending: () => (
       <>
-        <p role="status" className="sr-only">
-          Loading your email…
-        </p>
+        <output className="sr-only">Loading your email…</output>
         <Skeleton aria-hidden="true" className="h-48 rounded-xl" />
       </>
     ),
@@ -24,7 +22,7 @@ export function EmailSettingsPage() {
       <LoadFailed
         title="Could not load your email"
         retrying={me.isFetching}
-        onRetry={() => me.refetch()}
+        onRetry={async () => await me.refetch()}
       />
     ),
     Success: ({ data }) => (

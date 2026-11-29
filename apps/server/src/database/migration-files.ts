@@ -1,26 +1,25 @@
-import * as Fs from "node:fs/promises";
-import Path from "node:path";
-import { pathToFileURL } from "node:url";
+import { Array, Effect, FileSystem, Order, Path } from "effect";
 
-import { Array, Effect, Order } from "effect";
+export const migrationsDirectory = `${import.meta.dirname}/migrations`;
 
-export const migrationsDirectory = Path.join(import.meta.dirname, "migrations");
-
-const NAME = /^(\d{4})_([a-z0-9]+(?:_[a-z0-9]+)*)\.ts$/u;
+const NAME = /^(?<id>\d{4})_(?<name>[a-z0-9]+(?:_[a-z0-9]+)*)\.ts$/u;
 
 export const parseMigrationFileName = (
   file: string,
 ): { readonly id: number; readonly name: string } | undefined => {
-  const [, id, name] = NAME.exec(file) ?? [];
+  const { id, name } = NAME.exec(file)?.groups ?? {};
 
   return id === undefined || name === undefined ? undefined : { id: Number(id), name };
 };
 
-export const migrationFileNames = async (directory: string): Promise<readonly string[]> => {
-  const names = await Fs.readdir(directory);
+export const migrationFileNames = Effect.fn("migrationFileNames")(function* namesIn(
+  directory: string,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const names = yield* fs.readDirectory(directory);
 
   return names.filter((name) => !name.startsWith("."));
-};
+});
 
 export interface MigrationFile {
   readonly name: string;
@@ -33,18 +32,24 @@ export interface MigrationExports {
   readonly down?: Effect.Effect<unknown, unknown, unknown>;
 }
 
-export const loadMigrationFiles = async (directory: string): Promise<readonly MigrationFile[]> => {
-  const names = await migrationFileNames(directory);
+export const loadMigrationFiles = Effect.fn("loadMigrationFiles")(function* loadIn(
+  directory: string,
+) {
+  const path = yield* Path.Path;
+  const names = yield* migrationFileNames(directory);
 
-  return Promise.all(
-    names.map(async (name) => ({
-      name,
-      exports: NAME.test(name)
-        ? ((await import(pathToFileURL(Path.join(directory, name)).href)) as MigrationExports)
-        : {},
-    })),
+  return yield* Effect.forEach(
+    names,
+    (name) =>
+      NAME.test(name)
+        ? Effect.promise(async (): Promise<MigrationFile> => ({
+            exports: (await import(path.join(directory, name))) as MigrationExports,
+            name,
+          }))
+        : Effect.succeed<MigrationFile>({ exports: {}, name }),
+    { concurrency: "unbounded" },
   );
-};
+});
 
 const exportProblems = ({ name, exports }: MigrationFile): readonly string[] => [
   ...(Effect.isEffect(exports.default)

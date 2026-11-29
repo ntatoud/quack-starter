@@ -10,7 +10,7 @@ import { useLocation } from "@tanstack/react-router";
 import { ButtonLink } from "#/components/button-link.tsx";
 
 export function NotFound() {
-  const inAdmin = useLocation({ select: ({ pathname }) => /^\/admin(\/|$)/u.test(pathname) });
+  const inAdmin = useLocation({ select: ({ pathname }) => /^\/admin(?:\/|$)/u.test(pathname) });
 
   return (
     <Empty className="min-h-svh">

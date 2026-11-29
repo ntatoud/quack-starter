@@ -1,1 +1,4 @@
-export type FieldOption = { readonly value: string; readonly label: string };
+export interface FieldOption {
+  readonly value: string;
+  readonly label: string;
+}

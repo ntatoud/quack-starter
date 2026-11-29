@@ -1,6 +1,7 @@
 "use client";
 
-import * as React from "react";
+import type { ComponentProps } from "react";
+
 import {
   AlertDialogBackdrop as AlertDialogBackdropPrimitive,
   AlertDialogClose,
@@ -16,7 +17,7 @@ function AlertDialogContent({
   className,
   size = "default",
   ...props
-}: Omit<React.ComponentProps<typeof AlertDialogContentPrimitive>, "className"> & {
+}: Omit<ComponentProps<typeof AlertDialogContentPrimitive>, "className"> & {
   className?: string | undefined;
   size?: "default" | "sm";
 }) {
@@ -35,7 +36,7 @@ function AlertDialogContent({
   );
 }
 
-function AlertDialogHeader({ className, ...props }: React.ComponentProps<"div">) {
+function AlertDialogHeader({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       data-slot="alert-dialog-header"
@@ -48,7 +49,7 @@ function AlertDialogHeader({ className, ...props }: React.ComponentProps<"div">)
   );
 }
 
-function AlertDialogFooter({ className, ...props }: React.ComponentProps<"div">) {
+function AlertDialogFooter({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       data-slot="alert-dialog-footer"
@@ -61,7 +62,7 @@ function AlertDialogFooter({ className, ...props }: React.ComponentProps<"div">)
   );
 }
 
-function AlertDialogMedia({ className, ...props }: React.ComponentProps<"div">) {
+function AlertDialogMedia({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       data-slot="alert-dialog-media"
@@ -77,7 +78,7 @@ function AlertDialogMedia({ className, ...props }: React.ComponentProps<"div">) 
 function AlertDialogTitle({
   className,
   ...props
-}: Omit<React.ComponentProps<typeof AlertDialogTitlePrimitive>, "className"> & {
+}: Omit<ComponentProps<typeof AlertDialogTitlePrimitive>, "className"> & {
   className?: string | undefined;
 }) {
   return (
@@ -94,7 +95,7 @@ function AlertDialogTitle({
 function AlertDialogDescription({
   className,
   ...props
-}: Omit<React.ComponentProps<typeof AlertDialogDescriptionPrimitive>, "className"> & {
+}: Omit<ComponentProps<typeof AlertDialogDescriptionPrimitive>, "className"> & {
   className?: string | undefined;
 }) {
   return (
@@ -109,7 +110,7 @@ function AlertDialogDescription({
 }
 
 /** Not a Close part: the caller decides when the dialog closes, such as once a request has succeeded. */
-function AlertDialogAction({ ...props }: React.ComponentProps<typeof Button>) {
+function AlertDialogAction({ ...props }: ComponentProps<typeof Button>) {
   return <Button data-slot="alert-dialog-action" {...props} />;
 }
 
@@ -117,8 +118,8 @@ function AlertDialogCancel({
   variant = "outline",
   size = "default",
   ...props
-}: Omit<React.ComponentProps<typeof AlertDialogClose>, "className" | "render"> &
-  Pick<React.ComponentProps<typeof Button>, "variant" | "size">) {
+}: Omit<ComponentProps<typeof AlertDialogClose>, "className" | "render"> &
+  Pick<ComponentProps<typeof Button>, "variant" | "size">) {
   return <AlertDialogClose render={<Button variant={variant} size={size} />} {...props} />;
 }
 

@@ -6,11 +6,14 @@ import { AiClientHttpClient } from "#/modules/ai-clients/index.ts";
 import { MailerSmtp } from "#/modules/mail/index.ts";
 import { ServerLayer } from "#/server.ts";
 
-Layer.launch(
+const server = Layer.launch(
   ServerLayer.pipe(Layer.provide([AiClientHttpClient, MailerSmtp]), Layer.provide(Database)),
-).pipe(
-  Effect.catchTag("DatabaseUnreachable", (unreachable) =>
-    Effect.die(databaseUnreachableMessage(unreachable)),
+);
+
+NodeRuntime.runMain(
+  server.pipe(
+    Effect.catchTag("DatabaseUnreachable", (unreachable) =>
+      Effect.die(databaseUnreachableMessage(unreachable)),
+    ),
   ),
-  NodeRuntime.runMain,
 );

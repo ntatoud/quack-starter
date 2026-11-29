@@ -95,12 +95,11 @@ export const answerOf = <A, E extends { readonly _tag: string }, R>(
   request: Effect.Effect<A, E, R>,
 ) =>
   request.pipe(
-    Effect.as("ok"),
-    Effect.catch((error) =>
-      Effect.succeed(
-        error._tag === "InvalidCredentials" || error._tag === "ExpiredLink"
+    Effect.match({
+      onFailure: (failure) =>
+        failure._tag === "InvalidCredentials" || failure._tag === "ExpiredLink"
           ? "refused"
-          : error._tag,
-      ),
-    ),
+          : failure._tag,
+      onSuccess: () => "ok",
+    }),
   );

@@ -38,7 +38,7 @@ export default defineConfig(({ mode }) => {
           test: {
             name: "browser",
             include: ["src/**/*.test.tsx"],
-            setupFiles: ["src/testing/setup.ts"],
+            setupFiles: ["@quack/ui/globals.css"],
             // Only one page of a browser has the focus: the keystrokes of a file running in parallel go to another.
             fileParallelism: false,
             browser: {

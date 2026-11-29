@@ -8,11 +8,11 @@ import type { DataTableColumnFor } from "@quack/ui/data-table";
 import { render } from "vitest-browser-react";
 import { checkboxBox } from "@quack/ui/testing/dom";
 
-type Product = {
+interface Product {
   readonly name: string;
   readonly net: number;
   readonly gross: number;
-};
+}
 
 type State = {
   readonly page?: number | undefined;
@@ -49,7 +49,10 @@ function Products({
   const table = useDataTable({
     store: {
       state,
-      update: (next) => (held ? waiting.current.push(next) : setState(next)),
+      update: (next) => {
+        if (held) waiting.current.push(next);
+        else setState(next);
+      },
     },
     defaultSorting: { column: "name", direction: "asc" },
   });
@@ -77,10 +80,11 @@ const header = (name: string) => page.getByRole("columnheader", { name, exact: t
 const toggle = (name: string) => page.getByRole("menuitemcheckbox", { name, exact: true });
 
 /** The state the table wrote, as the harness shows it. */
-const expectState = (state: State) =>
-  expect
+const expectState = async (state: State) => {
+  await expect
     .element(page.getByRole("status", { name: "State" }))
     .toHaveTextContent(JSON.stringify(state));
+};
 
 describe("the DataTableColumnVisibility", () => {
   it("hides a column in the state, on the same page, a group with its last column, and never the last column shown", async () => {
@@ -134,7 +138,10 @@ describe("the DataTableColumnVisibility", () => {
   });
 
   it("counts the titled columns only to tell a URL that hides them all", async () => {
-    type Person = { readonly name: string; readonly role: string };
+    interface Person {
+      readonly name: string;
+      readonly role: string;
+    }
 
     const people: readonly DataTableColumnFor<Person, State>[] = [
       { id: "name", accessorKey: "name", title: "Name" },
@@ -170,7 +177,10 @@ describe("the DataTableColumnVisibility", () => {
   });
 
   it("ticks its columns in boxes, shown unticked too, and names a nested column by its whole path", async () => {
-    type Invoice = { readonly q1: number; readonly q2: number };
+    interface Invoice {
+      readonly q1: number;
+      readonly q2: number;
+    }
 
     const billing: readonly DataTableColumnFor<Invoice, State>[] = [
       {

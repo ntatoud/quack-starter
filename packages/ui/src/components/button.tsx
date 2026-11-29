@@ -1,4 +1,4 @@
-import * as React from "react";
+import type { ComponentProps } from "react";
 import { Button as ButtonPrimitive } from "@ui-sdk/react/button";
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
@@ -49,7 +49,7 @@ function Button({
   variant = "default",
   size = "default",
   ...props
-}: Omit<React.ComponentProps<typeof ButtonPrimitive>, "className"> &
+}: Omit<ComponentProps<typeof ButtonPrimitive>, "className"> &
   VariantProps<typeof buttonVariants> & { className?: string | undefined }) {
   return (
     <ButtonPrimitive className={cn(buttonVariants({ variant, size, className }))} {...props} />

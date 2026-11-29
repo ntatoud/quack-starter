@@ -20,17 +20,10 @@ let handle: ApiHandler = () => {
 
 // The API client keeps the `fetch` it first saw, so one stub serves every test and each render sets its handler.
 const fetch = vi.fn<typeof globalThis.fetch>(
-  async (input: RequestInfo | URL, init?: RequestInit) => {
-    const response = await handle(new Request(input, init));
-
-    return response;
-  },
+  async (input: RequestInfo | URL, init?: RequestInit) => await handle(new Request(input, init)),
 );
 
 vi.stubGlobal("fetch", fetch);
-
-// The test runs in a page of its own, where the app's `<html>` would render inside a `<div>`: the app renders its body.
-Object.assign(routeTree.options, { shellComponent: Body });
 
 function Body({ children }: { children: ReactNode }) {
   return (
@@ -41,6 +34,9 @@ function Body({ children }: { children: ReactNode }) {
     </RootBody>
   );
 }
+
+// The test runs in a page of its own, where the app's `<html>` would render inside a `<div>`: the app renders its body.
+Object.assign(routeTree.options, { shellComponent: Body });
 
 export const testUser = (overrides: Partial<typeof User.Encoded> = {}): typeof User.Encoded => ({
   id: "user-1",

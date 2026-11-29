@@ -6,7 +6,11 @@ import type { ComponentProps, ReactNode } from "react";
 
 // Out of the production bundle: the build replaces import.meta.env.DEV with false and drops the import.
 const Devtools = import.meta.env.DEV
-  ? lazy(() => import("#/features/layout/lib/devtools.tsx"))
+  ? lazy(async () => {
+      const { Devtools: component } = await import("#/features/layout/lib/devtools.tsx");
+
+      return { default: component };
+    })
   : null;
 
 /**

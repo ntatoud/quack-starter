@@ -1,13 +1,13 @@
 import { definePrimitive } from "@ui-sdk/core";
 
-export type SelectionBarOptions = {
+export interface SelectionBarOptions {
   /** How many rows are selected. */
   count?: number;
   /** Clears the selection: what an agent's `clear` calls. */
   onClear?: () => void;
   /** Where the focus goes from the bar once nothing is selected and it hides. */
   focusOnEmpty?: () => HTMLElement | null | undefined;
-};
+}
 
 /**
  * The bar of a table's selection. It hides with nothing selected; the count reaches screen readers from the first row

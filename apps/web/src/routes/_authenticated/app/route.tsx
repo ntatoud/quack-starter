@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouteContext } from "@tanstack/react-router";
 import { ListTodoIcon, SettingsIcon, ShieldIcon } from "lucide-react";
 
 import { ButtonLink } from "#/components/button-link.tsx";
@@ -11,10 +11,8 @@ import {
   TabBar,
 } from "#/features/layout/index.ts";
 
-export const Route = createFileRoute("/_authenticated/app")({ component: AppLayout });
-
 function AppLayout() {
-  const admin = isAdmin(Route.useRouteContext().currentUser);
+  const admin = isAdmin(useRouteContext({ from: "/_authenticated/app" }).currentUser);
 
   return (
     <SidebarLayout
@@ -54,3 +52,5 @@ function AppLayout() {
     />
   );
 }
+
+export const Route = createFileRoute("/_authenticated/app")({ component: AppLayout });

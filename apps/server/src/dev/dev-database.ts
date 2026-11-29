@@ -1,7 +1,5 @@
-import Path from "node:path";
-
 import { PgClient } from "@effect/sql-pg";
-import { Effect, Redacted, Schema, String } from "effect";
+import { Effect, Path, Redacted, Schema, String } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { SqlClient } from "effect/sql/SqlClient";
 
@@ -48,29 +46,38 @@ function migrationsDivergedMessage(error: MigrationsDiverged): string {
   return `The database ${error.database} and this branch have diverged: ${clashes}. To start, ${way}.`;
 }
 
-const repoRoot = Path.resolve(import.meta.dirname, "../../../..");
-const composeFile = Path.join(repoRoot, "compose.yaml");
+const repoRoot = Path.Path.pipe(
+  Effect.map((path) => path.resolve(import.meta.dirname, "../../../..")),
+);
+
 export const serverUrl = "postgres://quack:quack@127.0.0.1:54320";
 
 const commandNotFound = ChildProcessSpawner.ExitCode(127);
 
 // `portless compose` routes the inbox of Mailpit to https://mailpit.quack.localhost, on a free port. It has to
 // start the containers every time: a plain `docker compose up` recreates them with the ports of compose.yaml.
-const composeUp = (env: Readonly<Record<string, string | undefined>>) =>
-  ChildProcess.make(
+const composeUp = Effect.fn("composeUp")(function* composeUpCommand(
+  env: Readonly<Record<string, string | undefined>>,
+) {
+  const path = yield* Path.Path;
+  const composeFile = path.join(yield* repoRoot, "compose.yaml");
+
+  return ChildProcess.make(
     env.PORTLESS === "0" ? "docker" : "portless",
     ["compose", "-f", composeFile, "up", "-d", "--wait"],
     { stdout: "inherit", stderr: "inherit" },
   );
+});
 
 export const startPostgres = Effect.fn("startPostgres")(function* (
   env: Readonly<Record<string, string | undefined>>,
 ) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
 
-  const exitCode = yield* spawner
-    .exitCode(composeUp(env))
-    .pipe(Effect.orElseSucceed(() => commandNotFound));
+  const exitCode = yield* composeUp(env).pipe(
+    Effect.flatMap((command) => spawner.exitCode(command)),
+    Effect.orElseSucceed(() => commandNotFound),
+  );
 
   if (exitCode === 0) return yield* Effect.void;
 
@@ -89,19 +96,24 @@ export const startPostgres = Effect.fn("startPostgres")(function* (
 });
 
 const git = (args: readonly string[]) =>
-  ChildProcessSpawner.ChildProcessSpawner.pipe(
-    Effect.flatMap((spawner) =>
-      spawner.lines(ChildProcess.make("git", ["-C", repoRoot, ...args], { stderr: "ignore" })),
-    ),
-  ).pipe(
+  Effect.gen(function* gitLines() {
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const root = yield* repoRoot;
+
+    return yield* spawner.lines(
+      ChildProcess.make("git", ["-C", root, ...args], { stderr: "ignore" }),
+    );
+  }).pipe(
     Effect.map((lines) => lines.filter((line) => line !== "")),
     Effect.orElseSucceed((): readonly string[] => []),
   );
 
-const worktreeBranch = Effect.map(
-  git(["symbolic-ref", "--short", "-q", "HEAD"]),
-  (lines) => lines[0] ?? Path.basename(repoRoot),
-);
+const worktreeBranch = Effect.gen(function* branchOrFolder() {
+  const path = yield* Path.Path;
+  const [branch] = yield* git(["symbolic-ref", "--short", "-q", "HEAD"]);
+
+  return branch ?? path.basename(yield* repoRoot);
+});
 
 const defaultBranchMigrations = Effect.gen(function* () {
   const known = yield* git(["rev-parse", "--verify", "-q", "origin/HEAD"]);
@@ -114,14 +126,16 @@ const defaultBranchMigrations = Effect.gen(function* () {
     return [];
   }
 
+  const path = yield* Path.Path;
+
   return yield* git([
     "ls-tree",
     "--name-only",
-    `origin/HEAD:${Path.relative(repoRoot, migrationsDirectory)}`,
+    `origin/HEAD:${path.relative(yield* repoRoot, migrationsDirectory)}`,
   ]);
 });
 
-const branchMigrations = Effect.promise(() => migrationFileNames(migrationsDirectory));
+const branchMigrations = Effect.orDie(migrationFileNames(migrationsDirectory));
 
 const chooseDatabase = Effect.fn("chooseDatabase")(function* (
   env: Readonly<Record<string, string | undefined>>,

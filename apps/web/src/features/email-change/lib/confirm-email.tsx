@@ -16,7 +16,9 @@ export function ConfirmEmail({
 }) {
   const confirmEmailChange = useMutation({
     ...api.emailChange.confirmEmailChange.mutationOptions(),
-    onSuccess: () => onConfirmed(),
+    onSuccess: async () => {
+      await onConfirmed();
+    },
   });
 
   if (Schema.is(ExpiredLink)(confirmEmailChange.error)) return <ExpiredEmailLink />;

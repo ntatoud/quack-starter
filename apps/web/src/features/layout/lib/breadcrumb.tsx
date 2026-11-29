@@ -10,7 +10,10 @@ import { Link } from "@tanstack/react-router";
 import type { LinkProps } from "@tanstack/react-router";
 import { Fragment } from "react";
 
-export type Crumb = { readonly label: string; readonly to?: LinkProps["to"] };
+export interface Crumb {
+  readonly label: string;
+  readonly to?: LinkProps["to"];
+}
 
 // A long title, such as an email, is cut rather than wrapped: the top bar is one line high.
 const titleClassName = "min-w-0 truncate text-sm font-medium";

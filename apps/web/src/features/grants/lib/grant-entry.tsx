@@ -23,6 +23,55 @@ import { invalidating } from "#/lib/invalidate-queries.ts";
 import { listOf } from "#/lib/list-of.ts";
 import { timeAgo } from "#/lib/time-ago.ts";
 
+/** Asks before revoking, and stays open until it succeeds: a failure is said in the dialog, which can be retried. */
+function RevokeGrant({ grant }: { grant: Grant }) {
+  const [open, setOpen] = useState(false);
+  const revoke = useMutation(api.grants.revoke.mutationOptions(invalidating(api.grants.key())));
+  const { name } = grant.aiClient;
+  const title = `Revoke ${name}'s access?`;
+  const consequence = `${name} loses ${listOf(grant.permissions)} at once. To act for you again, it has to ask for your consent.`;
+
+  return (
+    <AlertDialog
+      open={open}
+      onOpenChange={(next) => {
+        // Closing while the request runs would hide whether it succeeded.
+        if (revoke.isPending) return;
+        revoke.reset();
+        setOpen(next);
+      }}
+    >
+      <AlertDialogTrigger
+        render={<Button variant="destructive" size="sm" aria-label={`Revoke ${name}`} />}
+      >
+        Revoke
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{consequence}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <p role="alert" className="text-sm text-destructive empty:hidden">
+          {revoke.isError ? `Could not revoke ${name}. Try again.` : ""}
+        </p>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={revoke.isPending}>Keep access</AlertDialogCancel>
+          <AlertDialogAction
+            variant="destructive"
+            disabled={revoke.isPending}
+            onClick={() =>
+              revoke.mutate({ params: { id: grant.id } }, { onSuccess: () => setOpen(false) })
+            }
+            data-agent-confirm={`${title} ${consequence}`}
+          >
+            Revoke access
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
 export function GrantEntry({
   grant,
   attention,
@@ -74,54 +123,5 @@ export function GrantEntry({
         <RevokeGrant grant={grant} />
       </div>
     </li>
-  );
-}
-
-/** Asks before revoking, and stays open until it succeeds: a failure is said in the dialog, which can be retried. */
-function RevokeGrant({ grant }: { grant: Grant }) {
-  const [open, setOpen] = useState(false);
-  const revoke = useMutation(api.grants.revoke.mutationOptions(invalidating(api.grants.key())));
-  const { name } = grant.aiClient;
-  const title = `Revoke ${name}'s access?`;
-  const consequence = `${name} loses ${listOf(grant.permissions)} at once. To act for you again, it has to ask for your consent.`;
-
-  return (
-    <AlertDialog
-      open={open}
-      onOpenChange={(next) => {
-        // Closing while the request runs would hide whether it succeeded.
-        if (revoke.isPending) return;
-        revoke.reset();
-        setOpen(next);
-      }}
-    >
-      <AlertDialogTrigger
-        render={<Button variant="destructive" size="sm" aria-label={`Revoke ${name}`} />}
-      >
-        Revoke
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription>{consequence}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <p role="alert" className="text-sm text-destructive empty:hidden">
-          {revoke.isError ? `Could not revoke ${name}. Try again.` : ""}
-        </p>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={revoke.isPending}>Keep access</AlertDialogCancel>
-          <AlertDialogAction
-            variant="destructive"
-            disabled={revoke.isPending}
-            onClick={() =>
-              revoke.mutate({ params: { id: grant.id } }, { onSuccess: () => setOpen(false) })
-            }
-            data-agent-confirm={`${title} ${consequence}`}
-          >
-            Revoke access
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
   );
 }

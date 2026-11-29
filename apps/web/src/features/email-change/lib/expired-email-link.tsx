@@ -4,9 +4,9 @@ import { ButtonLink } from "#/components/button-link.tsx";
 export function ExpiredEmailLink() {
   return (
     <div className="flex flex-col gap-4">
-      <p role="status" className="text-sm">
+      <output className="block text-sm">
         This link has expired or was already used. Your email has not changed.
-      </p>
+      </output>
       <ButtonLink to="/app/settings/email">Ask for a new link</ButtonLink>
     </div>
   );

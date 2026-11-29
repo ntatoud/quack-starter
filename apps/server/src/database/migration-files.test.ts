@@ -1,3 +1,4 @@
+import { NodeServices } from "@effect/platform-node";
 import { Effect } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -83,6 +84,10 @@ describe("migrationProblems()", () => {
 
 describe("the migrations of the server", () => {
   it("run from 1 with no gap, and each one can be reverted", async () => {
-    expect(migrationProblems(await loadMigrationFiles(migrationsDirectory))).toStrictEqual([]);
+    const files = await Effect.runPromise(
+      loadMigrationFiles(migrationsDirectory).pipe(Effect.provide(NodeServices.layer)),
+    );
+
+    expect(migrationProblems(files)).toStrictEqual([]);
   });
 });

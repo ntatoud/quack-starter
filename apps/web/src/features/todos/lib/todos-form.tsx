@@ -49,9 +49,9 @@ export function TodosForm() {
           <form.SubmitButton>Add</form.SubmitButton>
         </div>
         {/* The list is not announced when it changes, so a screen reader hears the success here. */}
-        <p role="status" className="sr-only">
+        <output className="sr-only">
           {createTodo.isSuccess && `Added ${createTodo.data.title}`}
-        </p>
+        </output>
       </form.Root>
     </form.AppForm>
   );

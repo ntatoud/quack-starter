@@ -3,11 +3,11 @@ import { useState } from "react";
 // A filter added, or emptied from its editor, lives here while it has no value; once it has seen itself empty, a
 // value takes over saying it is shown, so going back to a URL without it hides it. Waiting to have seen it empty
 // matters when the value changes a render later than this state, as through a router.
-type Entry = {
+interface Entry {
   readonly seenEmpty: boolean;
   /** Shown until a value arrives, which then shows it: its going later hides it. */
   readonly untilValue?: boolean;
-};
+}
 
 export function useAddedFilters<Key extends string>(hasValue: (key: Key) => boolean) {
   const [added, setAdded] = useState<ReadonlyMap<Key, Entry>>(new Map());

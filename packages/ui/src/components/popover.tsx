@@ -1,6 +1,7 @@
 "use client";
 
-import * as React from "react";
+import type { ComponentProps } from "react";
+
 import {
   PopoverContent as PopoverContentPrimitive,
   PopoverDescription as PopoverDescriptionPrimitive,
@@ -11,7 +12,7 @@ import { cn } from "cn";
 function PopoverContent({
   className,
   ...props
-}: Omit<React.ComponentProps<typeof PopoverContentPrimitive>, "className"> & {
+}: Omit<ComponentProps<typeof PopoverContentPrimitive>, "className"> & {
   className?: string | undefined;
 }) {
   return (
@@ -25,7 +26,7 @@ function PopoverContent({
   );
 }
 
-function PopoverHeader({ className, ...props }: React.ComponentProps<"div">) {
+function PopoverHeader({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       data-slot="popover-header"
@@ -38,7 +39,7 @@ function PopoverHeader({ className, ...props }: React.ComponentProps<"div">) {
 function PopoverTitle({
   className,
   ...props
-}: Omit<React.ComponentProps<typeof PopoverTitlePrimitive>, "className"> & {
+}: Omit<ComponentProps<typeof PopoverTitlePrimitive>, "className"> & {
   className?: string | undefined;
 }) {
   return <PopoverTitlePrimitive className={cn("font-medium", className)} {...props} />;
@@ -47,7 +48,7 @@ function PopoverTitle({
 function PopoverDescription({
   className,
   ...props
-}: Omit<React.ComponentProps<typeof PopoverDescriptionPrimitive>, "className"> & {
+}: Omit<ComponentProps<typeof PopoverDescriptionPrimitive>, "className"> & {
   className?: string | undefined;
 }) {
   return (

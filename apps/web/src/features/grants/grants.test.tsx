@@ -6,8 +6,11 @@ import { renderApp } from "#/testing/render-app.tsx";
 import type { ApiHandler } from "#/testing/render-app.tsx";
 
 const hour = 60 * 60 * 1000;
+
 const day = 24 * hour;
+
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+
 const ahead = (ms: number) => new Date(Date.now() + ms).toISOString();
 
 const grant = (
@@ -29,12 +32,6 @@ const claude = grant("claude", "Claude", {
 });
 
 const agent = grant("agent", "My Agent", { loopbackOnly: true, lastUsedAt: null });
-
-const chatgpt = grant("chatgpt", "ChatGPT", {
-  lastUsedAt: ago(26 * day),
-  // An hour over: the days are rounded, and the test takes some time.
-  expiresAt: ahead(3 * day + hour),
-});
 
 type Endpoint = "list" | "changePermissions" | "revoke";
 
@@ -99,7 +96,7 @@ const grantsApi = (...initial: readonly (typeof Grant.Encoded)[]) => {
       body: text === "" ? undefined : JSON.parse(text),
     });
 
-    return (overrides[endpoint] ?? answer[endpoint])(request);
+    return await (overrides[endpoint] ?? answer[endpoint])(request);
   };
 
   const sent = (endpoint: Endpoint) =>
@@ -110,22 +107,30 @@ const grantsApi = (...initial: readonly (typeof Grant.Encoded)[]) => {
 
 type GrantsApi = ReturnType<typeof grantsApi>;
 
-const visit = (api: GrantsApi) => renderApp("/app/settings/ai-clients", { api: api.handler });
+const visit = async (api: GrantsApi) =>
+  await renderApp("/app/settings/ai-clients", { api: api.handler });
 
 const failed: ApiHandler = () => new Response(null, { status: 500 });
-
-const group = (name: string) => page.getByRole("region", { name });
 
 const entry = (name: string) => page.getByRole("listitem", { name });
 
 const editButton = (name: string) =>
   page.getByRole("button", { name: `Edit ${name}'s permissions` });
 
+const chatgpt = grant("chatgpt", "ChatGPT", {
+  lastUsedAt: ago(26 * day),
+  // An hour over: the days are rounded, and the test takes some time.
+  expiresAt: ahead(3 * day + hour),
+});
+
+const group = (name: string) => page.getByRole("region", { name });
+
 describe("the AI Clients page", () => {
   it("says it is loading while the Grants are on their way", async () => {
     const api = grantsApi();
     const response = Promise.withResolvers<Response>();
-    api.overrides.list = () => response.promise;
+    api.overrides.list = async () => await response.promise;
+
     await visit(api);
 
     await expect

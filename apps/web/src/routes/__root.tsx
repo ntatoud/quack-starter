@@ -9,6 +9,19 @@ import { NotFound, pageTitle, RootDocument } from "#/features/layout/index.ts";
 import { usePreferences } from "#/features/preferences/index.ts";
 import type { RouterContext } from "#/router.tsx";
 
+function Document({ children }: { children: ReactNode }) {
+  const preferences = usePreferences();
+
+  return (
+    <RootDocument
+      colorScheme={usePreference(preferences.colorScheme).value}
+      preferences={Object.values(preferences)}
+    >
+      {children}
+    </RootDocument>
+  );
+}
+
 export const Route = createRootRouteWithContext<RouterContext>()({
   beforeLoad: async ({ context }) => ({
     currentUser: await context.queryClient.query({
@@ -32,16 +45,3 @@ export const Route = createRootRouteWithContext<RouterContext>()({
   notFoundComponent: NotFound,
   shellComponent: Document,
 });
-
-function Document({ children }: { children: ReactNode }) {
-  const preferences = usePreferences();
-
-  return (
-    <RootDocument
-      colorScheme={usePreference(preferences.colorScheme).value}
-      preferences={Object.values(preferences)}
-    >
-      {children}
-    </RootDocument>
-  );
-}

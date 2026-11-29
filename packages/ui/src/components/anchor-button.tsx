@@ -1,5 +1,5 @@
+import type { ComponentProps, MouseEvent } from "react";
 import type { VariantProps } from "class-variance-authority";
-import type * as React from "react";
 
 import { cn } from "cn";
 
@@ -20,7 +20,7 @@ export function AnchorButton({
   onClick,
   children,
   ...props
-}: React.ComponentProps<"a"> & VariantProps<typeof buttonVariants> & { disabled?: boolean }) {
+}: ComponentProps<"a"> & VariantProps<typeof buttonVariants> & { disabled?: boolean }) {
   return (
     <a
       data-slot="button"
@@ -30,7 +30,7 @@ export function AnchorButton({
         ? {
             role: "link",
             "aria-disabled": true,
-            onClick: (event: React.MouseEvent<HTMLAnchorElement>) => event.preventDefault(),
+            onClick: (event: MouseEvent<HTMLAnchorElement>) => event.preventDefault(),
           }
         : { href, onClick })}
     >

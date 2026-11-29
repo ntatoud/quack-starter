@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
@@ -12,12 +12,75 @@ import { PasswordsForm } from "#/testing/passwords-form.tsx";
 import { ToggleForm } from "#/testing/toggle-form.tsx";
 import { useAppForm } from "#/use-app-form.ts";
 
+const Name = Schema.Struct({
+  name: Schema.String.check(Schema.isNonEmpty({ message: "Name is required" })),
+});
+
 const height = (element: Element) => element.getBoundingClientRect().height;
+
+function DescribedForm() {
+  const form = useAppForm(schemaFormOptions(Name, { name: "" }));
+
+  return (
+    <form.AppForm>
+      <form.Root className="flex w-80 flex-col gap-2 p-4">
+        <form.AppField name="name">
+          {(field) => (
+            <field.Root>
+              <field.Label>Name</field.Label>
+              <field.Description>As others see it.</field.Description>
+              <field.Text />
+            </field.Root>
+          )}
+        </form.AppField>
+        <form.SubmitButton>Save</form.SubmitButton>
+      </form.Root>
+    </form.AppForm>
+  );
+}
+
+const Search = Schema.Struct({ query: Schema.String });
+
+function SearchForm() {
+  const form = useAppForm(schemaFormOptions(Search, { query: "" }));
+
+  return (
+    <form.AppField name="query">{(field) => <field.Text aria-label="Search" />}</form.AppField>
+  );
+}
+
+const Credentials = Schema.Struct({
+  password: Schema.String.check(Schema.isNonEmpty({ message: "Password is required" })),
+});
+
+function PasswordForm() {
+  const form = useAppForm(schemaFormOptions(Credentials, { password: "" }));
+
+  return (
+    <form.AppForm>
+      <form.Root className="flex w-80 flex-col gap-2 p-4">
+        <form.AppField name="password">
+          {(field) => (
+            <field.Root>
+              <field.Label>Password</field.Label>
+              <field.Password autoComplete="new-password" />
+            </field.Root>
+          )}
+        </form.AppField>
+        <form.SubmitButton>Save</form.SubmitButton>
+      </form.Root>
+    </form.AppForm>
+  );
+}
+
+const passwordInput = () => page.getByLabelText("Password", { exact: true });
 
 const announcements = () => {
   const region = page.getByRole("status").element();
   const texts: string[] = [];
-  new MutationObserver(() => texts.push(region.textContent)).observe(region, {
+  new MutationObserver(() => {
+    texts.push(region.textContent);
+  }).observe(region, {
     childList: true,
     characterData: true,
     subtree: true,
@@ -30,11 +93,7 @@ const shown = (text: string) =>
   page
     .getByText(text)
     .elements()
-    .filter((element) => element.getAttribute("role") !== "status");
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
+    .filter((element) => element.tagName !== "OUTPUT");
 
 describe("field.Root", () => {
   it.for([
@@ -67,31 +126,6 @@ describe("field.Label", () => {
   });
 });
 
-const Name = Schema.Struct({
-  name: Schema.String.check(Schema.isNonEmpty({ message: "Name is required" })),
-});
-
-function DescribedForm() {
-  const form = useAppForm(schemaFormOptions(Name, { name: "" }));
-
-  return (
-    <form.AppForm>
-      <form.Root className="flex w-80 flex-col gap-2 p-4">
-        <form.AppField name="name">
-          {(field) => (
-            <field.Root>
-              <field.Label>Name</field.Label>
-              <field.Description>As others see it.</field.Description>
-              <field.Text />
-            </field.Root>
-          )}
-        </form.AppField>
-        <form.SubmitButton>Save</form.SubmitButton>
-      </form.Root>
-    </form.AppForm>
-  );
-}
-
 describe("field.Description", () => {
   it("describes the control, then the control's error after it", async () => {
     await render(<DescribedForm />);
@@ -104,16 +138,6 @@ describe("field.Description", () => {
     await expect.element(input).toHaveAccessibleDescription("As others see it. Name is required");
   });
 });
-
-const Search = Schema.Struct({ query: Schema.String });
-
-function SearchForm() {
-  const form = useAppForm(schemaFormOptions(Search, { query: "" }));
-
-  return (
-    <form.AppField name="query">{(field) => <field.Text aria-label="Search" />}</form.AppField>
-  );
-}
 
 describe("field.Text", () => {
   it("is described by its error after a submit that fails, until it is valid again", async () => {
@@ -154,32 +178,6 @@ describe("field.Text", () => {
     await expect.element(input).toHaveValue("forms");
   });
 });
-
-const Credentials = Schema.Struct({
-  password: Schema.String.check(Schema.isNonEmpty({ message: "Password is required" })),
-});
-
-function PasswordForm() {
-  const form = useAppForm(schemaFormOptions(Credentials, { password: "" }));
-
-  return (
-    <form.AppForm>
-      <form.Root className="flex w-80 flex-col gap-2 p-4">
-        <form.AppField name="password">
-          {(field) => (
-            <field.Root>
-              <field.Label>Password</field.Label>
-              <field.Password />
-            </field.Root>
-          )}
-        </form.AppField>
-        <form.SubmitButton>Save</form.SubmitButton>
-      </form.Root>
-    </form.AppForm>
-  );
-}
-
-const passwordInput = () => page.getByLabelText("Password", { exact: true });
 
 describe("field.Password", () => {
   it("hides the password until the toggle is pressed, and hides it again", async () => {
@@ -243,7 +241,14 @@ describe("field.Select", () => {
 
   it("is named by its label, and focused and described by its error after a submit that fails", async () => {
     const submitted: string[] = [];
-    await render(<ColorForm control="Select" onSubmit={(color) => submitted.push(color)} />);
+    await render(
+      <ColorForm
+        control="Select"
+        onSubmit={(color) => {
+          submitted.push(color);
+        }}
+      />,
+    );
     const select = page.getByRole("combobox", { name: "Color" });
 
     await page.getByRole("button", { name: "Save" }).click();
@@ -281,7 +286,9 @@ describe("field.Select", () => {
       <OptionalColorForm
         control="Select"
         initial="blue"
-        onSubmit={(color) => submitted.push(color)}
+        onSubmit={(color) => {
+          submitted.push(color);
+        }}
       />,
     );
     const select = page.getByRole("combobox", { name: "Color" });
@@ -313,7 +320,14 @@ describe("field.Combobox", () => {
 
   it("picks an option found by its label", async () => {
     const submitted: string[] = [];
-    await render(<ColorForm control="Combobox" onSubmit={(color) => submitted.push(color)} />);
+    await render(
+      <ColorForm
+        control="Combobox"
+        onSubmit={(color) => {
+          submitted.push(color);
+        }}
+      />,
+    );
     const input = page.getByRole("combobox", { name: "Color" });
 
     await input.fill("gre");
@@ -347,7 +361,9 @@ describe("field.Combobox", () => {
       <OptionalColorForm
         control="Combobox"
         initial="green"
-        onSubmit={(color) => submitted.push(color)}
+        onSubmit={(color) => {
+          submitted.push(color);
+        }}
       />,
     );
 
@@ -371,7 +387,14 @@ describe("field.Switch", () => {
 
   it("turns on and off with a click or the keyboard", async () => {
     const changes: boolean[] = [];
-    await render(<ToggleForm initial={false} onChange={(value) => changes.push(value)} />);
+    await render(
+      <ToggleForm
+        initial={false}
+        onChange={(value) => {
+          changes.push(value);
+        }}
+      />,
+    );
     const toggle = page.getByRole("switch", { name: "Newsletter" });
 
     await toggle.click();
@@ -407,7 +430,11 @@ describe("form.SubmitButton", () => {
 
   it("keeps the focus and ignores every way to submit while the form submits", async () => {
     const response: PromiseWithResolvers<void> = Promise.withResolvers();
-    const onSubmit = vi.fn<() => Promise<void>>(() => response.promise);
+
+    const onSubmit = vi.fn<() => Promise<void>>(async () => {
+      await response.promise;
+    });
+
     await render(<NameForm onSubmit={onSubmit} />);
     const input = page.getByRole("textbox", { name: "Name" });
     const save = page.getByRole("button", { name: "Save" });
@@ -558,7 +585,13 @@ describe("form.Root", () => {
 
   it("says nothing after a success, even when the form became invalid during the request", async () => {
     const response: PromiseWithResolvers<void> = Promise.withResolvers();
-    await render(<PasswordsForm onSubmit={() => response.promise} />);
+    await render(
+      <PasswordsForm
+        onSubmit={async () => {
+          await response.promise;
+        }}
+      />,
+    );
     const save = page.getByRole("button", { name: "Save" });
     const said = announcements();
 
@@ -588,6 +621,9 @@ describe("form.Root", () => {
   it("reports any other error thrown by onSubmit", async () => {
     const reportError = vi.fn<typeof globalThis.reportError>();
     vi.stubGlobal("reportError", reportError);
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
     const bug = new TypeError("bug");
     await render(<PasswordsForm onSubmit={vi.fn<() => Promise<void>>().mockRejectedValue(bug)} />);
 

@@ -55,7 +55,7 @@ const emailChangeApi = () => {
     const text = request.method === "POST" ? await request.clone().text() : "";
     requests.push({ endpoint, body: text === "" ? undefined : JSON.parse(text) });
 
-    return (overrides[endpoint] ?? answer[endpoint])(request);
+    return await (overrides[endpoint] ?? answer[endpoint])(request);
   };
 
   const sent = (endpoint: Endpoint) =>

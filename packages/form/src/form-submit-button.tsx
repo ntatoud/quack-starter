@@ -12,23 +12,23 @@ const buttonSize = { sm: "sm", md: "default", lg: "lg" } as const satisfies Reco
 export function FormSubmitButton({
   size = "md",
   className,
-  ...props
-}: { size?: Size } & Omit<
-  ComponentProps<typeof Button>,
-  "type" | "size" | "disabled" | "focusableWhenDisabled"
->) {
+  children,
+  form: formId,
+}: { size?: Size } & Pick<ComponentProps<typeof Button>, "children" | "className" | "form">) {
   const form = useFormContext();
   const isSubmitting = useSelector(form.store, (state) => state.isSubmitting);
 
   return (
     <Button
-      {...props}
+      form={formId}
       // The button's own disabled style needs the `disabled` attribute, which would drop the focus.
       className={cn("aria-disabled:pointer-events-none aria-disabled:opacity-50", className)}
       type="submit"
       size={buttonSize[size]}
       disabled={isSubmitting}
       focusableWhenDisabled
-    />
+    >
+      {children}
+    </Button>
   );
 }

@@ -1,4 +1,4 @@
-import * as React from "react";
+import type { ComponentProps, ReactNode } from "react";
 import {
   SegmentedControl as SegmentedControlPrimitive,
   SegmentedControlIndicator,
@@ -11,9 +11,9 @@ function SegmentedControl<T extends string = string>({
   className,
   children,
   ...props
-}: Omit<React.ComponentProps<typeof SegmentedControlPrimitive<T>>, "className" | "children"> & {
+}: Omit<ComponentProps<typeof SegmentedControlPrimitive<T>>, "className" | "children"> & {
   className?: string | undefined;
-  children?: React.ReactNode;
+  children?: ReactNode;
 }) {
   return (
     <SegmentedControlPrimitive<T>
@@ -32,7 +32,7 @@ function SegmentedControl<T extends string = string>({
 function SegmentedControlItem({
   className,
   ...props
-}: Omit<React.ComponentProps<typeof SegmentedControlItemPrimitive>, "className"> & {
+}: Omit<ComponentProps<typeof SegmentedControlItemPrimitive>, "className"> & {
   className?: string | undefined;
 }) {
   return (

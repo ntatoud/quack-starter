@@ -30,7 +30,7 @@ const profileApi = (user: EncodedUser) => {
     const url = new URL(request.url);
     requests.push({ method: request.method, url, body: await request.clone().json() });
 
-    if (overrides.update !== undefined) return overrides.update(request);
+    if (overrides.update !== undefined) return await overrides.update(request);
 
     const profile: unknown = await request.json();
 

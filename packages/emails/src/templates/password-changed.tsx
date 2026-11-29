@@ -32,5 +32,8 @@ PasswordChangedEmail.PreviewProps = {
   resetUrl: "https://quack.localhost/forgot-password",
 } satisfies PasswordChangedProps;
 
-export const passwordChanged = (props: PasswordChangedProps) =>
-  renderEmail(`Your ${brand.name} password changed`, <PasswordChangedEmail {...props} />);
+export const passwordChanged = async (props: PasswordChangedProps) =>
+  await renderEmail(
+    `Your ${brand.name} password changed`,
+    <PasswordChangedEmail resetUrl={props.resetUrl} />,
+  );

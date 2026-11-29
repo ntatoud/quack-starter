@@ -35,89 +35,6 @@ const userLink = (user: User, props: RowLinkProps) => (
   />
 );
 
-export function UsersList({ table }: { table: UsersTable }) {
-  const users = useQuery(usersQueryOptions(table));
-  // Relative dates count from when the page was fetched: the render stays pure, and they read the same until the next fetch.
-  const columns = usersColumns(new Date(users.dataUpdatedAt));
-
-  return (
-    <>
-      <DataTableToolbar
-        table={table}
-        search={{
-          "aria-label": "Search users by name or email",
-          placeholder: "Search by name or email",
-          maxLength: 254,
-        }}
-      >
-        <DataTableColumnVisibility table={table} columns={columns} />
-      </DataTableToolbar>
-      <UsersTableOf table={table} columns={columns} />
-    </>
-  );
-}
-
-function UsersTableOf({
-  table,
-  columns,
-}: {
-  table: UsersTable;
-  columns: ReturnType<typeof usersColumns>;
-}) {
-  const users = useQuery(usersQueryOptions(table));
-
-  const retry = () => {
-    inBackground(users.refetch());
-  };
-
-  const shared = {
-    table,
-    columns,
-    busy: users.isPlaceholderData,
-    refreshing: users.isFetching,
-    onRefresh: retry,
-  };
-
-  return matchQuery(users, {
-    Pending: () => <UsersRows {...shared} data={[]} empty={<DataTableLoadingState />} />,
-    Error: () => (
-      <UsersRows
-        {...shared}
-        data={[]}
-        empty={
-          <DataTableErrorState
-            title="Could not load the users"
-            retry={retry}
-            retrying={users.isFetching}
-            failure={users.errorUpdatedAt}
-          >
-            Check your connection and try again.
-          </DataTableErrorState>
-        }
-      />
-    ),
-    Success: ({ data: { items, total }, refreshError }) => (
-      <UsersRows
-        {...shared}
-        data={items}
-        total={total}
-        refreshFailed={Option.isSome(refreshError)}
-        empty={
-          <DataTableEmptyState
-            searchTerm={table.state.q?.trim() ?? ""}
-            filtered={table.isFiltered}
-            onReset={() => {
-              table.reset();
-            }}
-          >
-            No users
-          </DataTableEmptyState>
-        }
-      />
-    ),
-  });
-}
-
 // Every state renders it, so the table stays mounted, and keeps the focus, from one to the next.
 function UsersRows({
   table,
@@ -165,8 +82,8 @@ function UsersRows({
         busy={busy}
         empty={empty}
         rowLink={userLink}
-        {...(total !== undefined && {
-          footer: (
+        footer={
+          total !== undefined && (
             <DataTablePagination
               table={table}
               total={total}
@@ -175,9 +92,102 @@ function UsersRows({
               busy={busy}
               aria-label="Pages of users"
             />
-          ),
-        })}
+          )
+        }
       />
+    </>
+  );
+}
+
+function UsersTableOf({
+  table,
+  columns,
+}: {
+  table: UsersTable;
+  columns: ReturnType<typeof usersColumns>;
+}) {
+  const users = useQuery(usersQueryOptions(table));
+
+  const retry = () => {
+    inBackground(users.refetch());
+  };
+
+  return matchQuery(users, {
+    Pending: () => (
+      <UsersRows
+        table={table}
+        columns={columns}
+        busy={users.isPlaceholderData}
+        refreshing={users.isFetching}
+        onRefresh={retry}
+        data={[]}
+        empty={<DataTableLoadingState />}
+      />
+    ),
+    Error: () => (
+      <UsersRows
+        table={table}
+        columns={columns}
+        busy={users.isPlaceholderData}
+        refreshing={users.isFetching}
+        onRefresh={retry}
+        data={[]}
+        empty={
+          <DataTableErrorState
+            title="Could not load the users"
+            retry={retry}
+            retrying={users.isFetching}
+            failure={users.errorUpdatedAt}
+          >
+            Check your connection and try again.
+          </DataTableErrorState>
+        }
+      />
+    ),
+    Success: ({ data: { items, total }, refreshError }) => (
+      <UsersRows
+        table={table}
+        columns={columns}
+        busy={users.isPlaceholderData}
+        refreshing={users.isFetching}
+        onRefresh={retry}
+        data={items}
+        total={total}
+        refreshFailed={Option.isSome(refreshError)}
+        empty={
+          <DataTableEmptyState
+            searchTerm={table.state.q?.trim() ?? ""}
+            filtered={table.isFiltered}
+            onReset={() => {
+              table.reset();
+            }}
+          >
+            No users
+          </DataTableEmptyState>
+        }
+      />
+    ),
+  });
+}
+
+export function UsersList({ table }: { table: UsersTable }) {
+  const users = useQuery(usersQueryOptions(table));
+  // Relative dates count from when the page was fetched: the render stays pure, and they read the same until the next fetch.
+  const columns = usersColumns(new Date(users.dataUpdatedAt));
+
+  return (
+    <>
+      <DataTableToolbar
+        table={table}
+        search={{
+          "aria-label": "Search users by name or email",
+          placeholder: "Search by name or email",
+          maxLength: 254,
+        }}
+      >
+        <DataTableColumnVisibility table={table} columns={columns} />
+      </DataTableToolbar>
+      <UsersTableOf table={table} columns={columns} />
     </>
   );
 }

@@ -1,18 +1,18 @@
-import type * as React from "react";
+import type { KeyboardEvent, RefObject } from "react";
 
-export type RowKeyEvent = React.KeyboardEvent<HTMLTableRowElement>;
+export type RowKeyEvent = KeyboardEvent<HTMLTableRowElement>;
 
 /** What the keys of a row need to know of the table it sits in. */
-export type RowKeyboard = {
+export interface RowKeyboard {
   readonly index: number;
   readonly rowCount: number;
-  readonly viewport: React.RefObject<HTMLElement | null>;
+  readonly viewport: RefObject<HTMLElement | null>;
   readonly headerHeight: number;
   readonly selecting: boolean;
   readonly focusRow: (index: number) => void;
   /** What Enter does: opens the row, or follows its link. */
   readonly open: (event: RowKeyEvent) => void;
-};
+}
 
 // Alt and Ctrl with a key belong to the browser and the app; Cmd with an arrow goes to the end, as on macOS.
 const belongsToBrowser = (event: RowKeyEvent) =>

@@ -41,9 +41,9 @@ export function PasswordResetRequestForm() {
 
   if (sentTo !== null) {
     return (
-      <p role="status" className="text-sm">
+      <output className="block text-sm">
         If an account exists for {sentTo}, we sent it a link to choose a new password.
-      </p>
+      </output>
     );
   }
 

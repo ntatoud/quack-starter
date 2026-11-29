@@ -59,7 +59,7 @@ const onboardingApi = () => {
       body: body === "" ? undefined : JSON.parse(body),
     });
 
-    return (overrides[endpoint] ?? answer[endpoint])(request);
+    return await (overrides[endpoint] ?? answer[endpoint])(request);
   };
 
   const sent = (endpoint: Endpoint) => requests.filter((request) => request.endpoint === endpoint);
@@ -128,11 +128,12 @@ describe("the onboarding", () => {
 
   it("has Get started as its main action and Sign out as a secondary one", async () => {
     await renderApp("/app", { api, currentUser: newcomer });
-    const footer = page.getByRole("dialog").element().querySelector("[data-slot=dialog-footer]");
+    const footerButtons = page.getByRole("dialog").getByRole("button");
 
-    expect(
-      Array.from(footer?.querySelectorAll("button") ?? [], (button) => button.textContent),
-    ).toStrictEqual(["Sign out", "Get started"]);
+    expect(footerButtons.elements().map((button) => button.textContent)).toStrictEqual([
+      "Sign out",
+      "Get started",
+    ]);
     await expect.element(getStarted()).toHaveAttribute("type", "submit");
     await expect.element(page.getByText("Signed in as ada@example.com")).toBeVisible();
   });
