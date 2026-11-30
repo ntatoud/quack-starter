@@ -215,15 +215,14 @@ describe("the Users page, rows and history", () => {
   it("keeps the pinned columns of the URL from page to page", async () => {
     expect.hasAssertions();
 
-    const pinned = encodeURIComponent(JSON.stringify(["email"]));
-    const { router } = await open(`/admin/users?pinned=${pinned}`, twoPages());
+    const { router } = await open("/admin/users?pinned=email", twoPages());
 
     await nextPage().click();
 
     await expect.element(page.getByText(`user-${total}@quack.dev`)).toBeVisible();
-    expect({ ...router.state.location.search }).toStrictEqual({ page: 2, pinned: ["email"] });
+    expect(router.history.location.search).toBe("?pinned=email&page=2");
     router.history.back();
-    await expect.poll(() => router.state.location.search).toEqual({ pinned: ["email"] });
+    await expect.poll(() => router.history.location.search).toBe("?pinned=email");
   });
 
   it("offers to try again when the users cannot be loaded, and loads them on the retry", async () => {

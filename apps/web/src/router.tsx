@@ -1,6 +1,6 @@
 import { Unauthenticated } from "@quack/contracts/identity/identity-errors";
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { createRouter } from "@tanstack/react-router";
+import { createRouter, stringifySearchWith } from "@tanstack/react-router";
 import type { RouterHistory } from "@tanstack/react-router";
 import { Schema } from "effect";
 
@@ -19,6 +19,25 @@ interface RouterContext {
 // A call without a Session would fail again: retrying only delays the sign-in page.
 function retry(failureCount: number, error: Readonly<Error>): boolean {
   return !Schema.is(Unauthenticated)(error) && failureCount < 3;
+}
+
+// A name has no comma: a comma parts the names of a list.
+const Name = Schema.NonEmptyString.check(Schema.isPattern(/^[^,]+$/u));
+const isNameList = Schema.is(Schema.NonEmptyArray(Name));
+
+function stringifyValue(value: Readonly<object> | string): string {
+  if (isNameList(value)) return value.join(",");
+
+  return JSON.stringify(value);
+}
+
+const stringifyValues = stringifySearchWith(stringifyValue, JSON.parse);
+
+// A list of names, as the columns of a table hidden or pinned, reads in the URL as `?pinned=role,email`, not as its
+// JSON (`?pinned=%5B%22role%22%5D`); the schema of the route splits it back. Any other value keeps the router's JSON.
+// A comma needs no escape in a query, and reads the same either way.
+function stringifySearch(search: Readonly<object>): string {
+  return stringifyValues(search).replaceAll("%2C", ",");
 }
 
 /** A test passes its own history and Preferences, which then live in memory, not in the URL bar and the cookies. */
@@ -56,6 +75,7 @@ function getRouter({ history, preferences = cookiePreferences() }: RouterOptions
     defaultPreload: "intent",
     routeTree,
     scrollRestoration: true,
+    stringifySearch,
   });
 
   if (history !== undefined) router.update({ ...router.options, history });
