@@ -147,6 +147,10 @@ function DataTableRow<TData extends RowData>({
   index: number;
   opening: RowOpening<TData>;
 }): ReactElement {
+  // The row keeps its identity when the columns change (one pinned, hidden, or moved): memoized by it, its cells would
+  // stay in their old order under the new headers.
+  "use no memo";
+
   const view = useView();
   const { focus, headerRowCount, opens, selecting, virtual } = view;
 

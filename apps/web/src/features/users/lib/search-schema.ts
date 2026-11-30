@@ -11,9 +11,11 @@ function orUndefined<Field extends Schema.Top>(schema: Field) {
   );
 }
 
+const UrlScalar = Schema.Union([Schema.String, Schema.Finite, Schema.Boolean]);
+
 // The router parses `?search=42` as a number: it is the search "42". A search of blanks is no search, as the toolbar
 // sends it.
-const SearchText = Schema.Union([Schema.String, Schema.Finite, Schema.Boolean]).pipe(
+const SearchText = UrlScalar.pipe(
   Schema.decodeTo(
     Schema.UndefinedOr(Schema.String),
     SchemaTransformation.transform({
@@ -23,6 +25,26 @@ const SearchText = Schema.Union([Schema.String, Schema.Finite, Schema.Boolean]).
         return text.trim() === "" ? undefined : text;
       },
       encode: (text) => text ?? "",
+    }),
+  ),
+);
+
+const ColumnIdList = Schema.Array(Schema.String);
+
+// The router writes a list of names as `a,b` (`router.tsx`), and parses a link written before, which holds its JSON,
+// to a list. A list of one name may come as a number or a boolean. `String` writes a list as its items parted by
+// commas: either form splits the same.
+const ColumnIdsInUrl = Schema.Union([Schema.Array(UrlScalar), UrlScalar]);
+
+const ColumnIds = ColumnIdsInUrl.pipe(
+  Schema.decodeTo(
+    ColumnIdList,
+    SchemaTransformation.transform<readonly string[], typeof ColumnIdsInUrl.Type>({
+      decode: (value) =>
+        String(value)
+          .split(",")
+          .filter((id) => id !== ""),
+      encode: (ids) => ids,
     }),
   ),
 );
@@ -38,12 +60,12 @@ type OptionalFilters<Filters extends object> = {
 type DataTableSearchSchema<Column extends string, Filters extends object> = Schema.Struct<
   {
     readonly dir: ReturnType<typeof orUndefined<Schema.Literals<readonly ["asc", "desc"]>>>;
-    readonly hidden: ReturnType<typeof orUndefined<Schema.$Array<Schema.String>>>;
+    readonly hidden: ReturnType<typeof orUndefined<typeof ColumnIds>>;
     readonly orderBy: ReturnType<
       typeof orUndefined<Schema.Literals<readonly [Column, ...Column[]]>>
     >;
     readonly page: ReturnType<typeof orUndefined<Schema.Int>>;
-    readonly pinned: ReturnType<typeof orUndefined<Schema.$Array<Schema.String>>>;
+    readonly pinned: ReturnType<typeof orUndefined<typeof ColumnIds>>;
     readonly size: ReturnType<typeof orUndefined<Schema.Int | Schema.Finite>>;
   } & Record<"search", ReturnType<typeof orUndefined<typeof SearchText>>> &
     OptionalFilters<Filters>
@@ -86,10 +108,10 @@ export function dataTableSearchSchema<
 
   return Schema.Struct({
     dir: orUndefined(Schema.Literals(["asc", "desc"])),
-    hidden: orUndefined(Schema.Array(Schema.String)),
+    hidden: orUndefined(ColumnIds),
     orderBy: orUndefined(Schema.Literals(columns)),
     page: orUndefined(pageNumber),
-    pinned: orUndefined(Schema.Array(Schema.String)),
+    pinned: orUndefined(ColumnIds),
     search: orUndefined(SearchText),
     size: orUndefined(sizeSchema),
     ...(Object.fromEntries(

@@ -267,7 +267,7 @@ describe("the Users page, filters", () => {
     await page.getByRole("menuitemcheckbox", { name: "Country" }).click();
 
     expect(headerOf("Country").elements()).toHaveLength(0);
-    await expect.poll(() => router.state.location.search).toEqual({ hidden: ["country"] });
+    await expect.poll(() => router.history.location.search).toBe("?hidden=country");
   });
 
   it("asks the API for the page size chosen, from the first page", async () => {
